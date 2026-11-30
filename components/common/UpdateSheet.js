@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
-import AppIcon from './AppIcon';
+import UpdateItem from './UpdateItem';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { playSound } from '../../lib/sounds';
@@ -185,29 +185,14 @@ export default function UpdateSheet({ screenH, mode = 'pending', showHistory = f
                 onContentSizeChange={onContentSizeChange}
                 onScroll={onScroll}
               >
-                {latest.items.map((item, i) => {
-                  const color = MODE_COLORS[i % MODE_COLORS.length];
-                  return (
-                    <Animated.View
-                      key={i}
-                      entering={slideInY(12, D.base, 220 + Math.min(i, ITEM_STAGGER_MAX) * 60)}
-                      style={styles.item}
-                    >
-                      {/* Chaque icône prend une des 4 couleurs de la barre du
-                          haut, à tour de rôle : en blanc sur une pastille
-                          blanche, elles s'effaçaient (retour utilisateur). */}
-                      <View style={[styles.itemIconBox, { backgroundColor: `${color}26` }]}>
-                        <AppIcon name={item.icon} size={18} color={color} />
-                      </View>
-                      <View style={styles.itemBody}>
-                        {!!item.title && <Text style={styles.itemTitle}>{item.title}</Text>}
-                        <Text style={item.title ? styles.itemText : styles.itemTextAlone}>
-                          {item.text}
-                        </Text>
-                      </View>
-                    </Animated.View>
-                  );
-                })}
+                {latest.items.map((item, i) => (
+                  <Animated.View
+                    key={i}
+                    entering={slideInY(12, D.base, 220 + Math.min(i, ITEM_STAGGER_MAX) * 60)}
+                  >
+                    <UpdateItem item={item} index={i} style={styles.item} />
+                  </Animated.View>
+                ))}
 
                 {showHistory && !!previous && (
                   <View style={styles.historyRow}>
@@ -355,52 +340,14 @@ const styles = StyleSheet.create({
   fadeBottom: {
     bottom: 0,
   },
+  // La carte autour de chaque nouveauté (son contenu : UpdateItem).
   item: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 13,
     backgroundColor: 'rgba(255,255,255,0.07)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.06)',
     borderRadius: 18,
     paddingVertical: 12,
     paddingHorizontal: 14,
-  },
-  // Même pastille que HowToSheet (fond teinté passé en ligne).
-  itemIconBox: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  itemBody: {
-    flex: 1,
-    gap: 3,
-  },
-  // Le titre court : c'est lui qu'on parcourt des yeux ; l'icône (34 de haut)
-  // et sa première ligne (20) sont centrées l'une sur l'autre.
-  itemTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 15.5,
-    lineHeight: 20,
-    color: '#FFFFFF',
-    paddingTop: 7,
-  },
-  itemText: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    lineHeight: 19,
-    color: 'rgba(255,255,255,0.64)',
-  },
-  // Sans titre : le texte porte seul le message, donc plus clair et plus
-  // grand, avec le même décalage que le titre pour rester aligné sur l'icône.
-  itemTextAlone: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: 'rgba(255,255,255,0.90)',
-    paddingTop: 7,
   },
 
   historyRow: {

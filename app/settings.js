@@ -637,6 +637,14 @@ export default function Settings() {
               subPrefix={pending ? <ModeDots /> : null}
               onPress={() => setUpdateSheet(updateCandidate?.mode || 'info')}
             />
+            <LinkRow
+              label="Historique des mises à jour"
+              sub="Les nouveautés, saison par saison"
+              onPress={() => {
+                haptic.light();
+                router.push('/update-history');
+              }}
+            />
             {/* Tutoriel : une seule ligne qui se déplie, pour ne pas allonger l'écran. Chaque entrée
                 relance À LA MAIN un tutoriel ou une astuce, sans rien enregistrer (les vraies
                 propositions viendront encore). Les aperçus passent par `preview` de app/home.js. */}
