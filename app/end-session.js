@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, useWindowDimensions, BackHandler } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useNavigation } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Animated, {
   useSharedValue,
@@ -206,6 +206,22 @@ export default function EndSession() {
       router.replace('/home');
     }
   }, [timer]);
+
+  // Retour d'Android = même effet que « Accueil ». Le chrono a REMPLACÉ les écrans d'avant :
+  // il n'y a que ce bilan dans la pile, donc sans cet écouteur le retour quittait l'application.
+  // Un seul abonnement : les feuilles ouvertes ensuite (trophée, batterie, notifications)
+  // s'abonnent après et passent avant ; un écran posé par-dessus (trophées, Premium) n'est pas
+  // concerné (isFocused) et garde son propre retour.
+  const navigation = useNavigation();
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!navigation.isFocused()) return false;
+      haptic.light();
+      goHomeClean(router, { lastTimerId: timerId });
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
 
   // "Refaire la séance" contournait le cooldown (TABATA/MIX) : ce bouton
   // renvoyait direct vers /countdown sans jamais passer par handleLaunch de

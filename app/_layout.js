@@ -184,6 +184,7 @@ export default function RootLayout() {
                   <Stack.Screen name="settings" options={{ animation: 'fade' }} />
                   <Stack.Screen name="terms" options={{ animation: 'fade' }} />
                   <Stack.Screen name="privacy" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="update-history" options={{ animation: 'fade' }} />
                   <Stack.Screen name="hub" options={{ animation: 'fade' }} />
                   <Stack.Screen name="games" options={{ animation: 'fade' }} />
                   <Stack.Screen name="game-count" options={{ animation: 'fade' }} />
