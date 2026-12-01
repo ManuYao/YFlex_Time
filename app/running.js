@@ -106,8 +106,8 @@ import {
 // pluie, c'est un menu, pas une commande de séance).
 const SESSION_HOLD_MS = 2000;
 
-// Reset : au-delà de cette part de la séance (0 à 1), l'appui demande confirmation.
-const RESET_CONFIRM_FROM = 0.3;
+// Reset et Retour : au-delà de cette part de la séance (0 à 1), l'appui demande confirmation.
+const CONFIRM_FROM = 0.3;
 
 const easeImpact = Easing.bezier(0.22, 1, 0.36, 1);
 const springEnergetic = { stiffness: 380, damping: 22, mass: 1 };
@@ -429,12 +429,27 @@ export default function Running() {
     return () => sub.remove();
   }, []);
 
+  // Retour : au-delà de 30 % de la séance, on demande confirmation avant de partir (un MIX
+  // quitté d'un seul appui à 50 min sur 1 h 10 a été perdu, 30/11/2026). Même seuil que le
+  // Reset ; le chrono continue derrière la question : « Continuer » ne fait rien perdre.
+  // « Quitter » (en bas) reste direct : il garde la séance.
+  const [returnConfirm, setReturnConfirm] = useState(false);
   const handleReturn = () => {
     haptic.warning();
     if (isTutorial) {
       handleTutorialQuit();
       return;
     }
+    if ((state.totalProgress || 0) > CONFIRM_FROM) {
+      setReturnConfirm(true);
+      return;
+    }
+    doReturn();
+  };
+  // Aucune vibration ici : l'appui sur Retour, ou sur la confirmation, a déjà vibré.
+  const doReturn = () => {
+    if (navigatedRef.current) return;
+    navigatedRef.current = true;
     // Explicitement le BASIC AUTONOME, pas isManualBasic (généralisé) : un
     // MIX doit toujours jeter la séance sur Retour, même si son bloc courant
     // est un BASIC en plein travail — comportement voulu, cf. plus bas.
@@ -547,7 +562,7 @@ export default function Running() {
   // Le chrono continue de tourner derrière la question : « Annuler » ne fait rien perdre.
   const [resetConfirm, setResetConfirm] = useState(false);
   const handleReset = () => {
-    if (!isTutorial && (state.totalProgress || 0) > RESET_CONFIRM_FROM) {
+    if (!isTutorial && (state.totalProgress || 0) > CONFIRM_FROM) {
       haptic.warning();
       setResetConfirm(true);
       return;
@@ -763,7 +778,10 @@ export default function Running() {
         closeMicro();
       },
       onFinish: () => latest.current.onFinish(),
-      onReturn: () => latest.current.onReturn(),
+      onReturn: () => {
+        latest.current.onReturn();
+        closeMicro();
+      },
     }),
     [closeMicro, armMicroTimer]
   );
@@ -1235,6 +1253,25 @@ export default function Running() {
           cancelLabel="Continuer"
           onConfirm={() => doReset(true)}
           onClose={() => setResetConfirm(false)}
+        />
+      )}
+
+      {returnConfirm && (
+        // BASIC : Retour mène au bilan et garde la séance, la question le dit (et le bouton
+        // n'est pas rouge). Les autres modes la jettent.
+        <ConfirmSheet
+          screenH={winH}
+          title="Quitter la séance ?"
+          body={
+            timer.id === 'basic'
+              ? 'Tu as déjà fait plus de 30 % de ta séance. Si tu quittes, elle s’arrête là ; ce qui est fait est gardé.'
+              : 'Tu as déjà fait plus de 30 % de ta séance. Si tu quittes avec Retour, rien n’est enregistré.'
+          }
+          confirmLabel="Quitter"
+          cancelLabel="Continuer"
+          destructive={timer.id !== 'basic'}
+          onConfirm={doReturn}
+          onClose={() => setReturnConfirm(false)}
         />
       )}
 
