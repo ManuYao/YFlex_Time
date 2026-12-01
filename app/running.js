@@ -13,6 +13,7 @@ import PressTap from '../components/common/PressTap';
 import HoldOverlay from '../components/common/HoldOverlay';
 import QuickWeightSheet from '../components/common/QuickWeightSheet';
 import ConfirmSheet from '../components/common/ConfirmSheet';
+import LeaveMixSheet from '../components/common/LeaveMixSheet';
 import PhaseBar from '../components/common/PhaseBar';
 import { setTagWeightByRef } from '../lib/planning';
 import { findProgressionAdvice } from '../lib/progression';
@@ -106,8 +107,9 @@ import {
 // pluie, c'est un menu, pas une commande de séance).
 const SESSION_HOLD_MS = 2000;
 
-// Reset : au-delà de cette part de la séance (0 à 1), l'appui demande confirmation.
-const RESET_CONFIRM_FROM = 0.3;
+// Reset (au-delà) et Retour (à partir) de cette part de la séance (0 à 1) : l'appui demande
+// confirmation.
+const CONFIRM_FROM = 0.3;
 
 const easeImpact = Easing.bezier(0.22, 1, 0.36, 1);
 const springEnergetic = { stiffness: 380, damping: 22, mass: 1 };
@@ -402,8 +404,7 @@ export default function Running() {
           elapsed: realElapsed,
           // BASIC (autonome ou bloc de MIX) calcule ses stats (tours faits,
           // travail/repos) à partir des triggers : sans ça, une séance qui se
-          // termine naturellement (pas via "Retour") arrive sur l'écran de
-          // fin avec 0 tour compté.
+          // termine naturellement arrive sur l'écran de fin avec 0 tour compté.
           ...(timer.id === 'basic'
             ? { ctx: JSON.stringify({ restTriggers }) }
             : isMix
@@ -429,26 +430,28 @@ export default function Running() {
     return () => sub.remove();
   }, []);
 
+  // Retour = partir SANS garder la séance, dans tous les modes (BASIC compris : pour la garder,
+  // c'est « Quitter » en bas). À partir de 30 %, on demande d'abord (un MIX quitté d'un seul
+  // appui à 50 min sur 1 h 10 a été perdu, 30/11/2026) ; le MIX, qui n'a pas de « Quitter »,
+  // propose en plus de garder la séance (LeaveMixSheet). Le chrono continue derrière la
+  // question : « Continuer » ne fait rien perdre.
+  const [returnConfirm, setReturnConfirm] = useState(false);
   const handleReturn = () => {
     haptic.warning();
     if (isTutorial) {
       handleTutorialQuit();
       return;
     }
-    // Explicitement le BASIC AUTONOME, pas isManualBasic (généralisé) : un
-    // MIX doit toujours jeter la séance sur Retour, même si son bloc courant
-    // est un BASIC en plein travail — comportement voulu, cf. plus bas.
-    if (timer.id === 'basic') {
-      router.replace({
-        pathname: '/end-session',
-        params: {
-          timerId: timer.id,
-          elapsed: Math.floor(secondsElapsed),
-          ctx: JSON.stringify({ restTriggers }),
-        },
-      });
+    if ((state.totalProgress || 0) >= CONFIRM_FROM) {
+      setReturnConfirm(true);
       return;
     }
+    doReturn();
+  };
+  // Aucune vibration ici : l'appui sur Retour, ou sur la confirmation, a déjà vibré.
+  const doReturn = () => {
+    if (navigatedRef.current) return;
+    navigatedRef.current = true;
     // Séance jetée volontairement : son brouillon aussi, sinon elle serait
     // « récupérée » au prochain démarrage.
     clearSessionDraft();
@@ -547,7 +550,7 @@ export default function Running() {
   // Le chrono continue de tourner derrière la question : « Annuler » ne fait rien perdre.
   const [resetConfirm, setResetConfirm] = useState(false);
   const handleReset = () => {
-    if (!isTutorial && (state.totalProgress || 0) > RESET_CONFIRM_FROM) {
+    if (!isTutorial && (state.totalProgress || 0) > CONFIRM_FROM) {
       haptic.warning();
       setResetConfirm(true);
       return;
@@ -650,8 +653,13 @@ export default function Running() {
   // sur un tap serait bien pire que la compter un peu courte.
   const handleStop = () => {
     if (navigatedRef.current) return;
-    navigatedRef.current = true;
     haptic.warning();
+    finishKeeping();
+  };
+  // La même sortie sans vibration (« garder la séance » de la question du Retour a déjà vibré).
+  const finishKeeping = () => {
+    if (navigatedRef.current) return;
+    navigatedRef.current = true;
     const elapsedWhole = Math.floor(secondsElapsed);
     const done =
       state.totalSecondsTarget > 0
@@ -763,7 +771,10 @@ export default function Running() {
         closeMicro();
       },
       onFinish: () => latest.current.onFinish(),
-      onReturn: () => latest.current.onReturn(),
+      onReturn: () => {
+        latest.current.onReturn();
+        closeMicro();
+      },
     }),
     [closeMicro, armMicroTimer]
   );
@@ -1235,6 +1246,27 @@ export default function Running() {
           cancelLabel="Continuer"
           onConfirm={() => doReset(true)}
           onClose={() => setResetConfirm(false)}
+        />
+      )}
+
+      {returnConfirm && isMix && (
+        <LeaveMixSheet
+          screenH={winH}
+          onKeep={finishKeeping}
+          onDiscard={doReturn}
+          onClose={() => setReturnConfirm(false)}
+        />
+      )}
+
+      {returnConfirm && !isMix && (
+        <ConfirmSheet
+          screenH={winH}
+          title="Quitter la séance ?"
+          body="Tu as déjà fait au moins 30 % de ta séance. Si tu quittes avec Retour, rien n’est enregistré."
+          confirmLabel="Quitter"
+          cancelLabel="Continuer"
+          onConfirm={doReturn}
+          onClose={() => setReturnConfirm(false)}
         />
       )}
 

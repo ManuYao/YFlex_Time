@@ -118,7 +118,9 @@ export default function SeasonRecap() {
         trophyEvents: evaluation.recent,
       });
       setData({ recap, pseudo: profile?.pseudo });
-      markSeasonSeen(range.key);
+      // L'aperçu d'une saison pas finie ne compte pas comme « vu » : sinon le vrai
+      // bilan ne s'ouvrirait jamais tout seul.
+      if (!recap.inProgress) markSeasonSeen(range.key);
     })();
     return () => {
       cancelled = true;
