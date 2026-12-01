@@ -241,6 +241,7 @@ export default function Settings() {
         'flexTimer_planningArchives',
         // Bilans de saison déjà montrés (lib/seasonRecapState.js).
         'flexTimer_seasonRecapSeen',
+        'flexTimer_seasonRecapSeen2',
         'flexTimer_customExercises',
         'flexTimer_customCategories',
         // L'utilisateur repart de zéro : le rappel avant l'envoi d'un
