@@ -10,6 +10,7 @@ import {
   ScrollView,
   Dimensions,
   StyleSheet,
+  AppState,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -186,6 +187,9 @@ const PROGRESSION_DELAY_MS = 1500;
 // Une seule proposition par lancement, même si l'accueil est remonté après
 // une séance : revenir de /end-session ne doit pas rejouer le conseil.
 let progressionCheckedThisLaunch = false;
+// Dernier jour (toDateString) où le bilan de saison a été cherché ; null tant que
+// la file du lancement n'est pas passée.
+let seasonCheckedDay = null;
 
 /**
  * Accueil — enveloppe de chargement + démarrage intelligent.
@@ -602,6 +606,7 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
       timer = setTimeout(async () => {
         if (cancelled || progressionCheckedThisLaunch) return;
         progressionCheckedThisLaunch = true;
+        seasonCheckedDay = new Date().toDateString();
         if (overlayBusyRef.current) return;
 
         // "Quoi de neuf" (UpdateGate, monté dans _layout.js) passe TOUJOURS
@@ -721,6 +726,37 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
       if (timer) clearTimeout(timer);
     };
   }, [hydrated]);
+
+  // Bilan de saison au RETOUR dans une app restée ouverte : la file ci-dessus ne
+  // passe qu'au lancement, une saison finie entre-temps attendrait sinon le prochain
+  // redémarrage. Seulement un autre jour que la dernière recherche, et seulement
+  // quand l'accueil est à l'écran (jamais par-dessus un chrono).
+  useFocusEffect(
+    useCallback(() => {
+      if (!hydrated) return undefined;
+      let cancelled = false;
+      const check = async () => {
+        const today = new Date().toDateString();
+        if (!seasonCheckedDay || seasonCheckedDay === today) return;
+        await waitForUpdateGateSettled();
+        if (cancelled || overlayBusyRef.current) return;
+        const key = pendingSeasonKey(await loadHistory(), await loadSeenSeasons());
+        // Revérifié après l'attente : le focus et le retour au premier plan peuvent
+        // lancer deux recherches en même temps, une seule doit ouvrir l'écran.
+        if (cancelled || overlayBusyRef.current || seasonCheckedDay === today) return;
+        seasonCheckedDay = today;
+        if (key) router.push({ pathname: '/season-recap', params: { key } });
+      };
+      check();
+      const sub = AppState.addEventListener('change', (state) => {
+        if (state === 'active') check();
+      });
+      return () => {
+        cancelled = true;
+        sub.remove();
+      };
+    }, [hydrated, router])
+  );
 
   // « Pas maintenant », voile ou retour Android : on note la charge du moment,
   // le conseil ne revient que si elle n'a pas bougé après deux semaines
