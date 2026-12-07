@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, Animated } from 'react-native';
 
 export default function Toggle({ value, onChange, color = '#1FC777', disabled = false }) {

@@ -90,7 +90,7 @@ import { useSound } from '../hooks/useSound';
 import { tickVoiceCoach, speakEnd, speakCues, stopVoiceCoach, releaseVoiceSoon, noteVoiceSkip, cutVoice } from '../lib/voiceCoach';
 import { loadCooldownMap, saveCooldownMap, consumeLaunch } from '../lib/cooldown';
 import { loadIsPremium } from '../lib/premium';
-import { haptic as hapticOnce } from '../hooks/useHaptic';
+import '../hooks/useHaptic';
 
 // Une séance TABATA / MIX ne compte dans le quota gratuit de la semaine qu'après
 // 40 s de chrono : un retour brusque au tout début ne coûte rien.
@@ -1838,78 +1838,6 @@ const PhasesPills = memo(function PhasesPills({ phases, tokens }) {
     </View>
   );
 }, (a, b) => a.tokens === b.tokens && samePhases(a.phases, b.phases));
-
-function PhaseChip({ index, isCurrent, bg, border, color, label, tokens }) {
-  const entryY = useSharedValue(16);
-  const entryOpacity = useSharedValue(0);
-  const entryScale = useSharedValue(0.85);
-  useEffect(() => {
-    const delay = 350 + index * 50;
-    entryY.value = withDelay(delay, withSpring(0, springEnergetic));
-    entryOpacity.value = withDelay(delay, withTiming(1, { duration: 300 }));
-    entryScale.value = withDelay(delay, withSpring(1, springEnergetic));
-  }, []);
-  const entryStyle = useAnimatedStyle(() => ({
-    opacity: entryOpacity.value,
-    transform: [{ translateY: entryY.value }, { scale: entryScale.value }],
-  }));
-
-  // Pulse ring sur le chip current
-  const pulseScale = useSharedValue(1);
-  const pulseOpacity = useSharedValue(0);
-  useEffect(() => {
-    if (isCurrent) {
-      pulseScale.value = withRepeat(
-        withSequence(
-          withTiming(1.15, { duration: 750, easing: Easing.out(Easing.ease) }),
-          withTiming(1, { duration: 0 })
-        ),
-        -1
-      );
-      pulseOpacity.value = withRepeat(
-        withSequence(
-          withTiming(1, { duration: 0 }),
-          withTiming(0, { duration: 750, easing: Easing.out(Easing.ease) })
-        ),
-        -1
-      );
-    } else {
-      cancelAnimation(pulseScale);
-      cancelAnimation(pulseOpacity);
-      pulseOpacity.value = 0;
-    }
-    return () => {
-      cancelAnimation(pulseScale);
-      cancelAnimation(pulseOpacity);
-    };
-  }, [isCurrent]);
-  const pulseStyle = useAnimatedStyle(() => ({
-    opacity: pulseOpacity.value,
-    transform: [{ scale: pulseScale.value }],
-  }));
-
-  return (
-    <Animated.View
-      style={[
-        styles.phaseChip,
-        { backgroundColor: bg, borderColor: border },
-        entryStyle,
-      ]}
-    >
-      {isCurrent && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.phaseChipPulse,
-            { borderColor: tokens.primary },
-            pulseStyle,
-          ]}
-        />
-      )}
-      <Text style={[styles.phaseText, { color }]}>{label}</Text>
-    </Animated.View>
-  );
-}
 
 // Largeur naturelle de la rangée des commandes : 64 + 28 + 92 + 28 + 64 (276, voir
 // controlsScale dans lib/windowTiers.js).

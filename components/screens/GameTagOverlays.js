@@ -1,4 +1,3 @@
-import React from 'react';
 
 import GameExerciseSheet from './GameExerciseSheet';
 import SpotlightTips from './SpotlightTips';

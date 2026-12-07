@@ -5,7 +5,6 @@ import {
   View,
   Text,
   Pressable,
-  FlatList,
   InteractionManager,
   ScrollView,
   Dimensions,
@@ -22,7 +21,6 @@ import Animated, {
   FadeOut,
   Easing,
   cancelAnimation,
-  interpolate,
   runOnJS,
   useAnimatedReaction,
   useAnimatedScrollHandler,
@@ -71,7 +69,7 @@ import { loadHoldTip, markHoldTipSeen } from '../lib/holdTip';
 import { HOLD_TOUR_STEPS, shouldShowHoldTip } from '../lib/holdTipShape';
 import TutorialInviteSheet from '../components/common/TutorialInviteSheet';
 import ModePickerSheet from '../components/common/ModePickerSheet';
-import ConfirmSheet from '../components/common/ConfirmSheet';
+import '../components/common/ConfirmSheet';
 import PermissionPrimer from '../components/common/PermissionPrimer';
 import { shouldShowPermissionPrimer } from '../lib/permissionPrimer';
 import { pendingBadges, markBadgeSeen } from '../lib/badgeCelebration';
@@ -114,7 +112,7 @@ import { formatValue } from '../lib/formatters';
 import { getTimeRange } from '../lib/timeRanges';
 import { getTokens } from '../lib/tokens';
 import { fonts } from '../lib/fonts';
-import { BOTTOM_GAP, BUTTON_HEIGHT, INK_TEXT, accentTextOn, buttonRecipe } from '../lib/buttonTokens';
+import { BOTTOM_GAP, buttonRecipe } from '../lib/buttonTokens';
 import { useUiScale, scaled, useLayoutLevel, useLayoutSize, useWindowSize, homeStatsMode } from '../lib/responsive';
 import { createLatestThrottle, RESIZE_THROTTLE_MS } from '../lib/throttleLatest';
 import { useTimers } from '../contexts/TimersContext';
@@ -133,14 +131,11 @@ import { usePremium } from '../hooks/usePremium';
 import {
   D,
   easeImpact,
-  easeOvershoot,
   easeInOut,
   popIn,
   popOut,
-  slideInX,
   slideInY,
   slideOutY,
-  spring,
   springBouncy,
   springSheet,
 } from '../lib/animations';
@@ -1680,7 +1675,7 @@ const FadeLayer = React.memo(function FadeLayer({ timer, index, scrollX, widthSV
   });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, style]}>
-      <GradientBackground colors={timer.bgColors} textMode={timer.textMode} grain={false} inherit={false} />
+      <GradientBackground colors={timer.bgColors} textMode={timer.textMode} inherit={false} />
     </Animated.View>
   );
 });
