@@ -46,6 +46,7 @@ import { computeProfileStats } from '../lib/profileStats';
 import { computeLevel, displayLevel, LEVEL_MAX_KEY } from '../lib/levelShape';
 import ProfileLevel from '../components/screens/ProfileLevel';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
+import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
 import { usePublicProfile } from '../hooks/usePublicProfile';
 import { unlockedTrophyChoices } from '../lib/publicProfileShape';
@@ -347,6 +348,7 @@ export default function Profile() {
                 need={levelView.need}
                 ratio={levelView.ratio}
               />
+              <ProfilePeopleRow onOpen={() => router.push('/people')} />
               <ProfilePublicCard
                 profile={publicProfile}
                 choices={trophyChoices}
