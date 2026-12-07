@@ -47,6 +47,7 @@ import { computeLevel, displayLevel, LEVEL_MAX_KEY } from '../lib/levelShape';
 import ProfileLevel from '../components/screens/ProfileLevel';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
+import ProfileTabs from '../components/screens/ProfileTabs';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
 import { usePublicProfile } from '../hooks/usePublicProfile';
 import { countIncomingRequests } from '../lib/follows';
@@ -82,6 +83,8 @@ export default function Profile() {
   const [trophyEval, setTrophyEval] = useState(null);
   const [trophySheet, setTrophySheet] = useState(null); // null | { state, tierIndex }
   const [logoutConfirm, setLogoutConfirm] = useState(false);
+  // Rubrique affichée (components/screens/ProfileTabs.js) : me | stats | community.
+  const [tab, setTab] = useState('me');
   // Demandes pour me suivre (pastille de « Trouver des sportifs »), relues à chaque retour.
   const [requestCount, setRequestCount] = useState(0);
   // Profil public : feuille de la vitrine et confirmation du retrait.
@@ -270,9 +273,10 @@ export default function Profile() {
             sessions: stats.sessionCount,
             totalSeconds: stats.totalSeconds,
             progressPct: Math.round(levelView.ratio * 100),
+            disciplines: profile?.disciplineIds ?? [],
           }
         : null,
-    [ready, dataLoaded, trophyEval, levelView, stats]
+    [ready, dataLoaded, trophyEval, levelView, stats, profile]
   );
   const publicProfile = usePublicProfile({
     userId: user?.id ?? null,
@@ -342,49 +346,64 @@ export default function Profile() {
                 onAccountPress={() => setLogoutConfirm(true)}
                 accountSlot={<ProfileAccount />}
               />
-              <ProfileAnalytics
-                stats={stats}
-                isPremium={isPremium}
-                onGoPremium={() => router.push('/premium')}
-                onLockedPress={() => denyPremium(gatePromptText('stats.advanced'))}
-                onOpenAnalysis={() => router.push('/analysis')}
-                weightSlot={
-                  <ProfileWeight
-                    entries={weights}
-                    onAdd={() => setWeightSheet(true)}
-                    onRemove={async (id) => setWeights(await removeBodyWeight(id))}
+              <ProfileTabs value={tab} onChange={setTab} badge={requestCount} />
+
+              {tab === 'me' && (
+                <>
+                  <ProfileLevel
+                    level={levelView.level}
+                    into={levelView.into}
+                    need={levelView.need}
+                    ratio={levelView.ratio}
                   />
-                }
-              />
-              <ProfileMixShare
-                onOpenPublic={() => setPublicMixSheet(true)}
-                onOpenHub={() => router.push('/mix-hub')}
-                onPublish={handlePublishMix}
-                refreshKey={feedRefresh}
-              />
-              <ProfileLevel
-                level={levelView.level}
-                into={levelView.into}
-                need={levelView.need}
-                ratio={levelView.ratio}
-              />
-              <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
-              <ProfilePublicCard
-                profile={publicProfile}
-                choices={trophyChoices}
-                onLogin={() => router.push('/login')}
-                onPickShowcase={() => setShowcaseSheet(true)}
-                onAskRemove={() => setRemovePublicConfirm(true)}
-              />
-              <ProfileSeasonRow
-                sessions={sessions}
-                onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
-              />
-              <ProfileGamification
-                evaluation={trophyEval}
-                onOpenAllTrophies={() => router.push('/trophies')}
-                onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
-              />
+                  <ProfileSeasonRow
+                    sessions={sessions}
+                    onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
+                  />
+                  <ProfileGamification
+                    evaluation={trophyEval}
+                    onOpenAllTrophies={() => router.push('/trophies')}
+                    onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
+                  />
+                </>
+              )}
+
+              {tab === 'stats' && (
+                <ProfileAnalytics
+                  stats={stats}
+                  isPremium={isPremium}
+                  onGoPremium={() => router.push('/premium')}
+                  onLockedPress={() => denyPremium(gatePromptText('stats.advanced'))}
+                  onOpenAnalysis={() => router.push('/analysis')}
+                  weightSlot={
+                    <ProfileWeight
+                      entries={weights}
+                      onAdd={() => setWeightSheet(true)}
+                      onRemove={async (id) => setWeights(await removeBodyWeight(id))}
+                    />
+                  }
+                />
+              )}
+
+              {tab === 'community' && (
+                <>
+                  <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
+                  <ProfilePublicCard
+                    profile={publicProfile}
+                    choices={trophyChoices}
+                    onLogin={() => router.push('/login')}
+                    onPickShowcase={() => setShowcaseSheet(true)}
+                    onAskRemove={() => setRemovePublicConfirm(true)}
+                    onPreview={() => user && router.push({ pathname: '/user-profile', params: { id: user.id } })}
+                  />
+                  <ProfileMixShare
+                    onOpenPublic={() => setPublicMixSheet(true)}
+                    onOpenHub={() => router.push('/mix-hub')}
+                    onPublish={handlePublishMix}
+                    refreshKey={feedRefresh}
+                  />
+                </>
+              )}
               </Animated.View>
               )}
             </ScrollView>

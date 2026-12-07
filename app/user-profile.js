@@ -18,6 +18,7 @@ import {
 } from '../lib/follows';
 import { followButtonLabel } from '../lib/followShape';
 import { getTrophy } from '../lib/trophyCatalog';
+import { getDiscipline } from '../lib/disciplines';
 import { initialsOf } from '../lib/profile';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
@@ -206,8 +207,30 @@ export default function UserProfile() {
                 </View>
               )}
 
-              {card.isPrivate && (
+              {isMe && (
+                <Text style={styles.message}>Voici ton profil tel que les autres le voient.</Text>
+              )}
+
+              {card.isPrivate && !isMe && (
                 <Text style={styles.message}>Ce sportif garde le reste de son profil pour lui.</Text>
+              )}
+              {card.isPrivate && isMe && (
+                <Text style={styles.message}>Ton profil est privé : seul ton pseudo se voit.</Text>
+              )}
+
+              {!card.isPrivate && card.disciplines.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>Disciplines</Text>
+                  <View style={styles.chips}>
+                    {card.disciplines.map((did, i) => (
+                      <View key={did} style={styles.chip}>
+                        <Text style={styles.chipText} numberOfLines={1}>
+                          {`${getDiscipline(did).label}${i === 0 ? ' · principale' : ''}`}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
               )}
 
               {!card.isPrivate && (

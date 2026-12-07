@@ -21,6 +21,7 @@ export default function ProfilePublicCard({
   onLogin,
   onPickShowcase,
   onAskRemove,
+  onPreview,
 }) {
   const { status, settings, busy, error, activate, update } = profile;
   if (status === 'loading') return null;
@@ -65,6 +66,14 @@ export default function ProfilePublicCard({
 
         {status === 'on' && (
           <>
+            <Button
+              variant="glass"
+              size="md"
+              label="Voir mon profil comme les autres"
+              haptic={haptic.light}
+              onPress={onPreview}
+            />
+
             <Row
               title="Profil privé"
               hint="Seul ton pseudo se voit, pour qu’on puisse te retrouver."
