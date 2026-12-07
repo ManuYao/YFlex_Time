@@ -12,7 +12,7 @@ import AppIcon from '../components/common/AppIcon';
 import TickRing from '../components/common/TickRing';
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
 import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
-import { MIX_COLOR } from '../components/common/MixPill';
+import '../components/common/MixPill';
 import SpotlightTips from '../components/screens/SpotlightTips';
 import { HUB_TIPS, loadHubTipsSeen, markHubTipsSeen, shouldShowHubTips } from '../lib/hubTips';
 import { useTimers } from '../contexts/TimersContext';

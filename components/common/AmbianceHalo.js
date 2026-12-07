@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import Animated, {

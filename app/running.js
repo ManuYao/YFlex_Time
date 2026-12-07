@@ -90,7 +90,7 @@ import { useSound } from '../hooks/useSound';
 import { tickVoiceCoach, speakEnd, speakCues, stopVoiceCoach, releaseVoiceSoon, noteVoiceSkip, cutVoice } from '../lib/voiceCoach';
 import { loadCooldownMap, saveCooldownMap, consumeLaunch } from '../lib/cooldown';
 import { loadIsPremium } from '../lib/premium';
-import { haptic as hapticOnce } from '../hooks/useHaptic';
+import '../hooks/useHaptic';
 
 // Une séance TABATA / MIX ne compte dans le quota gratuit de la semaine qu'après
 // 40 s de chrono : un retour brusque au tout début ne coûte rien.

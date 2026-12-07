@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
 
 import { fonts } from '../../lib/fonts';
