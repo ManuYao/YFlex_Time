@@ -22,7 +22,7 @@ const TOP_GAP = 12;
  * Coquille commune aux feuilles du planning. Reprend à l'identique la
  * mécanique de PickerSheet / ModeStatsSheet (translateY + voile + Pressable
  * au-dessus pour fermer), factorisée ici parce que le planning en ouvre trois.
- * Pas de BlurView : GrainOverlay est désactivé dans ce projet, et flouter un
+ * Pas de BlurView : pas de grain dans ce projet, et flouter un
  * dégradé sans dithering fait ressortir du banding.
  *
  * `children` peut être une fonction recevant `{ close, scrollToEnd }` — close

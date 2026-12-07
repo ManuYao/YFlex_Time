@@ -30,7 +30,7 @@ const MODE_TAGLINE = {
 };
 
 // Intensité du flou de fond (0-100). Monte-la si tu veux plus de flou —
-// au-delà de ~35-40 le dégradé (sans dithering, voir GrainOverlay.js) peut
+// au-delà de ~35-40 le dégradé (sans dithering) peut
 // recommencer à montrer du banding visible.
 const BLUR_INTENSITY = 20;
 
@@ -39,8 +39,8 @@ const BLUR_INTENSITY = 20;
  * exactement la structure de PickerSheet (app/home.js) — feuille qui remonte
  * du bas, translateY + Pressable flex:1 au-dessus — plutôt qu'une carte
  * centrée en position absolute+padding, qui a produit plusieurs bugs de
- * rendu différents selon les appareils. Pas de BlurView : GrainOverlay
- * (anti-banding du dégradé de fond) est un stub désactivé dans ce projet,
+ * rendu différents selon les appareils. Pas de BlurView : pas de grain
+ * (anti-banding du dégradé de fond) a été retiré du projet,
  * flouter par-dessus exposerait le banding au lieu de l'adoucir.
  */
 export default function ModeStatsSheet({ timer, stats, screenH, blurTargetRef, onClose }) {
@@ -84,8 +84,8 @@ export default function ModeStatsSheet({ timer, stats, screenH, blurTargetRef, o
     <View style={styles.sheetRoot}>
       <Animated.View style={[StyleSheet.absoluteFill, backdropStyle]}>
         {/* Intensité volontairement basse (BLUR_INTENSITY plus bas) : un blur
-            trop fort sur un dégradé sans dithering (GrainOverlay désactivé,
-            voir components/common/GrainOverlay.js) fait ressortir du banding.
+            trop fort sur un dégradé sans dithering (grain retiré,
+            fait ressortir du banding.
             blurTarget/blurMethod obligatoires sur Android sinon expo-blur ne
             floute pas réellement le contenu — même config que l'overlay de
             lancement dans app/home.js. */}
