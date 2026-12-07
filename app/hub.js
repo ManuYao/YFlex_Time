@@ -22,7 +22,7 @@ import { rgba } from '../lib/ambiance';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { D, slideInY } from '../lib/animations';
-import { loadHistory, computeTotals, computeScopedTotals, computeStreak } from '../lib/history';
+import { loadHistory, computeTotals, computeScopedTotals, computeStreak, streakRemainingDays } from '../lib/history';
 import { loadPlanning, todayKey } from '../lib/planning';
 import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDuration } from '../lib/mix-blocks';
 import { formatMixClock } from '../lib/formatters';
@@ -150,7 +150,9 @@ export default function Hub() {
     const { count, timeLabel } = today.count > 0 ? today : computeTotals(sessions);
     const streak = computeStreak(sessions);
     const base = `${count} séance${count > 1 ? 's' : ''}${today.count > 0 ? " aujourd'hui" : ''} · ${timeLabel}`;
-    return streak >= 2 ? `${base} · ${streak} jours de suite` : base;
+    if (streak < 2) return base;
+    const left = streakRemainingDays(sessions);
+    return `${base} · ${streak} jours de suite · il te reste ${left} j`;
   }, [sessions]);
 
   // Le planning est libre pour tous (seul le lancement depuis lui est Premium).

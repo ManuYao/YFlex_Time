@@ -34,6 +34,7 @@ import {
   keepSession,
   groupByDay,
   computeStreak,
+  streakRemainingDays,
   computeScopedTotals,
   computeTypeBreakdown,
   defaultTimeScope,
@@ -162,6 +163,7 @@ function HistoryPage({
   const shown = grouped.slice(0, visibleDays);
   const remainingDays = grouped.length - shown.length;
   const streak = computeStreak(sessions);
+  const streakLeft = streakRemainingDays(sessions);
 
   // Hors carrousel, seule la carte "Temps" bascule sur la journée, et
   // seulement si elle est bien remplie (> 5 min) : un 02:00 mis en avant à la
@@ -235,7 +237,7 @@ function HistoryPage({
           label="STREAK"
           value={loaded ? String(streak) : '–'}
           unit={loaded ? 'j' : undefined}
-          caption="D'AFFILÉE"
+          caption={loaded && streak > 0 ? `IL TE RESTE ${streakLeft} J` : "D'AFFILÉE"}
           color="#FFC933"
           shimmerKey={shimmerTick}
           pulseKey={scope}
