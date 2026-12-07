@@ -233,6 +233,15 @@ export default function Settings() {
       // vérifications manuelles/heure (sinon ce n'est plus une limite).
       await AsyncStorage.multiRemove([
         'flexTimer_settings',
+        // Caches et repères techniques (sans contenu personnel) : une remise à zéro
+        // repart d'un état neuf (lot 5 du nettoyage, 07/12/2026).
+        'flexTimer_batteryCrit',
+        'flexTimer_batteryEco',
+        'flexTimer_forceSplashNextLaunch',
+        'flexTimer_lastBuildId',
+        'flexTimer_lastSplashSeason',
+        'flexTimer_memBadge',
+        'flexTimer_libraryMigrated_v2',
         'flexTimer_history',
         'flexTimer_historyDeleted',
         'flexTimer_namePrompted',
