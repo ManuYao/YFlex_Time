@@ -45,6 +45,10 @@ import {
 import { computeProfileStats } from '../lib/profileStats';
 import { computeLevel, displayLevel, LEVEL_MAX_KEY } from '../lib/levelShape';
 import ProfileLevel from '../components/screens/ProfileLevel';
+import ProfilePublicCard from '../components/screens/ProfilePublicCard';
+import ShowcaseSheet from '../components/common/ShowcaseSheet';
+import { usePublicProfile } from '../hooks/usePublicProfile';
+import { unlockedTrophyChoices } from '../lib/publicProfileShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
@@ -76,6 +80,9 @@ export default function Profile() {
   const [trophyEval, setTrophyEval] = useState(null);
   const [trophySheet, setTrophySheet] = useState(null); // null | { state, tierIndex }
   const [logoutConfirm, setLogoutConfirm] = useState(false);
+  // Profil public : feuille de la vitrine et confirmation du retrait.
+  const [showcaseSheet, setShowcaseSheet] = useState(false);
+  const [removePublicConfirm, setRemovePublicConfirm] = useState(false);
   const [pseudoSheet, setPseudoSheet] = useState(null); // null | 'edit' | 'welcome' | 'taken'
   // Suivi du poids (local) : lu avec le reste, pour que la hauteur de la page
   // soit connue avant de montrer le contenu (voir ProfileSkeleton).
@@ -228,6 +235,30 @@ export default function Profile() {
     AsyncStorage.setItem(LEVEL_MAX_KEY, String(levelCalc.maxLevel)).catch(() => {});
   }, [dataLoaded, levelCalc.maxLevel, storedMaxLevel]);
 
+  // Profil public : trophées qu'on peut mettre en vitrine + chiffres envoyés
+  // (seulement une fois l'écran prêt ; jamais ceux d'un widget éteint, voir
+  // lib/publicProfileShape.js).
+  const trophyChoices = useMemo(() => unlockedTrophyChoices(trophyEval?.list), [trophyEval]);
+  const trophyChoiceIds = useMemo(() => trophyChoices.map((c) => c.id), [trophyChoices]);
+  const publicStats = useMemo(
+    () =>
+      ready && dataLoaded && trophyEval
+        ? {
+            level: levelView.level,
+            streak: stats.streak,
+            sessions: stats.sessionCount,
+            totalSeconds: stats.totalSeconds,
+            progressPct: Math.round(levelView.ratio * 100),
+          }
+        : null,
+    [ready, dataLoaded, trophyEval, levelView, stats]
+  );
+  const publicProfile = usePublicProfile({
+    userId: user?.id ?? null,
+    stats: publicStats,
+    unlockedIds: trophyChoiceIds,
+  });
+
   // Identité du profil
   const identity = useMemo(
     () =>
@@ -316,6 +347,13 @@ export default function Profile() {
                 need={levelView.need}
                 ratio={levelView.ratio}
               />
+              <ProfilePublicCard
+                profile={publicProfile}
+                choices={trophyChoices}
+                onLogin={() => router.push('/login')}
+                onPickShowcase={() => setShowcaseSheet(true)}
+                onAskRemove={() => setRemovePublicConfirm(true)}
+              />
               <ProfileSeasonRow
                 sessions={sessions}
                 onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
@@ -395,6 +433,26 @@ export default function Profile() {
           tierIndex={trophySheet.tierIndex ?? null}
           isPremium={isPremium}
           onClose={() => setTrophySheet(null)}
+        />
+      )}
+      {showcaseSheet && (
+        <ShowcaseSheet
+          screenH={screenH}
+          choices={trophyChoices}
+          selected={publicProfile.settings.showcase}
+          onSave={(ids) => publicProfile.update({ showcase: ids })}
+          onClose={() => setShowcaseSheet(false)}
+        />
+      )}
+      {removePublicConfirm && (
+        <ConfirmSheet
+          screenH={screenH}
+          title="Retirer ton profil public ?"
+          body="On ne pourra plus te retrouver. Ton niveau et tes trophées restent sur ton téléphone."
+          confirmLabel="Retirer"
+          cancelLabel="Annuler"
+          onConfirm={() => publicProfile.remove()}
+          onClose={() => setRemovePublicConfirm(false)}
         />
       )}
       {logoutConfirm && (
