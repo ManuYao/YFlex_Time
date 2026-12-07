@@ -541,17 +541,6 @@ function StatCell({ index, label, value, color }) {
   );
 }
 
-// Apparition en fondu après les stats (même rythme que StatCell), pour que la
-// rangée ne soit pas déjà là pendant que le reste du bilan se met en place.
-function LateFade({ delay, style, children }) {
-  const opacity = useSharedValue(0);
-  useEffect(() => {
-    opacity.value = withDelay(delay, withTiming(1, { duration: 400 }));
-  }, []);
-  const animStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  return <Animated.View style={[style, animStyle]}>{children}</Animated.View>;
-}
-
 /* (V) Le bilan défile en fenêtre réduite, pas en plein écran : centré et
    figé quand tout rentre (c'est un écran de récompense, il doit se poser),
    défilant dès que la hauteur manque — sinon l'anneau et les stats passent
