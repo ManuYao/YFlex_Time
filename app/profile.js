@@ -48,6 +48,8 @@ import ProfileLevel from '../components/screens/ProfileLevel';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
 import ProfileTabs from '../components/screens/ProfileTabs';
+import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
+import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
 import { usePublicProfile } from '../hooks/usePublicProfile';
 import { countIncomingRequests } from '../lib/follows';
@@ -60,7 +62,7 @@ import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
  * Hub Profil — remplace l'accès direct aux Paramètres depuis l'accueil.
  * Données réelles : profil persisté, historique, disciplines, stats calculées.
  */
-export default function Profile() {
+function ProfileContent() {
   const router = useRouter();
   // Marges de sécurité lues côté JS (connues dès le premier rendu) au lieu du
   // SafeAreaView natif : celui-ci appliquait sa marge un instant APRÈS le
@@ -510,6 +512,15 @@ export default function Profile() {
       )}
     </View>
   );
+}
+
+// Pendant une maintenance, le Profil est GRISÉ tant qu'on le retravaille (règle du 08/12/2026,
+// lib/maintenanceLock.js) : rien n'est monté dessous, 10 appuis de suite le débloquent. Hors
+// maintenance, ou une fois débloqué, c'est le Profil normal.
+export default function Profile() {
+  const gate = useMaintenanceLock('profile');
+  if (gate.locked) return <MaintenanceLockedScreen section="profile" onTap={gate.tap} />;
+  return <ProfileContent />;
 }
 
 const styles = StyleSheet.create({
