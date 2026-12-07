@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
 import BadgeUnlockSheet from '../components/common/BadgeUnlockSheet';

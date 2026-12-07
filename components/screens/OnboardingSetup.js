@@ -1,4 +1,3 @@
-import React from 'react';
 import { ScrollView, View, Text, Pressable, StyleSheet } from 'react-native';
 
 import Button from '../common/Button';

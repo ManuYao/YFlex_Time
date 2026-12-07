@@ -12,7 +12,6 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { setAudioModeAsync } from 'expo-audio';
 
-import GrainOverlay from '../components/common/GrainOverlay';
 import LaunchSplash from '../components/common/LaunchSplash';
 import UpdateGate from '../components/common/UpdateGate';
 import TrophyNotice from '../components/common/TrophyNotice';
@@ -235,7 +234,6 @@ export default function RootLayout() {
                   />
                 )}
 
-                <GrainOverlay opacity={0.06} tint="#FFFFFF" />
                 {splash === 'pending' && (
                   <View style={[StyleSheet.absoluteFill, { zIndex: 1000, backgroundColor: '#000000' }]} />
                 )}

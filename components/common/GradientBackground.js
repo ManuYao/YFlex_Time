@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View, StyleSheet, Dimensions } from 'react-native';
 import Animated, {
   Easing,
@@ -8,8 +8,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
-
-import GrainOverlay from './GrainOverlay';
 
 // Valeur de départ seulement : évite un frame noir avant le premier onLayout.
 // La taille réelle la remplace aussitôt — en edge-to-edge (imposé depuis le
@@ -31,7 +29,6 @@ export default function GradientBackground({
   colors,
   textMode = 'light',
   ambient = false,
-  grain = true,
   // (V) Second jeu de couleurs fondu par-dessus le premier, piloté par une
   // sharedValue d'opacité. Sert à la phase de repos de l'écran Running : le
   // fond doit pouvoir passer d'une couleur à l'autre EN GARDANT sa géométrie.
@@ -46,8 +43,6 @@ export default function GradientBackground({
   inherit = true,
   children,
 }) {
-  const isDark = textMode === 'dark';
-  const grainTint = isDark ? '#000000' : '#FFFFFF';
 
   // Le <Svg> ne peut se dimensionner qu'apres le premier onLayout, et avec les
   // transitions de la Stack cette mesure arrive tard. On peint donc le
@@ -111,8 +106,6 @@ export default function GradientBackground({
       ) : null}
 
       {children}
-
-      {grain && <GrainOverlay tint={grainTint} opacity={0.06} />}
     </View>
   );
 }
