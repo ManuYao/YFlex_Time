@@ -45,6 +45,13 @@ import {
 import { computeProfileStats } from '../lib/profileStats';
 import { computeLevel, displayLevel, LEVEL_MAX_KEY } from '../lib/levelShape';
 import ProfileLevel from '../components/screens/ProfileLevel';
+import ProfilePublicCard from '../components/screens/ProfilePublicCard';
+import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
+import ProfileTabs from '../components/screens/ProfileTabs';
+import ShowcaseSheet from '../components/common/ShowcaseSheet';
+import { usePublicProfile } from '../hooks/usePublicProfile';
+import { countIncomingRequests } from '../lib/follows';
+import { unlockedTrophyChoices } from '../lib/publicProfileShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
@@ -76,6 +83,13 @@ export default function Profile() {
   const [trophyEval, setTrophyEval] = useState(null);
   const [trophySheet, setTrophySheet] = useState(null); // null | { state, tierIndex }
   const [logoutConfirm, setLogoutConfirm] = useState(false);
+  // Rubrique affichée (components/screens/ProfileTabs.js) : me | stats | community.
+  const [tab, setTab] = useState('me');
+  // Demandes pour me suivre (pastille de « Trouver des sportifs »), relues à chaque retour.
+  const [requestCount, setRequestCount] = useState(0);
+  // Profil public : feuille de la vitrine et confirmation du retrait.
+  const [showcaseSheet, setShowcaseSheet] = useState(false);
+  const [removePublicConfirm, setRemovePublicConfirm] = useState(false);
   const [pseudoSheet, setPseudoSheet] = useState(null); // null | 'edit' | 'welcome' | 'taken'
   // Suivi du poids (local) : lu avec le reste, pour que la hauteur de la page
   // soit connue avant de montrer le contenu (voir ProfileSkeleton).
@@ -132,6 +146,23 @@ export default function Profile() {
         cancelled = true;
       };
     }, [])
+  );
+
+  const userIdForFollow = user?.id ?? null;
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!userIdForFollow) {
+        setRequestCount(0);
+        return undefined;
+      }
+      let cancelled = false;
+      countIncomingRequests(userIdForFollow).then((res) => {
+        if (!cancelled && res.ok) setRequestCount(res.count);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [userIdForFollow])
   );
 
   // Persister les disciplines quand elles changent
@@ -228,6 +259,31 @@ export default function Profile() {
     AsyncStorage.setItem(LEVEL_MAX_KEY, String(levelCalc.maxLevel)).catch(() => {});
   }, [dataLoaded, levelCalc.maxLevel, storedMaxLevel]);
 
+  // Profil public : trophées qu'on peut mettre en vitrine + chiffres envoyés
+  // (seulement une fois l'écran prêt ; jamais ceux d'un widget éteint, voir
+  // lib/publicProfileShape.js).
+  const trophyChoices = useMemo(() => unlockedTrophyChoices(trophyEval?.list), [trophyEval]);
+  const trophyChoiceIds = useMemo(() => trophyChoices.map((c) => c.id), [trophyChoices]);
+  const publicStats = useMemo(
+    () =>
+      ready && dataLoaded && trophyEval
+        ? {
+            level: levelView.level,
+            streak: stats.streak,
+            sessions: stats.sessionCount,
+            totalSeconds: stats.totalSeconds,
+            progressPct: Math.round(levelView.ratio * 100),
+            disciplines: profile?.disciplineIds ?? [],
+          }
+        : null,
+    [ready, dataLoaded, trophyEval, levelView, stats, profile]
+  );
+  const publicProfile = usePublicProfile({
+    userId: user?.id ?? null,
+    stats: publicStats,
+    unlockedIds: trophyChoiceIds,
+  });
+
   // Identité du profil
   const identity = useMemo(
     () =>
@@ -290,41 +346,64 @@ export default function Profile() {
                 onAccountPress={() => setLogoutConfirm(true)}
                 accountSlot={<ProfileAccount />}
               />
-              <ProfileAnalytics
-                stats={stats}
-                isPremium={isPremium}
-                onGoPremium={() => router.push('/premium')}
-                onLockedPress={() => denyPremium(gatePromptText('stats.advanced'))}
-                onOpenAnalysis={() => router.push('/analysis')}
-                weightSlot={
-                  <ProfileWeight
-                    entries={weights}
-                    onAdd={() => setWeightSheet(true)}
-                    onRemove={async (id) => setWeights(await removeBodyWeight(id))}
+              <ProfileTabs value={tab} onChange={setTab} badge={requestCount} />
+
+              {tab === 'me' && (
+                <>
+                  <ProfileLevel
+                    level={levelView.level}
+                    into={levelView.into}
+                    need={levelView.need}
+                    ratio={levelView.ratio}
                   />
-                }
-              />
-              <ProfileMixShare
-                onOpenPublic={() => setPublicMixSheet(true)}
-                onOpenHub={() => router.push('/mix-hub')}
-                onPublish={handlePublishMix}
-                refreshKey={feedRefresh}
-              />
-              <ProfileLevel
-                level={levelView.level}
-                into={levelView.into}
-                need={levelView.need}
-                ratio={levelView.ratio}
-              />
-              <ProfileSeasonRow
-                sessions={sessions}
-                onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
-              />
-              <ProfileGamification
-                evaluation={trophyEval}
-                onOpenAllTrophies={() => router.push('/trophies')}
-                onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
-              />
+                  <ProfileSeasonRow
+                    sessions={sessions}
+                    onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
+                  />
+                  <ProfileGamification
+                    evaluation={trophyEval}
+                    onOpenAllTrophies={() => router.push('/trophies')}
+                    onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
+                  />
+                </>
+              )}
+
+              {tab === 'stats' && (
+                <ProfileAnalytics
+                  stats={stats}
+                  isPremium={isPremium}
+                  onGoPremium={() => router.push('/premium')}
+                  onLockedPress={() => denyPremium(gatePromptText('stats.advanced'))}
+                  onOpenAnalysis={() => router.push('/analysis')}
+                  weightSlot={
+                    <ProfileWeight
+                      entries={weights}
+                      onAdd={() => setWeightSheet(true)}
+                      onRemove={async (id) => setWeights(await removeBodyWeight(id))}
+                    />
+                  }
+                />
+              )}
+
+              {tab === 'community' && (
+                <>
+                  <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
+                  <ProfilePublicCard
+                    profile={publicProfile}
+                    choices={trophyChoices}
+                    onLogin={() => router.push('/login')}
+                    onPickShowcase={() => setShowcaseSheet(true)}
+                    onAskRemove={() => setRemovePublicConfirm(true)}
+                    onPreview={() => user && router.push({ pathname: '/user-profile', params: { id: user.id } })}
+                  />
+                  <ProfileMixShare
+                    onOpenPublic={() => setPublicMixSheet(true)}
+                    onOpenHub={() => router.push('/mix-hub')}
+                    onPublish={handlePublishMix}
+                    refreshKey={feedRefresh}
+                  />
+                </>
+              )}
               </Animated.View>
               )}
             </ScrollView>
@@ -395,6 +474,26 @@ export default function Profile() {
           tierIndex={trophySheet.tierIndex ?? null}
           isPremium={isPremium}
           onClose={() => setTrophySheet(null)}
+        />
+      )}
+      {showcaseSheet && (
+        <ShowcaseSheet
+          screenH={screenH}
+          choices={trophyChoices}
+          selected={publicProfile.settings.showcase}
+          onSave={(ids) => publicProfile.update({ showcase: ids })}
+          onClose={() => setShowcaseSheet(false)}
+        />
+      )}
+      {removePublicConfirm && (
+        <ConfirmSheet
+          screenH={screenH}
+          title="Retirer ton profil public ?"
+          body="On ne pourra plus te retrouver. Ton niveau et tes trophées restent sur ton téléphone."
+          confirmLabel="Retirer"
+          cancelLabel="Annuler"
+          onConfirm={() => publicProfile.remove()}
+          onClose={() => setRemovePublicConfirm(false)}
         />
       )}
       {logoutConfirm && (

@@ -1,0 +1,352 @@
+import { useEffect, useState } from 'react';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+
+import GradientBackground from '../components/common/GradientBackground';
+import IconButton from '../components/common/IconButton';
+import Button from '../components/common/Button';
+import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
+import { useAuth } from '../contexts/AuthContext';
+import { fetchProfileCard } from '../lib/publicProfiles';
+import {
+  fetchFollowView,
+  requestFollow,
+  cancelFollow,
+  acceptFollower,
+  removeFollower,
+} from '../lib/follows';
+import { followButtonLabel } from '../lib/followShape';
+import { getTrophy } from '../lib/trophyCatalog';
+import { getDiscipline } from '../lib/disciplines';
+import { initialsOf } from '../lib/profile';
+import { goBackSafe } from '../lib/navigation';
+import { haptic } from '../hooks/useHaptic';
+import { fonts } from '../lib/fonts';
+import { ROUND_SIZE } from '../lib/buttonTokens';
+
+/**
+ * La fiche d'un autre sportif (ouverte depuis la recherche). Ce qui s'affiche est
+ * décidé par la personne ET filtré par la base : un profil privé n'a que son pseudo,
+ * un chiffre n'apparaît que si elle a allumé son widget (DATA/supabase-profils-publics.sql).
+ */
+export default function UserProfile() {
+  const router = useRouter();
+  const { id } = useLocalSearchParams();
+  const userId = Array.isArray(id) ? id[0] : id;
+  const { user } = useAuth();
+  // loading | ready | missing | unavailable | error | signedOut
+  const [state, setState] = useState('loading');
+  const [card, setCard] = useState(null);
+  // Ma relation avec ce sportif (lib/followShape.js) : none | requested | following | incoming.
+  const [follow, setFollow] = useState({ state: 'none', followsMe: false });
+  const [followReady, setFollowReady] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [followError, setFollowError] = useState(null);
+  const isMe = !!user && user.id === userId;
+
+  // Lecture de la relation une fois la fiche affichée.
+  useEffect(() => {
+    if (state !== 'ready' || !user || isMe) return undefined;
+    let cancelled = false;
+    (async () => {
+      const res = await fetchFollowView(user.id, userId);
+      if (cancelled) return;
+      if (res.ok) {
+        setFollow({ state: res.state, followsMe: res.followsMe });
+        setFollowReady(true);
+      } else if (res.reason === 'unavailable') {
+        setFollowReady(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [state, user, userId, isMe]);
+
+  // Une action de suivi : envoie, puis met à jour l'état affiché.
+  const runFollow = async (action, patch) => {
+    if (followBusy || !user) return;
+    setFollowBusy(true);
+    setFollowError(null);
+    const res = await action(user.id, userId);
+    setFollowBusy(false);
+    if (res.ok) {
+      setFollow((current) => ({ ...current, ...patch }));
+    } else {
+      setFollowError(
+        res.reason === 'limit'
+          ? 'Tu suis déjà beaucoup de monde. Retire quelqu’un pour en ajouter.'
+          : res.reason === 'unavailable'
+            ? 'Suivre n’est pas encore disponible.'
+            : 'Impossible pour le moment. Vérifie ta connexion.'
+      );
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!user) {
+      setState('signedOut');
+      return undefined;
+    }
+    setState('loading');
+    (async () => {
+      const res = await fetchProfileCard(userId);
+      if (cancelled) return;
+      if (!res.ok) {
+        setState(res.reason === 'unavailable' ? 'unavailable' : 'error');
+      } else if (!res.card) {
+        setState('missing');
+      } else {
+        setCard(res.card);
+        setState('ready');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, user]);
+
+  return (
+    <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <View style={styles.topBar}>
+          <IconButton
+            icon="back"
+            haptic={haptic.light}
+            onPress={() => goBackSafe(router)}
+            accessibilityLabel="Retour"
+          />
+          <Text style={styles.topTitle}>Profil</Text>
+          <View style={styles.ghost} />
+        </View>
+
+        <ScrollView
+          style={styles.list}
+          contentContainerStyle={styles.listContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {state === 'loading' && (
+            <SkeletonGroup style={styles.skeleton}>
+              <SkeletonBlock width={88} height={88} radius={44} />
+              <SkeletonBlock width={160} height={22} radius={11} style={styles.skGap} />
+              <SkeletonBlock width={100} height={14} radius={7} style={styles.skGap} />
+              <SkeletonBlock width="100%" height={72} radius={18} style={styles.skGapBig} />
+            </SkeletonGroup>
+          )}
+
+          {state === 'signedOut' && (
+            <View style={styles.center}>
+              <Text style={styles.message}>Connecte-toi pour voir les profils.</Text>
+              <Button variant="solid" label="Se connecter" haptic={haptic.medium} onPress={() => router.push('/login')} />
+            </View>
+          )}
+          {state === 'missing' && (
+            <Text style={styles.message}>Ce sportif n’a pas de profil public.</Text>
+          )}
+          {state === 'unavailable' && (
+            <Text style={styles.message}>Les profils ne sont pas encore disponibles. Ils arrivent bientôt.</Text>
+          )}
+          {state === 'error' && (
+            <Text style={styles.message}>Impossible de charger ce profil. Vérifie ta connexion.</Text>
+          )}
+
+          {state === 'ready' && card && (
+            <View>
+              <View style={styles.head}>
+                <View style={styles.avatar}>
+                  <Text style={styles.initials} numberOfLines={1}>{initialsOf(card.pseudo)}</Text>
+                </View>
+                <Text style={styles.pseudo} numberOfLines={1}>{card.pseudo}</Text>
+                {card.isPrivate ? (
+                  <Text style={styles.sub}>PROFIL PRIVÉ</Text>
+                ) : (
+                  <Text style={styles.sub}>{`NIVEAU ${card.level}`}</Text>
+                )}
+              </View>
+
+              {followReady && !isMe && (
+                <View style={styles.followBox}>
+                  {follow.followsMe && <Text style={styles.followsMe}>TE SUIT</Text>}
+                  {follow.state === 'incoming' ? (
+                    <>
+                      <Text style={styles.message}>{`${card.pseudo} veut te suivre.`}</Text>
+                      <View style={styles.followPair}>
+                        <Button
+                          variant="glass"
+                          label="Refuser"
+                          haptic={haptic.light}
+                          loading={followBusy}
+                          onPress={() => runFollow(removeFollower, { state: 'none', followsMe: false })}
+                        />
+                        <Button
+                          variant="solid"
+                          label="Accepter"
+                          haptic={haptic.medium}
+                          loading={followBusy}
+                          style={styles.followMain}
+                          onPress={() => runFollow(acceptFollower, { state: 'none', followsMe: true })}
+                        />
+                      </View>
+                    </>
+                  ) : (
+                    <Button
+                      variant={follow.state === 'none' ? 'solid' : 'glass'}
+                      label={followButtonLabel(follow.state)}
+                      haptic={follow.state === 'none' ? haptic.medium : haptic.light}
+                      loading={followBusy}
+                      onPress={() =>
+                        follow.state === 'none'
+                          ? runFollow(requestFollow, { state: 'requested' })
+                          : runFollow(cancelFollow, { state: 'none' })
+                      }
+                    />
+                  )}
+                  {!!followError && <Text style={styles.followError}>{followError}</Text>}
+                </View>
+              )}
+
+              {isMe && (
+                <Text style={styles.message}>Voici ton profil tel que les autres le voient.</Text>
+              )}
+
+              {card.isPrivate && !isMe && (
+                <Text style={styles.message}>Ce sportif garde le reste de son profil pour lui.</Text>
+              )}
+              {card.isPrivate && isMe && (
+                <Text style={styles.message}>Ton profil est privé : seul ton pseudo se voit.</Text>
+              )}
+
+              {!card.isPrivate && card.disciplines.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>Disciplines</Text>
+                  <View style={styles.chips}>
+                    {card.disciplines.map((did, i) => (
+                      <View key={did} style={styles.chip}>
+                        <Text style={styles.chipText} numberOfLines={1}>
+                          {`${getDiscipline(did).label}${i === 0 ? ' · principale' : ''}`}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              {!card.isPrivate && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>Vitrine</Text>
+                  {card.showcase.length === 0 ? (
+                    <Text style={styles.empty}>Pas de trophée en vitrine.</Text>
+                  ) : (
+                    <View style={styles.chips}>
+                      {card.showcase.map((tid) => (
+                        <View key={tid} style={styles.chip}>
+                          <Text style={styles.chipText} numberOfLines={1}>{getTrophy(tid)?.name || tid}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {!card.isPrivate && card.stats.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>En ce moment</Text>
+                  <View style={styles.statGrid}>
+                    {card.stats.map((s) => (
+                      <View key={s.key} style={styles.stat}>
+                        <Text style={styles.statValue}>{s.value}</Text>
+                        <Text style={styles.statLabel}>{s.label}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+            </View>
+          )}
+        </ScrollView>
+      </SafeAreaView>
+    </GradientBackground>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1 },
+  topBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 16,
+  },
+  ghost: { width: ROUND_SIZE.nav, height: ROUND_SIZE.nav },
+  topTitle: { fontFamily: fonts.sansExtraBold, fontSize: 18, color: '#FFFFFF', letterSpacing: -0.3 },
+  list: { flex: 1 },
+  listContent: { paddingHorizontal: 20, paddingBottom: 40 },
+  center: { alignItems: 'center', gap: 16, paddingTop: 40 },
+  skeleton: { alignItems: 'center', paddingTop: 12 },
+  skGap: { marginTop: 14 },
+  skGapBig: { marginTop: 28 },
+  message: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    lineHeight: 20,
+    color: 'rgba(255,255,255,0.60)',
+    textAlign: 'center',
+    marginVertical: 10,
+  },
+  head: { alignItems: 'center', paddingTop: 8, paddingBottom: 18 },
+  avatar: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+  },
+  initials: { fontFamily: fonts.display, fontSize: 40, lineHeight: 48, color: '#FFFFFF' },
+  pseudo: { fontFamily: fonts.sansExtraBold, fontSize: 24, color: '#FFFFFF', marginTop: 12 },
+  sub: { fontFamily: fonts.sansBold, fontSize: 11, letterSpacing: 3, color: 'rgba(255,255,255,0.60)', marginTop: 4 },
+  followBox: { alignItems: 'center', gap: 10, marginBottom: 18 },
+  followsMe: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 3, color: 'rgba(255,255,255,0.55)' },
+  followPair: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
+  followMain: { flex: 1 },
+  followError: { fontFamily: fonts.sansMedium, fontSize: 12, color: '#FF7A7A', textAlign: 'center' },
+  section: { marginBottom: 22 },
+  sectionTitle: {
+    fontFamily: fonts.sansBold,
+    fontSize: 10,
+    letterSpacing: 3,
+    color: 'rgba(255,255,255,0.50)',
+    textTransform: 'uppercase',
+    marginBottom: 8,
+    paddingHorizontal: 4,
+  },
+  empty: { fontFamily: fonts.sansMedium, fontSize: 13, color: 'rgba(255,255,255,0.45)', paddingHorizontal: 4 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  chipText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#FFFFFF' },
+  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  stat: {
+    minWidth: '47%',
+    flexGrow: 1,
+    padding: 14,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+  },
+  statValue: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: '#FFFFFF' },
+  statLabel: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 2, color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', marginTop: 2 },
+});
