@@ -58,6 +58,26 @@ const setShared = (patch) => {
 };
 
 /**
+ * Lecture SEULE de l'état de maintenance partagé (sans déclencher de vérification : celle de
+ * `app/_layout.js` s'en charge). Sert aux sections « en travaux » (lib/maintenanceLock.js).
+ */
+export function useMaintenanceState() {
+  const [local, setLocal] = useState(shared);
+
+  useEffect(() => {
+    listeners.add(setLocal);
+    setLocal(shared);
+    return () => listeners.delete(setLocal);
+  }, []);
+
+  return {
+    checked: local.state.checked,
+    isMaintenance: local.state.isMaintenance,
+    message: local.state.maintenanceMessage,
+  };
+}
+
+/**
  * Déclenche la vérification d'APK au démarrage, puis à chaque retour au
  * premier plan (les gens laissent l'app ouverte des jours). Tant que rien
  * n'a répondu, l'état reste « rien à signaler » : l'app démarre toujours

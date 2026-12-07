@@ -246,6 +246,8 @@ export default function Settings() {
         'flexTimer_historyDeleted',
         // Plus haut niveau atteint (lib/levelShape.js) : repart de 1 avec l'historique.
         'flexTimer_maxLevel',
+        // Sections « en travaux » débloquées pendant une maintenance (lib/maintenanceLock.js).
+        'flexTimer_maintenanceUnlock',
         'flexTimer_namePrompted',
         'flexTimer_onboarded',
         'flexTimer_planning',
