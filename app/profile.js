@@ -49,6 +49,7 @@ import ProfilePublicCard from '../components/screens/ProfilePublicCard';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
 import { usePublicProfile } from '../hooks/usePublicProfile';
+import { countIncomingRequests } from '../lib/follows';
 import { unlockedTrophyChoices } from '../lib/publicProfileShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
@@ -81,6 +82,8 @@ export default function Profile() {
   const [trophyEval, setTrophyEval] = useState(null);
   const [trophySheet, setTrophySheet] = useState(null); // null | { state, tierIndex }
   const [logoutConfirm, setLogoutConfirm] = useState(false);
+  // Demandes pour me suivre (pastille de « Trouver des sportifs »), relues à chaque retour.
+  const [requestCount, setRequestCount] = useState(0);
   // Profil public : feuille de la vitrine et confirmation du retrait.
   const [showcaseSheet, setShowcaseSheet] = useState(false);
   const [removePublicConfirm, setRemovePublicConfirm] = useState(false);
@@ -140,6 +143,23 @@ export default function Profile() {
         cancelled = true;
       };
     }, [])
+  );
+
+  const userIdForFollow = user?.id ?? null;
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!userIdForFollow) {
+        setRequestCount(0);
+        return undefined;
+      }
+      let cancelled = false;
+      countIncomingRequests(userIdForFollow).then((res) => {
+        if (!cancelled && res.ok) setRequestCount(res.count);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [userIdForFollow])
   );
 
   // Persister les disciplines quand elles changent
@@ -348,7 +368,7 @@ export default function Profile() {
                 need={levelView.need}
                 ratio={levelView.ratio}
               />
-              <ProfilePeopleRow onOpen={() => router.push('/people')} />
+              <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
               <ProfilePublicCard
                 profile={publicProfile}
                 choices={trophyChoices}

@@ -9,6 +9,14 @@ import Button from '../components/common/Button';
 import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchProfileCard } from '../lib/publicProfiles';
+import {
+  fetchFollowView,
+  requestFollow,
+  cancelFollow,
+  acceptFollower,
+  removeFollower,
+} from '../lib/follows';
+import { followButtonLabel } from '../lib/followShape';
 import { getTrophy } from '../lib/trophyCatalog';
 import { initialsOf } from '../lib/profile';
 import { goBackSafe } from '../lib/navigation';
@@ -29,6 +37,51 @@ export default function UserProfile() {
   // loading | ready | missing | unavailable | error | signedOut
   const [state, setState] = useState('loading');
   const [card, setCard] = useState(null);
+  // Ma relation avec ce sportif (lib/followShape.js) : none | requested | following | incoming.
+  const [follow, setFollow] = useState({ state: 'none', followsMe: false });
+  const [followReady, setFollowReady] = useState(false);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [followError, setFollowError] = useState(null);
+  const isMe = !!user && user.id === userId;
+
+  // Lecture de la relation une fois la fiche affichée.
+  useEffect(() => {
+    if (state !== 'ready' || !user || isMe) return undefined;
+    let cancelled = false;
+    (async () => {
+      const res = await fetchFollowView(user.id, userId);
+      if (cancelled) return;
+      if (res.ok) {
+        setFollow({ state: res.state, followsMe: res.followsMe });
+        setFollowReady(true);
+      } else if (res.reason === 'unavailable') {
+        setFollowReady(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [state, user, userId, isMe]);
+
+  // Une action de suivi : envoie, puis met à jour l'état affiché.
+  const runFollow = async (action, patch) => {
+    if (followBusy || !user) return;
+    setFollowBusy(true);
+    setFollowError(null);
+    const res = await action(user.id, userId);
+    setFollowBusy(false);
+    if (res.ok) {
+      setFollow((current) => ({ ...current, ...patch }));
+    } else {
+      setFollowError(
+        res.reason === 'limit'
+          ? 'Tu suis déjà beaucoup de monde. Retire quelqu’un pour en ajouter.'
+          : res.reason === 'unavailable'
+            ? 'Suivre n’est pas encore disponible.'
+            : 'Impossible pour le moment. Vérifie ta connexion.'
+      );
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -112,6 +165,47 @@ export default function UserProfile() {
                 )}
               </View>
 
+              {followReady && !isMe && (
+                <View style={styles.followBox}>
+                  {follow.followsMe && <Text style={styles.followsMe}>TE SUIT</Text>}
+                  {follow.state === 'incoming' ? (
+                    <>
+                      <Text style={styles.message}>{`${card.pseudo} veut te suivre.`}</Text>
+                      <View style={styles.followPair}>
+                        <Button
+                          variant="glass"
+                          label="Refuser"
+                          haptic={haptic.light}
+                          loading={followBusy}
+                          onPress={() => runFollow(removeFollower, { state: 'none', followsMe: false })}
+                        />
+                        <Button
+                          variant="solid"
+                          label="Accepter"
+                          haptic={haptic.medium}
+                          loading={followBusy}
+                          style={styles.followMain}
+                          onPress={() => runFollow(acceptFollower, { state: 'none', followsMe: true })}
+                        />
+                      </View>
+                    </>
+                  ) : (
+                    <Button
+                      variant={follow.state === 'none' ? 'solid' : 'glass'}
+                      label={followButtonLabel(follow.state)}
+                      haptic={follow.state === 'none' ? haptic.medium : haptic.light}
+                      loading={followBusy}
+                      onPress={() =>
+                        follow.state === 'none'
+                          ? runFollow(requestFollow, { state: 'requested' })
+                          : runFollow(cancelFollow, { state: 'none' })
+                      }
+                    />
+                  )}
+                  {!!followError && <Text style={styles.followError}>{followError}</Text>}
+                </View>
+              )}
+
               {card.isPrivate && (
                 <Text style={styles.message}>Ce sportif garde le reste de son profil pour lui.</Text>
               )}
@@ -194,6 +288,11 @@ const styles = StyleSheet.create({
   initials: { fontFamily: fonts.display, fontSize: 40, lineHeight: 48, color: '#FFFFFF' },
   pseudo: { fontFamily: fonts.sansExtraBold, fontSize: 24, color: '#FFFFFF', marginTop: 12 },
   sub: { fontFamily: fonts.sansBold, fontSize: 11, letterSpacing: 3, color: 'rgba(255,255,255,0.60)', marginTop: 4 },
+  followBox: { alignItems: 'center', gap: 10, marginBottom: 18 },
+  followsMe: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 3, color: 'rgba(255,255,255,0.55)' },
+  followPair: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
+  followMain: { flex: 1 },
+  followError: { fontFamily: fonts.sansMedium, fontSize: 12, color: '#FF7A7A', textAlign: 'center' },
   section: { marginBottom: 22 },
   sectionTitle: {
     fontFamily: fonts.sansBold,

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TextInput, ScrollView, StyleSheet, Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
@@ -9,6 +9,7 @@ import Button from '../components/common/Button';
 import PersonRow from '../components/common/PersonRow';
 import { useAuth } from '../contexts/AuthContext';
 import { searchProfiles } from '../lib/publicProfiles';
+import { listIncomingRequests, listFollowing, acceptFollower, removeFollower } from '../lib/follows';
 import { searchKey, SEARCH_MIN_LENGTH } from '../lib/publicProfileShape';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
@@ -32,6 +33,34 @@ export default function People() {
   const [cards, setCards] = useState([]);
   // Numéro de la dernière recherche : une réponse en retard est ignorée.
   const seqRef = useRef(0);
+  // Demandes reçues et sportifs suivis (lib/follows.js), relus à chaque retour sur l'écran.
+  const [requests, setRequests] = useState([]);
+  const [following, setFollowing] = useState([]);
+  const [busyId, setBusyId] = useState(null);
+
+  const loadLists = useCallback(async () => {
+    if (!user) return;
+    const [incoming, followed] = await Promise.all([
+      listIncomingRequests(user.id),
+      listFollowing(user.id),
+    ]);
+    if (incoming.ok) setRequests(incoming.people);
+    if (followed.ok) setFollowing(followed.people);
+  }, [user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadLists();
+    }, [loadLists])
+  );
+
+  const answer = async (card, accept) => {
+    if (!user || busyId) return;
+    setBusyId(card.userId);
+    const res = await (accept ? acceptFollower : removeFollower)(user.id, card.userId);
+    setBusyId(null);
+    if (res.ok) setRequests((list) => list.filter((c) => c.userId !== card.userId));
+  };
 
   useEffect(() => {
     if (!user) return undefined;
@@ -106,6 +135,54 @@ export default function People() {
                 Tape au moins {SEARCH_MIN_LENGTH} lettres du pseudo. On te montre les sportifs qui ont activé leur profil public.
               </Text>
             )}
+            {state === 'idle' && requests.length > 0 && (
+              <View style={styles.block}>
+                <Text style={styles.blockTitle}>{`Demandes (${requests.length})`}</Text>
+                {requests.map((card) => (
+                  <PersonRow
+                    key={card.userId}
+                    pseudo={card.pseudo}
+                    level={card.level}
+                    isPrivate={card.isPrivate}
+                    onPress={() => open(card)}
+                    right={
+                      <View style={styles.answer}>
+                        <Button
+                          variant="glass"
+                          size="sm"
+                          label="Refuser"
+                          haptic={haptic.light}
+                          disabled={busyId === card.userId}
+                          onPress={() => answer(card, false)}
+                        />
+                        <Button
+                          variant="solid"
+                          size="sm"
+                          label="Accepter"
+                          haptic={haptic.medium}
+                          disabled={busyId === card.userId}
+                          onPress={() => answer(card, true)}
+                        />
+                      </View>
+                    }
+                  />
+                ))}
+              </View>
+            )}
+            {state === 'idle' && following.length > 0 && (
+              <View style={styles.block}>
+                <Text style={styles.blockTitle}>{`Je suis (${following.length})`}</Text>
+                {following.map((card) => (
+                  <PersonRow
+                    key={card.userId}
+                    pseudo={card.pseudo}
+                    level={card.level}
+                    isPrivate={card.isPrivate}
+                    onPress={() => open(card)}
+                  />
+                ))}
+              </View>
+            )}
             {state === 'loading' && <Text style={styles.message}>Recherche…</Text>}
             {state === 'unavailable' && (
               <Text style={styles.message}>La recherche n’est pas encore disponible. Elle arrive bientôt.</Text>
@@ -161,6 +238,17 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     marginBottom: 16,
   },
+  block: { marginTop: 8, marginBottom: 12 },
+  blockTitle: {
+    fontFamily: fonts.sansBold,
+    fontSize: 10,
+    letterSpacing: 3,
+    color: 'rgba(255,255,255,0.50)',
+    textTransform: 'uppercase',
+    marginBottom: 8,
+    paddingHorizontal: 4,
+  },
+  answer: { flexDirection: 'row', gap: 6 },
   message: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
