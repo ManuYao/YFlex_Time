@@ -114,7 +114,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
           <View>
             {/* Aperçu : les premières cartes se voient nettement, puis tout
                 s'estompe progressivement vers le fond. Pas de vrai flou
-                (BlurView fait ressortir du banding, voir GrainOverlay) : un
+                (BlurView fait ressortir du banding) : un
                 fondu vers le noir donne le même effet « il y a la suite ». */}
             <PressTap onPress={onLockedPress || onGoPremium} tapScale={0.99} accessibilityLabel="Débloquer l'analyse avancée">
               <View style={styles.teaser} pointerEvents="none">
