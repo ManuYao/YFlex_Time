@@ -741,7 +741,6 @@ export default function Settings() {
           />
         </ScrollView>
 
-
         {updateSheet && (
           <UpdateSheet
             screenH={screenH}
@@ -931,17 +930,6 @@ function ExpandRow({ label, sub, open, onPress, isLast }) {
       </View>
       <Text style={[styles.chevron, open && styles.chevronOpen]}>›</Text>
     </Pressable>
-  );
-}
-
-function DiagLine({ label, value, isError }) {
-  return (
-    <View style={styles.diagLine}>
-      <Text style={styles.diagLabel}>{label}</Text>
-      <Text style={[styles.diagValue, isError && styles.diagValueError]} numberOfLines={2}>
-        {value}
-      </Text>
-    </View>
   );
 }
 
