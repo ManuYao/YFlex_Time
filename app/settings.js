@@ -244,6 +244,8 @@ export default function Settings() {
         'flexTimer_libraryMigrated_v2',
         'flexTimer_history',
         'flexTimer_historyDeleted',
+        // Plus haut niveau atteint (lib/levelShape.js) : repart de 1 avec l'historique.
+        'flexTimer_maxLevel',
         'flexTimer_namePrompted',
         'flexTimer_onboarded',
         'flexTimer_planning',

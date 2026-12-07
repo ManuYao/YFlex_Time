@@ -43,6 +43,8 @@ import {
   DEFAULT_PSEUDO,
 } from '../lib/profile';
 import { computeProfileStats } from '../lib/profileStats';
+import { computeLevel, displayLevel, LEVEL_MAX_KEY } from '../lib/levelShape';
+import ProfileLevel from '../components/screens/ProfileLevel';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
@@ -98,6 +100,8 @@ export default function Profile() {
   // secondes, puis elle « redescendait ». Une minuterie de sécurité (1,5 s)
   // évite qu'un état lent bloque l'écran sur le squelette.
   const [dataLoaded, setDataLoaded] = useState(false);
+  // Plus haut niveau déjà atteint (lib/levelShape.js) : ne redescend jamais.
+  const [storedMaxLevel, setStoredMaxLevel] = useState(1);
   // Le mécanisme (squelette → contenu en fondu, minuterie de sécurité) est celui
   // de tous les écrans : hooks/useScreenReady.js.
   const { ready, skeletonGone, contentStyle, skeletonStyle } = useScreenReady({
@@ -109,15 +113,17 @@ export default function Profile() {
     React.useCallback(() => {
       let cancelled = false;
       (async () => {
-        const [prof, hist, kgs, trophies] = await Promise.all([
+        const [prof, hist, kgs, trophies, maxRaw] = await Promise.all([
           loadProfile(),
           loadHistory(),
           loadBodyWeights(),
           loadTrophyEvaluation(),
+          AsyncStorage.getItem(LEVEL_MAX_KEY).catch(() => null),
         ]);
         if (cancelled) return;
         setProfile(prof);
         setSessions(hist);
+        setStoredMaxLevel(Math.max(1, Number(maxRaw) || 1));
         setWeights(kgs);
         setTrophyEval(trophies);
         setDataLoaded(true);
@@ -207,6 +213,21 @@ export default function Profile() {
     [ready, sessions, timers]
   );
 
+  // Niveau : calculé sur l'historique prêt ; le plus haut atteint est gardé.
+  const levelCalc = useMemo(
+    () => computeLevel(ready ? sessions : [], storedMaxLevel),
+    [ready, sessions, storedMaxLevel]
+  );
+  const levelView = useMemo(
+    () => displayLevel(levelCalc.xp, levelCalc.maxLevel),
+    [levelCalc]
+  );
+  React.useEffect(() => {
+    if (!dataLoaded || levelCalc.maxLevel <= storedMaxLevel) return;
+    setStoredMaxLevel(levelCalc.maxLevel);
+    AsyncStorage.setItem(LEVEL_MAX_KEY, String(levelCalc.maxLevel)).catch(() => {});
+  }, [dataLoaded, levelCalc.maxLevel, storedMaxLevel]);
+
   // Identité du profil
   const identity = useMemo(
     () =>
@@ -288,6 +309,12 @@ export default function Profile() {
                 onOpenHub={() => router.push('/mix-hub')}
                 onPublish={handlePublishMix}
                 refreshKey={feedRefresh}
+              />
+              <ProfileLevel
+                level={levelView.level}
+                into={levelView.into}
+                need={levelView.need}
+                ratio={levelView.ratio}
               />
               <ProfileSeasonRow
                 sessions={sessions}
