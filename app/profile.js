@@ -1,6 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { BlurTargetView } from 'expo-blur';
@@ -373,6 +372,9 @@ function ProfileContent() {
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
               scrollEnabled={ready}
+              // Le contenu qui défile s'efface en douceur sous la barre du haut (fondu natif Android :
+              // un voile de couleur ne collait pas au fond, il faisait un « chapeau »).
+              fadingEdgeLength={36}
               onScroll={onScroll}
               scrollEventThrottle={16}
             >
@@ -470,13 +472,6 @@ function ProfileContent() {
               </Animated.View>
               )}
             </Animated.ScrollView>
-
-            {/* Fondu sous la barre du haut : le contenu qui défile ne se fait plus couper net. */}
-            <LinearGradient
-              colors={['rgba(14,14,14,0.95)', 'rgba(14,14,14,0)']}
-              style={styles.topFade}
-              pointerEvents="none"
-            />
 
             {/* Squelette par-dessus, il s'efface en fondu puis se retire. */}
             {!skeletonGone && (
@@ -631,7 +626,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   body: { flex: 1 },
-  topFade: { position: 'absolute', top: 0, left: 0, right: 0, height: 28 },
   list: { flex: 1 },
   skeletonLayer: {
     ...StyleSheet.absoluteFill,
