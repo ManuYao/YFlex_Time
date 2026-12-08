@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import AppIcon from '../components/common/AppIcon';
 import { STAR_ON } from '../components/common/StarRating';
@@ -46,7 +47,7 @@ const visitorTabs = (pseudo) => [
  * décidé par la personne ET filtré par la base : un profil privé n'a que son pseudo,
  * un chiffre n'apparaît que si elle a allumé son widget (DATA/supabase-profils-publics.sql).
  */
-export default function UserProfile() {
+function UserProfile() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const userId = Array.isArray(id) ? id[0] : id;
@@ -415,3 +416,6 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: '#FFFFFF' },
   statLabel: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 2, color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', marginTop: 2 },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('profile', UserProfile);

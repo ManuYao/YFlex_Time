@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 
 import TutorialFrame from '../components/screens/TutorialFrame';
 import {
@@ -82,7 +83,7 @@ const darken = (hex, f) => {
 const seasonColors = (accent) => [darken(accent, 0.55), darken(accent, 0.82), '#050505'];
 const PREMIUM_COLORS = ['#3F3210', '#1D1706', '#050505'];
 
-export default function SeasonRecap() {
+function SeasonRecap() {
   const router = useRouter();
   const haptic = useHaptic();
   const { key } = useLocalSearchParams();
@@ -303,3 +304,6 @@ const styles = StyleSheet.create({
   footerRow: { flexDirection: 'row', gap: 10 },
   grow: { flex: 1 },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('profile', SeasonRecap);

@@ -94,6 +94,7 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
                 if (!active) onChange(tab.id);
               }}
               onHapticIn={haptic.light}
+              selected={active}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={tab.label}

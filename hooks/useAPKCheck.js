@@ -84,6 +84,7 @@ export function useMaintenanceState() {
     checked: local.state.checked,
     isMaintenance: local.state.isMaintenance,
     message: local.state.maintenanceMessage,
+    lockedSections: local.state.maintenanceLockedSections ?? null,
   };
 }
 

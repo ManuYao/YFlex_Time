@@ -405,7 +405,7 @@ function PlanningContent({
               isArchived={!!(planning[d.key] ?? {}).archivedAt}
               blockCount={dayBlocks.length}
               onPress={() => {
-                haptic.selection();
+                if (d.key !== dayKey) haptic.selection(); // jour déjà ouvert : pas de vibration pour rien
                 setDayKey(d.key);
               }}
               onArchiveToggle={() => handleArchiveToggle(d.key)}

@@ -739,6 +739,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
                 key={id ?? 'all'}
                 tapScale={0.94}
                 onHapticIn={haptic.selection}
+                selected={active}
                 onPress={() => setCategory(id)}
                 style={[styles.chip, active && styles.chipActive]}
               >
@@ -764,6 +765,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
                   key={s.id}
                   tapScale={0.94}
                   onHapticIn={haptic.selection}
+                  selected={active}
                   onPress={() => setSort(s.id)}
                   hitSlop={8}
                 >
