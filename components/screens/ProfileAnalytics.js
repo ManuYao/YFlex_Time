@@ -14,6 +14,7 @@ import { GOLD } from '../../lib/buttonTokens';
 import { withAlpha } from '../../lib/phase-colors';
 import { haptic } from '../../hooks/useHaptic';
 import ProfileActivity from './ProfileActivity';
+import { activityBlockKey } from '../../lib/activityShareShape';
 
 // Fondu de l'aperçu verrouillé : net en haut, couleur du fond de la page en bas (#0A0A0A, pas un noir
 // pur : il faisait une bande plus sombre que le fond), avec des paliers intermédiaires pour éviter
@@ -103,7 +104,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
           </View>
         ) : (
           <Animated.View entering={FadeIn.duration(320)}>
-            <PremiumContent stats={stats} onOpenAnalysis={onOpenAnalysis} />
+            <PremiumContent stats={stats} onOpenAnalysis={onOpenAnalysis} wrap={wrap} />
           </Animated.View>
         )}
       </View>
@@ -348,14 +349,17 @@ export function AdvancedCards({ stats }) {
   );
 }
 
-function PremiumContent({ stats, preview = false, onOpenAnalysis }) {
+function PremiumContent({ stats, preview = false, onOpenAnalysis, wrap = null }) {
   // Aperçu verrouillé : toujours le MÊME bloc (jamais au hasard), sinon un
   // non-Premium pourrait relancer l'écran pour voir tour à tour toutes les stats.
   if (preview) return <View><TensionCard stats={stats} preview /></View>;
 
+  // Le temps sous tension peut se montrer aux autres (mode partage) : seulement s'il y a de l'effort mesuré.
+  const tension = <TensionCard stats={stats} />;
+  const shareable = wrap && stats.tension && stats.tension.totalSeconds > 0;
   return (
     <View>
-      <TensionCard stats={stats} />
+      {shareable ? wrap(activityBlockKey('tension'), tension, undefined, 24) : tension}
       {/* Le reste (formats, temps par format, mois, rythme) vit sur sa page. */}
       <Button
         variant="ghost"

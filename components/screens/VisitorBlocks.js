@@ -79,7 +79,13 @@ export const VisitorActivity = memo(function VisitorActivity({ activity }) {
         color={ACCENT}
         dimOpacity={0.5}
         initialIndex={activity.hi}
-        formatValue={meta.fmt === 'duration' ? (v) => durationWords(v * 60) : (v) => String(v)}
+        formatValue={
+          meta.fmt === 'duration'
+            ? (v) => durationWords(v * 60)
+            : meta.fmt === 'kg'
+              ? (v) => `${String(v).replace('.', ',')} kg`
+              : (v) => String(v)
+        }
         interactive
       />
     );
