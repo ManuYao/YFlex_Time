@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { fonts } from '../../lib/fonts';
@@ -10,6 +10,28 @@ import { CountUpText, revealDelay, useProfileStill } from './profileMotion';
 
 const TICKS = 30;
 const FILL_MS = 900;
+
+// Le niveau a SA couleur : le spectre des modes (EMOM vert → TABATA jaune → AMRAP rouge → MIX violet),
+// jamais une palette neuve. Il ne dépend pas de la couleur du profil (souvent grise).
+const SPECTRUM = [
+  { at: 0, color: '#1FC777' },
+  { at: 0.4, color: '#FFC933' },
+  { at: 0.72, color: '#FF5454' },
+  { at: 1, color: '#9575FF' },
+];
+const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+function spectrumAt(t) {
+  const x = Math.max(0, Math.min(1, Number.isFinite(t) ? t : 0));
+  let k = 1;
+  while (k < SPECTRUM.length - 1 && x > SPECTRUM[k].at) k++;
+  const a = SPECTRUM[k - 1];
+  const b = SPECTRUM[k];
+  const f = (x - a.at) / (b.at - a.at);
+  const ca = hexToRgb(a.color);
+  const cb = hexToRgb(b.color);
+  const to2 = (n) => Math.round(n).toString(16).padStart(2, '0');
+  return `#${ca.map((c, i) => to2(c + (cb[i] - c) * f)).join('')}`;
+}
 
 const tickPath = (from, to) => {
   let d = '';
@@ -30,9 +52,11 @@ const ALL_TICKS = tickPath(0, TICKS);
 // à droite. Le remplissage ne redessine JAMAIS le SVG : les graduations allumées sont dessinées
 // une fois, puis dévoilées par une fenêtre qui s'élargit (deux échelles opposées : la fenêtre
 // grandit, son contenu garde sa taille).
-function ProfileLevel({ level, into, need, ratio, accent = '#FFFFFF', sessionsLeft = 0 }) {
+function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
   const still = useProfileStill();
   const lit = Math.round(TICKS * Math.max(0, Math.min(1, ratio)));
+  // Le chiffre prend la couleur du spectre à l'endroit où la réglette s'arrête.
+  const numberColor = useMemo(() => spectrumAt(ratio), [ratio]);
   const on = useMemo(() => tickPath(0, lit), [lit]);
 
   const fill = useSharedValue(still ? 1 : 0);
@@ -52,20 +76,35 @@ function ProfileLevel({ level, into, need, ratio, accent = '#FFFFFF', sessionsLe
       <CountUpText
         value={level}
         delay={revealDelay(0) + 120}
-        style={[styles.number, { color: accent }]}
+        style={[styles.number, { color: numberColor }]}
         numberOfLines={1}
       />
       <View style={styles.side}>
         <Text style={styles.kicker}>NIVEAU</Text>
         <View style={styles.bar}>
           <Svg width="100%" height={30} viewBox="0 0 200 30" preserveAspectRatio="none">
-            <Path d={ALL_TICKS} stroke="#FFFFFF" strokeOpacity={0.16} strokeWidth={3} strokeLinecap="round" />
+            <Defs>
+              <LinearGradient id="levelSpectrum" x1="3" y1="0" x2="197" y2="0" gradientUnits="userSpaceOnUse">
+                {SPECTRUM.map((s) => (
+                  <Stop key={s.at} offset={s.at} stopColor={s.color} />
+                ))}
+              </LinearGradient>
+            </Defs>
+            {/* Les graduations pas encore atteintes gardent la teinte, très douce : la couleur se devine déjà. */}
+            <Path d={ALL_TICKS} stroke="url(#levelSpectrum)" strokeOpacity={0.24} strokeWidth={3} strokeLinecap="round" />
           </Svg>
           {on ? (
             <Animated.View style={[StyleSheet.absoluteFill, styles.window, windowStyle]} pointerEvents="none">
               <Animated.View style={[StyleSheet.absoluteFill, styles.windowContent, contentStyle]}>
                 <Svg width="100%" height={30} viewBox="0 0 200 30" preserveAspectRatio="none">
-                  <Path d={on} stroke={accent} strokeWidth={3} strokeLinecap="round" />
+                  <Defs>
+                    <LinearGradient id="levelSpectrumOn" x1="3" y1="0" x2="197" y2="0" gradientUnits="userSpaceOnUse">
+                      {SPECTRUM.map((s) => (
+                        <Stop key={s.at} offset={s.at} stopColor={s.color} />
+                      ))}
+                    </LinearGradient>
+                  </Defs>
+                  <Path d={on} stroke="url(#levelSpectrumOn)" strokeWidth={3} strokeLinecap="round" />
                 </Svg>
               </Animated.View>
             </Animated.View>
