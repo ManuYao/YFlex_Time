@@ -73,6 +73,7 @@ function PlainIconButton({
       disabled={disabled}
       tapScale={TAP_SCALE.round}
       onHapticIn={disabled ? undefined : haptic}
+      quietRepeat
       pressValue={press}
       hitSlop={hitSlop}
       accessibilityLabel={accessibilityLabel}

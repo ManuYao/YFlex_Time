@@ -171,8 +171,9 @@ export default function Hub() {
   const hasMix = blocks.length > 0;
   const totalSec = hasMix ? getMixTotalDuration(blocks) : 0;
 
+  // La vibration vient du toucher de la tuile elle-même (`onHapticIn` + `quietRepeat` : une seule
+  // fois de suite sur le même élément), plus d'ici.
   const go = (route) => {
-    haptic.light();
     router.push(route);
   };
 
@@ -223,6 +224,8 @@ export default function Hub() {
             <View ref={targets.mix} collapsable={false}>
             <PressTap
               onPress={() => go('/mix-hub')}
+              onHapticIn={haptic.light}
+              quietRepeat
               tapScale={0.98}
               accessibilityLabel="Ouvrir Mix et Partage"
               style={[styles.mixCard, mixRim ? { borderColor: mixRim } : null, isLocked('mix') ? styles.lockedButton : null]}
@@ -351,6 +354,8 @@ function HubTile({ icon, title, summary, onPress, rim = null, locked = false, co
   return (
     <PressTap
       onPress={onPress}
+      onHapticIn={haptic.light}
+      quietRepeat
       tapScale={0.97}
       accessibilityLabel={locked ? `${title}, réservé à Premium` : title}
       containerStyle={styles.tileContainer}
