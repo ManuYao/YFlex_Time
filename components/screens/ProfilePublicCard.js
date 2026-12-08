@@ -59,8 +59,15 @@ export default function ProfilePublicCard({
               label="Activer mon profil public"
               haptic={haptic.medium}
               loading={busy}
-              onPress={activate}
+              onPress={() => activate()}
             />
+            {!!error && (
+              <Text style={styles.error}>
+                {error === 'unavailable'
+                  ? 'Le profil public n’est pas encore disponible.'
+                  : 'Impossible d’activer pour le moment. Vérifie ta connexion et réessaie.'}
+              </Text>
+            )}
           </>
         )}
 
