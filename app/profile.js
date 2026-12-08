@@ -62,6 +62,7 @@ import HandleSheet from '../components/common/HandleSheet';
 import { useMyHandle } from '../hooks/useMyHandle';
 import { suggestHandle } from '../lib/handleShape';
 import ProfileTabs from '../components/screens/ProfileTabs';
+import { STACK_GAP } from '../components/screens/profileTheme';
 import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
 import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
@@ -478,7 +479,7 @@ function ProfileContent() {
                       ratio={levelView.ratio}
                       accent={accent.color}
                       sessionsLeft={sessionsLeft}
-                    />, undefined, 28, { bottom: 14 })}
+                    />, undefined, 28, { bottom: STACK_GAP })}
                   </ProfileReveal>
                   <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
                   <ProfileReveal index={4}>
@@ -493,7 +494,7 @@ function ProfileContent() {
                       evaluation={trophyEval}
                       onOpenAllTrophies={() => router.push('/trophies')}
                       onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
-                    />, undefined, 28, { top: 12, bottom: 24 })}
+                    />, undefined, 28, { top: 0, bottom: 24 })}
                   </ProfileReveal>
                 </>
               )}

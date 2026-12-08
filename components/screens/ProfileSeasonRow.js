@@ -18,7 +18,7 @@ import { latestRecapRange } from '../../lib/seasonRecap';
 import { haptic } from '../../hooks/useHaptic';
 import { withAlpha } from '../../lib/profileLookShape';
 import { easeImpact } from '../../lib/animations';
-import { TILE_RADIUS, TILE_GAP } from './profileTheme';
+import { TILE_RADIUS, STACK_GAP } from './profileTheme';
 import { revealDelay, useProfileStill } from './profileMotion';
 
 // Le nom de la saison, en fond, glisse doucement à sa place quand la tuile arrive, puis « respire » :
@@ -104,7 +104,7 @@ export default function ProfileSeasonRow({ sessions, onOpen, revealIndex = 0 }) 
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginBottom: TILE_GAP },
+  wrap: { marginBottom: STACK_GAP },
   card: {
     borderRadius: TILE_RADIUS,
     overflow: 'hidden',

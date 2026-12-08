@@ -18,7 +18,7 @@ import { computeStreak, streakRemainingDays } from '../../lib/history';
 import { buildWeek, buildInsights, withAlpha } from '../../lib/profileLookShape';
 import { SURFACE_HIGHLIGHT, tint } from '../../lib/softSurface';
 import { SoftFill } from '../common/SoftSurface';
-import { tileStyle, tileTitleStyle, tileLabelStyle, bigNumberStyle, TILE_GAP } from './profileTheme';
+import { tileStyle, tileTitleStyle, tileLabelStyle, bigNumberStyle, TILE_GAP, STACK_GAP } from './profileTheme';
 import { CountUpText, ProfileReveal, revealDelay, useProfileStill } from './profileMotion';
 
 // Petit repère à côté de « Ce que je remarque » : « + » (un plus), « − » (un point à améliorer, doux :
@@ -255,7 +255,8 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shar
 export default memo(ProfileWeek);
 
 const styles = StyleSheet.create({
-  root: { gap: TILE_GAP, marginBottom: TILE_GAP },
+  // Les trois étages (semaine, série/séances, constat) sont EMPILÉS : 24. Série et Séances, côte à côte : 12.
+  root: { gap: STACK_GAP, marginBottom: STACK_GAP },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   headNote: { fontFamily: fonts.sansSemibold, fontSize: 13, color: 'rgba(255,255,255,0.6)' },
   bars: {

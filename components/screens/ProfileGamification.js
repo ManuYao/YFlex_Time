@@ -83,8 +83,9 @@ export default function ProfileGamification({ evaluation, onOpenAllTrophies, onO
 
 const styles = StyleSheet.create({
   // Style « Ta couleur » (08/12/2026) : titre en casse normale, tuiles très arrondies.
+  // Le haut est déjà espacé par le bloc d'au-dessus (24) : pas de marge en plus.
   section: {
-    marginTop: 12,
+    marginTop: 0,
     marginBottom: 24,
   },
   sectionTitle: {

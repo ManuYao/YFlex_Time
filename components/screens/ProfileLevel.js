@@ -7,7 +7,7 @@ import PressTap from '../common/PressTap';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
-import { bigNumberStyle } from './profileTheme';
+import { bigNumberStyle, STACK_GAP } from './profileTheme';
 import { CountUpText, revealDelay, useProfileStill } from './profileMotion';
 
 const TICKS = 30;
@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 18,
-    marginBottom: 14,
+    marginBottom: STACK_GAP,
   },
   number: {
     ...bigNumberStyle(116),

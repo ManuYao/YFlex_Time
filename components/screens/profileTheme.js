@@ -1,5 +1,6 @@
 import { fonts } from '../../lib/fonts';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { GAP_SIDE, GAP_STACK } from '../../lib/spacing';
 
 /**
  * Grammaire visuelle commune du Profil, style « Ta couleur » (maquette B choisie par
@@ -13,7 +14,9 @@ import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
  *    L'or reste réservé au Premium.
  */
 export const TILE_RADIUS = 28;
-export const TILE_GAP = 12;
+// Côte à côte : 12. Empilés (l'un sous l'autre) : 24 (retour du 09/12 : « trop collés », lib/spacing.js).
+export const TILE_GAP = GAP_SIDE;
+export const STACK_GAP = GAP_STACK;
 
 // Pas de fond plein : la tuile porte un <SoftFill> (dégradé translucide qui se dissout, réglé le
 // 08/12/2026 : « des blocs sortis de l'application » = trop forts). `overflow: hidden` découpe le dégradé.
