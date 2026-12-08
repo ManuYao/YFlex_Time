@@ -19,9 +19,9 @@ const RECENT_ROWS = 4;
 // teinte neutre. Aucune couleur « bon / mauvais » : monter ou descendre n'est
 // bon ou mauvais que selon l'objectif de chacun.
 const TREND_TEXT = {
-  up: (d) => `↑ +${formatKg(Math.abs(d))} kg`,
-  down: (d) => `↓ −${formatKg(Math.abs(d))} kg`,
-  stable: () => '= Stable',
+  up: (d, n) => `↑ +${formatKg(Math.abs(d))} kg en ${n} j`,
+  down: (d, n) => `↓ −${formatKg(Math.abs(d))} kg en ${n} j`,
+  stable: (d, n) => `= Stable en ${n} j`,
 };
 
 /**
@@ -68,9 +68,8 @@ export default function ProfileWeight({ entries, onAdd, onRemove }) {
               {trend.direction !== 'none' ? (
                 <View style={styles.trendWrap}>
                   <View style={styles.trendChip}>
-                    <Text style={styles.trendText}>{TREND_TEXT[trend.direction](trend.delta)}</Text>
+                    <Text style={styles.trendText}>{TREND_TEXT[trend.direction](trend.delta, trend.days)}</Text>
                   </View>
-                  <Text style={styles.trendCaption}>{`sur ${trend.days} jours`}</Text>
                 </View>
               ) : null}
             </View>
@@ -143,12 +142,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.12)',
   },
   trendText: { fontFamily: fonts.monoBold, fontSize: 12, color: '#FFFFFF' },
-  trendCaption: {
-    marginTop: 4,
-    fontFamily: fonts.monoRegular,
-    fontSize: 10,
-    color: 'rgba(255,255,255,0.45)',
-  },
   hint: {
     marginTop: 14,
     fontFamily: fonts.sansMedium,
