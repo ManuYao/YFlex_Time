@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { MAINTENANCE_UNLOCK_KEY } from '../lib/maintenanceLock';
 import {
   checkAPKVersion,
   forceCheckAPKVersion,
@@ -57,6 +59,14 @@ const setShared = (patch) => {
   listeners.forEach((notify) => notify(shared));
 };
 
+// Maintenance finie (réponse du Gist lue, `isMaintenance` faux) : on oublie les sections débloquées
+// aux 10 appuis, pour que la prochaine maintenance reparte de zéro (lib/maintenanceLock.js).
+const forgetUnlockIfMaintenanceOver = (next) => {
+  if (next && next.checked && !next.isMaintenance) {
+    AsyncStorage.removeItem(MAINTENANCE_UNLOCK_KEY).catch(() => {});
+  }
+};
+
 /**
  * Lecture SEULE de l'état de maintenance partagé (sans déclencher de vérification : celle de
  * `app/_layout.js` s'en charge). Sert aux sections « en travaux » (lib/maintenanceLock.js).
@@ -104,6 +114,7 @@ export function useAPKCheck() {
     lastRunRef.current = now;
 
     const next = await checkAPKVersion({ force });
+    forgetUnlockIfMaintenanceOver(next);
     let showScreen = shared.showMaintenanceScreen;
     if (next.isMaintenance && next.maintenanceMessage) {
       const seen = await hasSeenMaintenanceMessage(next.maintenanceMessage);
@@ -165,6 +176,7 @@ export function useAPKCheck() {
   const recheck = useCallback(async () => {
     setShared({ forceCheckStatus: 'checking' });
     const next = await forceCheckAPKVersion();
+    forgetUnlockIfMaintenanceOver(next);
     const quota = await getForceCheckQuota();
 
     let showScreen = shared.showMaintenanceScreen;
