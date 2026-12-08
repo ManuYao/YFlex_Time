@@ -51,7 +51,7 @@ import { ProfileReveal, useProfileStill } from '../components/screens/profileMot
 import BioSheet from '../components/common/BioSheet';
 import { pickProfileAccent, sessionsToNextLevel, buildWeek } from '../lib/profileLookShape';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
-import ShareBlock, { useSharePulse } from '../components/screens/ShareBlock';
+import ShareBlock from '../components/screens/ShareBlock';
 import ShareEditBar from '../components/screens/ShareEditBar';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
 import ProfileTabs from '../components/screens/ProfileTabs';
@@ -342,14 +342,13 @@ function ProfileContent() {
     },
     [user, router, shareStatus, shareSettings, toggleBlock]
   );
-  const sharePulse = useSharePulse(!editMode && anyBlockOn(shareSettings));
   const shareWrap = React.useCallback(
     (key, node, style, radius, trim) => (
-      <ShareBlock edit={editMode} on={isBlockOn(shareSettings, key)} onPress={() => onShareTap(key)} style={style} radius={radius} trim={trim} blockKey={key} pulse={sharePulse}>
+      <ShareBlock edit={editMode} on={isBlockOn(shareSettings, key)} onPress={() => onShareTap(key)} style={style} radius={radius} trim={trim} blockKey={key}>
         {node}
       </ShareBlock>
     ),
-    [editMode, shareSettings, onShareTap, sharePulse]
+    [editMode, shareSettings, onShareTap]
   );
 
   // Identité du profil
