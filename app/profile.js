@@ -219,6 +219,15 @@ function ProfileContent() {
           return;
         }
         updateDisplayName(profile.pseudo).catch(() => {});
+      } else if (meta.ok && !localIsDefault) {
+        // Le compte ET le Profil ont déjà un nom : on le réserve quand même (sinon la ligne de la
+        // table des pseudos manque et le profil public est introuvable : sa fiche joint cette table).
+        const claim = await claimPseudo(user.id, profile.pseudo);
+        if (claim.reason === 'taken') {
+          setPseudoSheet('taken');
+          return;
+        }
+        if (meta.value !== profile.pseudo) updateDisplayName(profile.pseudo).catch(() => {});
       } else if (!meta.ok && localIsDefault) {
         const asked = await AsyncStorage.getItem('flexTimer_namePrompted');
         if (asked !== user.id) {
