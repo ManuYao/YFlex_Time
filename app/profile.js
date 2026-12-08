@@ -341,6 +341,7 @@ function ProfileContent() {
     userId: user?.id ?? null,
     stats: publicStats,
     unlockedIds: trophyChoiceIds,
+    pseudo: profile?.pseudo,
   });
 
   // Mode partage (le crayon) : un appui sur un bloc le montre aux autres (violet) ou le cache.

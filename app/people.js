@@ -316,7 +316,7 @@ function People() {
               <Text style={styles.message}>Impossible de chercher pour le moment. Vérifie ta connexion.</Text>
             )}
             {state === 'done' && cards.length === 0 && (
-              <Text style={styles.message}>Aucun sportif trouvé. Essaie une autre orthographe.</Text>
+              <Text style={styles.message}>Aucun sportif trouvé. Il faut qu’il ait activé son profil public.</Text>
             )}
 
             {state === 'done' &&
