@@ -1,9 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { BlurTargetView } from 'expo-blur';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
@@ -45,6 +45,11 @@ import {
 import { computeProfileStats } from '../lib/profileStats';
 import { computeLevel, displayLevel, LEVEL_MAX_KEY } from '../lib/levelShape';
 import ProfileLevel from '../components/screens/ProfileLevel';
+import ProfileWeek from '../components/screens/ProfileWeek';
+import ProfileGlow from '../components/screens/ProfileGlow';
+import { ProfileReveal, useProfileStill } from '../components/screens/profileMotion';
+import BioSheet from '../components/common/BioSheet';
+import { pickProfileAccent, sessionsToNextLevel } from '../lib/profileLookShape';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
 import ProfileTabs from '../components/screens/ProfileTabs';
@@ -93,6 +98,7 @@ function ProfileContent() {
   const [showcaseSheet, setShowcaseSheet] = useState(false);
   const [removePublicConfirm, setRemovePublicConfirm] = useState(false);
   const [pseudoSheet, setPseudoSheet] = useState(null); // null | 'edit' | 'welcome' | 'taken'
+  const [bioSheet, setBioSheet] = useState(false);
   // Suivi du poids (local) : lu avec le reste, pour que la hauteur de la page
   // soit connue avant de montrer le contenu (voir ProfileSkeleton).
   const [weights, setWeights] = useState([]);
@@ -123,6 +129,19 @@ function ProfileContent() {
   const { ready, skeletonGone, contentStyle, skeletonStyle } = useScreenReady({
     dataReady: dataLoaded,
     softReady: premiumLoaded && authHydrated,
+  });
+  // Le halo de couleur remonte moins vite que la page (léger effet de profondeur) et s'estompe
+  // un peu quand on descend. Calculé sur le fil d'interface, rien ne se redessine côté JS.
+  const still = useProfileStill();
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
+  const glowParallax = useAnimatedStyle(() => {
+    const y = Math.max(0, Math.min(scrollY.value, 700));
+    return still
+      ? { opacity: 1 }
+      : { opacity: 1 - (y / 700) * 0.45, transform: [{ translateY: -y * 0.35 }] };
   });
 
   useFocusEffect(
@@ -223,6 +242,12 @@ function ProfileContent() {
     return { ok: true };
   };
 
+  // Description libre (BioSheet) : locale, comme le reste du profil.
+  const handleBioSubmit = async (bio) => {
+    if (!profile) return;
+    setProfile(await saveProfile({ ...profile, bio }));
+  };
+
   // « Publier un de mes mix » (règle des trois fois) : on propose le MIX courant,
   // sinon le premier mix enregistré qui a des blocs (la feuille permet d'en
   // choisir un autre). Rien à publier → la page Mix et Partage, qui propose d'en
@@ -254,6 +279,13 @@ function ProfileContent() {
   const levelView = useMemo(
     () => displayLevel(levelCalc.xp, levelCalc.maxLevel),
     [levelCalc]
+  );
+  // Style « Ta couleur » (08/12/2026) : le Profil prend la couleur du mode le plus joué
+  // (blanc sans aucune séance), et le niveau se dit en séances restantes.
+  const accent = useMemo(() => pickProfileAccent(stats.formatBreakdown), [stats.formatBreakdown]);
+  const sessionsLeft = useMemo(
+    () => sessionsToNextLevel(levelView.into, levelView.need, stats.rhythm?.avgSeconds),
+    [levelView, stats.rhythm]
   );
   React.useEffect(() => {
     if (!dataLoaded || levelCalc.maxLevel <= storedMaxLevel) return;
@@ -304,6 +336,15 @@ function ProfileContent() {
       <BlurTargetView ref={blurTargetRef} style={StyleSheet.absoluteFill}>
         <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
           <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+            {/* Halo à la couleur du profil : il arrive avec le contenu (même fondu), jamais
+                avant, pour ne pas passer du blanc à la couleur sous les yeux. */}
+            {ready && (
+              <Animated.View style={[StyleSheet.absoluteFill, contentStyle]} pointerEvents="none">
+                <Animated.View style={[StyleSheet.absoluteFill, glowParallax]}>
+                  <ProfileGlow color={accent.color} neutral={!accent.id} />
+                </Animated.View>
+              </Animated.View>
+            )}
             {/* Fil conducteur : le MIX reste à un tap (MixPill). */}
             <View style={styles.statusBar}>
               <MixPill />
@@ -326,22 +367,22 @@ function ProfileContent() {
             </View>
 
             <View style={styles.body}>
-            <ScrollView
+            <Animated.ScrollView
               style={styles.list}
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
               scrollEnabled={ready}
+              onScroll={onScroll}
+              scrollEventThrottle={16}
             >
               {ready && (
               <Animated.View style={contentStyle}>
               <ProfileHeader
                 identity={identity}
                 disciplineIds={profile?.disciplineIds ?? []}
-                isPremium={isPremium}
-                streak={stats.streak}
-                bestStreak={stats.bestStreak}
-                trophyCount={trophyEval?.unlockedCount ?? 0}
-                trophyTotal={trophyEval?.total ?? 0}
+                accent={accent.color}
+                bio={profile?.bio ?? ''}
+                onEditBio={() => setBioSheet(true)}
                 onEditDisciplines={() => setDisciplineSheet(true)}
                 onEditPseudo={() => setPseudoSheet('edit')}
                 accountConnected={!!user}
@@ -352,25 +393,37 @@ function ProfileContent() {
 
               {tab === 'me' && (
                 <>
-                  <ProfileLevel
-                    level={levelView.level}
-                    into={levelView.into}
-                    need={levelView.need}
-                    ratio={levelView.ratio}
-                  />
-                  <ProfileSeasonRow
-                    sessions={sessions}
-                    onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
-                  />
-                  <ProfileGamification
-                    evaluation={trophyEval}
-                    onOpenAllTrophies={() => router.push('/trophies')}
-                    onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
-                  />
+                  {/* Les tuiles arrivent l'une après l'autre (components/screens/profileMotion.js). */}
+                  <ProfileReveal index={0}>
+                    <ProfileLevel
+                      level={levelView.level}
+                      into={levelView.into}
+                      need={levelView.need}
+                      ratio={levelView.ratio}
+                      accent={accent.color}
+                      sessionsLeft={sessionsLeft}
+                    />
+                  </ProfileReveal>
+                  <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} />
+                  <ProfileReveal index={4}>
+                    <ProfileSeasonRow
+                      sessions={sessions}
+                      revealIndex={4}
+                      onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
+                    />
+                  </ProfileReveal>
+                  <ProfileReveal index={5}>
+                    <ProfileGamification
+                      evaluation={trophyEval}
+                      onOpenAllTrophies={() => router.push('/trophies')}
+                      onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
+                    />
+                  </ProfileReveal>
                 </>
               )}
 
               {tab === 'stats' && (
+                <ProfileReveal index={0}>
                 <ProfileAnalytics
                   stats={stats}
                   isPremium={isPremium}
@@ -385,11 +438,15 @@ function ProfileContent() {
                     />
                   }
                 />
+                </ProfileReveal>
               )}
 
               {tab === 'community' && (
                 <>
-                  <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
+                  <ProfileReveal index={0}>
+                    <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
+                  </ProfileReveal>
+                  <ProfileReveal index={1}>
                   <ProfilePublicCard
                     profile={publicProfile}
                     choices={trophyChoices}
@@ -398,17 +455,20 @@ function ProfileContent() {
                     onAskRemove={() => setRemovePublicConfirm(true)}
                     onPreview={() => user && router.push({ pathname: '/user-profile', params: { id: user.id } })}
                   />
-                  <ProfileMixShare
-                    onOpenPublic={() => setPublicMixSheet(true)}
-                    onOpenHub={() => router.push('/mix-hub')}
-                    onPublish={handlePublishMix}
-                    refreshKey={feedRefresh}
-                  />
+                  </ProfileReveal>
+                  <ProfileReveal index={2}>
+                    <ProfileMixShare
+                      onOpenPublic={() => setPublicMixSheet(true)}
+                      onOpenHub={() => router.push('/mix-hub')}
+                      onPublish={handlePublishMix}
+                      refreshKey={feedRefresh}
+                    />
+                  </ProfileReveal>
                 </>
               )}
               </Animated.View>
               )}
-            </ScrollView>
+            </Animated.ScrollView>
 
             {/* Squelette par-dessus, il s'efface en fondu puis se retire. */}
             {!skeletonGone && (
@@ -446,6 +506,14 @@ function ProfileContent() {
           initialError={pseudoSheet === 'taken' ? PSEUDO_TAKEN_TEXT : null}
           onSubmit={handlePseudoSubmit}
           onClose={() => setPseudoSheet(null)}
+        />
+      )}
+      {bioSheet && (
+        <BioSheet
+          screenH={screenH}
+          initialValue={profile?.bio ?? ''}
+          onSubmit={handleBioSubmit}
+          onClose={() => setBioSheet(false)}
         />
       )}
       {publicMixSheet && (

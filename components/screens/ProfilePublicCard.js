@@ -153,23 +153,20 @@ function Row({ title, hint, control }) {
 }
 
 const styles = StyleSheet.create({
+  // Style « Ta couleur » du Profil (08/12/2026) : titre en casse normale, tuile sans bordure.
   section: { marginBottom: 24 },
   sectionTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    textTransform: 'uppercase',
-    marginBottom: 8,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 17,
+    color: '#FFFFFF',
+    marginBottom: 10,
     paddingHorizontal: 4,
   },
   card: {
     gap: 12,
-    padding: 14,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    padding: 20,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   text: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },

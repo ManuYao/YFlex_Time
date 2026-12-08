@@ -1,86 +1,132 @@
+import { memo, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { fonts } from '../../lib/fonts';
+import { easeImpact } from '../../lib/animations';
+import { withAlpha } from '../../lib/profileLookShape';
+import { bigNumberStyle } from './profileTheme';
+import { CountUpText, revealDelay, useProfileStill } from './profileMotion';
 
-// Carte « Niveau » du Profil. Les chiffres viennent de lib/levelShape.js
-// (displayLevel) : rien n'est calculé ici. Le niveau ne se dépense pas et ne
-// redescend jamais.
-export default function ProfileLevel({ level, into, need, ratio }) {
-  const pct = Math.round(Math.max(0, Math.min(1, ratio)) * 100);
+const TICKS = 30;
+const FILL_MS = 900;
+
+const tickPath = (from, to) => {
+  let d = '';
+  for (let i = from; i < to; i++) {
+    const x = (3 + i * (194 / (TICKS - 1))).toFixed(1);
+    d += `M${x} ${i % 5 === 0 ? 3 : 8}L${x} 27`;
+  }
+  return d;
+};
+const ALL_TICKS = tickPath(0, TICKS);
+
+// Niveau du Profil, style « Ta couleur » : le grand chiffre à la couleur du profil, une
+// réglette de 30 graduations (la grammaire du TickRing posée à plat) et ce qu'il reste à faire
+// en SÉANCES, pas en points. Les chiffres viennent de lib/levelShape.js (displayLevel) et
+// lib/profileLookShape.js (sessionsToNextLevel) : rien n'est calculé ici. Un niveau atteint
+// ne se perd jamais.
+// Effets (joués une fois) : le chiffre défile jusqu'au niveau, la réglette se remplit de gauche
+// à droite. Le remplissage ne redessine JAMAIS le SVG : les graduations allumées sont dessinées
+// une fois, puis dévoilées par une fenêtre qui s'élargit (deux échelles opposées : la fenêtre
+// grandit, son contenu garde sa taille).
+function ProfileLevel({ level, into, need, ratio, accent = '#FFFFFF', sessionsLeft = 0 }) {
+  const still = useProfileStill();
+  const lit = Math.round(TICKS * Math.max(0, Math.min(1, ratio)));
+  const on = useMemo(() => tickPath(0, lit), [lit]);
+
+  const fill = useSharedValue(still ? 1 : 0);
+  useEffect(() => {
+    if (still) {
+      fill.value = 1;
+      return;
+    }
+    fill.value = withDelay(revealDelay(0) + 180, withTiming(1, { duration: FILL_MS, easing: easeImpact }));
+    // Joué une seule fois, au montage.
+  }, []);
+  const windowStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: Math.max(0.01, fill.value) }] }));
+  const contentStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: 1 / Math.max(0.01, fill.value) }] }));
+
   return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Niveau</Text>
-      <View style={styles.card}>
-        <View style={styles.levelBox}>
-          <Text style={styles.levelNum}>{level}</Text>
-          <Text style={styles.levelLbl}>NIVEAU</Text>
+    <View style={styles.root}>
+      <CountUpText
+        value={level}
+        delay={revealDelay(0) + 120}
+        style={[styles.number, { color: accent, textShadowColor: withAlpha(accent, 0.45) }]}
+        numberOfLines={1}
+      />
+      <View style={styles.side}>
+        <Text style={styles.kicker}>NIVEAU</Text>
+        <View style={styles.bar}>
+          <Svg width="100%" height={30} viewBox="0 0 200 30" preserveAspectRatio="none">
+            <Path d={ALL_TICKS} stroke="#FFFFFF" strokeOpacity={0.16} strokeWidth={3} strokeLinecap="round" />
+          </Svg>
+          {on ? (
+            <Animated.View style={[StyleSheet.absoluteFill, styles.window, windowStyle]} pointerEvents="none">
+              <Animated.View style={[StyleSheet.absoluteFill, styles.windowContent, contentStyle]}>
+                <Svg width="100%" height={30} viewBox="0 0 200 30" preserveAspectRatio="none">
+                  <Path d={on} stroke={accent} strokeWidth={3} strokeLinecap="round" />
+                </Svg>
+              </Animated.View>
+            </Animated.View>
+          ) : null}
         </View>
-        <View style={styles.text}>
-          <View style={styles.barTrack}>
-            <View style={[styles.barFill, { width: `${pct}%` }]} />
-          </View>
-          <Text style={styles.sub}>
-            {`${into} / ${need} XP vers le niveau ${level + 1}`}
+        {sessionsLeft > 0 ? (
+          <Text style={styles.line}>
+            {'Encore '}
+            <Text style={styles.strong}>{`environ ${sessionsLeft} séance${sessionsLeft > 1 ? 's' : ''}`}</Text>
+            {` avant le niveau ${level + 1}`}
           </Text>
-          <Text style={styles.hint}>
-            Gagné avec tes séances terminées et ta régularité. Un niveau atteint ne se perd jamais.
-          </Text>
-        </View>
+        ) : (
+          <Text style={styles.line}>{`Le niveau ${level + 1} est tout proche`}</Text>
+        )}
+        <Text style={styles.xp}>{`${into} / ${need} XP · ne se perd jamais`}</Text>
       </View>
     </View>
   );
 }
 
+export default memo(ProfileLevel);
+
 const styles = StyleSheet.create({
-  section: { marginBottom: 24 },
-  sectionTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    textTransform: 'uppercase',
-    marginBottom: 8,
-    paddingHorizontal: 4,
-  },
-  card: {
+  root: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    gap: 18,
+    marginBottom: 14,
   },
-  levelBox: { alignItems: 'center', minWidth: 64 },
-  levelNum: { fontFamily: fonts.display, fontSize: 44, lineHeight: 50, color: '#FFFFFF' },
-  levelLbl: {
-    fontFamily: fonts.sansBold,
-    fontSize: 9,
-    letterSpacing: 2,
-    color: 'rgba(255,255,255,0.55)',
+  number: {
+    ...bigNumberStyle(116),
+    minWidth: 56,
+    textAlign: 'center',
+    // Halo à la couleur du profil derrière le chiffre (couleur posée par le composant).
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 26,
   },
-  text: { flex: 1 },
-  barTrack: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    overflow: 'hidden',
-  },
-  barFill: { height: 8, borderRadius: 4, backgroundColor: '#FFFFFF' },
-  sub: {
+  side: { flex: 1, minWidth: 0 },
+  kicker: {
     fontFamily: fonts.sansBold,
     fontSize: 11,
-    letterSpacing: 1,
-    color: 'rgba(255,255,255,0.75)',
-    marginTop: 6,
+    letterSpacing: 3,
+    color: 'rgba(255,255,255,0.6)',
   },
-  hint: {
+  bar: { marginTop: 10, height: 30 },
+  window: { overflow: 'hidden', transformOrigin: 'left' },
+  windowContent: { transformOrigin: 'left' },
+  line: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    lineHeight: 15,
-    color: 'rgba(255,255,255,0.50)',
-    marginTop: 4,
+    fontSize: 15.5,
+    lineHeight: 21,
+    color: 'rgba(255,255,255,0.75)',
+    marginTop: 10,
+  },
+  strong: { fontFamily: fonts.sansExtraBold, color: '#FFFFFF' },
+  xp: {
+    fontFamily: fonts.monoBold,
+    fontSize: 10.5,
+    letterSpacing: 0.4,
+    color: 'rgba(255,255,255,0.5)',
+    marginTop: 6,
   },
 });

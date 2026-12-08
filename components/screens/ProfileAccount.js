@@ -66,14 +66,13 @@ export default function ProfileAccount() {
 
 const styles = StyleSheet.create({
   wrap: {
-    marginBottom: 20,
+    marginTop: 14,
   },
-  // overflow hidden : c'est lui qui découpe le reflet aux coins arrondis.
+  // overflow hidden : c'est lui qui découpe le reflet aux coins arrondis. Style « Ta
+  // couleur » (08/12/2026) : tuile très arrondie, sans bordure.
   card: {
     backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.30)',
-    borderRadius: 18,
+    borderRadius: 24,
     overflow: 'hidden',
   },
   row: {
