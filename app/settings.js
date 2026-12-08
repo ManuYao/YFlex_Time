@@ -1007,7 +1007,9 @@ function Choice({ value, options, onChange, onSelect, color = '#FFFFFF', disable
               // d'autres choix (voix du coach…) qui n'ont rien à voir avec
               // les vibrations.
               onSelect?.(opt.value);
-              haptic.medium();
+              // Déjà le choix actif : pas de vibration pour rien. Seule exception : le réglage
+              // d'intensité (`onSelect`), où re-toucher sert justement à sentir le niveau.
+              if (!active || onSelect) haptic.medium();
             }}
             style={[
               styles.choiceItem,

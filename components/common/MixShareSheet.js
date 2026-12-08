@@ -398,6 +398,7 @@ function PublishCard({ mix, goLogin, publishedLink, onPublishedChange }) {
               key={d.id}
               tapScale={0.94}
               onHapticIn={haptic.selection}
+              selected={active}
               onPress={() => {
                 setCategory(d.id);
                 setFeedback(null);
@@ -652,6 +653,7 @@ function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, o
               containerStyle={styles.segmentSlot}
               tapScale={0.97}
               onHapticIn={haptic.selection}
+              selected={active}
               onPress={() => setTab(t.id)}
               style={[styles.segmentItem, active && styles.segmentItemActive]}
             >
@@ -685,6 +687,7 @@ function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, o
                     key={m.id}
                     tapScale={0.98}
                     onHapticIn={haptic.selection}
+                    selected={m.id === mix?.id}
                     onPress={() => pickMix(m)}
                     style={[styles.optionRow, m.id === mix?.id && styles.optionRowActive]}
                   >

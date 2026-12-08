@@ -15,6 +15,9 @@ import { springEnergetic } from '../../lib/animations';
  * - tapScale : valeur cible au pressIn (0.96 par défaut, 0.94 pour chips, 0.92 pour chip phase, 0.88 pour boutons ronds)
  * - extraStyle / style : style passé au View animé
  * - onHapticIn : callback haptic optionnel déclenché au pressIn
+ * - selected : l'élément est DÉJÀ l'actif (onglet, puce, option choisie). Règle du
+ *   08/12/2026 : on ne vibre pas pour rien — l'effet visuel suffit et la vibration est
+ *   déjà là quand on CHANGE de choix. Le tap garde son enfoncement visuel.
  * - containerStyle : style de la zone d'appui elle-même (flex, alignSelf,
  *   marges) — `style` ne touche que la vue animée à l'intérieur
  * - onPressStart / onPressEnd : callbacks au toucher / au relâchement (ou à
@@ -36,6 +39,7 @@ export default function PressTap({
   style,
   hitSlop,
   onHapticIn,
+  selected = false,
   pointerEvents,
   accessibilityLabel,
   pressValue,
@@ -55,7 +59,7 @@ export default function PressTap({
       onPressIn={() => {
         scale.value = withSpring(tapScale, springEnergetic);
         if (pressValue) pressValue.value = withTiming(1, { duration: 90 });
-        onHapticIn?.();
+        if (!selected) onHapticIn?.();
         onPressStart?.();
       }}
       onPressOut={() => {

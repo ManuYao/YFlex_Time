@@ -1069,6 +1069,7 @@ function MixBuilder() {
                   key={d.id}
                   tapScale={0.94}
                   onHapticIn={haptic.selection}
+                  selected={active}
                   onPress={() => handleChangeCategory(d.id)}
                   style={[styles.pubChip, active && styles.pubChipActive]}
                 >
