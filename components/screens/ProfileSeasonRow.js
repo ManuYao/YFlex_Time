@@ -1,7 +1,15 @@
 import { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 
 import PressTap from '../common/PressTap';
 import { AMBIANCES } from '../../lib/ambiance';
@@ -13,16 +21,36 @@ import { easeImpact } from '../../lib/animations';
 import { TILE_RADIUS, TILE_GAP } from './profileTheme';
 import { revealDelay, useProfileStill } from './profileMotion';
 
-// Le nom de la saison, en fond, glisse doucement à sa place quand la tuile arrive (une fois).
+// Le nom de la saison, en fond, glisse doucement à sa place quand la tuile arrive, puis « respire » :
+// un zoom / dézoom très lent et très léger (+6 % sur 7 s, aller-retour) pour que la page ne soit pas
+// figée. Une seule vue animée en transform (rien d'autre ne bouge) ; coupé avec « Réduire les
+// animations » et en mode allégé ; la boucle s'arrête quand l'écran est quitté.
+const BREATH_SCALE = 1.06;
+const BREATH_DRIFT = -7;
+const BREATH_MS = 7000;
+
 function GhostWord({ text, delay }) {
   const still = useProfileStill();
   const p = useSharedValue(still ? 1 : 0);
+  const breath = useSharedValue(0);
   useEffect(() => {
-    if (!still) p.value = withDelay(delay, withTiming(1, { duration: 1100, easing: easeImpact }));
-  }, []);
+    if (still) return undefined;
+    p.value = withDelay(delay, withTiming(1, { duration: 1100, easing: easeImpact }));
+    breath.value = withDelay(
+      delay + 1100,
+      withRepeat(withTiming(1, { duration: BREATH_MS, easing: Easing.inOut(Easing.sin) }), -1, true),
+    );
+    return () => {
+      cancelAnimation(p);
+      cancelAnimation(breath);
+    };
+  }, [still]);
   const anim = useAnimatedStyle(() => ({
     opacity: p.value,
-    transform: [{ translateX: (1 - p.value) * 46 }],
+    transform: [
+      { translateX: (1 - p.value) * 46 + breath.value * BREATH_DRIFT },
+      { scale: 1 + breath.value * (BREATH_SCALE - 1) },
+    ],
   }));
   return (
     <Animated.Text

@@ -49,8 +49,10 @@ import ProfileWeek from '../components/screens/ProfileWeek';
 import ProfileGlow from '../components/screens/ProfileGlow';
 import { ProfileReveal, useProfileStill } from '../components/screens/profileMotion';
 import BioSheet from '../components/common/BioSheet';
-import { pickProfileAccent, sessionsToNextLevel } from '../lib/profileLookShape';
+import { pickProfileAccent, sessionsToNextLevel, buildWeek } from '../lib/profileLookShape';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
+import ShareBlock from '../components/screens/ShareBlock';
+import ShareEditBar from '../components/screens/ShareEditBar';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
 import ProfileTabs from '../components/screens/ProfileTabs';
 import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
@@ -58,7 +60,7 @@ import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
 import { usePublicProfile } from '../hooks/usePublicProfile';
 import { countIncomingRequests } from '../lib/follows';
-import { unlockedTrophyChoices } from '../lib/publicProfileShape';
+import { unlockedTrophyChoices, isBlockOn, anyBlockOn } from '../lib/publicProfileShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
@@ -307,6 +309,7 @@ function ProfileContent() {
   // lib/publicProfileShape.js).
   const trophyChoices = useMemo(() => unlockedTrophyChoices(trophyEval?.list), [trophyEval]);
   const trophyChoiceIds = useMemo(() => trophyChoices.map((c) => c.id), [trophyChoices]);
+  const weekForShare = useMemo(() => buildWeek(sessions), [sessions]);
   const publicStats = useMemo(
     () =>
       ready && dataLoaded && trophyEval
@@ -317,15 +320,45 @@ function ProfileContent() {
             totalSeconds: stats.totalSeconds,
             progressPct: Math.round(levelView.ratio * 100),
             disciplines: profile?.disciplineIds ?? [],
+            // Ta semaine : 7 barres (0 = pas de séance, sinon 1 à 100) et la cible par semaine.
+            weekDays: weekForShare.days.map((d) => (d.state === 'done' ? Math.max(1, Math.round(d.ratio * 100)) : 0)),
+            weekTarget: weekForShare.target,
           }
         : null,
-    [ready, dataLoaded, trophyEval, levelView, stats, profile]
+    [ready, dataLoaded, trophyEval, levelView, stats, profile, weekForShare]
   );
   const publicProfile = usePublicProfile({
     userId: user?.id ?? null,
     stats: publicStats,
     unlockedIds: trophyChoiceIds,
   });
+
+  // Mode partage (le crayon) : un appui sur un bloc le montre aux autres (violet) ou le cache.
+  const [editMode, setEditMode] = useState(false);
+  const { settings: shareSettings, toggleBlock, hideAll, status: shareStatus } = publicProfile;
+  const onShareTap = React.useCallback(
+    (key) => {
+      if (!user) {
+        router.push('/login');
+        return;
+      }
+      if (shareStatus === 'loading' || shareStatus === 'unavailable') return;
+      if (key === 'showcase' && !isBlockOn(shareSettings, 'showcase')) {
+        setShowcaseSheet(true);
+        return;
+      }
+      toggleBlock(key);
+    },
+    [user, router, shareStatus, shareSettings, toggleBlock]
+  );
+  const shareWrap = React.useCallback(
+    (key, node, style, radius, trim) => (
+      <ShareBlock edit={editMode} on={isBlockOn(shareSettings, key)} onPress={() => onShareTap(key)} style={style} radius={radius} trim={trim} blockKey={key}>
+        {node}
+      </ShareBlock>
+    ),
+    [editMode, shareSettings, onShareTap]
+  );
 
   // Identité du profil
   const identity = useMemo(
@@ -378,9 +411,12 @@ function ProfileContent() {
             <View style={styles.body}>
             <Animated.ScrollView
               style={styles.list}
-              contentContainerStyle={styles.listContent}
+              contentContainerStyle={[styles.listContent, editMode && styles.listContentEditing]}
               showsVerticalScrollIndicator={false}
               scrollEnabled={ready}
+              // Le contenu qui défile s'efface en douceur sous la barre du haut (fondu natif Android :
+              // un voile de couleur ne collait pas au fond, il faisait un « chapeau »).
+              fadingEdgeLength={90}
               onScroll={onScroll}
               scrollEventThrottle={16}
             >
@@ -393,7 +429,9 @@ function ProfileContent() {
                 bio={profile?.bio ?? ''}
                 onEditBio={() => setBioSheet(true)}
                 onEditDisciplines={() => setDisciplineSheet(true)}
-                onEditPseudo={() => setPseudoSheet('edit')}
+                onEditPseudo={() => setEditMode((v) => !v)}
+                editing={editMode}
+                shareWrap={shareWrap}
                 accountConnected={!!user}
                 onAccountPress={() => setLogoutConfirm(true)}
                 accountSlot={<ProfileAccount />}
@@ -404,16 +442,16 @@ function ProfileContent() {
                 <>
                   {/* Les tuiles arrivent l'une après l'autre (components/screens/profileMotion.js). */}
                   <ProfileReveal index={0}>
-                    <ProfileLevel
+                    {shareWrap('progress', <ProfileLevel
                       level={levelView.level}
                       into={levelView.into}
                       need={levelView.need}
                       ratio={levelView.ratio}
                       accent={accent.color}
                       sessionsLeft={sessionsLeft}
-                    />
+                    />, undefined, 28, { bottom: 14 })}
                   </ProfileReveal>
-                  <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} />
+                  <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
                   <ProfileReveal index={4}>
                     <ProfileSeasonRow
                       sessions={sessions}
@@ -422,11 +460,11 @@ function ProfileContent() {
                     />
                   </ProfileReveal>
                   <ProfileReveal index={5}>
-                    <ProfileGamification
+                    {shareWrap('showcase', <ProfileGamification
                       evaluation={trophyEval}
                       onOpenAllTrophies={() => router.push('/trophies')}
                       onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
-                    />
+                    />, undefined, 28, { top: 12, bottom: 24 })}
                   </ProfileReveal>
                 </>
               )}
@@ -434,6 +472,7 @@ function ProfileContent() {
               {tab === 'stats' && (
                 <ProfileReveal index={0}>
                 <ProfileAnalytics
+                  shareWrap={shareWrap}
                   stats={stats}
                   isPremium={isPremium}
                   onGoPremium={() => router.push('/premium')}
@@ -458,9 +497,11 @@ function ProfileContent() {
                   <ProfileReveal index={1}>
                   <ProfilePublicCard
                     profile={publicProfile}
-                    choices={trophyChoices}
                     onLogin={() => router.push('/login')}
-                    onPickShowcase={() => setShowcaseSheet(true)}
+                    onStartEdit={() => {
+                      setTab('me');
+                      setEditMode(true);
+                    }}
                     onAskRemove={() => setRemovePublicConfirm(true)}
                     onPreview={() => user && router.push({ pathname: '/user-profile', params: { id: user.id } })}
                   />
@@ -478,6 +519,19 @@ function ProfileContent() {
               </Animated.View>
               )}
             </Animated.ScrollView>
+
+            {/* Barre du mode partage : posée par-dessus, elle ne décale rien. */}
+            {editMode && (
+              <ShareEditBar
+                status={shareStatus}
+                error={publicProfile.error}
+                anyOn={anyBlockOn(shareSettings)}
+                onLogin={() => router.push('/login')}
+                onChangeName={() => setPseudoSheet('edit')}
+                onHideAll={hideAll}
+                onDone={() => setEditMode(false)}
+              />
+            )}
 
             {/* Squelette par-dessus, il s'efface en fondu puis se retire. */}
             {!skeletonGone && (
@@ -641,4 +695,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 40,
   },
+  // Mode partage : de la place sous le dernier bloc pour la barre du bas (rien ne bouge en haut).
+  listContentEditing: { paddingBottom: 220 },
 });

@@ -37,7 +37,10 @@ const average = (list) => (list.length ? list.reduce((s, v) => s + v, 0) / list.
 // l'analyse avancée. `onOpenAnalysis` : ouvre la page dédiée (app/analysis.js).
 // `onLockedPress` : toucher l'aperçu verrouillé (pop-up Premium commun) ; le bouton « Voir toute
 // l'analyse avancée », lui, mène à la page Premium (`onGoPremium`).
-export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null }) {
+const TILE_SHARE = { flexGrow: 1, flexBasis: 0, minWidth: 0 };
+
+export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null, shareWrap = null }) {
+  const wrap = shareWrap || ((key, node) => node);
   const locked = !isPremium;
 
   const [showMore, setShowMore] = useState(false);
@@ -52,9 +55,9 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Régularité</Text>
         <View style={styles.tiles}>
-          <MetricTile icon="flame" label="STREAK" value={String(r.streak)} unit="j" caption={`record ${r.bestStreak} j`} />
-          <MetricTile icon="sessions" label="SÉANCES" value={String(r.sessionCount)} caption="au total" />
-          <MetricTile icon="clock" label="TEMPS" value={r.timeLabel} caption="cumulé" />
+          {wrap('streak', <MetricTile icon="flame" label="STREAK" value={String(r.streak)} unit="j" caption={`record ${r.bestStreak} j`} />, TILE_SHARE)}
+          {wrap('sessions', <MetricTile icon="sessions" label="SÉANCES" value={String(r.sessionCount)} caption="au total" />, TILE_SHARE)}
+          {wrap('time', <MetricTile icon="clock" label="TEMPS" value={r.timeLabel} caption="cumulé" />, TILE_SHARE)}
         </View>
       </View>
 

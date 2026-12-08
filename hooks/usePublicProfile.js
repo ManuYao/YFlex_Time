@@ -5,6 +5,9 @@ import {
   profileRowSignature,
   settingsFromRow,
   DEFAULT_PUBLIC_SETTINGS,
+  anyBlockOn,
+  isBlockOn,
+  withBlock,
 } from '../lib/publicProfileShape';
 import { fetchMyPublicProfile, savePublicProfile, removePublicProfile } from '../lib/publicProfiles';
 
@@ -27,6 +30,18 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
   // Signature de ce que le serveur connaît déjà.
   const serverSigRef = useRef(null);
   const timerRef = useRef(null);
+  // Enregistrements du mode partage : un seul à la fois, toujours avec les DERNIERS réglages
+  // (des appuis rapprochés ne se marchent plus dessus et un échec ne défait plus le violet).
+  const latestRef = useRef(DEFAULT_PUBLIC_SETTINGS);
+  const flushingRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  // Remplace les réglages affichés ET ceux que l'enregistrement utilisera.
+  const syncSettings = useCallback((next) => {
+    latestRef.current = next;
+    setSettings(next);
+  }, []);
 
   // Lecture au premier affichage (et si le compte change).
   useEffect(() => {
@@ -35,7 +50,7 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     serverSigRef.current = null;
     if (!userId) {
       setStatus('signedOut');
-      setSettings(DEFAULT_PUBLIC_SETTINGS);
+      syncSettings(DEFAULT_PUBLIC_SETTINGS);
       return undefined;
     }
     setStatus('loading');
@@ -48,10 +63,10 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
       }
       if (res.row) {
         serverSigRef.current = profileRowSignature(res.row);
-        setSettings(settingsFromRow(res.row));
+        syncSettings(settingsFromRow(res.row));
         setStatus('on');
       } else {
-        setSettings(DEFAULT_PUBLIC_SETTINGS);
+        syncSettings(DEFAULT_PUBLIC_SETTINGS);
         setStatus('off');
       }
     })();
@@ -99,7 +114,7 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     const res = await push(fresh);
     setBusy(false);
     if (res.ok) {
-      setSettings(fresh);
+      syncSettings(fresh);
       setStatus('on');
     } else {
       setError(res.reason);
@@ -107,20 +122,61 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     return res;
   }, [userId, stats, push]);
 
-  const update = useCallback(
-    async (patch) => {
-      const next = {
-        ...settings,
-        ...patch,
-        widgets: { ...settings.widgets, ...(patch.widgets || {}) },
-      };
+  // Applique de nouveaux réglages (le profil devient privé tout seul si plus aucun bloc n'est
+  // montré). Sans ligne sur le serveur (statut 'off'), le premier bloc montré CRÉE le profil.
+  const applySettings = useCallback(
+    async (rawNext) => {
+      if (!userId || !stats) return { ok: false, reason: 'invalid' };
+      const next = { ...rawNext, isPrivate: !anyBlockOn(rawNext) };
+      latestRef.current = next;
       setSettings(next);
       setError(null);
-      const res = await push(next);
-      if (!res.ok) setError(res.reason);
+      dirtyRef.current = true;
+      if (flushingRef.current) return { ok: true, queued: true };
+      flushingRef.current = true;
+      let res = { ok: true };
+      while (dirtyRef.current) {
+        dirtyRef.current = false;
+        res = await push(latestRef.current);
+        if (res.ok) {
+          if (statusRef.current !== 'on') setStatus('on');
+        } else {
+          // On garde ce que la personne a choisi à l'écran ; l'erreur est affichée et le prochain
+          // appui retente avec les derniers réglages.
+          setError(res.reason);
+        }
+      }
+      flushingRef.current = false;
       return res;
     },
-    [settings, push]
+    [userId, stats, push]
+  );
+
+  const update = useCallback(
+    (patch) =>
+      applySettings({
+        ...latestRef.current,
+        ...patch,
+        widgets: { ...latestRef.current.widgets, ...(patch.widgets || {}) },
+      }),
+    [applySettings]
+  );
+
+  // Montre ou cache un bloc du Profil (mode partage). La vitrine se choisit dans une feuille : on
+  // ne fait que la vider ici.
+  const toggleBlock = useCallback(
+    (key) => applySettings(withBlock(latestRef.current, key, !isBlockOn(latestRef.current, key))),
+    [applySettings]
+  );
+
+  const hideAll = useCallback(
+    () =>
+      applySettings({
+        ...DEFAULT_PUBLIC_SETTINGS,
+        isPrivate: true,
+        widgets: { ...DEFAULT_PUBLIC_SETTINGS.widgets },
+      }),
+    [applySettings]
   );
 
   const remove = useCallback(async () => {
@@ -130,7 +186,7 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     setBusy(false);
     if (res.ok) {
       serverSigRef.current = null;
-      setSettings(DEFAULT_PUBLIC_SETTINGS);
+      syncSettings(DEFAULT_PUBLIC_SETTINGS);
       setStatus('off');
     } else {
       setError(res.reason);
@@ -139,7 +195,7 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
   }, [userId]);
 
   return useMemo(
-    () => ({ status, settings, busy, error, activate, update, remove }),
-    [status, settings, busy, error, activate, update, remove]
+    () => ({ status, settings, busy, error, activate, update, toggleBlock, hideAll, remove }),
+    [status, settings, busy, error, activate, update, toggleBlock, hideAll, remove]
   );
 }

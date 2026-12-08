@@ -1,33 +1,27 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 
-// Halo de couleur en haut du Profil (style « Ta couleur ») : deux taches floues de la couleur
-// du mode le plus joué. Dessin FIXE (aucune animation, rien en boucle) : il ne coûte qu'un
-// rendu. Pas de rgba() dans un SVG (piège n°12) : couleur pleine + stopOpacity.
+import { withAlpha } from '../../lib/profileLookShape';
+
+const GLOW_H = 560;
+// Lueur de couleur en haut du Profil (style « Ta couleur », retouche du 08/12/2026) : un
+// dégradé en diagonale, de la couleur du profil en haut à gauche vers le fond, comme la
+// maquette. Plus de disque ni d'ovale : le dégradé natif est lisse, sans bord. La lueur se fond
+// en TRANSPARENT (jamais dans une couleur de fond opaque : un bloc opaque qui glissait avec le
+// défilement cachait le grain du fond et se voyait comme une « div » qui bouge, retour du 08/12).
+// Dessin FIXE : aucune animation, rien en boucle.
 function ProfileGlow({ color = '#FFFFFF', neutral = false }) {
-  const strong = neutral ? 0.1 : 0.42;
-  const soft = neutral ? 0.05 : 0.2;
+  const strong = neutral ? 0.12 : 0.42;
   return (
     <View style={styles.root} pointerEvents="none">
-      <Svg width={620} height={620} style={styles.main}>
-        <Defs>
-          <RadialGradient id="pgMain" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={color} stopOpacity={strong} />
-            <Stop offset="1" stopColor={color} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Circle cx={310} cy={310} r={310} fill="url(#pgMain)" />
-      </Svg>
-      <Svg width={420} height={420} style={styles.side}>
-        <Defs>
-          <RadialGradient id="pgSide" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={color} stopOpacity={soft} />
-            <Stop offset="1" stopColor={color} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Circle cx={210} cy={210} r={210} fill="url(#pgSide)" />
-      </Svg>
+      <LinearGradient
+        colors={[withAlpha(color, strong), withAlpha(color, strong * 0.35), withAlpha(color, 0)]}
+        locations={[0, 0.4, 0.7]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.6, y: 1 }}
+        style={styles.layer}
+      />
     </View>
   );
 }
@@ -36,6 +30,5 @@ export default memo(ProfileGlow);
 
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  main: { position: 'absolute', left: -170, top: -200 },
-  side: { position: 'absolute', right: -210, top: 110 },
+  layer: { position: 'absolute', top: 0, left: 0, right: 0, height: GLOW_H },
 });

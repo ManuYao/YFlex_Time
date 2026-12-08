@@ -5,7 +5,6 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
-import { withAlpha } from '../../lib/profileLookShape';
 import { bigNumberStyle } from './profileTheme';
 import { CountUpText, revealDelay, useProfileStill } from './profileMotion';
 
@@ -53,7 +52,7 @@ function ProfileLevel({ level, into, need, ratio, accent = '#FFFFFF', sessionsLe
       <CountUpText
         value={level}
         delay={revealDelay(0) + 120}
-        style={[styles.number, { color: accent, textShadowColor: withAlpha(accent, 0.45) }]}
+        style={[styles.number, { color: accent }]}
         numberOfLines={1}
       />
       <View style={styles.side}>
@@ -81,7 +80,7 @@ function ProfileLevel({ level, into, need, ratio, accent = '#FFFFFF', sessionsLe
         ) : (
           <Text style={styles.line}>{`Le niveau ${level + 1} est tout proche`}</Text>
         )}
-        <Text style={styles.xp}>{`${into} / ${need} XP · ne se perd jamais`}</Text>
+        <Text style={styles.xp}>{`${into} / ${need} XP`}</Text>
       </View>
     </View>
   );
@@ -100,9 +99,6 @@ const styles = StyleSheet.create({
     ...bigNumberStyle(116),
     minWidth: 56,
     textAlign: 'center',
-    // Halo à la couleur du profil derrière le chiffre (couleur posée par le composant).
-    textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 26,
   },
   side: { flex: 1, minWidth: 0 },
   kicker: {
