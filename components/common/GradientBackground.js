@@ -7,7 +7,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Defs, RadialGradient, Stop, Rect } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, RadialGradient, Stop, Rect } from 'react-native-svg';
 
 // Valeur de départ seulement : évite un frame noir avant le premier onLayout.
 // La taille réelle la remplace aussitôt — en edge-to-edge (imposé depuis le
@@ -24,6 +24,25 @@ const TRANSITION_MS = 520;
 
 const sameColors = (a, b) =>
   a === b || (!!a && !!b && a.length === b.length && a.every((c, i) => c === b[i]));
+
+// Fond « ambiance » des écrans hors chrono (retouche du 09/12/2026 : le disque de couleur
+// de l'ancien fond se voyait comme un cercle) : un dégradé en diagonale, de la couleur de
+// l'écran en haut à gauche vers le noir en bas à droite, comme la maquette du Profil.
+// Couleurs PLEINES (pas de stopOpacity) : pas de bandes en plus sur Android.
+const AMBIENT_GLOW = 0.3; // part de la couleur de l'écran dans l'angle haut-gauche
+const AMBIENT_INK = '#0A0A0A';
+
+const hex2 = (n) => Math.round(n).toString(16).padStart(2, '0');
+// Mélange deux couleurs #RRGGBB (t = part de `b`).
+const mixHex = (a, b, t) => {
+  const pa = /^#?([0-9a-f]{6})$/i.exec(String(a));
+  const pb = /^#?([0-9a-f]{6})$/i.exec(String(b));
+  if (!pa || !pb) return b;
+  const va = parseInt(pa[1], 16);
+  const vb = parseInt(pb[1], 16);
+  const ch = (shift) => ((va >> shift) & 255) * (1 - t) + ((vb >> shift) & 255) * t;
+  return `#${hex2(ch(16))}${hex2(ch(8))}${hex2(ch(0))}`;
+};
 
 export default function GradientBackground({
   colors,
@@ -124,11 +143,11 @@ function GradientLayer({ id, colors, ambient, size }) {
     >
       <Defs>
         {ambient ? (
-          <RadialGradient id={id} cx="50%" cy="20%" rx="80%" ry="60%" fx="50%" fy="20%">
-            <Stop offset="0" stopColor={colors[0]} stopOpacity="0.20" />
-            <Stop offset="0.6" stopColor="#0A0A0A" stopOpacity="1" />
+          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={mixHex(colors[0], AMBIENT_INK, 1 - AMBIENT_GLOW)} stopOpacity="1" />
+            <Stop offset="0.55" stopColor={AMBIENT_INK} stopOpacity="1" />
             <Stop offset="1" stopColor="#000000" stopOpacity="1" />
-          </RadialGradient>
+          </LinearGradient>
         ) : (
           <RadialGradient id={id} cx="50%" cy="40%" rx="85%" ry="85%" fx="50%" fy="40%">
             <Stop offset="0" stopColor={colors[0]} stopOpacity="1" />

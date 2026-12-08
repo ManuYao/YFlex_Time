@@ -1,36 +1,35 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, RadialGradient, Stop, Ellipse } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 
-// Brume de couleur en haut du Profil (style « Ta couleur », retouche du 09/12/2026) : deux
-// grandes taches OVALES très diffuses, plus de disque net. Le dégradé suit la forme de l'ellipse
-// et son bord se perd doucement, comme la brume de la maquette. Dessin FIXE (aucune animation,
-// rien en boucle). Pas de rgba() dans un SVG (piège n°12) : couleur pleine + stopOpacity.
+import { withAlpha } from '../../lib/profileLookShape';
+
+const GLOW_H = 560;
+// Couleur du fond du Profil en bas de la lueur (GradientBackground « ambiance »).
+const PAGE_INK = '#0A0A0A';
+
+// Lueur de couleur en haut du Profil (style « Ta couleur », retouche du 09/12/2026) : un
+// dégradé en diagonale, de la couleur du profil en haut à gauche vers le fond, comme la
+// maquette. Plus de disque ni d'ovale : le dégradé natif est lisse, sans bord. Un second
+// dégradé, vertical, fond le bas de la lueur dans le fond de la page (aucune arête).
+// Dessin FIXE : aucune animation, rien en boucle.
 function ProfileGlow({ color = '#FFFFFF', neutral = false }) {
-  const strong = neutral ? 0.08 : 0.34;
-  const soft = neutral ? 0.04 : 0.14;
+  const strong = neutral ? 0.12 : 0.42;
   return (
     <View style={styles.root} pointerEvents="none">
-      <Svg width={760} height={420} style={styles.main}>
-        <Defs>
-          <RadialGradient id="pgMain" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={color} stopOpacity={strong} />
-            <Stop offset="0.5" stopColor={color} stopOpacity={strong * 0.5} />
-            <Stop offset="1" stopColor={color} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse cx={380} cy={210} rx={380} ry={210} fill="url(#pgMain)" />
-      </Svg>
-      <Svg width={560} height={300} style={styles.side}>
-        <Defs>
-          <RadialGradient id="pgSide" cx="50%" cy="50%" r="50%">
-            <Stop offset="0" stopColor={color} stopOpacity={soft} />
-            <Stop offset="0.5" stopColor={color} stopOpacity={soft * 0.5} />
-            <Stop offset="1" stopColor={color} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse cx={280} cy={150} rx={280} ry={150} fill="url(#pgSide)" />
-      </Svg>
+      <LinearGradient
+        colors={[withAlpha(color, strong), withAlpha(color, strong * 0.4), withAlpha(color, 0)]}
+        locations={[0, 0.5, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0.7 }}
+        style={styles.layer}
+      />
+      <LinearGradient
+        colors={['rgba(10,10,10,0)', PAGE_INK]}
+        start={{ x: 0.5, y: 0.4 }}
+        end={{ x: 0.5, y: 1 }}
+        style={styles.layer}
+      />
     </View>
   );
 }
@@ -39,6 +38,5 @@ export default memo(ProfileGlow);
 
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
-  main: { position: 'absolute', left: -180, top: -120 },
-  side: { position: 'absolute', right: -200, top: 150 },
+  layer: { position: 'absolute', top: 0, left: 0, right: 0, height: GLOW_H },
 });
