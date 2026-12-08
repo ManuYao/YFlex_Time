@@ -34,6 +34,7 @@ import BottomSheet from '../components/common/BottomSheet';
 import WheelPicker from '../components/common/WheelPicker';
 import PressTap from '../components/common/PressTap';
 import Button from '../components/common/Button';
+import Chip from '../components/common/Chip';
 import IconButton from '../components/common/IconButton';
 import ActionLinkRow from '../components/common/ActionLinkRow';
 import BlockRoleIcon from '../components/common/BlockRoleIcon';
@@ -2221,23 +2222,14 @@ function PlanningImportPicker({ accentColor, onPick }) {
         {daysWithBlocks.map((d) => {
           const selected = d.key === dayKey;
           return (
-            <Pressable
+            <Chip
               key={d.key}
-              onPress={() => {
-                haptic.selection();
-                setDayKey(d.key);
-              }}
-              style={[
-                sheetStyles.importDayChip,
-                selected && { backgroundColor: accentColor, borderColor: accentColor },
-              ]}
-            >
-              <Text
-                style={[sheetStyles.importDayChipText, selected && { color: '#0A0A0A' }]}
-              >
-                {d.short}
-              </Text>
-            </Pressable>
+              label={d.short}
+              size="sm"
+              color={accentColor}
+              selected={selected}
+              onPress={() => setDayKey(d.key)}
+            />
           );
         })}
       </ScrollView>
@@ -2933,19 +2925,6 @@ const sheetStyles = StyleSheet.create({
   importDayRow: {
     gap: 6,
     paddingBottom: 10,
-  },
-  importDayChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-  },
-  importDayChipText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 1,
-    color: 'rgba(255,255,255,0.75)',
   },
   importBlockList: {
     gap: 6,

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import AppIcon from './AppIcon';
 import BadgeMedal from './BadgeMedal';
+import Button from './Button';
+import IconButton from './IconButton';
+import { SoftFill } from './SoftSurface';
 import TrophyMedal from './TrophyMedal';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
 import { BADGE_TIERS } from '../../lib/badges';
 import { getTrophy, medalLabel } from '../../lib/trophyCatalog';
@@ -163,8 +166,8 @@ export default function TrophyNotice() {
   const tierWord = isTier ? BADGE_TIERS[tierIndex].label.charAt(0) + BADGE_TIERS[tierIndex].label.slice(1).toLowerCase() : '';
   const extra = Math.max(0, trophyNoticeCount() - 1);
 
+  // La vibration vient du bouton (`haptic` au toucher), jamais d'ici.
   const onSee = () => {
-    haptic.light();
     clearTrophyNotices();
     setCurrent(null);
     router.push('/trophies');
@@ -178,6 +181,7 @@ export default function TrophyNotice() {
         accessibilityRole="alert"
         accessibilityLabel={`Nouveau trophée : ${def.name}`}
       >
+        <SoftFill level={3} />
         {isTier ? (
           <BadgeMedal tier={current.tier} size={46} value={medalLabel(def, tierIndex)} />
         ) : (
@@ -194,18 +198,23 @@ export default function TrophyNotice() {
             {isTier ? tierWord : def.desc}
           </Text>
         </View>
-        <Pressable onPress={onSee} style={styles.see} accessibilityRole="button" accessibilityLabel="Voir les trophées">
-          <Text style={styles.seeText}>Voir</Text>
-        </Pressable>
-        <Pressable
+        <Button
+          variant="glass"
+          size="sm"
+          label="Voir"
+          haptic={haptic.light}
+          onPress={onSee}
+          accessibilityLabel="Voir les trophées"
+        />
+        <IconButton
+          icon="close"
+          variant="ghost"
+          size={32}
+          iconSize={13}
+          hitSlop={12}
           onPress={() => dismiss('up')}
-          hitSlop={10}
-          style={styles.close}
-          accessibilityRole="button"
           accessibilityLabel="Fermer"
-        >
-          <AppIcon name="close" size={14} opacity={0.7} />
-        </Pressable>
+        />
       </Animated.View>
     </View>
   );
@@ -217,8 +226,9 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
     zIndex: 500,
-    elevation: 0,
   },
+  // Verre doux (lot 3) : une base sombre à peine transparente pour rester lisible par-dessus n'importe
+  // quel écran, le dégradé du verre par-dessus (SoftFill), un reflet d'un pixel, aucun contour dur.
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -227,10 +237,9 @@ const styles = StyleSheet.create({
     paddingLeft: 10,
     paddingRight: 12,
     borderRadius: 22,
-    backgroundColor: '#141414',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
-    boxShadow: '0 10px 28px rgba(0,0,0,0.6)',
+    overflow: 'hidden',
+    backgroundColor: 'rgba(22,22,26,0.93)',
+    boxShadow: `${SURFACE_HIGHLIGHT}, 0 12px 28px -12px rgba(0,0,0,0.7)`,
   },
   texts: { flex: 1, minWidth: 0 },
   kicker: {
@@ -241,16 +250,4 @@ const styles = StyleSheet.create({
   },
   name: { fontFamily: fonts.sansExtraBold, fontSize: 15, color: '#FFFFFF', marginTop: 1 },
   sub: { fontFamily: fonts.sansMedium, fontSize: 12, color: 'rgba(255,255,255,0.6)', marginTop: 1 },
-  see: {
-    paddingHorizontal: 14,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.2)',
-  },
-  seeText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#FFFFFF' },
-  close: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
 });

@@ -6,6 +6,7 @@ import BottomSheet from './BottomSheet';
 import ConfirmSheet from './ConfirmSheet';
 import PressTap from './PressTap';
 import Button from './Button';
+import Chip from './Chip';
 import { fonts } from '../../lib/fonts';
 import { DANGER, PAIR_GAP } from '../../lib/buttonTokens';
 import {
@@ -406,13 +407,13 @@ export default function ExerciseLibrarySheet({
                   );
                 })}
 
-                <PressTap
+                <Chip
+                  icon="plus"
+                  label="Groupe"
+                  size="sm"
                   onPress={() => openCategoryEditor(null)}
-                  tapScale={0.94}
-                  style={styles.catAdd}
-                >
-                  <Text style={styles.catAddText}>+ GROUPE</Text>
-                </PressTap>
+                  accessibilityLabel="Créer un groupe musculaire"
+                />
               </ScrollView>
 
               {isCustomCategory(categoryId) ? (
@@ -521,17 +522,16 @@ export default function ExerciseLibrarySheet({
                     </PressTap>
                   ))}
 
-                  <PressTap
+                  <Chip
+                    icon="plus"
+                    label="Créer"
+                    size="sm"
                     onPress={() => {
-                      haptic.light();
                       setCustomName('');
                       setView('exercise');
                     }}
-                    tapScale={0.95}
-                    style={styles.createChip}
-                  >
-                    <Text style={styles.createChipText}>+ CRÉER</Text>
-                  </PressTap>
+                    accessibilityLabel="Créer un exercice"
+                  />
                 </ScrollView>
               )}
             </>
@@ -615,20 +615,6 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 1.3,
   },
-  catAdd: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(255,255,255,0.22)',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  catAddText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 1.3,
-    color: 'rgba(255,255,255,0.45)',
-  },
   catHint: {
     fontFamily: fonts.sansMedium,
     fontSize: 11,
@@ -657,20 +643,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansBold,
     fontSize: 10.5,
     letterSpacing: 0.6,
-  },
-  createChip: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(255,255,255,0.22)',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  createChipText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10.5,
-    letterSpacing: 0.6,
-    color: 'rgba(255,255,255,0.45)',
   },
 
   createBox: {

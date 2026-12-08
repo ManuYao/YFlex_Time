@@ -155,8 +155,9 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     paddingTop: 12,
     paddingHorizontal: 20,
-    borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    // Lot 3 : plus de contour gris dur sur le bord haut ; un reflet d'un pixel (comme les autres
+    // surfaces « verre doux ») suffit à détacher la feuille du voile noir derrière.
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.10)',
   },
   // Se réduit quand la feuille est plafonnée (clavier ouvert), sinon épouse
   // son contenu.

@@ -4,6 +4,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import AppIcon from './AppIcon';
+import Chip from './Chip';
 import DotsLoader from './DotsLoader';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
@@ -165,24 +166,17 @@ export default function CoachSheet({
                 {GENDERS.map((opt) => {
                   const active = opt.value === gender;
                   return (
-                    <Pressable
+                    <Chip
                       key={opt.value}
+                      label={opt.label}
+                      selected={active}
+                      loading={loadingKey === `gender:${opt.value}`}
                       onPress={() => {
-                        if (!active) haptic.selection();
                         onChangeGender(opt.value);
                         play(`gender:${opt.value}`, { style, gender: opt.value, detail });
                       }}
-                      style={[styles.genderChip, active && styles.genderChipActive]}
-                      hitSlop={4}
-                    >
-                      {loadingKey === `gender:${opt.value}` ? (
-                        <DotsLoader size={4} color={active ? '#0A0A0A' : '#FFFFFF'} />
-                      ) : (
-                        <Text style={[styles.genderLabel, active && styles.genderLabelActive]}>
-                          {opt.label}
-                        </Text>
-                      )}
-                    </Pressable>
+                      style={styles.genderChip}
+                    />
                   );
                 })}
               </View>
@@ -319,26 +313,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
+  // La puce elle-même vient de components/common/Chip.js (lot 3) ; ici seulement sa place dans la rangée.
   genderChip: {
     flexGrow: 1,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 14,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  genderChipActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
-  },
-  genderLabel: {
-    fontFamily: fonts.sansBold,
-    fontSize: 12,
-    letterSpacing: 1.2,
-    color: 'rgba(255,255,255,0.75)',
-  },
-  genderLabelActive: {
-    color: '#0A0A0A',
   },
   cta: {
     marginTop: 22,
