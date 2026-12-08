@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
+import PressTap from '../common/PressTap';
+import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { bigNumberStyle } from './profileTheme';
@@ -10,6 +12,7 @@ import { CountUpText, revealDelay, useProfileStill } from './profileMotion';
 
 const TICKS = 30;
 const FILL_MS = 900;
+const POP_MS = 700;
 
 // Le niveau a SA couleur : le spectre des modes (EMOM vert → TABATA jaune → AMRAP rouge → MIX violet),
 // jamais une palette neuve. Il ne dépend pas de la couleur du profil (souvent grise).
@@ -60,25 +63,55 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
   const on = useMemo(() => tickPath(0, lit), [lit]);
 
   const fill = useSharedValue(still ? 1 : 0);
+  // `pop` : 0 → 1 une fois le remplissage fini ; il pilote le rebond du chiffre et l'étincelle du bout.
+  const pop = useSharedValue(0);
+  const play = (wait) => {
+    fill.value = 0;
+    pop.value = 0;
+    fill.value = withDelay(wait, withTiming(1, { duration: FILL_MS, easing: easeImpact }));
+    pop.value = withDelay(wait + FILL_MS - 120, withTiming(1, { duration: POP_MS, easing: easeImpact }));
+  };
   useEffect(() => {
     if (still) {
       fill.value = 1;
       return;
     }
-    fill.value = withDelay(revealDelay(0) + 180, withTiming(1, { duration: FILL_MS, easing: easeImpact }));
-    // Joué une seule fois, au montage.
+    play(revealDelay(0) + 180);
+    // Joué une fois au montage (puis à chaque appui, voir `replay`).
   }, []);
+  // Un appui rejoue le remplissage (le chiffre garde sa valeur) : la carte répond au doigt.
+  const replay = () => {
+    if (still) return;
+    haptic.light();
+    play(0);
+  };
   const windowStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: Math.max(0.01, fill.value) }] }));
   const contentStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: 1 / Math.max(0.01, fill.value) }] }));
+  // Transform / opacity seulement, sur l'interface native.
+  const numberStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.1 * Math.sin(Math.PI * pop.value) }] }));
+  const sparkStyle = useAnimatedStyle(() => ({
+    opacity: Math.sin(Math.PI * pop.value),
+    transform: [{ scale: 0.6 + 1.6 * pop.value }],
+  }));
+  // Le bout de la réglette (même abscisse que la dernière graduation allumée).
+  const sparkLeft = `${(((3 + Math.max(0, lit - 1) * (194 / (TICKS - 1))) / 200) * 100).toFixed(2)}%`;
 
   return (
-    <View style={styles.root}>
-      <CountUpText
-        value={level}
-        delay={revealDelay(0) + 120}
-        style={[styles.number, { color: numberColor }]}
-        numberOfLines={1}
-      />
+    <PressTap
+      onPress={replay}
+      tapScale={0.985}
+      style={styles.root}
+      accessibilityRole="button"
+      accessibilityLabel={`Niveau ${level}. Toucher pour rejouer l'animation`}
+    >
+      <Animated.View style={numberStyle}>
+        <CountUpText
+          value={level}
+          delay={revealDelay(0) + 120}
+          style={[styles.number, { color: numberColor }]}
+          numberOfLines={1}
+        />
+      </Animated.View>
       <View style={styles.side}>
         <Text style={styles.kicker}>NIVEAU</Text>
         <View style={styles.bar}>
@@ -109,6 +142,12 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
               </Animated.View>
             </Animated.View>
           ) : null}
+          {lit > 0 && !still ? (
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.spark, { left: sparkLeft, backgroundColor: numberColor, boxShadow: `0 0 10px ${numberColor}` }, sparkStyle]}
+            />
+          ) : null}
         </View>
         {sessionsLeft > 0 ? (
           <Text style={styles.line}>
@@ -121,7 +160,7 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
         )}
         <Text style={styles.xp}>{`${into} / ${need} XP`}</Text>
       </View>
-    </View>
+    </PressTap>
   );
 }
 
@@ -148,6 +187,8 @@ const styles = StyleSheet.create({
   },
   bar: { marginTop: 10, height: 30 },
   window: { overflow: 'hidden', transformOrigin: 'left' },
+  // Étincelle du bout de la réglette : un point qui s'allume une fois, grossit et s'éteint.
+  spark: { position: 'absolute', top: 11, width: 8, height: 8, marginLeft: -4, borderRadius: 4, opacity: 0 },
   windowContent: { transformOrigin: 'left' },
   line: {
     fontFamily: fonts.sansMedium,
