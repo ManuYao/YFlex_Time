@@ -18,6 +18,8 @@ import * as MailComposer from 'expo-mail-composer';
 import Constants from 'expo-constants';
 
 import GradientBackground from '../components/common/GradientBackground';
+import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
+import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import AppIcon from '../components/common/AppIcon';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
@@ -83,7 +85,14 @@ const PRO_TOGGLE_TAPS = 10;
 const PRO_TOGGLE_MAX_GAP_MS = 2000;
 const PRO_TOGGLE_FEEDBACK_MS = 2200;
 
+// Section « en travaux » pendant une maintenance : écran grisé (lib/maintenanceLock.js).
 export default function Settings() {
+  const gate = useMaintenanceLock('settings');
+  if (gate.locked) return <MaintenanceLockedScreen section="settings" onTap={gate.tap} />;
+  return <SettingsContent />;
+}
+
+function SettingsContent() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { settings, update, reset } = useSettings();
