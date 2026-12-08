@@ -3,11 +3,16 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useMaintenanceState } from './useAPKCheck';
 import { haptic } from './useHaptic';
-import { isSectionLocked, registerTap, withUnlocked } from '../lib/maintenanceLock';
+import {
+  isSectionLocked,
+  MAINTENANCE_UNLOCK_KEY,
+  registerTap,
+  shouldForgetUnlock,
+  withUnlocked,
+} from '../lib/maintenanceLock';
 
-// Mémoire du déblocage : { message, sections }. Liée au MESSAGE de maintenance, donc remise à zéro
-// par une nouvelle maintenance (voir lib/maintenanceLock.js). Purgée par le reset complet.
-export const MAINTENANCE_UNLOCK_KEY = 'flexTimer_maintenanceUnlock';
+// Mémoire du déblocage : { message, sections } (clé dans lib/maintenanceLock.js). Liée au MESSAGE de
+// maintenance et effacée à la fin de la maintenance. Purgée aussi par le reset complet.
 
 /**
  * `const { locked, tap } = useMaintenanceLock('profile')` : `locked` = la section est grisée
@@ -35,6 +40,14 @@ export function useMaintenanceLock(section) {
       cancelled = true;
     };
   }, []);
+
+  // Maintenance finie (ou autre message) : on oublie le déblocage tout de suite, pour que la
+  // prochaine maintenance reparte de zéro (le nettoyage global est dans hooks/useAPKCheck.js).
+  useEffect(() => {
+    if (!shouldForgetUnlock({ checked, isMaintenance, message, unlocked })) return;
+    setUnlocked(null);
+    AsyncStorage.removeItem(MAINTENANCE_UNLOCK_KEY).catch(() => {});
+  }, [checked, isMaintenance, message, unlocked]);
 
   const locked = isSectionLocked({
     section,
