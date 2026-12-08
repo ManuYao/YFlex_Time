@@ -374,7 +374,7 @@ function ProfileContent() {
               scrollEnabled={ready}
               // Le contenu qui défile s'efface en douceur sous la barre du haut (fondu natif Android :
               // un voile de couleur ne collait pas au fond, il faisait un « chapeau »).
-              fadingEdgeLength={36}
+              fadingEdgeLength={90}
               onScroll={onScroll}
               scrollEventThrottle={16}
             >
