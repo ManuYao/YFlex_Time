@@ -16,6 +16,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { fetchProfileCard, fetchMyPublicProfile } from '../lib/publicProfiles';
 import { cardFromRow } from '../lib/publicProfileShape';
 import { claimPseudo } from '../lib/pseudos';
+import { formatHandle } from '../lib/handleShape';
 import { fetchTrustedAuthors } from '../lib/publicMixes';
 import { isTrustedId } from '../lib/feedBoostShape';
 import {
@@ -210,6 +211,7 @@ function UserProfile() {
                   <Text style={styles.initials} numberOfLines={1}>{initialsOf(card.pseudo)}</Text>
                 </View>
                 <Text style={styles.pseudo} numberOfLines={1}>{card.pseudo}</Text>
+                {!!card.handle && <Text style={styles.sub}>{formatHandle(card.handle)}</Text>}
                 {card.isPrivate ? (
                   <Text style={styles.sub}>PROFIL PRIVÉ</Text>
                 ) : card.level != null ? (
