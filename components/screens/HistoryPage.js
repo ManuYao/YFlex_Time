@@ -43,6 +43,7 @@ import {
 } from '../../lib/history';
 import { formatClock } from '../../lib/formatters';
 import { fonts } from '../../lib/fonts';
+import { SOFT_EDGE } from '../../lib/softEdge';
 import { D, easeImpact, popIn, popOut } from '../../lib/animations';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useLongPress } from '../../hooks/useLongPress';
@@ -328,7 +329,7 @@ function HistoryPage({
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         // Les cartes s'effacent en douceur sous les filtres (jamais une coupure nette au bord de la liste).
-        fadingEdgeLength={40}
+        fadingEdgeLength={SOFT_EDGE}
       >
         {!loaded ? (
           <HistorySkeleton />

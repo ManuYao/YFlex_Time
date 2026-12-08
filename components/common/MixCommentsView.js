@@ -36,6 +36,7 @@ import {
   threadRootIdOf,
   validateBody,
 } from '../../lib/mixCommentsShape';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 const ACCENT = '#9575FF'; // violet du MIX
 const OK_GREEN = '#1FC777';
@@ -424,6 +425,7 @@ export default function MixCommentsView({ item, screenH, onBack, goLogin }) {
       )}
 
       <ScrollView
+        fadingEdgeLength={SOFT_EDGE_SHEET}
         ref={listRef}
         style={{ maxHeight: Math.min(340, screenH * 0.38) }}
         contentContainerStyle={styles.list}

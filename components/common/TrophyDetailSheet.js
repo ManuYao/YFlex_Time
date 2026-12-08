@@ -9,6 +9,7 @@ import { fonts } from '../../lib/fonts';
 import { GOLD } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
 import { formatDuration, formatLeft, formatMonths, formatProgress } from '../../lib/trophyCatalog';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 const WHITE = '#FFFFFF';
 
@@ -63,6 +64,7 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
       {({ close }) => (
         <>
           <ScrollView
+            fadingEdgeLength={SOFT_EDGE_SHEET}
             style={{ maxHeight: Math.round(screenH * 0.74) }}
             showsVerticalScrollIndicator={false}
             nestedScrollEnabled

@@ -23,6 +23,7 @@ import {
   loadGameExercises,
   removeGameExercise,
 } from '../../lib/gameExercisesStore';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 const tint = (hex, alpha) => {
   const n = parseInt(hex.slice(1), 16);
@@ -123,6 +124,7 @@ export default function GameExerciseSheet({ screenH, accent, initial, custom, on
           <Text style={styles.hint}>Touche pour choisir ({MAX_GAME_EXERCISES} au maximum).</Text>
 
           <ScrollView
+            fadingEdgeLength={SOFT_EDGE_SHEET}
             ref={scrollRef}
             style={styles.chipsScroll}
             contentContainerStyle={styles.chips}

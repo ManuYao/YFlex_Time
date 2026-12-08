@@ -37,6 +37,7 @@ import {
   planAfter,
   tempoMs,
 } from '../lib/gameCount';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const RING = 280;
@@ -327,6 +328,7 @@ export default function GameCount() {
           <>
             {renderTop('Le chef d’orchestre')}
             <ScrollView
+              fadingEdgeLength={SOFT_EDGE}
               ref={tag.readyScrollRef}
               style={styles.flex}
               contentContainerStyle={styles.readyContent}
