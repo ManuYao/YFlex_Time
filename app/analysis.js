@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
+import { useFeatureRoute } from '../hooks/useFeatureGate';
 import Animated from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
@@ -47,6 +48,8 @@ function ratioToBest(series) {
  * dans leur écran : seule l'analyse d'ensemble est ici.
  */
 export default function Analysis() {
+  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
+  useFeatureRoute('profile.analysis');
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { timers } = useTimers();

@@ -82,6 +82,7 @@ import PhaseBar from '../components/common/PhaseBar';
 import { loadArchives, loadPlanning } from '../lib/planning';
 import { loadIsPremium } from '../lib/premium';
 import { denyCooldown } from '../hooks/usePremiumGate';
+import { useFeatureGate } from '../hooks/useFeatureGate';
 import {
   findProgressionAdvice,
   loadProgressionSeen,
@@ -300,6 +301,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
   }
   useEffect(() => () => rootLayoutThrottleRef.current.cancel(), []);
   const router = useRouter();
+  // Zones verrouillables (lib/featureSwitches.js).
+  const { guard: featureGuard } = useFeatureGate();
   const haptic = useHaptic();
   const flatListRef = useRef(null);
   const blurTargetRef = useRef(null);
@@ -768,8 +771,10 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
     if (!progression) return;
     const planning = await loadPlanning();
     const target = locateExerciseInPlanning(planning, progression);
-    router.push({ pathname: '/history', params: { page: 'planning', ...(target || {}) } });
-  }, [progression, router]);
+    featureGuard('menu.planning', () =>
+      router.push({ pathname: '/history', params: { page: 'planning', ...(target || {}) } })
+    );
+  }, [progression, router, featureGuard]);
 
   // Fin de l'animation de fermeture du pop-up du tutoriel (voir
   // TutorialInviteSheet) : « C'est parti » lance le tour (replace, comme le
@@ -988,8 +993,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
     markGamesNudgeSeen();
   }, []);
   const handleGamesNudgeOpen = useCallback(() => {
-    router.push('/games');
-  }, [router]);
+    featureGuard('menu.games', () => router.push('/games'));
+  }, [router, featureGuard]);
 
   // onClose couvre tout chemin de fermeture de CoachNudgeSheet (voile, retour
   // Android, "Plus tard", "Activer" — close() le déclenche toujours, voir le
@@ -1269,8 +1274,11 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
     // si MIX est en cooldown, sinon l'utilisateur ne pourrait plus du tout
     // construire son circuit pendant le verrou.
     if (active.id === 'mix' && (!active._mix || active._mix.blocks.length === 0)) {
-      haptic.light();
-      router.push('/mix-builder');
+      // Constructeur fermé (lib/featureSwitches.js, 'mix.builder') : refus commun, rien ne s'ouvre.
+      featureGuard('mix.builder', () => {
+        haptic.light();
+        router.push('/mix-builder');
+      });
       return;
     }
     // Verrou cooldown (TABATA/MIX uniquement, voir lib/cooldown.js).
@@ -1286,7 +1294,7 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
       return;
     }
     proceedLaunch(sourceRect);
-  }, [active, haptic, router, getCooldownStatus, proceedLaunch, timers.length]);
+  }, [active, haptic, router, getCooldownStatus, proceedLaunch, timers.length, featureGuard]);
 
   // Retour Android = on annule le lancement ; « Plus tard » ou « Activer »
   // enchaînent sur la séance demandée.
@@ -1301,9 +1309,11 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
   }, [router, active]);
 
   const handleMixEdit = useCallback(() => {
-    haptic.light();
-    router.push('/mix-builder');
-  }, [haptic, router]);
+    featureGuard('mix.builder', () => {
+      haptic.light();
+      router.push('/mix-builder');
+    });
+  }, [haptic, router, featureGuard]);
 
   // Saut programmatique (choisi dans ModePickerSheet) : met à jour activeIndex
   // tout de suite, sans attendre le momentum-end du scroll. Nécessaire depuis

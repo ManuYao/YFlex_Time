@@ -10,6 +10,8 @@ import AppIcon from '../components/common/AppIcon';
 import { haptic } from '../hooks/useHaptic';
 import PremiumTag from '../components/common/PremiumTag';
 import { usePremiumGate } from '../hooks/usePremiumGate';
+import { useFeatureGate, useFeatureRoute } from '../hooks/useFeatureGate';
+import DevTag from '../components/common/DevTag';
 import { GAME_GATES } from '../lib/premiumFeatures';
 import { fonts } from '../lib/fonts';
 import { goBackSafe } from '../lib/navigation';
@@ -24,6 +26,9 @@ import { loadComboScores } from '../lib/gameComboStore';
 export default function Games() {
   const router = useRouter();
   const { isPremium, locked, guard } = usePremiumGate();
+  // Zones verrouillables (lib/featureSwitches.js) : la page, puis chaque jeu.
+  useFeatureRoute('menu.games');
+  const { guard: featureGuard, locked: featureLocked } = useFeatureGate();
   const [scores, setScores] = useState(null);
   const [pyramidScores, setPyramidScores] = useState(null);
   const [comboScores, setComboScores] = useState(null);
@@ -74,19 +79,25 @@ export default function Games() {
           showsVerticalScrollIndicator={false}
         >
           <PressTap
-            onPress={() => {
-              haptic.light();
-              router.push('/game-count');
-            }}
+            onPress={() =>
+              featureGuard('game.count', () => {
+                haptic.light();
+                router.push('/game-count');
+              })
+            }
             tapScale={0.98}
-            accessibilityLabel="Ouvrir Le chef d’orchestre"
+            accessibilityLabel={featureLocked('game.count') ? 'Le chef d’orchestre, en préparation' : 'Ouvrir Le chef d’orchestre'}
             style={styles.card}
           >
             <View style={styles.cardIcon}>
               <AppIcon name="voice" size={26} color="#FFFFFF" />
             </View>
             <Text style={styles.cardTag}>POIDS DU CORPS</Text>
-            <Text style={styles.cardTitle}>Le chef d’orchestre</Text>
+            <View style={styles.titleRow}>
+              <Text style={styles.cardTitle}>Le chef d’orchestre</Text>
+              {featureLocked('game.count') && <AppIcon name="lock" size={16} color="rgba(255,255,255,0.7)" />}
+              <DevTag id="game.count" />
+            </View>
             <Text style={styles.cardText}>
               Une voix compte. Quand elle se tait, tu t’arrêtes. Quand elle reprend, tu reprends. Qui lâche
               en premier ?
@@ -98,12 +109,14 @@ export default function Games() {
           </PressTap>
 
           <PressTap
-            onPress={() => {
-              haptic.light();
-              router.push('/game-pyramid');
-            }}
+            onPress={() =>
+              featureGuard('game.pyramid', () => {
+                haptic.light();
+                router.push('/game-pyramid');
+              })
+            }
             tapScale={0.98}
-            accessibilityLabel="Ouvrir La pyramide"
+            accessibilityLabel={featureLocked('game.pyramid') ? 'La pyramide, en préparation' : 'Ouvrir La pyramide'}
             style={[styles.card, styles.cardWarm]}
           >
             <View style={[styles.cardIcon, styles.cardIconWarm]}>
@@ -113,7 +126,11 @@ export default function Games() {
               <Text style={[styles.cardTag, styles.cardTagWarm]}>POIDS DU CORPS</Text>
               <PremiumTag label="2 FORMATS PREMIUM" />
             </View>
-            <Text style={styles.cardTitle}>La pyramide</Text>
+            <View style={styles.titleRow}>
+              <Text style={styles.cardTitle}>La pyramide</Text>
+              {featureLocked('game.pyramid') && <AppIcon name="lock" size={16} color="rgba(255,255,255,0.7)" />}
+              <DevTag id="game.pyramid" />
+            </View>
             <Text style={styles.cardText}>
               Des séries qui montent, qui descendent, ou les deux. La voix compte, tu te reposes entre
               chaque. Jusqu’où iras-tu ?{isPremium ? '' : ' (Évolutif et Dégressif : Premium.)'}
@@ -130,10 +147,12 @@ export default function Games() {
 
           <PressTap
             onPress={() =>
-              guard(GAME_GATES.combo, () => {
-                haptic.light();
-                router.push('/game-combo');
-              })
+              featureGuard('game.combo', () =>
+                guard(GAME_GATES.combo, () => {
+                  haptic.light();
+                  router.push('/game-combo');
+                })
+              )
             }
             tapScale={0.98}
             accessibilityLabel={locked(GAME_GATES.combo) ? 'Combo Bi-Exo, réservé à Premium' : 'Ouvrir Combo Bi-Exo'}
@@ -146,7 +165,11 @@ export default function Games() {
               <Text style={[styles.cardTag, styles.cardTagPink]}>POIDS DU CORPS</Text>
               <PremiumTag />
             </View>
-            <Text style={styles.cardTitle}>Combo Bi-Exo</Text>
+            <View style={styles.titleRow}>
+              <Text style={styles.cardTitle}>Combo Bi-Exo</Text>
+              {featureLocked('game.combo') && <AppIcon name="lock" size={16} color="rgba(255,255,255,0.7)" />}
+              <DevTag id="game.combo" />
+            </View>
             <Text style={styles.cardText}>
               Deux mots, deux exercices. La voix en crie un au hasard, tu fais l’exercice qui va avec.
               À toi de choisir les mots.
@@ -231,6 +254,11 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 2.6,
     color: '#4DD8E8',
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   cardTitle: {
     fontFamily: fonts.sansExtraBold,

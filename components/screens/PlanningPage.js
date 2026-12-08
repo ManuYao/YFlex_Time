@@ -30,6 +30,7 @@ import { useLongPress } from '../../hooks/useLongPress';
 import { useHoldProgress } from '../../hooks/useHoldProgress';
 import { springEnergetic } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
+import { useFeatureGate } from '../../hooks/useFeatureGate';
 import { useKeyboardHeight, scrollToFocusedInput } from '../../hooks/useKeyboardHeight';
 import { useTimers } from '../../contexts/TimersContext';
 import { useMixLauncher } from '../../hooks/useMixLauncher';
@@ -100,6 +101,8 @@ function PlanningContent({
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Lancer un bloc passe par le constructeur : zone 'mix.builder' (lib/featureSwitches.js).
+  const { guard: featureGuard } = useFeatureGate();
   const { saveCurrentMix, library } = useTimers();
   const launchMix = useMixLauncher();
   const [planning, setPlanning] = useState(emptyPlanning);
@@ -501,6 +504,8 @@ function PlanningContent({
                     showPremiumToast();
                     return;
                   }
+                  // Constructeur fermé : refus commun AVANT d'écrire le mix courant (rien ne change).
+                  if (!featureGuard('mix.builder')) return;
                   const mix = buildMixFromBlock(block, dayKey);
                   if (!mix) return;
                   // `fromPlanning` : mix de passage. Il se lance et s'ouvre dans le constructeur,

@@ -20,8 +20,11 @@ import { haptic } from '../hooks/useHaptic';
 import { loadCooldownMap, getCooldownStatus } from '../lib/cooldown';
 import { loadIsPremium } from '../lib/premium';
 import { denyCooldown } from '../hooks/usePremiumGate';
+import { useFeatureRoute } from '../hooks/useFeatureGate';
 
 export default function SessionDetail() {
+  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
+  useFeatureRoute('menu.history');
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const [session, setSession] = useState(null);

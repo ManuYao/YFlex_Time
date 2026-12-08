@@ -11,12 +11,14 @@ import PressTap from '../components/common/PressTap';
 import AppIcon from '../components/common/AppIcon';
 import TickRing from '../components/common/TickRing';
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
+import DevTag from '../components/common/DevTag';
 import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
 import '../components/common/MixPill';
 import SpotlightTips from '../components/screens/SpotlightTips';
 import { HUB_TIPS, loadHubTipsSeen, markHubTipsSeen, shouldShowHubTips } from '../lib/hubTips';
 import { useTimers } from '../contexts/TimersContext';
 import useAmbiance from '../hooks/useAmbiance';
+import { useFeatureGate } from '../hooks/useFeatureGate';
 import { haptic } from '../hooks/useHaptic';
 import { rgba } from '../lib/ambiance';
 import { goBackSafe } from '../lib/navigation';
@@ -44,6 +46,7 @@ const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
  */
 export default function Hub() {
   const router = useRouter();
+  const { guard, locked: featureLocked } = useFeatureGate();
   const { timers, currentMix, library } = useTimers();
   // Ambiance de saison : null quand le réglage est sur « Aucune » — tout le
   // menu est alors strictement celui d'avant.
@@ -167,9 +170,12 @@ export default function Hub() {
   const hasMix = blocks.length > 0;
   const totalSec = hasMix ? getMixTotalDuration(blocks) : 0;
 
-  const go = (route) => {
-    haptic.light();
-    router.push(route);
+  // `feature` = la zone (lib/featureSwitches.js) : fermée, le refus commun joue au lieu d'ouvrir.
+  const go = (route, feature) => {
+    guard(feature, () => {
+      haptic.light();
+      router.push(route);
+    });
   };
 
   return (
@@ -214,7 +220,7 @@ export default function Hub() {
           <Animated.View entering={slideInY(24, D.big, 0)}>
             <View ref={targets.mix} collapsable={false}>
             <PressTap
-              onPress={() => go('/mix-hub')}
+              onPress={() => go('/mix-hub', 'menu.mix')}
               tapScale={0.98}
               accessibilityLabel="Ouvrir Mix et Partage"
               style={[styles.mixCard, mixRim ? { borderColor: mixRim } : null]}
@@ -239,8 +245,14 @@ export default function Hub() {
               <View style={styles.mixTop}>
                 <View style={styles.mixBadge}>
                   <AppIcon name="mix" size={22} color="#FFFFFF" />
+                  {featureLocked('menu.mix') && (
+                    <View style={styles.tileCrown}>
+                      <AppIcon name="lock" size={11} color="#FFFFFF" />
+                    </View>
+                  )}
                 </View>
                 <Text style={styles.mixTag}>LE CŒUR DE L'APP</Text>
+                <DevTag id="menu.mix" />
               </View>
 
               <Text style={styles.mixTitle}>MIX ET{'\n'}PARTAGE</Text>
@@ -298,7 +310,8 @@ export default function Hub() {
                   title="Mon historique"
                   summary={historySummary}
                   rim={tileRim}
-                  onPress={() => go('/history')}
+                  feature="menu.history"
+                  onPress={() => go('/history', 'menu.history')}
                 />
               </View>
             </Animated.View>
@@ -309,7 +322,8 @@ export default function Hub() {
                   title="Mon planning"
                   summary={planningSummary}
                   rim={tileRim}
-                  onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
+                  feature="menu.planning"
+                  onPress={() => go({ pathname: '/history', params: { page: 'planning' } }, 'menu.planning')}
                 />
               </View>
             </Animated.View>
@@ -321,7 +335,8 @@ export default function Hub() {
                   summary="Fais du sport en t’amusant"
                   rim={tileRim}
                   compact
-                  onPress={() => go('/games')}
+                  feature="menu.games"
+                  onPress={() => go('/games', 'menu.games')}
                 />
               </View>
             </Animated.View>
@@ -336,12 +351,16 @@ export default function Hub() {
 }
 
 // `rim` : liseré teinté de l'ambiance de saison (null = le liseré habituel).
-function HubTile({ icon, title, summary, onPress, rim = null, locked = false, compact = false }) {
+function HubTile({ icon, title, summary, onPress, rim = null, locked = false, compact = false, feature = null }) {
+  const { locked: featureLocked } = useFeatureGate();
+  // Zone verrouillée pour cette personne (mode testeur) : cadenas. Ouverte seulement pour
+  // le mode développeur : pastille « DEV » à côté du titre (rien pour les testeurs).
+  const featureClosed = !!feature && featureLocked(feature);
   return (
     <PressTap
       onPress={onPress}
       tapScale={0.97}
-      accessibilityLabel={locked ? `${title}, réservé à Premium` : title}
+      accessibilityLabel={featureClosed ? `${title}, en préparation` : locked ? `${title}, réservé à Premium` : title}
       containerStyle={styles.tileContainer}
       style={[styles.tile, compact ? styles.tileCompact : null, rim ? { borderColor: rim } : null]}
     >
@@ -352,10 +371,18 @@ function HubTile({ icon, title, summary, onPress, rim = null, locked = false, co
             <AppIcon name="crown" size={11} color="#F0C954" />
           </View>
         )}
+        {featureClosed && (
+          <View style={[styles.tileCrown, styles.tileLock]}>
+            <AppIcon name="lock" size={11} color="#FFFFFF" />
+          </View>
+        )}
       </View>
-      <Text style={styles.tileTitle} numberOfLines={2}>
-        {title}
-      </Text>
+      <View style={styles.tileTitleRow}>
+        <Text style={[styles.tileTitle, styles.tileTitleFlex]} numberOfLines={2}>
+          {title}
+        </Text>
+        {!!feature && <DevTag id={feature} />}
+      </View>
       {summary == null ? (
         <SkeletonGroup style={styles.tileSkeleton}>
           <SkeletonBlock width="92%" height={11} radius={6} />
@@ -575,6 +602,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  tileLock: {
+    borderColor: 'rgba(255,255,255,0.35)',
+  },
+  tileTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  tileTitleFlex: { flexShrink: 1 },
   tileTitle: {
     fontFamily: fonts.sansExtraBold,
     fontSize: 17,

@@ -27,6 +27,7 @@ import { useTimers } from '../contexts/TimersContext';
 import { useAuth } from '../contexts/AuthContext';
 import { usePremium } from '../hooks/usePremium';
 import { denyPremium } from '../hooks/usePremiumGate';
+import { useFeatureGate } from '../hooks/useFeatureGate';
 import { gatePromptText } from '../lib/premiumFeatures';
 import { useScreenReady } from '../hooks/useScreenReady';
 import { haptic } from '../hooks/useHaptic';
@@ -53,6 +54,8 @@ import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
  */
 export default function Profile() {
   const router = useRouter();
+  // Zones verrouillables (lib/featureSwitches.js) : analyse, bilans de saison, trophées, Mix et Partage.
+  const { guard: featureGuard } = useFeatureGate();
   // Marges de sécurité lues côté JS (connues dès le premier rendu) au lieu du
   // SafeAreaView natif : celui-ci appliquait sa marge un instant APRÈS le
   // premier affichage d'un écran, la page « montait » puis redescendait.
@@ -194,7 +197,7 @@ export default function Profile() {
         ? currentMix
         : library.find((m) => m.blocks?.length) || null;
     if (!candidate) {
-      router.push('/mix-hub');
+      featureGuard('menu.mix', () => router.push('/mix-hub'));
       return;
     }
     setPublishMixSheet(candidate);
@@ -274,7 +277,7 @@ export default function Profile() {
                 isPremium={isPremium}
                 onGoPremium={() => router.push('/premium')}
                 onLockedPress={() => denyPremium(gatePromptText('stats.advanced'))}
-                onOpenAnalysis={() => router.push('/analysis')}
+                onOpenAnalysis={() => featureGuard('profile.analysis', () => router.push('/analysis'))}
                 weightSlot={
                   <ProfileWeight
                     entries={weights}
@@ -285,17 +288,21 @@ export default function Profile() {
               />
               <ProfileMixShare
                 onOpenPublic={() => setPublicMixSheet(true)}
-                onOpenHub={() => router.push('/mix-hub')}
+                onOpenHub={() => featureGuard('menu.mix', () => router.push('/mix-hub'))}
                 onPublish={handlePublishMix}
                 refreshKey={feedRefresh}
               />
               <ProfileSeasonRow
                 sessions={sessions}
-                onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
+                onOpen={(key) =>
+                  featureGuard('profile.seasonRecap', () =>
+                    router.push({ pathname: '/season-recap', params: { key } })
+                  )
+                }
               />
               <ProfileGamification
                 evaluation={trophyEval}
-                onOpenAllTrophies={() => router.push('/trophies')}
+                onOpenAllTrophies={() => featureGuard('profile.trophies', () => router.push('/trophies'))}
                 onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
               />
               </Animated.View>
