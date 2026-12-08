@@ -179,8 +179,6 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
     backgroundColor: '#1FC777',
-    borderWidth: 2,
-    borderColor: '#0A0A0A',
   },
   identityText: {
     flex: 1,
