@@ -418,6 +418,7 @@ function PlanningContent({
         style={styles.body}
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
+        fadingEdgeLength={40}
         onLayout={(e) => {
           bodyH.current = e.nativeEvent.layout.height;
         }}

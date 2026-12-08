@@ -327,6 +327,8 @@ function HistoryPage({
         style={styles.list}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+        // Les cartes s'effacent en douceur sous les filtres (jamais une coupure nette au bord de la liste).
+        fadingEdgeLength={40}
       >
         {!loaded ? (
           <HistorySkeleton />

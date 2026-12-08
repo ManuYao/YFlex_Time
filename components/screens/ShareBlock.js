@@ -16,19 +16,24 @@ const TICKS = 31;
 const FADE = { duration: 260 };
 // Le fond de projecteur arrive très lentement : jamais un « flash ».
 const GLOW_FADE = { duration: 1100 };
-// Combien le projecteur dépasse du bloc (en dp) : la lueur déborde autour.
-const GLOW_REACH = 20;
+// Combien le projecteur dépasse du bloc (en dp) : la lueur déborde autour. Garder ce débord PLUS PETIT que
+// l'espace entre deux blocs, sinon la lueur passe par-dessus le bloc voisin (elle est dessinée après lui).
+const GLOW_REACH = 12;
 const NO_TRIM = { top: 0, bottom: 0 };
 
-// Fond de projecteur : un dégradé violet qui tombe du haut du bloc, DERRIÈRE lui. Ne touche pas au
-// contenu (le bloc est translucide : la lueur se devine à travers et déborde doucement autour).
+// Fond de projecteur : une lueur violette DERRIÈRE le bloc. Ne touche pas au contenu (le bloc est
+// translucide : la lueur se devine à travers et déborde doucement autour).
+// RÈGLE : l'ellipse est INSCRITE dans le rectangle (centre au milieu, rayons 0,5) et finit à 0 : elle
+// n'a donc aucun bord visible. Un dégradé qui n'est pas à 0 sur les côtés du rectangle laisse un
+// « rectangle » violet net qui dépasse du bloc (vu le 08/12).
 function Spotlight({ id }) {
   return (
     <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
       <Defs>
-        <RadialGradient id={id} cx="0.5" cy="0.1" rx="0.75" ry="0.8" gradientUnits="objectBoundingBox">
+        <RadialGradient id={id} cx="0.5" cy="0.5" rx="0.5" ry="0.5" gradientUnits="objectBoundingBox">
           <Stop offset="0" stopColor="#9575FF" stopOpacity="0.30" />
-          <Stop offset="0.5" stopColor="#9575FF" stopOpacity="0.12" />
+          <Stop offset="0.35" stopColor="#9575FF" stopOpacity="0.18" />
+          <Stop offset="0.7" stopColor="#9575FF" stopOpacity="0.06" />
           <Stop offset="1" stopColor="#9575FF" stopOpacity="0" />
         </RadialGradient>
       </Defs>

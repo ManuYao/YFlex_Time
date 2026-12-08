@@ -1231,6 +1231,7 @@ export default function MixBuilder() {
             ListHeaderComponent={ListHeader}
             ListFooterComponent={ListFooter}
             contentContainerStyle={styles.listContent}
+            fadingEdgeLength={48}
             style={styles.listInner}
             containerStyle={styles.listInner}
             activationDistance={6}
@@ -2665,7 +2666,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: BOTTOM_GAP,
-    backgroundColor: 'rgba(0,0,0,0.62)',
+    // Pas de fond : une bande noire opaque ne suit pas le dégradé de la page (coupure nette vue le
+    // 08/12). La liste s'efface en douceur au-dessus (fadingEdgeLength).
+    backgroundColor: 'transparent',
   },
   bottomActions: {
     flexDirection: 'row',
