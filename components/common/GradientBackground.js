@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { View, StyleSheet, Dimensions, Image } from 'react-native';
+import { View, StyleSheet, Dimensions, Image, PixelRatio } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -174,18 +174,29 @@ function GradientLayer({ id, colors, ambient, size }) {
 
 // Grain posé en tuiles à la main : sur Android (Nouvelle Architecture)  ne
 // répète pas l'image et laissait un carré de grain dans l'angle. Une seule couche par écran.
-const GRAIN_TILE = 256;
+// Le grain est posé à 1 grain = 1 pixel de l'écran (tuile de 256 px natifs, convertie en dp) :
+// à taille « 256 dp » il était 2,6 fois trop gros sur un téléphone dense. Il s'efface en
+// descendant (dense en haut à gauche, absent en bas), tuile par tuile.
+const GRAIN_PX = 256;
+const GRAIN_MAX = 0.9; // opacité du grain tout en haut à gauche
+const GRAIN_REACH = 0.85; // part de la diagonale où le grain a disparu
 const GrainLayer = memo(function GrainLayer({ width, height }) {
-  const cols = Math.max(1, Math.ceil(width / GRAIN_TILE));
-  const rows = Math.max(1, Math.ceil(height / GRAIN_TILE));
+  const tile = GRAIN_PX / Math.max(1, PixelRatio.get());
+  const cols = Math.max(1, Math.ceil(width / tile));
+  const rows = Math.max(1, Math.ceil(height / tile));
   const tiles = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
+      // Position du centre de la tuile le long de la diagonale (0 = haut gauche, 1 = bas droite).
+      const t = (((c + 0.5) * tile) / width) * 0.3 + (((r + 0.5) * tile) / height) * 0.7;
+      const fade = Math.max(0, 1 - t / GRAIN_REACH);
+      const opacity = GRAIN_MAX * fade * fade;
+      if (opacity < 0.03) continue;
       tiles.push(
         <Image
           key={r * cols + c}
           source={GRAIN}
-          style={{ position: 'absolute', left: c * GRAIN_TILE, top: r * GRAIN_TILE, width: GRAIN_TILE, height: GRAIN_TILE }}
+          style={{ position: 'absolute', left: c * tile, top: r * tile, width: tile, height: tile, opacity }}
         />
       );
     }
