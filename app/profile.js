@@ -445,6 +445,8 @@ function ProfileContent() {
                 accountConnected={!!user}
                 onAccountPress={() => setLogoutConfirm(true)}
                 accountSlot={<ProfileAccount />}
+                handle={myHandle}
+                onEditHandle={() => setHandleSheet(true)}
               />
               <ProfileTabs value={tab} onChange={setTab} badge={requestCount} />
 

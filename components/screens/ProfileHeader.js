@@ -8,6 +8,7 @@ import PressTap from '../common/PressTap';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { getDiscipline } from '../../lib/disciplines';
+import { formatHandle } from '../../lib/handleShape';
 
 const DISC_SHARE = { alignSelf: 'flex-start' };
 const AVATAR = 72;
@@ -35,6 +36,9 @@ export default function ProfileHeader({
   onAccountPress,
   // Carte « Se connecter » (ProfileAccount) quand personne n'est connecté, sinon null.
   accountSlot = null,
+  // Identifiant « @Yming » (hooks/useMyHandle.js) : affiché sous le nom, un appui ouvre la feuille pour le changer.
+  handle = null,
+  onEditHandle,
 }) {
   const wrap = shareWrap || ((key, node) => node);
   const labels = (disciplineIds || []).map((id) => getDiscipline(id)?.label).filter(Boolean);
@@ -89,6 +93,22 @@ export default function ProfileHeader({
             </Text>
             <AppIcon name="edit" size={14} color={editing ? '#B6A0FF' : 'rgba(255,255,255,0.45)'} />
           </PressTap>
+          {handle && handle.status === 'ready' && (
+            <PressTap
+              onPress={() => {
+                haptic.light();
+                onEditHandle?.();
+              }}
+              tapScale={0.97}
+              style={styles.handleRow}
+              accessibilityLabel={handle.handle ? 'Mon identifiant, toucher pour le changer' : 'Choisir mon identifiant'}
+            >
+              <Text style={[styles.handleText, !handle.handle && styles.handleEmpty]} numberOfLines={1}>
+                {handle.handle ? formatHandle(handle.handle) : 'Choisir mon @identifiant'}
+              </Text>
+              <AppIcon name="edit" size={12} color="rgba(255,255,255,0.45)" />
+            </PressTap>
+          )}
           {wrap('disciplines', <PressTap
             onPress={() => {
               haptic.light();
@@ -199,6 +219,15 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: -0.6,
   },
+  handleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 1,
+    marginBottom: 2,
+  },
+  handleText: { flexShrink: 1, fontFamily: fonts.monoBold, fontSize: 13, letterSpacing: 0.5, color: 'rgba(255,255,255,0.78)' },
+  handleEmpty: { color: 'rgba(255,255,255,0.5)' },
   disciplineRow: {
     flexDirection: 'row',
     alignItems: 'center',
