@@ -138,6 +138,7 @@ function PlainButton({
       disabled={inactive}
       tapScale={TAP_SCALE[size]}
       onHapticIn={inactive ? undefined : haptic}
+      quietRepeat
       pressValue={press}
       accessibilityLabel={accessibilityLabel ?? label}
       containerStyle={[fullWidth && styles.fullWidth, style]}
