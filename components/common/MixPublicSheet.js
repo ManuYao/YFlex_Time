@@ -25,6 +25,7 @@ import { DISCIPLINES, getDiscipline } from '../../lib/disciplines';
 import { shouldStashMix } from '../../lib/mixes';
 import { findLibraryMatch } from '../../lib/mixIdentity';
 import { fetchCommentCounts } from '../../lib/mixComments';
+import { fetchUsageCounts } from '../../lib/mixUsage';
 import {
   fetchFeed,
   fetchMyPublishedMixes,
@@ -40,6 +41,7 @@ import {
   feedItemToMix,
   formatFeedDuration,
   formatRating,
+  formatUsage,
 } from '../../lib/publicMixShape';
 
 const MODE_COLOR = Object.fromEntries(TIMERS.map((t) => [t.id, t.color]));
@@ -90,6 +92,7 @@ function FeedCard({
   removing,
   testing,
   commentCount,
+  usageCount,
   onOpenComments,
   onRate,
   onSave,
@@ -153,6 +156,15 @@ function FeedCard({
         <AppIcon name="star-fill" size={12} color={item.ratingCount ? STAR_ON : 'rgba(255,255,255,0.28)'} />
         <Text style={styles.metaText}>{formatRating(item.ratingAvg, item.ratingCount)}</Text>
       </View>
+
+      {/* « Utilisée par X sportifs » : personnes qui ont ENREGISTRÉ la séance (un vrai
+          usage, plus dur à fausser qu'une note). Rien à zéro, ni sans le SQL. */}
+      {usageCount > 0 && (
+        <View style={styles.usageRow} accessibilityLabel={formatUsage(usageCount)}>
+          <AppIcon name="user" size={12} color="rgba(255,255,255,0.55)" />
+          <Text style={styles.metaText}>{formatUsage(usageCount)}</Text>
+        </View>
+      )}
 
       {/* Commentaires : lisibles par tous, ouverts à l'écriture avec un compte
           (MixCommentsView). Pastille « n commentaires » quand on les connaît. */}
@@ -355,6 +367,8 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
   // deuxième feuille par-dessus celle-ci).
   const [commentsItem, setCommentsItem] = useState(null);
   const [commentCounts, setCommentCounts] = useState({});
+  // Combien de sportifs ont enregistré chaque séance (lib/mixUsage.js) : jamais bloquant.
+  const [usageCounts, setUsageCounts] = useState({});
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
 
@@ -424,6 +438,19 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
       cancelled = true;
     };
   }, [items, commentsItem]);
+
+  // « Utilisée par X sportifs » : une seule lecture par liste (le total ne bouge pas
+  // pendant qu'on regarde le fil).
+  useEffect(() => {
+    if (!items.length) return undefined;
+    let cancelled = false;
+    fetchUsageCounts(items.map((i) => i.id)).then((res) => {
+      if (!cancelled && res.ok) setUsageCounts(res.counts);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [items]);
 
   const goLogin = () => {
     haptic.light();
@@ -813,6 +840,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
               blocking={blockingId === item.id}
               removing={removingId === item.id}
               commentCount={commentCounts[item.id] ?? 0}
+              usageCount={usageCounts[item.id] ?? 0}
               onOpenComments={() => {
                 haptic.light();
                 setCommentsItem(item);
@@ -1119,6 +1147,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.monoRegular,
     fontSize: 11,
     color: 'rgba(255,255,255,0.60)',
+  },
+  usageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 6,
   },
   metaDot: {
     fontFamily: fonts.monoRegular,
