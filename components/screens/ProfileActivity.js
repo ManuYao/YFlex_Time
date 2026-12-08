@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
@@ -21,6 +21,7 @@ import { durationWords } from '../../lib/profileInsights';
 import { buildActivityViews, nextViewId, pickView, splitActivityViews } from '../../lib/activityViews';
 import { loadActivityMode, saveActivityMode } from '../../lib/activityMode';
 import { setActivityFloat } from '../../lib/activityFloat';
+import { ACTIVITY_SHARE_MAX, activityBlockKey } from '../../lib/activityShareShape';
 
 // « Activité » du Profil › Stats, version dynamique (demande du 08/12/2026) : la carte montre la vue la
 // plus pertinente du moment, un appui passe à la suivante (comme « Ce que je remarque »), « Voir plus »
@@ -198,7 +199,14 @@ export function ModeToggle({ mode, onChange, floating = false }) {
   );
 }
 
-function ProfileActivity({ stats, isPremium }) {
+/**
+ * `shareWrap(clé, nœud, style, rayon)` = enveloppe du mode partage (app/profile.js) : une carte d'activité
+ * peut être montrée aux autres (violet), jusqu'à ACTIVITY_SHARE_MAX cartes. `shareEdit` = le mode partage
+ * est ouvert : toutes les cartes s'affichent d'un coup pour qu'on puisse les choisir. `shareCount` = nombre
+ * de cartes déjà montrées.
+ */
+function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false, shareCount = 0 }) {
+  const wrap = (id, node) => (shareWrap ? shareWrap(activityBlockKey(id), node, undefined, 28) : node);
   // null tant que le réglage n'est pas lu : l'espace est réservé, rien ne saute.
   const [mode, setMode] = useState(null);
   const [more, setMore] = useState(false);
@@ -215,10 +223,11 @@ function ProfileActivity({ stats, isPremium }) {
 
   // Toutes les vues affichées : le sélecteur reste accessible en bas de l'écran pendant le défilement.
   useEffect(() => {
-    if (mode !== 'all') return undefined;
+    // Pas de sélecteur flottant pendant le mode partage : la barre du mode partage occupe le bas de l'écran.
+    if (mode !== 'all' || shareEdit) return undefined;
     setActivityFloat({ mode, onChange: changeMode });
     return () => setActivityFloat(null);
-  }, [mode]);
+  }, [mode, shareEdit]);
 
   const views = useMemo(() => buildActivityViews(stats, new Date(), { isPremium }), [stats, isPremium]);
   // Comme « Ce que je remarque » : jamais tout d'un coup. Un groupe pour la carte du haut, un autre pour « Voir plus ».
@@ -245,8 +254,19 @@ function ProfileActivity({ stats, isPremium }) {
     <View style={styles.section}>
       <View style={styles.sectionHead}>
         <Text style={styles.sectionTitle}>Activité</Text>
-        {mode !== null && views.length > 1 && <ModeToggle mode={mode} onChange={changeMode} />}
+        {shareEdit ? (
+          <View style={styles.shareCount}>
+            <Text style={styles.shareCountText}>{`${shareCount} / ${ACTIVITY_SHARE_MAX} montrées`}</Text>
+          </View>
+        ) : (
+          mode !== null && views.length > 1 && <ModeToggle mode={mode} onChange={changeMode} />
+        )}
       </View>
+      {shareEdit && first && (
+        <Text style={styles.shareHint}>
+          {`Touche une carte pour la montrer aux autres. ${ACTIVITY_SHARE_MAX} au maximum, pour ne pas surcharger ton profil.`}
+        </Text>
+      )}
 
       {mode === null ? (
         <View style={styles.placeholder} />
@@ -255,28 +275,34 @@ function ProfileActivity({ stats, isPremium }) {
           <Text style={styles.title}>Ton activité</Text>
           <Text style={styles.emptyNote}>Dès ta première séance, ton volume, ton calendrier et tes habitudes se dessinent ici.</Text>
         </View>
-      ) : mode === 'all' ? (
+      ) : mode === 'all' || shareEdit ? (
         <View style={styles.stack}>
           {views.map((v) => (
-            <ActivityCard key={v.id} view={v} />
+            <Fragment key={v.id}>{wrap(v.id, <ActivityCard view={v} />)}</Fragment>
           ))}
         </View>
       ) : (
         <View style={styles.stack}>
-          <ActivityCard
-            view={first}
-            count={main.length}
-            position={indexIn(main, first)}
-            onNext={(step) => advanceSlot(main, first, setSlotA, step)}
-          />
+          {wrap(
+            first.id,
+            <ActivityCard
+              view={first}
+              count={main.length}
+              position={indexIn(main, first)}
+              onNext={(step) => advanceSlot(main, first, setSlotA, step)}
+            />
+          )}
           {more && second && (
             <Animated.View entering={FadeIn.duration(260)}>
-              <ActivityCard
-                view={second}
-                count={extra.length}
-                position={indexIn(extra, second)}
-                onNext={(step) => advanceSlot(extra, second, setSlotB, step)}
-              />
+              {wrap(
+                second.id,
+                <ActivityCard
+                  view={second}
+                  count={extra.length}
+                  position={indexIn(extra, second)}
+                  onNext={(step) => advanceSlot(extra, second, setSlotB, step)}
+                />
+              )}
             </Animated.View>
           )}
           {second && (
@@ -310,6 +336,21 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontFamily: fonts.sansExtraBold, fontSize: 17, color: '#FFFFFF' },
   placeholder: { height: 260 },
+  shareCount: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: 'rgba(149,117,255,0.22)',
+  },
+  shareCountText: { fontFamily: fonts.monoBold, fontSize: 11, letterSpacing: 0.6, color: '#B7A3FF' },
+  shareHint: {
+    marginBottom: 14,
+    paddingHorizontal: 4,
+    fontFamily: fonts.sansMedium,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: 'rgba(255,255,255,0.6)',
+  },
   emptyNote: { marginTop: 6, fontFamily: fonts.sansMedium, fontSize: 12.5, lineHeight: 17, color: 'rgba(255,255,255,0.6)' },
   stack: { gap: 16 },
 
