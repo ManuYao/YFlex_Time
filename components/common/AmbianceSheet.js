@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import IconButton from './IconButton';
-import PressTap from './PressTap';
+import Segmented from './Segmented';
 import { useSettings } from '../../contexts/SettingsContext';
 import useAmbiance from '../../hooks/useAmbiance';
 import { haptic } from '../../hooks/useHaptic';
@@ -70,25 +70,13 @@ export default function AmbianceSheet({ screenH, onClose }) {
             </View>
           </View>
 
-          <View style={styles.segment}>
-            {AMBIANCE_OPTIONS.map((opt) => {
-              const active = opt.value === mode;
-              return (
-                <PressTap
-                  key={opt.value}
-                  onPress={() => choose(opt.value)}
-                  tapScale={0.96}
-                  accessibilityLabel={active ? `${opt.label}, choisi` : opt.label}
-                  containerStyle={styles.segmentTap}
-                  style={[styles.segmentItem, active && styles.segmentItemActive]}
-                >
-                  <Text style={[styles.segmentLabel, active && styles.segmentLabelActive]}>
-                    {opt.label}
-                  </Text>
-                </PressTap>
-              );
-            })}
-          </View>
+          <Segmented
+            options={AMBIANCE_OPTIONS}
+            value={mode}
+            onChange={choose}
+            color={ambiance ? ambiance.accent : undefined}
+            accessibilityLabel="Ambiance de saison"
+          />
 
           <Text style={styles.desc}>{DESCRIPTIONS[mode] ?? DESCRIPTIONS.auto}</Text>
 
@@ -177,39 +165,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     color: 'rgba(255,255,255,0.40)',
     marginTop: 4,
-  },
-
-  // Contrôle à trois choix : verre, le choisi est une pastille claire
-  // (même langage que la maquette « Boutons », cellule Réglage).
-  segment: {
-    flexDirection: 'row',
-    padding: 4,
-    gap: 4,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  segmentTap: {
-    flex: 1,
-  },
-  segmentItem: {
-    paddingVertical: 11,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentItemActive: {
-    backgroundColor: '#FFFFFF',
-  },
-  segmentLabel: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.72)',
-  },
-  segmentLabelActive: {
-    fontFamily: fonts.sansBold,
-    color: '#0A0A0A',
   },
 
   desc: {

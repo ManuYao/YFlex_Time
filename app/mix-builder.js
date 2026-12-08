@@ -76,6 +76,7 @@ import { DAYS, loadPlanning, formatBlockAsText } from '../lib/planning';
 import { BLOCK_ROLES, getBlockRole, resolveBlockRole } from '../lib/blockRoles';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
+import { SURFACE_HIGHLIGHT, softSurface } from '../lib/softSurface';
 import { easeImpact, springBouncy, springEnergetic } from '../lib/animations';
 import {
   BOTTOM_GAP,
@@ -1505,19 +1506,15 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
             pressed && !isActive && { opacity: 0.92 },
           ]}
         >
-          <View
-            style={[styles.rowBlob, { backgroundColor: type.color }]}
+          {/* Verre doux (piste D, 08/12) : un dégradé teinté par le type du bloc, plus de cercle dans le coin. */}
+          <LinearGradient
+            colors={softSurface(type.color, 2)}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 1 }}
+            style={StyleSheet.absoluteFill}
             pointerEvents="none"
           />
-          <View
-            style={[
-              styles.rowIndex,
-              {
-                backgroundColor: `${type.color}22`,
-                borderColor: `${type.color}66`,
-              },
-            ]}
-          >
+          <View style={[styles.rowIndex, { backgroundColor: `${type.color}33` }]}>
             <Text style={[styles.rowIndexText, { color: type.color }]}>{index + 1}</Text>
           </View>
 
@@ -2525,35 +2522,29 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderColor: 'rgba(255,255,255,0.10)',
+    gap: 12,
+    // Verre doux : le fond est le dégradé posé dans la ligne ; la bordure reste transparente
+    // (même taille qu'avant) et ne prend de couleur que pendant un glissé (isActive).
+    borderColor: 'transparent',
     borderWidth: 1,
-    borderRadius: 16,
+    borderRadius: 24,
+    boxShadow: SURFACE_HIGHLIGHT,
     padding: 14,
     overflow: 'hidden',
-    minHeight: 72,
-  },
-  rowBlob: {
-    position: 'absolute',
-    top: -16,
-    left: -16,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    opacity: 0.18,
+    minHeight: 76,
   },
   rowIndex: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rowIndexText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 13,
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 26,
+    includeFontPadding: false,
   },
   rowInfo: {
     flex: 1,
@@ -2566,19 +2557,19 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   rowBadge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   rowBadgeText: {
     fontFamily: fonts.sansBold,
-    fontSize: 9,
-    letterSpacing: 1.3,
+    fontSize: 10,
+    letterSpacing: 1.6,
   },
   rowLabel: {
     flex: 1,
     fontFamily: fonts.sansBold,
-    fontSize: 13,
+    fontSize: 15,
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },
@@ -2593,10 +2584,8 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 6,
     paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.10)',
     flexShrink: 0,
   },
   roleBadgeText: {

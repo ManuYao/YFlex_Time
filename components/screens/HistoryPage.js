@@ -43,6 +43,7 @@ import {
 } from '../../lib/history';
 import { formatClock } from '../../lib/formatters';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT, softSurface } from '../../lib/softSurface';
 import { D, easeImpact, popIn, popOut } from '../../lib/animations';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useLongPress } from '../../hooks/useLongPress';
@@ -405,8 +406,9 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
       withTiming(0, { duration: 500, easing: easeImpact })
     );
   }, [value, caption, pulseKey]);
+  // Piste D (08/12) : plus de cercle dans le coin ; c'est toute la carte qui se teinte un instant.
   const blobStyle = useAnimatedStyle(() => ({
-    opacity: 0.18 + blobPulse.value * 0.42,
+    opacity: blobPulse.value * 0.16,
   }));
 
   // Brillance : une bande claire traverse la carte de gauche à droite.
@@ -428,6 +430,13 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
       style={styles.heroCard}
       onLayout={(e) => setCardW(e.nativeEvent.layout.width)}
     >
+      <LinearGradient
+        colors={softSurface(color, 1)}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
       <Animated.View
         style={[styles.heroBlob, { backgroundColor: color }, blobStyle]}
         pointerEvents="none"
@@ -721,28 +730,22 @@ const styles = StyleSheet.create({
     // Ici flexBasis reste `auto` : le contenu fixe la hauteur, et grow ne sert
     // qu'à égaliser les trois cartes sur la plus haute.
     flexGrow: 1,
-    paddingVertical: 16,
+    paddingVertical: 18,
     paddingHorizontal: 8,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    // Verre doux (piste D) : plus de bordure dure, le dégradé teinté est posé dans la carte.
+    borderRadius: 26,
+    boxShadow: SURFACE_HIGHLIGHT,
     alignItems: 'center',
     overflow: 'hidden',
   },
   heroBlob: {
-    position: 'absolute',
-    top: -24,
-    right: -24,
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    ...StyleSheet.absoluteFill,
   },
   heroLabel: {
     fontFamily: fonts.sansBold,
-    fontSize: 9,
-    letterSpacing: 1.8,
-    color: 'rgba(255,255,255,0.50)',
+    fontSize: 10.5,
+    letterSpacing: 2.2,
+    color: 'rgba(255,255,255,0.62)',
     textTransform: 'uppercase',
     marginBottom: 6,
   },
@@ -765,9 +768,9 @@ const styles = StyleSheet.create({
   },
   heroCaption: {
     fontFamily: fonts.monoRegular,
-    fontSize: 8,
+    fontSize: 9.5,
     letterSpacing: 0.9,
-    color: 'rgba(255,255,255,0.38)',
+    color: 'rgba(255,255,255,0.52)',
     marginTop: 4,
   },
   heroShine: {
