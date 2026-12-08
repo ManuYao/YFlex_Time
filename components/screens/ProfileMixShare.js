@@ -64,7 +64,7 @@ export default function ProfileMixShare({ onOpenPublic, onOpenHub, onPublish, re
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>MIX</Text>
+      <Text style={styles.sectionTitle}>Les mix</Text>
       <View style={styles.card}>
         {/* Fil conducteur (v16.2.0) : la page centrale du MIX, à un tap d'ici. */}
         {onOpenHub && (
@@ -119,23 +119,20 @@ export default function ProfileMixShare({ onOpenPublic, onOpenHub, onPublish, re
 }
 
 const styles = StyleSheet.create({
+  // Style « Ta couleur » du Profil (08/12/2026) : titre en casse normale, tuile sans bordure.
   section: {
     marginBottom: 24,
   },
   sectionTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    textTransform: 'uppercase',
-    marginBottom: 8,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 17,
+    color: '#FFFFFF',
+    marginBottom: 10,
     paddingHorizontal: 4,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 24,
     overflow: 'hidden',
   },
   divider: {

@@ -2,148 +2,72 @@ import { View, StyleSheet } from 'react-native';
 
 import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
 
-const AVATAR = 96;
-
-// Hauteur de la carte « Trophées » (components/screens/ProfileTrophies.js) avec ses « derniers
-// gagnés » : anneau 112 + « le prochain » 73 + derniers gagnés 197 (médailles 52 + textes + bouton 48).
-// Un tout nouveau profil, sans trophée gagné, a une carte un peu plus courte (262).
-const TROPHY_CARD_HEIGHT = 382;
-// Hauteurs des barres de l'histogramme factice : inégales exprès, un histogramme
-// aux barres toutes pareilles ressemble à une règle, pas à un graphique.
-const BARS = [58, 84, 46, 112, 76, 128, 66, 96];
-
-// Hauteur de la carte « Poids » selon le nombre de pesées (voir ProfileWeight) :
-// courte quand elle est vide, haute avec la courbe et les dernières pesées.
-const weightCardHeight = (count = 0) => {
-  if (count <= 0) return 120; // phrase d'invitation
-  if (count === 1) return 238; // dernier poids + phrase, sans courbe
-  return 32 + 36 + 66 + 150 + 16 + 36 * Math.min(4, count) + 2; // courbe + pesées
-};
+const AVATAR = 72;
+const TILE_RADIUS = 28;
+const GAP = 12;
 
 /**
- * Squelette du Hub Profil.
+ * Squelette du Profil, style « Ta couleur » (08/12/2026) : il a la FORME de la rubrique « Moi »
+ * (celle qui s'ouvre toujours) pour que la page ne saute pas quand le vrai contenu le remplace.
+ * Hauteurs relevées dans ProfileHeader (avatar 72, bulle de description 43 + 16), ProfileAccount
+ * (carte « Se connecter » 91 + 14), ProfileTabs (40 + 20), ProfileLevel (chiffre 137 + 14),
+ * ProfileWeek (semaine 188, série et séances 125, constat 175) et ProfileSeasonRow (181).
+ * Si une de ces mises en page change, la mettre à jour ici aussi.
  *
- * Les hauteurs ci-dessous sont celles du VRAI contenu, relevées dans les styles
- * de ProfileHeader, ProfileAccount, ProfileAnalytics et ProfileMixShare (carte
- * « Se connecter » 91 + 20, disciplines 21 + 54, tuiles 102, carte Activité 260,
- * aperçu Premium 230…). Un squelette « à peu près » fait SAUTER la page quand le
- * vrai contenu le remplace : les sections se retrouvent 40 ou 50 px plus haut ou
- * plus bas. Si une de ces mises en page change, la mettre à jour ici aussi.
- *
- * `showAccount` : la carte « Se connecter » n'existe que quand personne n'est
- * connecté ; sans elle la page commence plus haut.
- * `weightCount` : nombre de pesées (section « Poids », components/screens/
- * ProfileWeight.js) — la carte est courte quand elle est vide, haute avec la courbe.
+ * `showAccount` : la carte « Se connecter » n'existe que quand personne n'est connecté.
+ * `weightCount` : gardé pour compatibilité (le poids est dans la rubrique « Stats »).
  */
-export default function ProfileSkeleton({ showAccount = true, weightCount = 0 }) {
+export default function ProfileSkeleton({ showAccount = true }) {
   return (
     <SkeletonGroup style={styles.root}>
-      {/* ── Identité : avatar, pseudo, pastilles, ancienneté ── */}
+      {/* ── Identité : avatar cerclé, pseudo, disciplines, ancienneté ── */}
       <View style={styles.identityRow}>
         <SkeletonBlock width={AVATAR} height={AVATAR} radius={AVATAR / 2} />
         <View style={styles.identityText}>
-          <SkeletonBlock width={150} height={26} radius={8} />
-          <View style={styles.chips}>
-            <SkeletonBlock width={72} height={25} radius={13} />
-            <SkeletonBlock width={58} height={25} radius={13} />
-          </View>
-          <SkeletonBlock width={120} height={11} radius={6} />
+          <SkeletonBlock width={150} height={28} radius={9} />
+          <SkeletonBlock width={120} height={14} radius={7} />
+          <SkeletonBlock width={110} height={11} radius={6} />
         </View>
       </View>
+
+      {/* ── Description en bulle ── */}
+      <SkeletonBlock height={43} radius={18} style={styles.bio} />
 
       {/* ── Carte « Se connecter » (sans compte seulement) ── */}
-      {showAccount && <SkeletonBlock height={91} radius={18} style={styles.account} />}
+      {showAccount && <SkeletonBlock height={91} radius={24} style={styles.account} />}
 
-      {/* ── Disciplines ── */}
-      <View style={styles.disciplines}>
-        <View style={styles.titleSlot}>
-          <SkeletonBlock width={80} height={10} radius={5} />
-        </View>
-        <View style={styles.tags}>
-          <SkeletonBlock height={54} radius={16} style={styles.tag} />
-          <SkeletonBlock height={54} radius={16} style={styles.tag} />
-          <SkeletonBlock width={40} height={40} radius={20} />
+      {/* ── Rubriques ── */}
+      <View style={styles.tabs}>
+        <SkeletonBlock width={64} height={40} radius={20} />
+        <SkeletonBlock width={72} height={40} radius={20} />
+        <SkeletonBlock width={124} height={40} radius={20} />
+      </View>
+
+      {/* ── Niveau : grand chiffre + réglette ── */}
+      <View style={styles.levelRow}>
+        <SkeletonBlock width={64} height={110} radius={16} />
+        <View style={styles.levelSide}>
+          <SkeletonBlock width={60} height={11} radius={6} />
+          <SkeletonBlock height={26} radius={8} />
+          <SkeletonBlock width="85%" height={15} radius={7} />
+          <SkeletonBlock width={150} height={10} radius={5} />
         </View>
       </View>
 
-      {/* ── Régularité : trois tuiles ── */}
-      <View style={styles.section}>
-        <View style={styles.titleSlot}>
-          <SkeletonBlock width={90} height={10} radius={5} />
-        </View>
-        <View style={styles.tiles}>
-          <SkeletonBlock height={102} radius={18} style={styles.tile} />
-          <SkeletonBlock height={102} radius={18} style={styles.tile} />
-          <SkeletonBlock height={102} radius={18} style={styles.tile} />
-        </View>
+      {/* ── Ta semaine ── */}
+      <SkeletonBlock height={188} radius={TILE_RADIUS} style={styles.tile} />
+
+      {/* ── Série + séances ── */}
+      <View style={styles.pair}>
+        <SkeletonBlock height={125} radius={TILE_RADIUS} style={styles.half} />
+        <SkeletonBlock height={125} radius={TILE_RADIUS} style={styles.half} />
       </View>
 
-      {/* ── Activité : volume sur 8 semaines ── */}
-      <View style={styles.section}>
-        <View style={styles.titleSlot}>
-          <SkeletonBlock width={70} height={10} radius={5} />
-        </View>
-        <View style={styles.activityCard}>
-          <View style={styles.cardHead}>
-            <View style={styles.cardHeadText}>
-              <SkeletonBlock width={130} height={15} radius={7} />
-              <SkeletonBlock width={100} height={11} radius={6} />
-            </View>
-            <SkeletonBlock width={64} height={30} radius={8} />
-          </View>
-          <View style={styles.bars}>
-            {BARS.map((h, i) => (
-              <SkeletonBlock key={i} width={`${100 / BARS.length - 3}%`} height={h} radius={6} />
-            ))}
-          </View>
-          <SkeletonBlock width={96} height={30} radius={15} style={styles.more} />
-        </View>
-      </View>
+      {/* ── Ce que je remarque ── */}
+      <SkeletonBlock height={175} radius={TILE_RADIUS} style={styles.tile} />
 
-      {/* ── Poids : carte vide, ou courbe + dernières pesées ── */}
-      <View style={styles.section}>
-        <View style={styles.titleSlot}>
-          <SkeletonBlock width={44} height={10} radius={5} />
-        </View>
-        <SkeletonBlock height={weightCardHeight(weightCount)} radius={18} />
-      </View>
-
-      {/* ── Analyse avancée : l'aperçu ── */}
-      <View style={styles.section}>
-        <View style={styles.titleSlot}>
-          <SkeletonBlock width={120} height={10} radius={5} />
-        </View>
-        <SkeletonBlock height={230} radius={18} />
-      </View>
-
-      {/* ── Mix : deux rangées ── */}
-      <View style={styles.section}>
-        <View style={styles.titleSlot}>
-          <SkeletonBlock width={34} height={10} radius={5} />
-        </View>
-        <View style={styles.card}>
-          {[0, 1].map((i) => (
-            <View key={i} style={[styles.navRow, i > 0 && styles.navRowDivider]}>
-              <SkeletonBlock width={38} height={38} radius={12} />
-              <View style={styles.navText}>
-                <SkeletonBlock width={120} height={15} radius={7} />
-                <SkeletonBlock width="85%" height={11} radius={6} />
-              </View>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {/* ── Trophées : anneau, « le prochain », derniers gagnés, bouton ── */}
-      <View style={styles.section}>
-        <View style={styles.titleSlot}>
-          <SkeletonBlock width={64} height={10} radius={5} />
-        </View>
-        <View style={styles.hintSlot}>
-          <SkeletonBlock width={210} height={11} radius={6} />
-        </View>
-        <SkeletonBlock height={TROPHY_CARD_HEIGHT} radius={18} />
-      </View>
+      {/* ── Bilan de saison ── */}
+      <SkeletonBlock height={181} radius={TILE_RADIUS} style={styles.tile} />
     </SkeletonGroup>
   );
 }
@@ -155,105 +79,48 @@ const styles = StyleSheet.create({
   identityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 18,
+    gap: 16,
     height: AVATAR,
-    marginBottom: 20,
   },
   identityText: {
     flex: 1,
     minWidth: 0,
-    gap: 8,
+    gap: 7,
   },
-  chips: {
-    flexDirection: 'row',
-    gap: 6,
+  bio: {
+    marginTop: 16,
+    marginBottom: 18,
   },
   account: {
+    marginTop: -4,
+    marginBottom: 18,
+  },
+  tabs: {
+    flexDirection: 'row',
+    gap: 8,
     marginBottom: 20,
   },
-  disciplines: {
-    marginBottom: 24,
-  },
-  // Même hauteur que le titre de section réel (10 px de texte + 8 de marge).
-  titleSlot: {
-    height: 21,
-    paddingHorizontal: 4,
-    paddingTop: 2,
-  },
-  // Même hauteur que la phrase d'explication d'une section (12,5 px + 10 de marge).
-  hintSlot: {
-    height: 27,
-    paddingHorizontal: 4,
-    paddingTop: 2,
-  },
-  tags: {
+  levelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  tag: {
-    flex: 1,
-    width: undefined,
-  },
-  section: {
-    marginBottom: 24,
-  },
-  tiles: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  tile: {
-    flex: 1,
-    width: undefined,
-  },
-  activityCard: {
-    height: 260,
-    padding: 16,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-  },
-  cardHead: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    height: 34,
+    gap: 18,
+    height: 137,
     marginBottom: 14,
   },
-  cardHeadText: {
-    gap: 4,
-  },
-  bars: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    height: 140,
-  },
-  more: {
-    alignSelf: 'center',
-    marginTop: 8,
-  },
-  card: {
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    overflow: 'hidden',
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-  },
-  navRowDivider: {
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
-  },
-  navText: {
+  levelSide: {
     flex: 1,
-    gap: 8,
+    gap: 10,
+  },
+  tile: {
+    marginBottom: GAP,
+  },
+  pair: {
+    flexDirection: 'row',
+    gap: GAP,
+    marginBottom: GAP,
+  },
+  half: {
+    flex: 1,
+    width: undefined,
   },
 });

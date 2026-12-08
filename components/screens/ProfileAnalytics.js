@@ -50,7 +50,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
   return (
     <View style={styles.root}>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>RÉGULARITÉ</Text>
+        <Text style={styles.sectionTitle}>Régularité</Text>
         <View style={styles.tiles}>
           <MetricTile icon="flame" label="STREAK" value={String(r.streak)} unit="j" caption={`record ${r.bestStreak} j`} />
           <MetricTile icon="sessions" label="SÉANCES" value={String(r.sessionCount)} caption="au total" />
@@ -59,7 +59,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>ACTIVITÉ</Text>
+        <Text style={styles.sectionTitle}>Activité</Text>
         {/* Le volume reste en tête ; la grille de régularité se déplie sous
             « Voir plus » pour garder le bloc compact. */}
         <View style={styles.card}>
@@ -107,7 +107,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
       <View style={styles.section}>
         <View style={styles.premiumHead}>
           <AppIcon name="crown" size={12} color={GOLD} />
-          <Text style={[styles.sectionTitle, styles.premiumTitle]}>ANALYSE AVANCÉE</Text>
+          <Text style={[styles.sectionTitle, styles.premiumTitle]}>Analyse avancée</Text>
         </View>
 
         {locked ? (
@@ -496,11 +496,10 @@ function CardHeader({ title, subtitle, rightLabel, rightValue }) {
   );
 }
 
+// Style « Ta couleur » du Profil (08/12/2026) : tuiles sans bordure, très arrondies.
 const CARD = {
-  backgroundColor: 'rgba(255,255,255,0.04)',
-  borderWidth: 1,
-  borderColor: 'rgba(255,255,255,0.10)',
-  borderRadius: 18,
+  backgroundColor: 'rgba(255,255,255,0.06)',
+  borderRadius: 24,
 };
 
 const styles = StyleSheet.create({
@@ -511,11 +510,10 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   sectionTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    marginBottom: 8,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 17,
+    color: '#FFFFFF',
+    marginBottom: 10,
     paddingHorizontal: 4,
   },
 
@@ -571,7 +569,7 @@ const styles = StyleSheet.create({
 
   card: {
     ...CARD,
-    padding: 16,
+    padding: 20,
   },
   cardSpaced: {
     marginTop: 10,
@@ -645,7 +643,7 @@ const styles = StyleSheet.create({
   teaser: {
     maxHeight: 230,
     overflow: 'hidden',
-    borderRadius: 18,
+    borderRadius: 24,
   },
   teaserCta: {
     alignItems: 'center',
