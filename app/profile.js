@@ -343,8 +343,8 @@ function ProfileContent() {
     [user, router, shareStatus, shareSettings, toggleBlock]
   );
   const shareWrap = React.useCallback(
-    (key, node, style, radius) => (
-      <ShareBlock edit={editMode} on={isBlockOn(shareSettings, key)} onPress={() => onShareTap(key)} style={style} radius={radius}>
+    (key, node, style, radius, trim) => (
+      <ShareBlock edit={editMode} on={isBlockOn(shareSettings, key)} onPress={() => onShareTap(key)} style={style} radius={radius} trim={trim}>
         {node}
       </ShareBlock>
     ),
@@ -402,7 +402,7 @@ function ProfileContent() {
             <View style={styles.body}>
             <Animated.ScrollView
               style={styles.list}
-              contentContainerStyle={styles.listContent}
+              contentContainerStyle={[styles.listContent, editMode && styles.listContentEditing]}
               showsVerticalScrollIndicator={false}
               scrollEnabled={ready}
               // Le contenu qui défile s'efface en douceur sous la barre du haut (fondu natif Android :
@@ -427,17 +427,6 @@ function ProfileContent() {
                 onAccountPress={() => setLogoutConfirm(true)}
                 accountSlot={<ProfileAccount />}
               />
-              {editMode && (
-                <ShareEditBar
-                  status={shareStatus}
-                  error={publicProfile.error}
-                  anyOn={anyBlockOn(shareSettings)}
-                  onLogin={() => router.push('/login')}
-                  onChangeName={() => setPseudoSheet('edit')}
-                  onHideAll={hideAll}
-                  onDone={() => setEditMode(false)}
-                />
-              )}
               <ProfileTabs value={tab} onChange={setTab} badge={requestCount} />
 
               {tab === 'me' && (
@@ -451,7 +440,7 @@ function ProfileContent() {
                       ratio={levelView.ratio}
                       accent={accent.color}
                       sessionsLeft={sessionsLeft}
-                    />)}
+                    />, undefined, 28, { bottom: 14 })}
                   </ProfileReveal>
                   <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
                   <ProfileReveal index={4}>
@@ -466,7 +455,7 @@ function ProfileContent() {
                       evaluation={trophyEval}
                       onOpenAllTrophies={() => router.push('/trophies')}
                       onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
-                    />, undefined, 28)}
+                    />, undefined, 28, { top: 12, bottom: 24 })}
                   </ProfileReveal>
                 </>
               )}
@@ -521,6 +510,19 @@ function ProfileContent() {
               </Animated.View>
               )}
             </Animated.ScrollView>
+
+            {/* Barre du mode partage : posée par-dessus, elle ne décale rien. */}
+            {editMode && (
+              <ShareEditBar
+                status={shareStatus}
+                error={publicProfile.error}
+                anyOn={anyBlockOn(shareSettings)}
+                onLogin={() => router.push('/login')}
+                onChangeName={() => setPseudoSheet('edit')}
+                onHideAll={hideAll}
+                onDone={() => setEditMode(false)}
+              />
+            )}
 
             {/* Squelette par-dessus, il s'efface en fondu puis se retire. */}
             {!skeletonGone && (
@@ -684,4 +686,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 40,
   },
+  // Mode partage : de la place sous le dernier bloc pour la barre du bas (rien ne bouge en haut).
+  listContentEditing: { paddingBottom: 220 },
 });
