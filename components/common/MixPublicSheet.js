@@ -25,6 +25,7 @@ import { DISCIPLINES, getDiscipline } from '../../lib/disciplines';
 import { shouldStashMix } from '../../lib/mixes';
 import { findLibraryMatch } from '../../lib/mixIdentity';
 import { fetchCommentCounts } from '../../lib/mixComments';
+import { fetchUsageCounts } from '../../lib/mixUsage';
 import {
   fetchFeed,
   fetchMyPublishedMixes,
@@ -40,7 +41,9 @@ import {
   feedItemToMix,
   formatFeedDuration,
   formatRating,
+  formatUsage,
 } from '../../lib/publicMixShape';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 const MODE_COLOR = Object.fromEntries(TIMERS.map((t) => [t.id, t.color]));
 const MIX_COLOR = MODE_COLOR.mix;
@@ -90,6 +93,7 @@ function FeedCard({
   removing,
   testing,
   commentCount,
+  usageCount,
   onOpenComments,
   onRate,
   onSave,
@@ -121,7 +125,17 @@ function FeedCard({
             <MixColorBar color={item.color} height={15} style={styles.cardBar} />
             <Text style={[styles.cardName, styles.cardNameText]} numberOfLines={1}>{item.name}</Text>
           </View>
-          <Text style={styles.cardAuthor} numberOfLines={1}>par {item.author || 'Athlète'}</Text>
+          <View style={styles.cardAuthorRow}>
+            <Text style={styles.cardAuthor} numberOfLines={1}>par {item.author || 'Athlète'}</Text>
+            {/* Repère « Auteur apprécié » : l'auteur est reconnu par la communauté (notes), voir
+                lib/feedBoostShape.js. Pas de repère sans le SQL de supabase-auteurs-apprecies.sql. */}
+            {(item.trusted || item.boosted) && (
+              <View style={styles.trustedTag} accessibilityLabel="Auteur apprécié">
+                <AppIcon name="medal" size={10} color={STAR_ON} />
+                <Text style={styles.trustedText} numberOfLines={1}>Auteur apprécié</Text>
+              </View>
+            )}
+          </View>
           {!!item.note && (
             <Text style={styles.cardNote} numberOfLines={2}>{item.note}</Text>
           )}
@@ -143,6 +157,15 @@ function FeedCard({
         <AppIcon name="star-fill" size={12} color={item.ratingCount ? STAR_ON : 'rgba(255,255,255,0.28)'} />
         <Text style={styles.metaText}>{formatRating(item.ratingAvg, item.ratingCount)}</Text>
       </View>
+
+      {/* « Utilisée par X sportifs » : personnes qui ont ENREGISTRÉ la séance (un vrai
+          usage, plus dur à fausser qu'une note). Rien à zéro, ni sans le SQL. */}
+      {usageCount > 0 && (
+        <View style={styles.usageRow} accessibilityLabel={formatUsage(usageCount)}>
+          <AppIcon name="user" size={12} color="rgba(255,255,255,0.55)" />
+          <Text style={styles.metaText}>{formatUsage(usageCount)}</Text>
+        </View>
+      )}
 
       {/* Commentaires : lisibles par tous, ouverts à l'écriture avec un compte
           (MixCommentsView). Pastille « n commentaires » quand on les connaît. */}
@@ -345,6 +368,8 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
   // deuxième feuille par-dessus celle-ci).
   const [commentsItem, setCommentsItem] = useState(null);
   const [commentCounts, setCommentCounts] = useState({});
+  // Combien de sportifs ont enregistré chaque séance (lib/mixUsage.js) : jamais bloquant.
+  const [usageCounts, setUsageCounts] = useState({});
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
 
@@ -414,6 +439,19 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
       cancelled = true;
     };
   }, [items, commentsItem]);
+
+  // « Utilisée par X sportifs » : une seule lecture par liste (le total ne bouge pas
+  // pendant qu'on regarde le fil).
+  useEffect(() => {
+    if (!items.length) return undefined;
+    let cancelled = false;
+    fetchUsageCounts(items.map((i) => i.id)).then((res) => {
+      if (!cancelled && res.ok) setUsageCounts(res.counts);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [items]);
 
   const goLogin = () => {
     haptic.light();
@@ -739,6 +777,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
 
       {/* BottomSheet grandit vers le haut sans limite : la liste est bornée. */}
       <ScrollView
+        fadingEdgeLength={SOFT_EDGE_SHEET}
         style={{ maxHeight: Math.min(460, screenH * 0.55) }}
         contentContainerStyle={styles.list}
         nestedScrollEnabled
@@ -803,6 +842,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
               blocking={blockingId === item.id}
               removing={removingId === item.id}
               commentCount={commentCounts[item.id] ?? 0}
+              usageCount={usageCounts[item.id] ?? 0}
               onOpenComments={() => {
                 haptic.light();
                 setCommentsItem(item);
@@ -1055,11 +1095,28 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.50)',
     marginTop: 4,
   },
+  cardAuthorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: 8,
+    marginTop: 1,
+  },
   cardAuthor: {
+    flexShrink: 1,
     fontFamily: fonts.sansMedium,
     fontSize: 12,
     color: 'rgba(255,255,255,0.55)',
-    marginTop: 1,
+  },
+  trustedTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  trustedText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    color: STAR_ON,
   },
   tag: {
     flexDirection: 'row',
@@ -1092,6 +1149,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.monoRegular,
     fontSize: 11,
     color: 'rgba(255,255,255,0.60)',
+  },
+  usageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 6,
   },
   metaDot: {
     fontFamily: fonts.monoRegular,

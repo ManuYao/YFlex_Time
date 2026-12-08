@@ -52,6 +52,7 @@ import {
   seriesStepMs,
   totalReps,
 } from '../lib/gamePyramid';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const DEMO_SCORE_ID = 'demo'; // score d'exemple de la démo de la bulle (jamais enregistré)
@@ -553,6 +554,7 @@ function GamePyramid() {
           <>
             {renderTop('La pyramide')}
             <ScrollView
+              fadingEdgeLength={SOFT_EDGE}
               ref={tag.readyScrollRef}
               style={styles.flex}
               contentContainerStyle={styles.readyContent}

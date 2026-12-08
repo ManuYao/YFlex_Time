@@ -1,8 +1,17 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
 import PressTap from '../common/PressTap';
 import { fonts } from '../../lib/fonts';
+import { easeImpact } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
+import { useProfileStill } from './profileMotion';
 
 // Les trois rubriques du Profil (refonte du 08/12/2026) : une page courte par sujet au lieu
 // d'une seule très longue.
@@ -15,28 +24,85 @@ export const PROFILE_TABS = [
   { id: 'community', label: 'Communauté' },
 ];
 
-export default function ProfileTabs({ value, onChange, badge = 0 }) {
+const SLIDE = { duration: 300, easing: easeImpact };
+const LABEL_OFF = 'rgba(255,255,255,0.85)';
+const LABEL_ON = '#0B0B0E';
+
+// Libellé d'une rubrique : il passe du blanc au noir pendant que la pastille blanche arrive.
+function TabLabel({ label, active, still }) {
+  const on = useSharedValue(active ? 1 : 0);
+  useEffect(() => {
+    on.value = still ? (active ? 1 : 0) : withTiming(active ? 1 : 0, SLIDE);
+  }, [active, still]);
+  const anim = useAnimatedStyle(() => ({ color: interpolateColor(on.value, [0, 1], [LABEL_OFF, LABEL_ON]) }));
+  return (
+    <Animated.Text style={[styles.label, anim]} numberOfLines={1}>
+      {label}
+    </Animated.Text>
+  );
+}
+
+// Style « Ta couleur » (08/12/2026) : des pastilles séparées en verre léger ; une pastille
+// blanche GLISSE sous la rubrique ouverte (texte noir). Position et largeur mesurées sur les
+// vraies pastilles, animées sur le fil d'interface.
+export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE_TABS }) {
+  const still = useProfileStill();
+  const layouts = useRef({});
+  const x = useSharedValue(0);
+  const w = useSharedValue(0);
+  const shown = useSharedValue(0);
+
+  const place = (id, animate) => {
+    const l = layouts.current[id];
+    if (!l) return;
+    if (animate && !still && shown.value === 1) {
+      x.value = withTiming(l.x, SLIDE);
+      w.value = withTiming(l.width, SLIDE);
+    } else {
+      x.value = l.x;
+      w.value = l.width;
+      shown.value = 1;
+    }
+  };
+
+  useEffect(() => {
+    place(value, true);
+  }, [value]);
+
+  const indicator = useAnimatedStyle(() => ({
+    opacity: shown.value,
+    width: w.value,
+    transform: [{ translateX: x.value }],
+  }));
+
   return (
     <View style={styles.row} accessibilityRole="tablist">
-      {PROFILE_TABS.map((tab) => {
+      <Animated.View style={[styles.indicator, indicator]} pointerEvents="none" />
+      {tabs.map((tab) => {
         const active = tab.id === value;
         return (
-          <PressTap
+          <View
             key={tab.id}
-            onPress={() => {
-              if (!active) onChange(tab.id);
+            onLayout={(e) => {
+              const { x: lx, width } = e.nativeEvent.layout;
+              layouts.current[tab.id] = { x: lx, width };
+              if (tab.id === value) place(tab.id, true);
             }}
-            onHapticIn={haptic.light}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={tab.label}
-            style={[styles.tab, active && styles.tabActive]}
           >
-            <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
-              {tab.label}
-            </Text>
-            {tab.id === 'community' && badge > 0 && <View style={styles.dot} />}
-          </PressTap>
+            <PressTap
+              onPress={() => {
+                if (!active) onChange(tab.id);
+              }}
+              onHapticIn={haptic.light}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={tab.label}
+              style={styles.tab}
+            >
+              <TabLabel label={tab.label} active={active} still={still} />
+              {tab.id === 'community' && badge > 0 && <View style={styles.dot} />}
+            </PressTap>
+          </View>
         );
       })}
     </View>
@@ -46,23 +112,29 @@ export default function ProfileTabs({ value, onChange, badge = 0 }) {
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    gap: 6,
-    padding: 4,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    marginBottom: 22,
+    gap: 8,
+    marginBottom: 20,
+  },
+  indicator: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
   },
   tab: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
     height: 40,
-    borderRadius: 14,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
-  tabActive: { backgroundColor: 'rgba(255,255,255,0.16)' },
-  label: { fontFamily: fonts.sansBold, fontSize: 14, color: 'rgba(255,255,255,0.55)' },
-  labelActive: { color: '#FFFFFF' },
+  // Même graisse pour toutes les rubriques : une pastille qui changerait de largeur à
+  // l'ouverture ferait sauter la pastille blanche au lieu de la faire glisser.
+  label: { fontFamily: fonts.sansBold, fontSize: 14, color: LABEL_OFF },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF4F64' },
 });

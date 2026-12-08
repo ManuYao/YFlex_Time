@@ -7,27 +7,23 @@ import AppIcon from '../common/AppIcon';
 import Button from '../common/Button';
 import PressTap from '../common/PressTap';
 import BarChart from '../common/BarChart';
-import HeatmapGrid from '../common/HeatmapGrid';
 import DonutChart from '../common/DonutChart';
 import FoldPanel, { FoldGap } from '../common/FoldPanel';
 import { fonts } from '../../lib/fonts';
 import { GOLD } from '../../lib/buttonTokens';
 import { withAlpha } from '../../lib/phase-colors';
 import { haptic } from '../../hooks/useHaptic';
-import { HEATMAP_DAY_LABELS } from '../../lib/profileMock';
+import ProfileActivity from './ProfileActivity';
 
-// Blanc unique : l'échelle de chaleur multicolore a été jugée trop
-// chargée par l'utilisateur (29/09/2026).
-const VOLUME_COLOR = '#FFFFFF';
-
-// Fondu de l'aperçu verrouillé : net en haut, fond noir en bas, avec des
-// paliers intermédiaires pour éviter une barre visible.
+// Fondu de l'aperçu verrouillé : net en haut, couleur du fond de la page en bas (#0A0A0A, pas un noir
+// pur : il faisait une bande plus sombre que le fond), avec des paliers intermédiaires pour éviter
+// une barre visible.
 const FADE_COLORS = [
-  'rgba(0,0,0,0)',
-  'rgba(0,0,0,0.25)',
-  'rgba(0,0,0,0.6)',
-  'rgba(0,0,0,0.88)',
-  'rgba(0,0,0,1)',
+  'rgba(10,10,10,0)',
+  'rgba(10,10,10,0.25)',
+  'rgba(10,10,10,0.6)',
+  'rgba(10,10,10,0.88)',
+  'rgba(10,10,10,1)',
 ];
 const FADE_LOCATIONS = [0.55, 0.68, 0.8, 0.92, 1];
 
@@ -37,77 +33,35 @@ const average = (list) => (list.length ? list.reduce((s, v) => s + v, 0) / list.
 // l'analyse avancée. `onOpenAnalysis` : ouvre la page dédiée (app/analysis.js).
 // `onLockedPress` : toucher l'aperçu verrouillé (pop-up Premium commun) ; le bouton « Voir toute
 // l'analyse avancée », lui, mène à la page Premium (`onGoPremium`).
-export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null }) {
+const TILE_SHARE = { flexGrow: 1, flexBasis: 0, minWidth: 0 };
+
+export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null, shareWrap = null }) {
+  const wrap = shareWrap || ((key, node) => node);
   const locked = !isPremium;
 
-  const [showMore, setShowMore] = useState(false);
   const r = stats;
-  const weeklyAvg = average(stats.weeklyVolume).toFixed(1).replace('.', ',');
-  const allDays = stats.heatmapWeeks.flat();
-  const activeDays = allDays.filter((v) => v > 0).length;
-  const totalDays = allDays.length;
 
   return (
     <View style={styles.root}>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>RÉGULARITÉ</Text>
+        <Text style={styles.sectionTitle}>Régularité</Text>
         <View style={styles.tiles}>
-          <MetricTile icon="flame" label="STREAK" value={String(r.streak)} unit="j" caption={`record ${r.bestStreak} j`} />
-          <MetricTile icon="sessions" label="SÉANCES" value={String(r.sessionCount)} caption="au total" />
-          <MetricTile icon="clock" label="TEMPS" value={r.timeLabel} caption="cumulé" />
+          {wrap('streak', <MetricTile icon="flame" label="STREAK" value={String(r.streak)} unit="j" caption={`record ${r.bestStreak} j`} />, TILE_SHARE)}
+          {wrap('sessions', <MetricTile icon="sessions" label="SÉANCES" value={String(r.sessionCount)} caption="au total" />, TILE_SHARE)}
+          {wrap('time', <MetricTile icon="clock" label="TEMPS" value={r.timeLabel} caption="cumulé" />, TILE_SHARE)}
         </View>
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>ACTIVITÉ</Text>
-        {/* Le volume reste en tête ; la grille de régularité se déplie sous
-            « Voir plus » pour garder le bloc compact. */}
-        <View style={styles.card}>
-          <CardHeader
-            title="Volume de séances"
-            subtitle="8 dernières semaines"
-            rightLabel="MOY."
-            rightValue={`${weeklyAvg}/sem.`}
-          />
-          <BarChart
-            data={stats.weeklyVolume}
-            labels={stats.weeklyLabels}
-            height={140}
-            color={VOLUME_COLOR}
-            dimOpacity={0.5}
-            interactive
-          />
-
-          {showMore ? (
-            <Animated.View entering={FadeIn.duration(260)} style={styles.moreBlock}>
-              <CardHeader
-                title="Calendrier d'entraînement"
-                subtitle="Une case = un jour · plus c'est clair, plus tu t'es entraîné"
-                rightLabel="JOURS ACTIFS"
-                rightValue={`${activeDays}/${totalDays}`}
-              />
-              <HeatmapGrid weeks={stats.heatmapWeeks} dayLabels={HEATMAP_DAY_LABELS} />
-            </Animated.View>
-          ) : null}
-
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={showMore ? 'close' : 'plus'}
-            label={showMore ? 'Voir moins' : 'Voir plus'}
-            haptic={haptic.light}
-            onPress={() => setShowMore((v) => !v)}
-            style={styles.moreBtn}
-          />
-        </View>
-      </View>
+      {/* Activité dynamique (08/12/2026) : la vue la plus pertinente du moment, un appui passe à la
+          suivante, « Voir plus » ouvre une seconde carte ; un réglage permet de tout afficher. */}
+      <ProfileActivity stats={stats} isPremium={isPremium} />
 
       {weightSlot}
 
       <View style={styles.section}>
         <View style={styles.premiumHead}>
           <AppIcon name="crown" size={12} color={GOLD} />
-          <Text style={[styles.sectionTitle, styles.premiumTitle]}>ANALYSE AVANCÉE</Text>
+          <Text style={[styles.sectionTitle, styles.premiumTitle]}>Analyse avancée</Text>
         </View>
 
         {locked ? (
@@ -473,34 +427,10 @@ function MetricTile({ icon, label, value, unit, caption }) {
   );
 }
 
-function CardHeader({ title, subtitle, rightLabel, rightValue }) {
-  return (
-    <View style={styles.cardHead}>
-      <View style={styles.cardHeadText}>
-        <Text style={styles.cardTitle} numberOfLines={1}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text style={styles.cardSubtitle} numberOfLines={2}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {rightValue ? (
-        <View style={styles.cardHeadRight}>
-          <Text style={styles.cardRightLabel}>{rightLabel}</Text>
-          <Text style={styles.cardRightValue}>{rightValue}</Text>
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
+// Style « Ta couleur » du Profil (08/12/2026) : tuiles sans bordure, très arrondies.
 const CARD = {
-  backgroundColor: 'rgba(255,255,255,0.04)',
-  borderWidth: 1,
-  borderColor: 'rgba(255,255,255,0.10)',
-  borderRadius: 18,
+  backgroundColor: 'rgba(255,255,255,0.06)',
+  borderRadius: 24,
 };
 
 const styles = StyleSheet.create({
@@ -508,29 +438,28 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   section: {
-    marginBottom: 24,
+    marginBottom: 36,
   },
   sectionTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    marginBottom: 8,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 17,
+    color: '#FFFFFF',
+    marginBottom: 14,
     paddingHorizontal: 4,
   },
 
   tiles: {
     flexDirection: 'row',
     alignSelf: 'stretch',
-    gap: 8,
+    gap: 10,
   },
   tile: {
     ...CARD,
     flexGrow: 1,
     flexBasis: 0,
     minWidth: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 18,
   },
   tileHead: {
     flexDirection: 'row',
@@ -547,12 +476,12 @@ const styles = StyleSheet.create({
   tileValueRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginTop: 10,
+    marginTop: 16,
   },
   tileValue: {
     flexShrink: 1,
     fontFamily: fonts.display,
-    fontSize: 30,
+    fontSize: 34,
     color: '#FFFFFF',
     includeFontPadding: false,
   },
@@ -571,7 +500,7 @@ const styles = StyleSheet.create({
 
   card: {
     ...CARD,
-    padding: 16,
+    padding: 20,
   },
   cardSpaced: {
     marginTop: 10,
@@ -645,7 +574,7 @@ const styles = StyleSheet.create({
   teaser: {
     maxHeight: 230,
     overflow: 'hidden',
-    borderRadius: 18,
+    borderRadius: 24,
   },
   teaserCta: {
     alignItems: 'center',

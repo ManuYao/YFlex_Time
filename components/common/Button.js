@@ -159,7 +159,8 @@ function PlainButton({
             paddingHorizontal: BUTTON_PAD_X[size],
             backgroundColor: r.backgroundColor,
             borderColor: rimColor ?? r.borderColor,
-            borderWidth: r.borderWidth,
+            // Le liseré de l'ambiance de saison reste visible même sur un bouton à plat.
+            borderWidth: rimColor ? Math.max(r.borderWidth, 1) : r.borderWidth,
           },
           r.inner ? { boxShadow: r.inner } : null,
         ]}

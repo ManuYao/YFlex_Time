@@ -1,9 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { BlurTargetView } from 'expo-blur';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedScrollHandler, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
@@ -45,7 +45,16 @@ import {
 import { computeProfileStats } from '../lib/profileStats';
 import { computeLevel, displayLevel, LEVEL_MAX_KEY } from '../lib/levelShape';
 import ProfileLevel from '../components/screens/ProfileLevel';
+import ProfileWeek from '../components/screens/ProfileWeek';
+import ProfileGlow from '../components/screens/ProfileGlow';
+import { ProfileReveal, useProfileStill } from '../components/screens/profileMotion';
+import BioSheet from '../components/common/BioSheet';
+import { pickProfileAccent, sessionsToNextLevel, buildWeek } from '../lib/profileLookShape';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
+import ShareBlock from '../components/screens/ShareBlock';
+import ShareEditBar from '../components/screens/ShareEditBar';
+import { ModeToggle } from '../components/screens/ProfileActivity';
+import { getActivityFloat, subscribeActivityFloat } from '../lib/activityFloat';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
 import ProfileTabs from '../components/screens/ProfileTabs';
 import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
@@ -53,10 +62,11 @@ import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
 import { usePublicProfile } from '../hooks/usePublicProfile';
 import { countIncomingRequests } from '../lib/follows';
-import { unlockedTrophyChoices } from '../lib/publicProfileShape';
+import { unlockedTrophyChoices, isBlockOn, anyBlockOn } from '../lib/publicProfileShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * Hub Profil — remplace l'accès direct aux Paramètres depuis l'accueil.
@@ -87,12 +97,14 @@ function ProfileContent() {
   const [logoutConfirm, setLogoutConfirm] = useState(false);
   // Rubrique affichée (components/screens/ProfileTabs.js) : me | stats | community.
   const [tab, setTab] = useState('me');
+  const activityFloat = useSyncExternalStore(subscribeActivityFloat, getActivityFloat);
   // Demandes pour me suivre (pastille de « Trouver des sportifs »), relues à chaque retour.
   const [requestCount, setRequestCount] = useState(0);
   // Profil public : feuille de la vitrine et confirmation du retrait.
   const [showcaseSheet, setShowcaseSheet] = useState(false);
   const [removePublicConfirm, setRemovePublicConfirm] = useState(false);
   const [pseudoSheet, setPseudoSheet] = useState(null); // null | 'edit' | 'welcome' | 'taken'
+  const [bioSheet, setBioSheet] = useState(false);
   // Suivi du poids (local) : lu avec le reste, pour que la hauteur de la page
   // soit connue avant de montrer le contenu (voir ProfileSkeleton).
   const [weights, setWeights] = useState([]);
@@ -123,6 +135,19 @@ function ProfileContent() {
   const { ready, skeletonGone, contentStyle, skeletonStyle } = useScreenReady({
     dataReady: dataLoaded,
     softReady: premiumLoaded && authHydrated,
+  });
+  // Le halo de couleur remonte moins vite que la page (léger effet de profondeur) et s'estompe
+  // un peu quand on descend. Calculé sur le fil d'interface, rien ne se redessine côté JS.
+  const still = useProfileStill();
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
+  const glowParallax = useAnimatedStyle(() => {
+    const y = Math.max(0, Math.min(scrollY.value, 700));
+    return still
+      ? { opacity: 1 }
+      : { opacity: 1 - (y / 700) * 0.45, transform: [{ translateY: -y * 0.35 }] };
   });
 
   useFocusEffect(
@@ -200,6 +225,15 @@ function ProfileContent() {
           return;
         }
         updateDisplayName(profile.pseudo).catch(() => {});
+      } else if (meta.ok && !localIsDefault) {
+        // Le compte ET le Profil ont déjà un nom : on le réserve quand même (sinon la ligne de la
+        // table des pseudos manque et le profil public est introuvable : sa fiche joint cette table).
+        const claim = await claimPseudo(user.id, profile.pseudo);
+        if (claim.reason === 'taken') {
+          setPseudoSheet('taken');
+          return;
+        }
+        if (meta.value !== profile.pseudo) updateDisplayName(profile.pseudo).catch(() => {});
       } else if (!meta.ok && localIsDefault) {
         const asked = await AsyncStorage.getItem('flexTimer_namePrompted');
         if (asked !== user.id) {
@@ -221,6 +255,12 @@ function ProfileContent() {
     setProfile(await saveProfile({ ...profile, pseudo: name }));
     if (user) updateDisplayName(name).catch(() => {});
     return { ok: true };
+  };
+
+  // Description libre (BioSheet) : locale, comme le reste du profil.
+  const handleBioSubmit = async (bio) => {
+    if (!profile) return;
+    setProfile(await saveProfile({ ...profile, bio }));
   };
 
   // « Publier un de mes mix » (règle des trois fois) : on propose le MIX courant,
@@ -255,6 +295,13 @@ function ProfileContent() {
     () => displayLevel(levelCalc.xp, levelCalc.maxLevel),
     [levelCalc]
   );
+  // Style « Ta couleur » (08/12/2026) : le Profil prend la couleur du mode le plus joué
+  // (blanc sans aucune séance), et le niveau se dit en séances restantes.
+  const accent = useMemo(() => pickProfileAccent(stats.formatBreakdown), [stats.formatBreakdown]);
+  const sessionsLeft = useMemo(
+    () => sessionsToNextLevel(levelView.into, levelView.need, stats.rhythm?.avgSeconds),
+    [levelView, stats.rhythm]
+  );
   React.useEffect(() => {
     if (!dataLoaded || levelCalc.maxLevel <= storedMaxLevel) return;
     setStoredMaxLevel(levelCalc.maxLevel);
@@ -266,6 +313,7 @@ function ProfileContent() {
   // lib/publicProfileShape.js).
   const trophyChoices = useMemo(() => unlockedTrophyChoices(trophyEval?.list), [trophyEval]);
   const trophyChoiceIds = useMemo(() => trophyChoices.map((c) => c.id), [trophyChoices]);
+  const weekForShare = useMemo(() => buildWeek(sessions), [sessions]);
   const publicStats = useMemo(
     () =>
       ready && dataLoaded && trophyEval
@@ -276,15 +324,45 @@ function ProfileContent() {
             totalSeconds: stats.totalSeconds,
             progressPct: Math.round(levelView.ratio * 100),
             disciplines: profile?.disciplineIds ?? [],
+            // Ta semaine : 7 barres (0 = pas de séance, sinon 1 à 100) et la cible par semaine.
+            weekDays: weekForShare.days.map((d) => (d.state === 'done' ? Math.max(1, Math.round(d.ratio * 100)) : 0)),
+            weekTarget: weekForShare.target,
           }
         : null,
-    [ready, dataLoaded, trophyEval, levelView, stats, profile]
+    [ready, dataLoaded, trophyEval, levelView, stats, profile, weekForShare]
   );
   const publicProfile = usePublicProfile({
     userId: user?.id ?? null,
     stats: publicStats,
     unlockedIds: trophyChoiceIds,
   });
+
+  // Mode partage (le crayon) : un appui sur un bloc le montre aux autres (violet) ou le cache.
+  const [editMode, setEditMode] = useState(false);
+  const { settings: shareSettings, toggleBlock, hideAll, status: shareStatus } = publicProfile;
+  const onShareTap = React.useCallback(
+    (key) => {
+      if (!user) {
+        router.push('/login');
+        return;
+      }
+      if (shareStatus === 'loading' || shareStatus === 'unavailable') return;
+      if (key === 'showcase' && !isBlockOn(shareSettings, 'showcase')) {
+        setShowcaseSheet(true);
+        return;
+      }
+      toggleBlock(key);
+    },
+    [user, router, shareStatus, shareSettings, toggleBlock]
+  );
+  const shareWrap = React.useCallback(
+    (key, node, style, radius, trim) => (
+      <ShareBlock edit={editMode} on={isBlockOn(shareSettings, key)} onPress={() => onShareTap(key)} style={style} radius={radius} trim={trim} blockKey={key}>
+        {node}
+      </ShareBlock>
+    ),
+    [editMode, shareSettings, onShareTap]
+  );
 
   // Identité du profil
   const identity = useMemo(
@@ -304,6 +382,15 @@ function ProfileContent() {
       <BlurTargetView ref={blurTargetRef} style={StyleSheet.absoluteFill}>
         <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
           <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+            {/* Halo à la couleur du profil : il arrive avec le contenu (même fondu), jamais
+                avant, pour ne pas passer du blanc à la couleur sous les yeux. */}
+            {ready && (
+              <Animated.View style={[StyleSheet.absoluteFill, contentStyle]} pointerEvents="none">
+                <Animated.View style={[StyleSheet.absoluteFill, glowParallax]}>
+                  <ProfileGlow color={accent.color} neutral={!accent.id} />
+                </Animated.View>
+              </Animated.View>
+            )}
             {/* Fil conducteur : le MIX reste à un tap (MixPill). */}
             <View style={styles.statusBar}>
               <MixPill />
@@ -326,24 +413,29 @@ function ProfileContent() {
             </View>
 
             <View style={styles.body}>
-            <ScrollView
+            <Animated.ScrollView
               style={styles.list}
-              contentContainerStyle={styles.listContent}
+              contentContainerStyle={[styles.listContent, editMode && styles.listContentEditing]}
               showsVerticalScrollIndicator={false}
               scrollEnabled={ready}
+              // Le contenu qui défile s'efface en douceur sous la barre du haut (fondu natif Android :
+              // un voile de couleur ne collait pas au fond, il faisait un « chapeau »).
+              fadingEdgeLength={SOFT_EDGE}
+              onScroll={onScroll}
+              scrollEventThrottle={16}
             >
               {ready && (
               <Animated.View style={contentStyle}>
               <ProfileHeader
                 identity={identity}
                 disciplineIds={profile?.disciplineIds ?? []}
-                isPremium={isPremium}
-                streak={stats.streak}
-                bestStreak={stats.bestStreak}
-                trophyCount={trophyEval?.unlockedCount ?? 0}
-                trophyTotal={trophyEval?.total ?? 0}
+                accent={accent.color}
+                bio={profile?.bio ?? ''}
+                onEditBio={() => setBioSheet(true)}
                 onEditDisciplines={() => setDisciplineSheet(true)}
-                onEditPseudo={() => setPseudoSheet('edit')}
+                onEditPseudo={() => setEditMode((v) => !v)}
+                editing={editMode}
+                shareWrap={shareWrap}
                 accountConnected={!!user}
                 onAccountPress={() => setLogoutConfirm(true)}
                 accountSlot={<ProfileAccount />}
@@ -352,26 +444,39 @@ function ProfileContent() {
 
               {tab === 'me' && (
                 <>
-                  <ProfileLevel
-                    level={levelView.level}
-                    into={levelView.into}
-                    need={levelView.need}
-                    ratio={levelView.ratio}
-                  />
-                  <ProfileSeasonRow
-                    sessions={sessions}
-                    onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
-                  />
-                  <ProfileGamification
-                    evaluation={trophyEval}
-                    onOpenAllTrophies={() => router.push('/trophies')}
-                    onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
-                  />
+                  {/* Les tuiles arrivent l'une après l'autre (components/screens/profileMotion.js). */}
+                  <ProfileReveal index={0}>
+                    {shareWrap('progress', <ProfileLevel
+                      level={levelView.level}
+                      into={levelView.into}
+                      need={levelView.need}
+                      ratio={levelView.ratio}
+                      accent={accent.color}
+                      sessionsLeft={sessionsLeft}
+                    />, undefined, 28, { bottom: 14 })}
+                  </ProfileReveal>
+                  <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
+                  <ProfileReveal index={4}>
+                    <ProfileSeasonRow
+                      sessions={sessions}
+                      revealIndex={4}
+                      onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
+                    />
+                  </ProfileReveal>
+                  <ProfileReveal index={5}>
+                    {shareWrap('showcase', <ProfileGamification
+                      evaluation={trophyEval}
+                      onOpenAllTrophies={() => router.push('/trophies')}
+                      onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
+                    />, undefined, 28, { top: 12, bottom: 24 })}
+                  </ProfileReveal>
                 </>
               )}
 
               {tab === 'stats' && (
+                <ProfileReveal index={0}>
                 <ProfileAnalytics
+                  shareWrap={shareWrap}
                   stats={stats}
                   isPremium={isPremium}
                   onGoPremium={() => router.push('/premium')}
@@ -385,30 +490,59 @@ function ProfileContent() {
                     />
                   }
                 />
+                </ProfileReveal>
               )}
 
               {tab === 'community' && (
                 <>
-                  <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
+                  <ProfileReveal index={0}>
+                    <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
+                  </ProfileReveal>
+                  <ProfileReveal index={1}>
                   <ProfilePublicCard
                     profile={publicProfile}
-                    choices={trophyChoices}
                     onLogin={() => router.push('/login')}
-                    onPickShowcase={() => setShowcaseSheet(true)}
+                    onStartEdit={() => {
+                      setTab('me');
+                      setEditMode(true);
+                    }}
                     onAskRemove={() => setRemovePublicConfirm(true)}
                     onPreview={() => user && router.push({ pathname: '/user-profile', params: { id: user.id } })}
                   />
-                  <ProfileMixShare
-                    onOpenPublic={() => setPublicMixSheet(true)}
-                    onOpenHub={() => router.push('/mix-hub')}
-                    onPublish={handlePublishMix}
-                    refreshKey={feedRefresh}
-                  />
+                  </ProfileReveal>
+                  <ProfileReveal index={2}>
+                    <ProfileMixShare
+                      onOpenPublic={() => setPublicMixSheet(true)}
+                      onOpenHub={() => router.push('/mix-hub')}
+                      onPublish={handlePublishMix}
+                      refreshKey={feedRefresh}
+                    />
+                  </ProfileReveal>
                 </>
               )}
               </Animated.View>
               )}
-            </ScrollView>
+            </Animated.ScrollView>
+
+            {/* Toutes les vues d'« Activité » affichées : le sélecteur reste en bas pour revenir à une vue. */}
+            {tab === 'stats' && activityFloat && (
+              <View pointerEvents="box-none" style={styles.activityFloat}>
+                <ModeToggle floating mode={activityFloat.mode} onChange={activityFloat.onChange} />
+              </View>
+            )}
+
+            {/* Barre du mode partage : posée par-dessus, elle ne décale rien. */}
+            {editMode && (
+              <ShareEditBar
+                status={shareStatus}
+                error={publicProfile.error}
+                anyOn={anyBlockOn(shareSettings)}
+                onLogin={() => router.push('/login')}
+                onChangeName={() => setPseudoSheet('edit')}
+                onHideAll={hideAll}
+                onDone={() => setEditMode(false)}
+              />
+            )}
 
             {/* Squelette par-dessus, il s'efface en fondu puis se retire. */}
             {!skeletonGone && (
@@ -446,6 +580,14 @@ function ProfileContent() {
           initialError={pseudoSheet === 'taken' ? PSEUDO_TAKEN_TEXT : null}
           onSubmit={handlePseudoSubmit}
           onClose={() => setPseudoSheet(null)}
+        />
+      )}
+      {bioSheet && (
+        <BioSheet
+          screenH={screenH}
+          initialValue={profile?.bio ?? ''}
+          onSubmit={handleBioSubmit}
+          onClose={() => setBioSheet(false)}
         />
       )}
       {publicMixSheet && (
@@ -555,6 +697,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   body: { flex: 1 },
+  activityFloat: { position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' },
   list: { flex: 1 },
   skeletonLayer: {
     ...StyleSheet.absoluteFill,
@@ -564,4 +707,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: 40,
   },
+  // Mode partage : de la place sous le dernier bloc pour la barre du bas (rien ne bouge en haut).
+  listContentEditing: { paddingBottom: 220 },
 });

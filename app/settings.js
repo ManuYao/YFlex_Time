@@ -24,6 +24,8 @@ import AppIcon from '../components/common/AppIcon';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
 import Toggle from '../components/common/Toggle';
+import { useDevMode } from '../hooks/useDevMode';
+import { setDevMode } from '../lib/devMode';
 import HighlightPulse from '../components/common/HighlightPulse';
 import UpdateSheet from '../components/common/UpdateSheet';
 import ContactSheet from '../components/common/ContactSheet';
@@ -54,6 +56,7 @@ import { RAIN_OPTIONS, RAIN_SUBS } from '../lib/rainMode';
 import { goBackSafe, goHomeClean } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { DANGER, ROUND_SIZE } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const CONTACT_EMAIL = 'yaomanuit@gmail.com';
 
@@ -96,6 +99,7 @@ function SettingsContent() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { settings, update, reset } = useSettings();
+  const devMode = useDevMode();
   const { resetAll: resetAllTimers } = useTimers();
   const { isPremium, setIsPremium } = usePremium();
   const { user, signOut, deleteAccount } = useAuth();
@@ -257,6 +261,8 @@ function SettingsContent() {
         'flexTimer_maxLevel',
         // Sections « en travaux » débloquées pendant une maintenance (lib/maintenanceLock.js).
         'flexTimer_maintenanceUnlock',
+        // Mode développeur (lib/devMode.js).
+        'flexTimer_devMode',
         'flexTimer_namePrompted',
         'flexTimer_onboarded',
         'flexTimer_planning',
@@ -302,6 +308,8 @@ function SettingsContent() {
         'flexTimer_mixPauseWasPro',
         // Proposition annuelle « les fêtes, chacun à sa façon » (lib/feastNudge.js) : redevient proposable.
         'flexTimer_feastNudge',
+        // Affichage d'« Activité » dans Profil › Stats (lib/activityMode.js) : repart sur « une vue pertinente ».
+        'flexTimer_activityMode',
         // Proposition « Essaie les jeux » (lib/gamesNudge.js) : repart de zéro après un reset.
         'flexTimer_gamesNudge',
         // Astuce du maintien du cercle (lib/holdTip.js) : redevient à montrer.
@@ -435,6 +443,7 @@ function SettingsContent() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -738,6 +747,11 @@ function SettingsContent() {
                 haptic.light();
                 router.push('/permissions');
               }}
+            />
+            <Row
+              label="Mode développeur"
+              sub="Activé : tu entres dans les parties en travaux. Désactivé : tu vois ce que voit un testeur"
+              control={<Toggle value={devMode} onChange={(v) => { haptic.light(); setDevMode(v); }} />}
             />
             <LinkRow
               label="Mémoire"

@@ -17,6 +17,7 @@ import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * Paramètres › À propos › Historique des mises à jour : une case par saison, la plus
@@ -54,6 +55,7 @@ export default function UpdateHistory() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

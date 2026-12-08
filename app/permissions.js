@@ -14,6 +14,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { isNotificationPermissionGranted } from '../lib/notificationPrompt';
 import { requestNotificationPermission } from '../lib/permissionPrimer';
 import { isBatteryOptimizationEnabled, openBatteryOptimizationSettings } from '../lib/batteryOptimization';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const IS_ANDROID = Platform.OS === 'android';
 
@@ -137,6 +138,7 @@ export default function Permissions() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

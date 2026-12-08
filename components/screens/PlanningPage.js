@@ -59,6 +59,7 @@ import {
   todayKey,
   updateTag,
 } from '../../lib/planning';
+import { SOFT_EDGE } from '../../lib/softEdge';
 
 // Maintien pour lancer le MIX d'un bloc : 2 s pile (demande utilisateur).
 const LAUNCH_HOLD_MS = 2000;
@@ -418,6 +419,7 @@ function PlanningContent({
         style={styles.body}
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
+        fadingEdgeLength={SOFT_EDGE}
         onLayout={(e) => {
           bodyH.current = e.nativeEvent.layout.height;
         }}

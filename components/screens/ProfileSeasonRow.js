@@ -1,68 +1,144 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 
-import AppIcon from '../common/AppIcon';
 import PressTap from '../common/PressTap';
 import { AMBIANCES } from '../../lib/ambiance';
 import { fonts } from '../../lib/fonts';
 import { latestRecapRange } from '../../lib/seasonRecap';
 import { haptic } from '../../hooks/useHaptic';
+import { withAlpha } from '../../lib/profileLookShape';
+import { easeImpact } from '../../lib/animations';
+import { TILE_RADIUS, TILE_GAP } from './profileTheme';
+import { revealDelay, useProfileStill } from './profileMotion';
 
-// Rangée du Profil qui rouvre le bilan de saison (app/season-recap.js) : la
-// dernière saison finie qui en a un, sinon la saison en cours. Rien tant que la
-// personne n'a pas assez de séances (MIN_SEASON_SESSIONS).
-export default function ProfileSeasonRow({ sessions, onOpen }) {
+// Le nom de la saison, en fond, glisse doucement à sa place quand la tuile arrive, puis « respire » :
+// un zoom / dézoom très lent et très léger (+6 % sur 7 s, aller-retour) pour que la page ne soit pas
+// figée. Une seule vue animée en transform (rien d'autre ne bouge) ; coupé avec « Réduire les
+// animations » et en mode allégé ; la boucle s'arrête quand l'écran est quitté.
+const BREATH_SCALE = 1.06;
+const BREATH_DRIFT = -7;
+const BREATH_MS = 7000;
+
+function GhostWord({ text, delay }) {
+  const still = useProfileStill();
+  const p = useSharedValue(still ? 1 : 0);
+  const breath = useSharedValue(0);
+  useEffect(() => {
+    if (still) return undefined;
+    p.value = withDelay(delay, withTiming(1, { duration: 1100, easing: easeImpact }));
+    breath.value = withDelay(
+      delay + 1100,
+      withRepeat(withTiming(1, { duration: BREATH_MS, easing: Easing.inOut(Easing.sin) }), -1, true),
+    );
+    return () => {
+      cancelAnimation(p);
+      cancelAnimation(breath);
+    };
+  }, [still]);
+  const anim = useAnimatedStyle(() => ({
+    opacity: p.value,
+    transform: [
+      { translateX: (1 - p.value) * 46 + breath.value * BREATH_DRIFT },
+      { scale: 1 + breath.value * (BREATH_SCALE - 1) },
+    ],
+  }));
+  return (
+    <Animated.Text
+      style={[styles.ghost, anim]}
+      numberOfLines={1}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    >
+      {text}
+    </Animated.Text>
+  );
+}
+
+// Tuile du Profil qui rouvre le bilan de saison (app/season-recap.js) : la dernière saison finie
+// qui en a un, sinon la saison en cours. Style « Ta couleur » : dégradé à la couleur de la SAISON
+// (pas celle du profil : le bilan appartient à la saison), nom de la saison en grand en fond.
+// Rien tant que la personne n'a pas assez de séances (MIN_SEASON_SESSIONS).
+export default function ProfileSeasonRow({ sessions, onOpen, revealIndex = 0 }) {
   const range = useMemo(() => latestRecapRange(sessions), [sessions]);
   if (!range) return null;
   const accent = AMBIANCES[range.id].accent;
   const inProgress = Date.now() < range.to.getTime();
   return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Bilan de saison</Text>
-      <PressTap
-        onPress={() => onOpen(range.key)}
-        onHapticIn={haptic.light}
-        accessibilityRole="button"
-        accessibilityLabel={`Bilan ${range.label} ${range.yearLabel}`}
+    <PressTap
+      onPress={() => onOpen(range.key)}
+      onHapticIn={haptic.light}
+      tapScale={0.98}
+      containerStyle={styles.wrap}
+      accessibilityRole="button"
+      accessibilityLabel={`Bilan ${range.label} ${range.yearLabel}`}
+    >
+      <LinearGradient
+        colors={[withAlpha(accent, 0.38), 'rgba(255,255,255,0.04)']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.9, y: 1 }}
+        style={styles.card}
       >
-        <View style={[styles.card, { borderColor: accent + '66' }]}>
-          <View style={[styles.iconWrap, { backgroundColor: accent + '26' }]}>
-            <AppIcon name="season" size={22} color={accent} />
-          </View>
-          <View style={styles.text}>
-            <Text style={styles.title}>{`${range.label} ${range.yearLabel}`}</Text>
-            <Text style={styles.sub}>{inProgress ? 'EN COURS · APERÇU' : 'TON BILAN EST PRÊT'}</Text>
-          </View>
-          <AppIcon name="arrow" size={18} color="rgba(255,255,255,0.6)" />
+        <GhostWord text={String(range.label).toUpperCase()} delay={revealDelay(revealIndex) + 120} />
+        <Text style={styles.kicker}>Bilan de saison</Text>
+        <Text style={styles.title}>
+          {inProgress
+            ? `${range.label} ${range.yearLabel} : ta saison en cours`
+            : `${range.label} ${range.yearLabel} : ton bilan est prêt`}
+        </Text>
+        <View style={styles.button}>
+          <Text style={styles.buttonText}>{inProgress ? 'Voir l’aperçu' : 'Voir mon bilan'}</Text>
         </View>
-      </PressTap>
-    </View>
+      </LinearGradient>
+    </PressTap>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 24 },
-  sectionTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    textTransform: 'uppercase',
-    marginBottom: 8,
-    paddingHorizontal: 4,
-  },
+  wrap: { marginBottom: TILE_GAP },
   card: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    borderRadius: 18,
-    borderWidth: 1,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: TILE_RADIUS,
+    overflow: 'hidden',
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 20,
   },
-  iconWrap: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  text: { flex: 1 },
-  title: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: '#FFFFFF' },
-  sub: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 2, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
+  ghost: {
+    position: 'absolute',
+    right: -8,
+    bottom: -30,
+    fontFamily: fonts.display,
+    fontSize: 104,
+    lineHeight: 123,
+    color: 'rgba(255,255,255,0.07)',
+  },
+  kicker: { fontFamily: fonts.sansSemibold, fontSize: 13, color: 'rgba(255,255,255,0.72)' },
+  title: {
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 21,
+    lineHeight: 27,
+    color: '#FFFFFF',
+    marginTop: 6,
+    maxWidth: 260,
+  },
+  button: {
+    alignSelf: 'flex-start',
+    marginTop: 18,
+    height: 44,
+    paddingHorizontal: 20,
+    borderRadius: 22,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonText: { fontFamily: fonts.sansBold, fontSize: 15, color: '#0B0B0E' },
 });

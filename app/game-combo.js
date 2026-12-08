@@ -67,6 +67,7 @@ import {
   planCalls,
   setupProblem,
 } from '../lib/gameCombo';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const RING = 280;
@@ -483,6 +484,7 @@ function GameCombo() {
           <>
             {renderTop('Combo Bi-Exo')}
             <ScrollView
+              fadingEdgeLength={SOFT_EDGE}
               ref={scrollRef}
               style={styles.flex}
               contentContainerStyle={styles.readyContent}

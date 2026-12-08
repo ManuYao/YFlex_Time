@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, ScrollView, StyleSheet, Keyboard } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -9,13 +9,18 @@ import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import PersonRow from '../components/common/PersonRow';
 import { useAuth } from '../contexts/AuthContext';
-import { searchProfiles } from '../lib/publicProfiles';
+import { searchProfiles, fetchProfileCards, discoverPeople } from '../lib/publicProfiles';
+import { loadProfile } from '../lib/profile';
+import { DISCOVER_MODES, DEFAULT_DISCOVER_MODE, sharedLabel } from '../lib/discoverShape';
+import { fetchTrustedList } from '../lib/publicMixes';
+import { appreciatedPeople, formatAuthorRating } from '../lib/feedBoostShape';
 import { listIncomingRequests, listFollowing, acceptFollower, removeFollower } from '../lib/follows';
 import { searchKey, SEARCH_MIN_LENGTH } from '../lib/publicProfileShape';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * Trouver des sportifs : on tape un pseudo, on voit les profils publics qui y
@@ -38,6 +43,68 @@ function People() {
   const [requests, setRequests] = useState([]);
   const [following, setFollowing] = useState([]);
   const [busyId, setBusyId] = useState(null);
+  // « Sportifs appréciés » : les auteurs bien notés du fil qui ont un profil public (lib/feedBoostShape.js).
+  // Lus une fois à l'ouverture ; sans le SQL de supabase-auteurs-apprecies.sql la liste reste vide et
+  // le bloc n'apparaît pas.
+  const [trustedBase, setTrustedBase] = useState({ list: [], cards: [] });
+  // « À découvrir » : un mode (nouveaux, connus, actifs, niveau), mes disciplines passent en premier.
+  // idle | loading | done | unavailable | error
+  const [mode, setMode] = useState(DEFAULT_DISCOVER_MODE);
+  const [discover, setDiscover] = useState({ state: 'loading', cards: [] });
+  const [myDisciplines, setMyDisciplines] = useState([]);
+  const discoverSeq = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadProfile().then((p) => {
+      if (!cancelled) setMyDisciplines(p?.disciplineIds ?? []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const followingKey = following.map((card) => card.userId).join(',');
+  useEffect(() => {
+    if (!user) return undefined;
+    const seq = (discoverSeq.current += 1);
+    setDiscover((prev) => ({ state: 'loading', cards: prev.cards }));
+    (async () => {
+      const res = await discoverPeople(mode, {
+        myDisciplines,
+        excludeUserId: user.id,
+        skipIds: followingKey ? followingKey.split(',') : [],
+      });
+      if (seq !== discoverSeq.current) return;
+      if (res.ok) setDiscover({ state: 'done', cards: res.cards });
+      else setDiscover({ state: res.reason === 'unavailable' ? 'unavailable' : 'error', cards: [] });
+    })();
+    return () => {
+      discoverSeq.current += 1;
+    };
+  }, [user, mode, myDisciplines, followingKey]);
+  useEffect(() => {
+    if (!user) return undefined;
+    let cancelled = false;
+    (async () => {
+      const list = (await fetchTrustedList()).slice(0, 30);
+      if (!list.length) return;
+      const res = await fetchProfileCards(list.map((entry) => entry.id));
+      if (!cancelled && res.ok) setTrustedBase({ list, cards: res.cards });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  const appreciated = useMemo(
+    () =>
+      appreciatedPeople(trustedBase.list, trustedBase.cards, {
+        excludeUserId: user?.id,
+        skipIds: following.map((card) => card.userId),
+      }),
+    [trustedBase, user, following]
+  );
 
   const loadLists = useCallback(async () => {
     if (!user) return;
@@ -112,6 +179,7 @@ function People() {
           </View>
         ) : (
           <ScrollView
+            fadingEdgeLength={SOFT_EDGE}
             style={styles.list}
             contentContainerStyle={styles.listContent}
             keyboardShouldPersistTaps="handled"
@@ -166,6 +234,61 @@ function People() {
                         />
                       </View>
                     }
+                  />
+                ))}
+              </View>
+            )}
+            {state === 'idle' && (
+              <View style={styles.block}>
+                <Text style={styles.blockTitle}>À découvrir</Text>
+                <View style={styles.modes}>
+                  {DISCOVER_MODES.map((m) => (
+                    <Button
+                      key={m.id}
+                      variant={m.id === mode ? 'solid' : 'glass'}
+                      size="sm"
+                      label={m.label}
+                      haptic={haptic.light}
+                      onPress={() => setMode(m.id)}
+                    />
+                  ))}
+                </View>
+                {discover.state === 'loading' && discover.cards.length === 0 && (
+                  <Text style={styles.message}>Chargement…</Text>
+                )}
+                {discover.state === 'unavailable' && (
+                  <Text style={styles.message}>Cette liste arrive bientôt.</Text>
+                )}
+                {discover.state === 'error' && (
+                  <Text style={styles.message}>Impossible de charger la liste. Vérifie ta connexion.</Text>
+                )}
+                {discover.state === 'done' && discover.cards.length === 0 && (
+                  <Text style={styles.message}>Personne à proposer pour le moment.</Text>
+                )}
+                {discover.cards.map((card) => (
+                  <PersonRow
+                    key={card.userId}
+                    pseudo={card.pseudo}
+                    level={card.level}
+                    isPrivate={card.isPrivate}
+                    extra={sharedLabel(card, myDisciplines)}
+                    onPress={() => open(card)}
+                  />
+                ))}
+              </View>
+            )}
+            {state === 'idle' && appreciated.length > 0 && (
+              <View style={styles.block}>
+                <Text style={styles.blockTitle}>Sportifs appréciés</Text>
+                {appreciated.map(({ card, score, ratings }) => (
+                  <PersonRow
+                    key={card.userId}
+                    pseudo={card.pseudo}
+                    level={card.level}
+                    isPrivate={card.isPrivate}
+                    appreciated
+                    extra={formatAuthorRating(score, ratings)}
+                    onPress={() => open(card)}
                   />
                 ))}
               </View>
@@ -250,6 +373,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   answer: { flexDirection: 'row', gap: 6 },
+  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
   message: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,

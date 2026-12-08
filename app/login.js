@@ -15,6 +15,7 @@ import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { validatePseudo } from '../lib/profile';
 import { DANGER } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -151,6 +152,7 @@ export default function Login() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"

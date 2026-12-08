@@ -39,6 +39,7 @@ import {
   subscribeMemoryBadge,
   setMemoryBadge,
 } from '../lib/memoryProbe';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * Paramètres › Mémoire : mesure en direct de la mémoire du CODE de l'app, pour
@@ -93,6 +94,7 @@ export default function Diagnostic() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

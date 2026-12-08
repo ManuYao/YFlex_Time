@@ -3,6 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 
 import { useMaintenanceState } from './useAPKCheck';
+import { useDevMode } from './useDevMode';
+import { setDevMode } from '../lib/devMode';
 import { haptic } from './useHaptic';
 import {
   isKnownSection,
@@ -65,11 +67,12 @@ function useMaintenanceCore() {
  * MAINTENANCE_LOCKED_SECTIONS ET pas débloquée).
  */
 export function useMaintenanceLocks() {
-  const { checked, isMaintenance, message, lockedSections, unlocked } = useMaintenanceCore();
+  const { checked, isMaintenance, message, lockedSections } = useMaintenanceCore();
+  const devMode = useDevMode();
   return useCallback(
     (section) =>
-      isSectionLocked({ section, isMaintenance, checked, message, unlocked: unlocked ?? null, lockedSections }),
-    [checked, isMaintenance, message, lockedSections, unlocked]
+      !devMode && isSectionLocked({ section, isMaintenance, checked, message, unlocked: null, lockedSections }),
+    [checked, isMaintenance, message, lockedSections, devMode]
   );
 }
 
@@ -82,28 +85,31 @@ export function useMaintenanceLock(section) {
   if (typeof __DEV__ !== 'undefined' && __DEV__ && !isKnownSection(section)) {
     console.warn(`[maintenance] section inconnue : "${section}" (à déclarer dans lib/maintenanceLock.js)`);
   }
-  const { checked, isMaintenance, message, lockedSections, unlocked, setUnlocked } = useMaintenanceCore();
+  const { checked, isMaintenance, message, lockedSections } = useMaintenanceCore();
   const tapRef = useRef({ count: 0, last: 0 });
+  const devMode = useDevMode();
 
-  const locked = isSectionLocked({
-    section,
-    isMaintenance,
-    checked,
-    message,
-    unlocked: unlocked ?? null,
-    lockedSections,
-  });
+  const locked =
+    !devMode &&
+    isSectionLocked({
+      section,
+      isMaintenance,
+      checked,
+      message,
+      // Plus de déblocage par section : les 10 appuis activent le MODE DÉVELOPPEUR (Paramètres).
+      unlocked: null,
+      lockedSections,
+    });
 
-  const tap = useCallback(async () => {
+  // 10 appuis de suite sur la carte de maintenance = mode développeur activé (toutes les sections
+  // en travaux s'ouvrent ; on le coupe dans Paramètres).
+  const tap = useCallback(() => {
     const result = registerTap(tapRef.current, Date.now());
     tapRef.current = result.state;
     if (!result.unlock) return;
-    // On repart de ce qui est mémorisé (une autre section a pu être débloquée entre-temps).
-    const next = withUnlocked(await readUnlocked(), section, message);
-    setUnlocked(next);
-    AsyncStorage.setItem(MAINTENANCE_UNLOCK_KEY, JSON.stringify(next)).catch(() => {});
+    setDevMode(true);
     haptic.success();
-  }, [section, message, setUnlocked]);
+  }, []);
 
   return { locked, tap };
 }

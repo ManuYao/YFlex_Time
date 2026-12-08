@@ -50,6 +50,7 @@ import { denyCooldown } from '../hooks/usePremiumGate';
 import BadgeUnlockSheet from '../components/common/BadgeUnlockSheet';
 import { pendingBadges, markBadgeSeen } from '../lib/badgeCelebration';
 import { notifyHistoryChanged } from '../lib/history';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const springEnergetic = { stiffness: 380, damping: 22, mass: 1 };
 
@@ -548,7 +549,7 @@ function StatCell({ index, label, value, color }) {
 function BodyContainer({ isReduced, children }) {
   if (!isReduced) return <View style={styles.body}>{children}</View>;
   return (
-    <ScrollView style={styles.bodyScroll} contentContainerStyle={styles.bodyScrollContent}>
+    <ScrollView fadingEdgeLength={SOFT_EDGE} style={styles.bodyScroll} contentContainerStyle={styles.bodyScrollContent}>
       {children}
     </ScrollView>
   );

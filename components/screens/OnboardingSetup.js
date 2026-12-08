@@ -6,6 +6,7 @@ import { haptic, setHapticEnabled, setHapticStrength } from '../../hooks/useHapt
 import { RAIN_OPTIONS, RAIN_SUBS } from '../../lib/rainMode';
 import { markSeasonNudgeSeen } from '../../lib/seasonNudge';
 import { fonts } from '../../lib/fonts';
+import { SOFT_EDGE } from '../../lib/softEdge';
 
 /**
  * Étape « Tes réglages » de l'onboarding (premier démarrage seulement) : les
@@ -96,6 +97,7 @@ export default function OnboardingSetup({ width, onSkip }) {
   return (
     <View style={[styles.slide, { width }]}>
       <ScrollView
+        fadingEdgeLength={SOFT_EDGE}
         style={styles.scroll}
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}

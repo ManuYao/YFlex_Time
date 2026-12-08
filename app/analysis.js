@@ -26,6 +26,7 @@ import { computeGameStats } from '../lib/gameStats';
 import { loadScores } from '../lib/gameScores';
 import { loadPyramidScores } from '../lib/gamePyramidScores';
 import { loadComboScores } from '../lib/gameComboStore';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 // Couleur du grand groupe « Tes jeux » : celle du chef d'orchestre, le premier jeu.
 const GAMES_ACCENT = '#4DD8E8';
@@ -141,6 +142,7 @@ function Analysis() {
 
           <View style={styles.body}>
             <ScrollView
+              fadingEdgeLength={SOFT_EDGE}
               style={styles.list}
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}

@@ -27,6 +27,7 @@ import { loadHistory, computeTotals, computeScopedTotals, computeStreak, streakR
 import { loadPlanning, todayKey } from '../lib/planning';
 import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDuration } from '../lib/mix-blocks';
 import { formatMixClock } from '../lib/formatters';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 // Dégradé du MIX, repris tel quel de lib/timers-config.js (via le contexte) :
 // la carte du hub est « un MIX » avant d'être un lien.
@@ -206,6 +207,7 @@ export default function Hub() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           ref={scrollRef}
           style={styles.list}
           contentContainerStyle={styles.listContent}

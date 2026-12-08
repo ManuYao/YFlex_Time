@@ -21,8 +21,8 @@ export default function ProfilePeopleRow({ onOpen, badge = 0 }) {
           </View>
           <View style={styles.text}>
             <Text style={styles.title}>Trouver des sportifs</Text>
-            <Text style={styles.sub}>
-              {badge > 0 ? `${badge} DEMANDE${badge > 1 ? 'S' : ''} EN ATTENTE` : 'CHERCHE UN PSEUDO'}
+            <Text style={[styles.sub, badge > 0 && styles.subAlert]}>
+              {badge > 0 ? `${badge} demande${badge > 1 ? 's' : ''} en attente` : 'Cherche un pseudo'}
             </Text>
           </View>
           <AppIcon name="arrow" size={18} color="rgba(255,255,255,0.6)" />
@@ -32,28 +32,29 @@ export default function ProfilePeopleRow({ onOpen, badge = 0 }) {
   );
 }
 
+// Style « Ta couleur » du Profil (08/12/2026) : tuile pleine largeur sans bordure, textes en
+// casse normale.
 const styles = StyleSheet.create({
-  section: { marginBottom: 24 },
+  section: { marginBottom: 12 },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    gap: 14,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    borderRadius: 28,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.12)',
   },
   text: { flex: 1 },
-  title: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: '#FFFFFF' },
-  sub: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 2, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
+  title: { fontFamily: fonts.sansExtraBold, fontSize: 17, color: '#FFFFFF' },
+  sub: { fontFamily: fonts.sansMedium, fontSize: 13, color: 'rgba(255,255,255,0.6)', marginTop: 2 },
+  subAlert: { fontFamily: fonts.sansBold, color: '#FFFFFF' },
 });
