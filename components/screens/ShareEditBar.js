@@ -21,7 +21,7 @@ export default function ShareEditBar({
 }) {
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>Ce que les autres voient</Text>
+      <Text style={styles.tag}>— CE QUE LES AUTRES VOIENT —</Text>
       {status === 'signedOut' ? (
         <>
           <Text style={styles.text}>Connecte-toi pour partager ton profil avec les autres sportifs.</Text>
@@ -53,11 +53,11 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 16,
     borderRadius: 22,
-    backgroundColor: 'rgba(149,117,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.05)',
     borderWidth: 1,
-    borderColor: 'rgba(176,152,255,0.55)',
+    borderColor: 'rgba(255,255,255,0.12)',
   },
-  title: { fontFamily: fonts.sansExtraBold, fontSize: 16, color: '#FFFFFF' },
+  tag: { fontFamily: fonts.monoBold, fontSize: 10, letterSpacing: 3, color: '#B7A3FF' },
   text: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)' },
   error: { fontFamily: fonts.sansMedium, fontSize: 12, color: '#FF7A7A' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
