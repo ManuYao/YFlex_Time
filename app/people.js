@@ -16,6 +16,7 @@ import { fetchTrustedList } from '../lib/publicMixes';
 import { appreciatedPeople, formatAuthorRating } from '../lib/feedBoostShape';
 import { listIncomingRequests, listFollowing, acceptFollower, removeFollower } from '../lib/follows';
 import { searchKey, SEARCH_MIN_LENGTH } from '../lib/publicProfileShape';
+import { parseSearch } from '../lib/handleShape';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
@@ -133,7 +134,8 @@ function People() {
   useEffect(() => {
     if (!user) return undefined;
     const seq = (seqRef.current += 1);
-    if (searchKey(text).length < SEARCH_MIN_LENGTH) {
+    const { handleOnly, handleKey } = parseSearch(text);
+    if ((handleOnly ? handleKey : searchKey(text)).length < SEARCH_MIN_LENGTH) {
       setCards([]);
       setState('idle');
       return undefined;
@@ -188,10 +190,10 @@ function People() {
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder="Chercher un pseudo"
+              placeholder="Chercher un pseudo ou @identifiant"
               placeholderTextColor="rgba(255,255,255,0.30)"
               selectionColor="#FFFFFF"
-              maxLength={20}
+              maxLength={21}
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="search"
@@ -201,7 +203,7 @@ function People() {
 
             {state === 'idle' && (
               <Text style={styles.message}>
-                Tape au moins {SEARCH_MIN_LENGTH} lettres du pseudo. On te montre les sportifs qui ont activé leur profil public.
+                Tape au moins {SEARCH_MIN_LENGTH} lettres du pseudo, ou un identifiant comme @Yming. On te montre les sportifs qui ont activé leur profil public.
               </Text>
             )}
             {state === 'idle' && requests.length > 0 && (
@@ -211,6 +213,7 @@ function People() {
                   <PersonRow
                     key={card.userId}
                     pseudo={card.pseudo}
+                    handle={card.handle}
                     level={card.level}
                     isPrivate={card.isPrivate}
                     onPress={() => open(card)}
@@ -269,6 +272,7 @@ function People() {
                   <PersonRow
                     key={card.userId}
                     pseudo={card.pseudo}
+                    handle={card.handle}
                     level={card.level}
                     isPrivate={card.isPrivate}
                     extra={sharedLabel(card, myDisciplines)}
@@ -284,6 +288,7 @@ function People() {
                   <PersonRow
                     key={card.userId}
                     pseudo={card.pseudo}
+                    handle={card.handle}
                     level={card.level}
                     isPrivate={card.isPrivate}
                     appreciated
@@ -300,6 +305,7 @@ function People() {
                   <PersonRow
                     key={card.userId}
                     pseudo={card.pseudo}
+                    handle={card.handle}
                     level={card.level}
                     isPrivate={card.isPrivate}
                     onPress={() => open(card)}
@@ -323,6 +329,7 @@ function People() {
                 <PersonRow
                   key={card.userId}
                   pseudo={card.pseudo}
+                    handle={card.handle}
                   level={card.level}
                   isPrivate={card.isPrivate}
                   onPress={() => open(card)}

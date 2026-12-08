@@ -56,6 +56,10 @@ import ShareEditBar from '../components/screens/ShareEditBar';
 import { ModeToggle } from '../components/screens/ProfileActivity';
 import { getActivityFloat, subscribeActivityFloat } from '../lib/activityFloat';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
+import ProfileLeaderboard from '../components/screens/ProfileLeaderboard';
+import HandleSheet from '../components/common/HandleSheet';
+import { useMyHandle } from '../hooks/useMyHandle';
+import { suggestHandle } from '../lib/handleShape';
 import ProfileTabs from '../components/screens/ProfileTabs';
 import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
 import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
@@ -104,6 +108,8 @@ function ProfileContent() {
   const [showcaseSheet, setShowcaseSheet] = useState(false);
   const [removePublicConfirm, setRemovePublicConfirm] = useState(false);
   const [pseudoSheet, setPseudoSheet] = useState(null); // null | 'edit' | 'welcome' | 'taken'
+  const [handleSheet, setHandleSheet] = useState(false); // feuille « Ton identifiant » (@Yming)
+  const myHandle = useMyHandle(user?.id);
   const [bioSheet, setBioSheet] = useState(false);
   // Suivi du poids (local) : lu avec le reste, pour que la hauteur de la page
   // soit connue avant de montrer le contenu (voir ProfileSkeleton).
@@ -499,7 +505,17 @@ function ProfileContent() {
                     <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
                   </ProfileReveal>
                   <ProfileReveal index={1}>
+                    <ProfileLeaderboard
+                      meId={user?.id}
+                      sharesMyLevel={publicProfile.status === 'on' && isBlockOn(shareSettings, 'progress')}
+                      refreshKey={`${publicProfile.status}-${isBlockOn(shareSettings, 'progress')}`}
+                      onOpenPerson={(card) => router.push({ pathname: '/user-profile', params: { id: card.userId } })}
+                    />
+                  </ProfileReveal>
+                  <ProfileReveal index={2}>
                   <ProfilePublicCard
+                    handle={myHandle}
+                    onEditHandle={() => setHandleSheet(true)}
                     profile={publicProfile}
                     onLogin={() => router.push('/login')}
                     onStartEdit={() => {
@@ -510,7 +526,7 @@ function ProfileContent() {
                     onPreview={() => user && router.push({ pathname: '/user-profile', params: { id: user.id } })}
                   />
                   </ProfileReveal>
-                  <ProfileReveal index={2}>
+                  <ProfileReveal index={3}>
                     <ProfileMixShare
                       onOpenPublic={() => setPublicMixSheet(true)}
                       onOpenHub={() => router.push('/mix-hub')}
@@ -580,6 +596,16 @@ function ProfileContent() {
           initialError={pseudoSheet === 'taken' ? PSEUDO_TAKEN_TEXT : null}
           onSubmit={handlePseudoSubmit}
           onClose={() => setPseudoSheet(null)}
+        />
+      )}
+      {handleSheet && (
+        <HandleSheet
+          screenH={screenH}
+          current={myHandle.handle}
+          suggestion={suggestHandle(profile?.pseudo)}
+          daysLeft={myHandle.handle ? myHandle.daysLeft : 0}
+          onSubmit={myHandle.save}
+          onClose={() => setHandleSheet(false)}
         />
       )}
       {bioSheet && (

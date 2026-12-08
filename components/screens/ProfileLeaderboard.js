@@ -1,0 +1,142 @@
+import { useEffect, useMemo, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import PressTap from '../common/PressTap';
+import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
+import { fetchLevelRanking } from '../../lib/publicProfiles';
+import { buildLeaderboard, formatHandle } from '../../lib/handleShape';
+import { fonts } from '../../lib/fonts';
+import { haptic } from '../../hooks/useHaptic';
+
+// Le classement affiche 10 places ; la base en envoie 30 pour trouver la mienne un peu plus bas.
+const SHOWN = 10;
+const GOLD = '#F0C954';
+
+/**
+ * Classement des meilleurs niveaux (onglet Communauté du Profil). Seuls les sportifs qui PARTAGENT
+ * leur niveau y figurent (la base ne rend le niveau que pour eux). `meId` = mon compte (ma ligne est
+ * repérée) ; `sharesMyLevel` = mon bloc Niveau est montré aux autres, sinon je n'y suis pas et on me
+ * dit comment apparaître. `refreshKey` relit la liste (changement de mes réglages).
+ */
+export default function ProfileLeaderboard({ meId, sharesMyLevel, onOpenPerson, refreshKey = 0 }) {
+  // loading | done | unavailable | error
+  const [state, setState] = useState({ status: 'loading', cards: [] });
+
+  useEffect(() => {
+    if (!meId) return undefined;
+    let cancelled = false;
+    (async () => {
+      const res = await fetchLevelRanking();
+      if (cancelled) return;
+      if (res.ok) setState({ status: 'done', cards: res.cards });
+      else setState({ status: res.reason === 'unavailable' ? 'unavailable' : 'error', cards: [] });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [meId, refreshKey]);
+
+  const rows = useMemo(() => buildLeaderboard(state.cards, { limit: 30, meId }), [state.cards, meId]);
+  const top = rows.slice(0, SHOWN);
+  const mine = rows.find((r) => r.isMe);
+  // Je suis dans le classement mais plus bas que la 10ᵉ place : ma ligne s'ajoute en dessous.
+  const mineBelow = mine && mine.rank > SHOWN ? mine : null;
+
+  if (!meId) return null;
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>Classement des niveaux</Text>
+      <View style={styles.card}>
+        {state.status === 'loading' && (
+          <SkeletonGroup style={styles.skeleton}>
+            {[0, 1, 2].map((i) => (
+              <SkeletonBlock key={i} height={44} radius={14} />
+            ))}
+          </SkeletonGroup>
+        )}
+        {state.status === 'unavailable' && <Text style={styles.text}>Le classement arrive bientôt.</Text>}
+        {state.status === 'error' && <Text style={styles.text}>Impossible de charger le classement. Vérifie ta connexion.</Text>}
+        {state.status === 'done' && top.length === 0 && (
+          <Text style={styles.text}>Personne n’a encore partagé son niveau. Sois le premier !</Text>
+        )}
+
+        {top.map((row) => (
+          <Row key={row.card.userId} row={row} onOpen={onOpenPerson} />
+        ))}
+        {mineBelow && (
+          <>
+            <Text style={styles.gap}>…</Text>
+            <Row row={mineBelow} onOpen={onOpenPerson} />
+          </>
+        )}
+
+        {state.status === 'done' && !sharesMyLevel && (
+          <Text style={styles.hint}>
+            Tu n’y es pas : montre ton bloc Niveau (le crayon à côté de ton nom) pour apparaître. Seuls ceux qui
+            partagent leur niveau sont classés.
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function Row({ row, onOpen }) {
+  const { rank, card, isMe } = row;
+  const tag = formatHandle(card.handle);
+  return (
+    <PressTap
+      onPress={() => onOpen && onOpen(card)}
+      onHapticIn={haptic.light}
+      accessibilityRole="button"
+      accessibilityLabel={`Place ${rank}, ${card.pseudo}, niveau ${card.level}`}
+    >
+      <View style={[styles.row, isMe && styles.rowMe]}>
+        <Text style={[styles.rank, rank === 1 && { color: GOLD }]}>{rank}</Text>
+        <View style={styles.names}>
+          <Text style={styles.pseudo} numberOfLines={1}>
+            {card.pseudo}
+            {isMe ? ' (toi)' : ''}
+          </Text>
+          {!!tag && (
+            <Text style={styles.tag} numberOfLines={1}>
+              {tag}
+            </Text>
+          )}
+        </View>
+        <Text style={styles.level}>{`Niv. ${card.level}`}</Text>
+      </View>
+    </PressTap>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { marginBottom: 12 },
+  sectionTitle: {
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 17,
+    color: '#FFFFFF',
+    marginBottom: 10,
+    paddingHorizontal: 4,
+  },
+  card: { gap: 6, padding: 14, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.06)' },
+  skeleton: { gap: 6 },
+  text: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)', padding: 6 },
+  hint: { fontFamily: fonts.sansMedium, fontSize: 12, lineHeight: 18, color: 'rgba(255,255,255,0.5)', padding: 6, marginTop: 4 },
+  gap: { textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontFamily: fonts.sansBold },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    height: 52,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+  },
+  rowMe: { backgroundColor: 'rgba(255,255,255,0.12)' },
+  rank: { width: 26, fontFamily: fonts.sansExtraBold, fontSize: 17, color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
+  names: { flex: 1 },
+  pseudo: { fontFamily: fonts.sansBold, fontSize: 15, color: '#FFFFFF' },
+  tag: { fontFamily: fonts.sansMedium, fontSize: 12, color: 'rgba(255,255,255,0.5)', marginTop: 1 },
+  level: { fontFamily: fonts.sansExtraBold, fontSize: 15, color: '#FFFFFF' },
+});

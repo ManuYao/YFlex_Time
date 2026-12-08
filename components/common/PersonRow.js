@@ -4,6 +4,7 @@ import PressTap from './PressTap';
 import AppIcon from './AppIcon';
 import { STAR_ON } from './StarRating';
 import { initialsOf } from '../../lib/profile';
+import { formatHandle } from '../../lib/handleShape';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 
@@ -13,9 +14,12 @@ import { haptic } from '../../hooks/useHaptic';
  * `appreciated` = repère « Auteur apprécié » (médaille) ; `extra` = un complément après le niveau
  * (ex. « 4,8 ★ · 23 notes »).
  */
-export default function PersonRow({ pseudo, level, isPrivate, onPress, right, appreciated = false, extra = '' }) {
+export default function PersonRow({ pseudo, handle = '', level, isPrivate, onPress, right, appreciated = false, extra = '' }) {
   const base = isPrivate ? 'Profil privé' : level ? `Niveau ${level}` : '';
-  const sub = extra ? (base ? `${base} · ${extra}` : extra) : base;
+  const withExtra = extra ? (base ? `${base} · ${extra}` : extra) : base;
+  // « @Yming · Niveau 12 » : l'identifiant d'abord, c'est lui qu'on cherche.
+  const tag = formatHandle(handle);
+  const sub = tag ? (withExtra ? `${tag} · ${withExtra}` : tag) : withExtra;
   return (
     <View style={styles.row}>
       <PressTap

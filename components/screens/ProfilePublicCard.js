@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import Button from '../common/Button';
 import { anyBlockOn } from '../../lib/publicProfileShape';
+import { formatHandle, cooldownText } from '../../lib/handleShape';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 
@@ -11,15 +12,43 @@ import { haptic } from '../../hooks/useHaptic';
  * dit où on en est, ouvre ce mode, montre l'aperçu et permet de ne plus être trouvable.
  * `profile` = valeur de usePublicProfile.
  */
-export default function ProfilePublicCard({ profile, onLogin, onStartEdit, onAskRemove, onPreview }) {
+export default function ProfilePublicCard({ profile, handle, onEditHandle, onLogin, onStartEdit, onAskRemove, onPreview }) {
   const { status, settings } = profile;
   if (status === 'loading') return null;
   const shared = status === 'on' && anyBlockOn(settings);
+  // Ligne « Ton identifiant » (@Yming) : visible dès qu'on a un compte et que les identifiants existent.
+  const showHandle = (status === 'off' || status === 'on') && handle && handle.status === 'ready';
+  const hasHandle = !!(handle && handle.handle);
 
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Profil public</Text>
       <View style={styles.card}>
+        {showHandle && (
+          <View style={styles.handleRow}>
+            <View style={styles.handleText}>
+              <Text style={styles.handleLabel}>Ton identifiant</Text>
+              <Text style={styles.handleValue} numberOfLines={1}>
+                {hasHandle ? formatHandle(handle.handle) : 'Pas encore choisi'}
+              </Text>
+              <Text style={styles.handleHint}>
+                {hasHandle
+                  ? handle.daysLeft > 0
+                    ? `Modifiable ${cooldownText(handle.daysLeft)}`
+                    : 'Modifiable maintenant'
+                  : 'Les autres te cherchent avec @identifiant'}
+              </Text>
+            </View>
+            <Button
+              variant="glass"
+              size="sm"
+              label={hasHandle ? 'Changer' : 'Choisir'}
+              haptic={haptic.light}
+              onPress={onEditHandle}
+            />
+          </View>
+        )}
+
         {status === 'signedOut' && (
           <>
             <Text style={styles.text}>
@@ -84,4 +113,9 @@ const styles = StyleSheet.create({
   },
   text: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)' },
   remove: { alignSelf: 'flex-start' },
+  handleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  handleText: { flex: 1 },
+  handleLabel: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 3, color: 'rgba(255,255,255,0.50)', textTransform: 'uppercase' },
+  handleValue: { fontFamily: fonts.sansExtraBold, fontSize: 19, color: '#FFFFFF', marginTop: 2 },
+  handleHint: { fontFamily: fonts.sansMedium, fontSize: 12, color: 'rgba(255,255,255,0.5)', marginTop: 2 },
 });
