@@ -121,7 +121,17 @@ function FeedCard({
             <MixColorBar color={item.color} height={15} style={styles.cardBar} />
             <Text style={[styles.cardName, styles.cardNameText]} numberOfLines={1}>{item.name}</Text>
           </View>
-          <Text style={styles.cardAuthor} numberOfLines={1}>par {item.author || 'Athlète'}</Text>
+          <View style={styles.cardAuthorRow}>
+            <Text style={styles.cardAuthor} numberOfLines={1}>par {item.author || 'Athlète'}</Text>
+            {/* Repère « Auteur apprécié » : l'auteur est reconnu par la communauté (notes), voir
+                lib/feedBoostShape.js. Pas de repère sans le SQL de supabase-auteurs-apprecies.sql. */}
+            {(item.trusted || item.boosted) && (
+              <View style={styles.trustedTag} accessibilityLabel="Auteur apprécié">
+                <AppIcon name="medal" size={10} color={STAR_ON} />
+                <Text style={styles.trustedText} numberOfLines={1}>Auteur apprécié</Text>
+              </View>
+            )}
+          </View>
           {!!item.note && (
             <Text style={styles.cardNote} numberOfLines={2}>{item.note}</Text>
           )}
@@ -1055,11 +1065,28 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.50)',
     marginTop: 4,
   },
+  cardAuthorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: 8,
+    marginTop: 1,
+  },
   cardAuthor: {
+    flexShrink: 1,
     fontFamily: fonts.sansMedium,
     fontSize: 12,
     color: 'rgba(255,255,255,0.55)',
-    marginTop: 1,
+  },
+  trustedTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  trustedText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    color: STAR_ON,
   },
   tag: {
     flexDirection: 'row',

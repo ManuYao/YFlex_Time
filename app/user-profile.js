@@ -5,10 +5,14 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
+import AppIcon from '../components/common/AppIcon';
+import { STAR_ON } from '../components/common/StarRating';
 import Button from '../components/common/Button';
 import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchProfileCard } from '../lib/publicProfiles';
+import { fetchTrustedAuthors } from '../lib/publicMixes';
+import { isTrustedId } from '../lib/feedBoostShape';
 import {
   fetchFollowView,
   requestFollow,
@@ -44,6 +48,22 @@ export default function UserProfile() {
   const [followBusy, setFollowBusy] = useState(false);
   const [followError, setFollowError] = useState(null);
   const isMe = !!user && user.id === userId;
+  // Repère « Auteur apprécié » : seulement sur un profil PUBLIC (un profil privé ne montre que le pseudo).
+  const [trusted, setTrusted] = useState(false);
+
+  useEffect(() => {
+    if (state !== 'ready' || !card || card.isPrivate) {
+      setTrusted(false);
+      return undefined;
+    }
+    let cancelled = false;
+    fetchTrustedAuthors().then((ids) => {
+      if (!cancelled) setTrusted(isTrustedId(ids, userId));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state, card, userId]);
 
   // Lecture de la relation une fois la fiche affichée.
   useEffect(() => {
@@ -163,6 +183,12 @@ export default function UserProfile() {
                   <Text style={styles.sub}>PROFIL PRIVÉ</Text>
                 ) : (
                   <Text style={styles.sub}>{`NIVEAU ${card.level}`}</Text>
+                )}
+                {trusted && (
+                  <View style={styles.trustedBadge} accessibilityLabel="Auteur apprécié">
+                    <AppIcon name="medal" size={14} color={STAR_ON} />
+                    <Text style={styles.trustedBadgeText}>AUTEUR APPRÉCIÉ</Text>
+                  </View>
                 )}
               </View>
 
@@ -311,6 +337,8 @@ const styles = StyleSheet.create({
   initials: { fontFamily: fonts.display, fontSize: 40, lineHeight: 48, color: '#FFFFFF' },
   pseudo: { fontFamily: fonts.sansExtraBold, fontSize: 24, color: '#FFFFFF', marginTop: 12 },
   sub: { fontFamily: fonts.sansBold, fontSize: 11, letterSpacing: 3, color: 'rgba(255,255,255,0.60)', marginTop: 4 },
+  trustedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
+  trustedBadgeText: { fontFamily: fonts.sansBold, fontSize: 11, letterSpacing: 2.5, color: STAR_ON },
   followBox: { alignItems: 'center', gap: 10, marginBottom: 18 },
   followsMe: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 3, color: 'rgba(255,255,255,0.55)' },
   followPair: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
