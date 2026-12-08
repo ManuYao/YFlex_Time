@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { View, StyleSheet, Dimensions, Image } from 'react-native';
 import Animated, {
   Easing,
@@ -62,6 +62,8 @@ export default function GradientBackground({
   // Hérite des couleurs de l'écran précédent et glisse vers les siennes.
   // Désactivé pour l'accueil, qui fait déjà son propre fondu entre timers.
   inherit = true,
+  // Grain fin du fond (désactivable pour les écrans qu'on ne retouche pas, ex. le décompte).
+  grain = true,
   children,
 }) {
 
@@ -126,7 +128,9 @@ export default function GradientBackground({
         />
       ) : null}
 
-      {ambient ? <GrainLayer size={size} /> : null}
+      {/* Grain = signature photo de l'utilisateur (08/12/2026) : partout, sur le FOND seulement
+          (derrière tout le contenu, jamais par-dessus). */}
+      {grain ? <GrainLayer width={size.width} height={size.height} /> : null}
 
       {children}
     </View>
@@ -169,9 +173,9 @@ function GradientLayer({ id, colors, ambient, size }) {
 // Grain posé en tuiles à la main : sur Android (Nouvelle Architecture)  ne
 // répète pas l'image et laissait un carré de grain dans l'angle. Une seule couche par écran.
 const GRAIN_TILE = 256;
-function GrainLayer({ size }) {
-  const cols = Math.max(1, Math.ceil(size.width / GRAIN_TILE));
-  const rows = Math.max(1, Math.ceil(size.height / GRAIN_TILE));
+const GrainLayer = memo(function GrainLayer({ width, height }) {
+  const cols = Math.max(1, Math.ceil(width / GRAIN_TILE));
+  const rows = Math.max(1, Math.ceil(height / GRAIN_TILE));
   const tiles = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -189,7 +193,7 @@ function GrainLayer({ size }) {
       {tiles}
     </View>
   );
-}
+});
 
 function OverlayLayer({ colors, ambient, size, opacity }) {
   const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
