@@ -24,8 +24,8 @@ const NO_TRIM = { top: 0, bottom: 0 };
  * caché = assombri ; visible = lueur violette + graduations qui s'allument. L'étiquette PRIVÉ /
  * VISIBLE se pose À CHEVAL sur le liseré du haut, jamais sur le contenu.
  *
- * Hors mode partage, un bloc EN LIGNE garde un fond violet très doux (on voit d'un coup d'œil ce que
- * les autres voient, sans rouvrir le mode partage).
+ * Hors mode partage, un bloc EN LIGNE garde un halo violet très discret DERRIÈRE lui (on voit d'un
+ * coup d'œil ce que les autres voient, sans rouvrir le mode partage).
  *
  * `trim` = marges du bloc (haut / bas) à exclure de la surface touchable et colorée : sans ça le
  * voile couvrirait l'espace entre deux blocs et ils sembleraient collés.
@@ -45,14 +45,13 @@ export default function ShareBlock({ edit, on, onPress, radius = 28, style, trim
   const inset = Math.max(14, radius * 0.7);
   return (
     <View style={style}>
+      {/* Halo DERRIÈRE le bloc (rien par-dessus, le contenu garde ses couleurs) : il garde en mémoire
+          ce qui est en ligne, même hors mode partage. */}
+      <Animated.View
+        style={[styles.fill, styles.halo, { top, bottom, borderRadius: radius }, onStyle]}
+        pointerEvents="none"
+      />
       {children}
-      {/* Hors mode partage : un fond violet très doux garde en mémoire ce qui est en ligne. */}
-      {!edit && (
-        <Animated.View
-          style={[styles.fill, styles.tint, { top, bottom, borderRadius: radius }, onStyle]}
-          pointerEvents="none"
-        />
-      )}
       {edit && (
         <>
           <PressTap
@@ -99,7 +98,7 @@ export default function ShareBlock({ edit, on, onPress, radius = 28, style, trim
 
 const styles = StyleSheet.create({
   fill: { position: 'absolute', left: 0, right: 0 },
-  tint: { backgroundColor: 'rgba(149,117,255,0.09)', borderWidth: 1, borderColor: 'rgba(183,163,255,0.22)' },
+  halo: { backgroundColor: 'rgba(149,117,255,0.03)', boxShadow: '0 0 16px 1px rgba(149,117,255,0.30)' },
   layer: { flex: 1, overflow: 'hidden' },
   off: { backgroundColor: 'rgba(0,0,0,0.34)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
   on: { overflow: 'hidden', borderWidth: 1.5, borderColor: 'rgba(183,163,255,0.75)' },
