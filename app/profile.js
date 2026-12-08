@@ -56,7 +56,8 @@ import ShareEditBar from '../components/screens/ShareEditBar';
 import { ModeToggle } from '../components/screens/ProfileActivity';
 import { getActivityFloat, subscribeActivityFloat } from '../lib/activityFloat';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
-import ProfileLeaderboard from '../components/screens/ProfileLeaderboard';
+import ProfileLeaderboard, { LEADERBOARD_SHOWN_OWN, LEADERBOARD_SHOWN_VISIT } from '../components/screens/ProfileLeaderboard';
+import ProfileSharedMixes from '../components/screens/ProfileSharedMixes';
 import HandleSheet from '../components/common/HandleSheet';
 import { useMyHandle } from '../hooks/useMyHandle';
 import { suggestHandle } from '../lib/handleShape';
@@ -527,9 +528,19 @@ function ProfileContent() {
                       pseudo={profile?.pseudo}
                       sharesMyLevel={publicProfile.status === 'on' && isBlockOn(shareSettings, 'progress')}
                       refreshKey={`${publicProfile.status}-${isBlockOn(shareSettings, 'progress')}`}
+                      // 3 places sur son propre Profil (pour ne pas prendre toute la page) ; 5 en mode partage,
+                      // comme les autres le voient sur la fiche.
+                      shown={editMode ? LEADERBOARD_SHOWN_VISIT : LEADERBOARD_SHOWN_OWN}
+                      tag={editMode ? 'Visible par défaut' : null}
                       onOpenPerson={(card) => router.push({ pathname: '/user-profile', params: { id: card.userId } })}
                     />
                   </ProfileReveal>
+                  {/* Mode partage : mes mix partagés, visibles par défaut (déjà publics dans le fil). */}
+                  {editMode && user && (
+                    <ProfileReveal index={3}>
+                      <ProfileSharedMixes ownerId={user.id} tag="Visible par défaut" refreshKey={feedRefresh} showEmpty />
+                    </ProfileReveal>
+                  )}
                   <ProfileReveal index={4}>
                   <ProfilePublicCard
                     handle={myHandle}

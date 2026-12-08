@@ -11,6 +11,8 @@ import { STAR_ON } from '../components/common/StarRating';
 import Button from '../components/common/Button';
 import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
 import ProfileTabs from '../components/screens/ProfileTabs';
+import ProfileLeaderboard, { LEADERBOARD_SHOWN_VISIT } from '../components/screens/ProfileLeaderboard';
+import ProfileSharedMixes from '../components/screens/ProfileSharedMixes';
 import { VisitorLevel, VisitorWeek, VisitorTiles, VisitorActivity } from '../components/screens/VisitorBlocks';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchProfileCard, fetchMyPublicProfile } from '../lib/publicProfiles';
@@ -289,6 +291,24 @@ function UserProfile() {
                 </>
               )}
 
+              {/* Communauté de la personne : le classement (5 premiers), ses mix partagés, puis de quoi
+                  continuer à chercher d'autres sportifs sans quitter ce menu. */}
+              {!card.isPrivate && tab === 'community' && (
+                <>
+                  <ProfileLeaderboard
+                    meId={user?.id}
+                    sharesMyLevel={false}
+                    showHints={false}
+                    shown={LEADERBOARD_SHOWN_VISIT}
+                    onOpenPerson={(c) => router.push({ pathname: '/user-profile', params: { id: c.userId } })}
+                  />
+                  <ProfileSharedMixes
+                    ownerId={userId}
+                    title={isMe ? 'Mes mix partagés' : `Mix partagés par ${card.pseudo}`}
+                  />
+                </>
+              )}
+
               {(card.isPrivate || tab === 'community') && followReady && !isMe && (
                 <View style={styles.followBox}>
                   {follow.followsMe && <Text style={styles.followsMe}>TE SUIT</Text>}
@@ -331,6 +351,20 @@ function UserProfile() {
               )}
               {!card.isPrivate && tab === 'community' && (isMe || !followReady) && (
                 <Text style={styles.empty}>{isMe ? 'Les autres peuvent te suivre depuis ta fiche.' : 'Suivre n’est pas disponible pour le moment.'}</Text>
+              )}
+
+              {/* Petit bouton pour rester dans ce menu et chercher d'autres profils. */}
+              {(card.isPrivate || tab === 'community') && (
+                <View style={styles.findBox}>
+                  <Button
+                    variant="glass"
+                    size="md"
+                    icon="user"
+                    label="Trouver des sportifs"
+                    haptic={haptic.light}
+                    onPress={() => router.push('/people')}
+                  />
+                </View>
               )}
             </View>
           )}
@@ -383,6 +417,7 @@ const styles = StyleSheet.create({
   trustedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   trustedBadgeText: { fontFamily: fonts.sansBold, fontSize: 11, letterSpacing: 2.5, color: STAR_ON },
   followBox: { alignItems: 'center', gap: 10, marginBottom: 18 },
+  findBox: { alignItems: 'center', marginTop: 18 },
   followsMe: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 3, color: 'rgba(255,255,255,0.55)' },
   followPair: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   followMain: { flex: 1 },
