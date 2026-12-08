@@ -10,8 +10,10 @@ import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { COMMUNITY, CommunityTile, RANK_COLORS, SECTION_GAP, withAlpha } from './communityTheme';
 
-// Le classement affiche 10 places ; la base en envoie 30 pour trouver la mienne un peu plus bas.
-const SHOWN = 10;
+// Le classement affiche peu de places (3 sur son propre Profil, 5 en mode partage et sur la fiche d'un
+// autre : il ne doit pas prendre toute la page) ; la base en envoie 30 pour trouver la mienne plus bas.
+export const LEADERBOARD_SHOWN_OWN = 3;
+export const LEADERBOARD_SHOWN_VISIT = 5;
 const TINT = COMMUNITY.ranking;
 
 /**
@@ -20,7 +22,16 @@ const TINT = COMMUNITY.ranking;
  * repérée) ; `sharesMyLevel` = mon bloc Niveau est montré aux autres, sinon je n'y suis pas et on me
  * dit comment apparaître. `refreshKey` relit la liste (changement de mes réglages).
  */
-export default function ProfileLeaderboard({ meId, pseudo, sharesMyLevel, onOpenPerson, refreshKey = 0 }) {
+export default function ProfileLeaderboard({
+  meId,
+  pseudo,
+  sharesMyLevel,
+  onOpenPerson,
+  refreshKey = 0,
+  shown = LEADERBOARD_SHOWN_OWN,
+  showHints = true,
+  tag = null,
+}) {
   // loading | done | unavailable | error
   const [state, setState] = useState({ status: 'loading', cards: [] });
 
@@ -39,10 +50,10 @@ export default function ProfileLeaderboard({ meId, pseudo, sharesMyLevel, onOpen
   }, [meId, refreshKey]);
 
   const rows = useMemo(() => buildLeaderboard(state.cards, { limit: 30, meId }), [state.cards, meId]);
-  const top = rows.slice(0, SHOWN);
+  const top = rows.slice(0, shown);
   const mine = rows.find((r) => r.isMe);
-  // Je suis dans le classement mais plus bas que la 10ᵉ place : ma ligne s'ajoute en dessous.
-  const mineBelow = mine && mine.rank > SHOWN ? mine : null;
+  // Je suis dans le classement mais hors des places affichées : ma ligne s'ajoute en dessous.
+  const mineBelow = mine && mine.rank > shown ? mine : null;
 
   // Je partage mon niveau mais je ne suis pas dans la liste : on cherche pourquoi, on répare ce qui
   // peut l'être (le nom réservé dans la base : sans lui ma fiche est introuvable) et on le dit.
@@ -84,6 +95,11 @@ export default function ProfileLeaderboard({ meId, pseudo, sharesMyLevel, onOpen
       <View style={styles.head}>
         <View style={styles.headDot} />
         <Text style={styles.sectionTitle}>Classement des niveaux</Text>
+        {!!tag && (
+          <View style={styles.tag}>
+            <Text style={styles.tagText}>{tag}</Text>
+          </View>
+        )}
       </View>
       <CommunityTile tint={TINT} strength={0.14} style={styles.card}>
         {state.status === 'loading' && (
@@ -109,10 +125,10 @@ export default function ProfileLeaderboard({ meId, pseudo, sharesMyLevel, onOpen
           </>
         )}
 
-        {state.status === 'done' && !!diag && sharesMyLevel && (
+        {showHints && state.status === 'done' && !!diag && sharesMyLevel && (
           <Text style={styles.hint}>{DIAG_TEXT[diag]}</Text>
         )}
-        {state.status === 'done' && !sharesMyLevel && (
+        {showHints && state.status === 'done' && !sharesMyLevel && (
           <Text style={styles.hint}>
             Tu n’y es pas : montre ton bloc Niveau (le crayon à côté de ton nom) pour apparaître. Seuls ceux qui
             partagent leur niveau sont classés.
@@ -169,6 +185,8 @@ const styles = StyleSheet.create({
   section: { marginBottom: SECTION_GAP },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 6 },
   headDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: TINT },
+  tag: { marginLeft: 'auto', paddingHorizontal: 11, paddingVertical: 5, borderRadius: 14, backgroundColor: 'rgba(149,117,255,0.22)' },
+  tagText: { fontFamily: fonts.sansBold, fontSize: 11, color: '#B7A3FF' },
   sectionTitle: {
     fontFamily: fonts.sansExtraBold,
     fontSize: 19,
