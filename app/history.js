@@ -9,11 +9,11 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
+import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
+import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
 import HistoryPage from '../components/screens/HistoryPage';
 import PlanningPage from '../components/screens/PlanningPage';
-import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
-import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import { haptic } from '../hooks/useHaptic';
 import { AMBIANCE_WIND_MAX, ambianceWind } from '../lib/ambianceMotion';
 
@@ -22,10 +22,6 @@ const keyExtractor = (item) => item;
 
 export default function History() {
   const listRef = useAnimatedRef();
-  // Deux sections dans un même écran (lib/maintenanceLock.js) : une page « en travaux » est grisée,
-  // l'autre reste utilisable (on glisse de l'une à l'autre). Rien n'est monté sous la page grisée.
-  const historyGate = useMaintenanceLock('history');
-  const planningGate = useMaintenanceLock('planning');
   // Arrivée directe sur le planning (conseil de surcharge progressive depuis
   // l'accueil, lib/progression.js) : `page=planning`, plus l'étiquette à
   // ouvrir quand elle existe encore. Lus une seule fois au montage.
@@ -105,24 +101,17 @@ export default function History() {
     }
   };
 
+  // Page « en travaux » pendant une maintenance : carte grisée à sa place dans le pager
+  // (lib/maintenanceLock.js). Chaque page a sa propre section : history / planning.
+  const historyGate = useMaintenanceLock('history');
+  const planningGate = useMaintenanceLock('planning');
+
   const renderItem = useCallback(
     ({ item }) =>
       item === 'history' && historyGate.locked ? (
-        <MaintenanceLockedScreen
-          embedded
-          section="history"
-          onTap={historyGate.tap}
-          width={rootW}
-          height={rootH}
-        />
+        <MaintenanceLockedScreen section="history" onTap={historyGate.tap} embedded width={rootW} height={rootH} />
       ) : item === 'planning' && planningGate.locked ? (
-        <MaintenanceLockedScreen
-          embedded
-          section="planning"
-          onTap={planningGate.tap}
-          width={rootW}
-          height={rootH}
-        />
+        <MaintenanceLockedScreen section="planning" onTap={planningGate.tap} embedded width={rootW} height={rootH} />
       ) : item === 'history' ? (
         <HistoryPage
           width={rootW}

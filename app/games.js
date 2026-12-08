@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
-import withMaintenanceLock from '../components/common/withMaintenanceLock';
+import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
+import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import PressTap from '../components/common/PressTap';
 import AppIcon from '../components/common/AppIcon';
@@ -22,7 +23,14 @@ import { loadComboScores } from '../lib/gameComboStore';
 /**
  * Menu › Jeux. Une carte par jeu ; d'autres arriveront (autres exercices).
  */
-function Games() {
+// Section « en travaux » pendant une maintenance : écran grisé (lib/maintenanceLock.js).
+export default function Games() {
+  const gate = useMaintenanceLock('games');
+  if (gate.locked) return <MaintenanceLockedScreen section="games" onTap={gate.tap} />;
+  return <GamesContent />;
+}
+
+function GamesContent() {
   const router = useRouter();
   const { isPremium, locked, guard } = usePremiumGate();
   const [scores, setScores] = useState(null);
@@ -270,6 +278,3 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
 });
-
-// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
-export default withMaintenanceLock('games', Games);

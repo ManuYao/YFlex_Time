@@ -120,6 +120,7 @@ import { useSettings } from '../contexts/SettingsContext';
 import HoldOverlay from '../components/common/HoldOverlay';
 import { holdDurations } from '../lib/rainMode';
 import { useHaptic } from '../hooks/useHaptic';
+import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import { useTimerHeat } from '../hooks/useTimerHeat';
 import { useScreenReady } from '../hooks/useScreenReady';
 import { resolveStartIndex } from '../lib/smartStart';
@@ -1844,6 +1845,8 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
   }, [dotFactor]);
   const dotStyle = useAnimatedStyle(() => ({ opacity: dotPulse.value }));
 
+  const profileLocked = useMaintenanceLock('profile').locked;
+
   if (isLaunching) return null;
 
   return (
@@ -1888,10 +1891,17 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
         </Animated.Text>
 
         {/* Hub Profil : les Paramètres y sont accessibles par l'engrenage. */}
-        <View ref={profileRef} collapsable={false}>
+        {/* Section en travaux pendant une maintenance : le bouton passe en gris (sans couronne de
+            saison), mais reste appuyable : l'écran « en travaux » porte le déblocage aux 10 appuis. */}
+        <View
+          ref={profileRef}
+          collapsable={false}
+          style={profileLocked ? styles.lockedButton : null}
+        >
           <IconButton
             icon="user"
-            halo="right"
+            halo={profileLocked ? undefined : 'right'}
+            variant={profileLocked ? 'ghost' : undefined}
             tone={tone}
             onPress={onProfile}
             haptic={onTapHaptic}
@@ -3055,6 +3065,8 @@ const styles = StyleSheet.create({
   },
 
   // Top bar (C)
+  // Bouton d'une section « en travaux » (maintenance) : grisé, comme l'écran qu'il ouvre.
+  lockedButton: { opacity: 0.38 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
