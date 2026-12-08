@@ -12,6 +12,8 @@ import BarChart from '../common/BarChart';
 import Button from '../common/Button';
 import HeatmapGrid from '../common/HeatmapGrid';
 import PressTap from '../common/PressTap';
+import { SoftFill } from '../common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { withAlpha } from '../../lib/phase-colors';
@@ -158,7 +160,14 @@ function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
     </View>
   );
 
-  if (!dynamic) return <View style={styles.card}>{content}</View>;
+  if (!dynamic) {
+    return (
+      <View style={styles.card}>
+        <SoftFill level={1} />
+        {content}
+      </View>
+    );
+  }
   return (
     <PressTap
       onPress={next}
@@ -168,6 +177,7 @@ function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
       accessibilityRole="button"
       accessibilityLabel={`${view.title}. Toucher à droite pour la vue suivante, à gauche pour la précédente`}
     >
+      <SoftFill level={1} />
       {content}
     </PressTap>
   );
@@ -272,6 +282,7 @@ function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false
         <View style={styles.placeholder} />
       ) : !first ? (
         <View style={styles.card}>
+          <SoftFill level={1} />
           <Text style={styles.title}>Ton activité</Text>
           <Text style={styles.emptyNote}>Dès ta première séance, ton volume, ton calendrier et tes habitudes se dessinent ici.</Text>
         </View>
@@ -358,7 +369,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     padding: 3,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: 'rgba(255,255,255,0.045)',
   },
   segFloating: {
     backgroundColor: '#1B1B1D',
@@ -367,11 +378,13 @@ const styles = StyleSheet.create({
     boxShadow: '0 6px 20px rgba(0,0,0,0.55)',
   },
   seg: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
-  segOn: { backgroundColor: '#FFFFFF' },
-  segText: { fontFamily: fonts.sansBold, fontSize: 12, color: 'rgba(255,255,255,0.7)' },
-  segTextOn: { color: '#0B0B0C' },
+  // Pastille translucide (même règle que les onglets du Profil) au lieu d'un aplat blanc.
+  segOn: { backgroundColor: 'rgba(255,255,255,0.17)', boxShadow: SURFACE_HIGHLIGHT },
+  segText: { fontFamily: fonts.sansBold, fontSize: 12, color: 'rgba(255,255,255,0.62)' },
+  segTextOn: { color: '#FFFFFF' },
 
-  card: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 28, padding: 24 },
+  // Surface douce : pas de fond plein, un <SoftFill> posé en premier enfant.
+  card: { borderRadius: 28, padding: 24, overflow: 'hidden', boxShadow: SURFACE_HIGHLIGHT },
   head: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 22 },
   headText: { flexGrow: 1, flexShrink: 1 },
   title: { fontFamily: fonts.sansBold, fontSize: 16, color: '#FFFFFF' },

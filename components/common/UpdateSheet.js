@@ -346,10 +346,11 @@ const styles = StyleSheet.create({
   item: {
     backgroundColor: 'rgba(255,255,255,0.07)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'transparent',
     borderRadius: 18,
     paddingVertical: 12,
     paddingHorizontal: 14,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
 
   historyRow: {
