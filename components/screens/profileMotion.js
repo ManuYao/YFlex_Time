@@ -1,15 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withTiming,
-} from 'react-native-reanimated';
 
-import { easeImpact } from '../../lib/animations';
-import { useLightLevel, LEVEL_OFF } from '../../lib/lightMode';
+import Reveal from '../common/Reveal';
+import useStill from '../../hooks/useStill';
+import { MOTION, staggerDelay } from '../../lib/motionRules';
 
 // Effets du Profil, style « Ta couleur » (08/12/2026, demande : « c'est important le visuel et il
 // faut que ce soit agréable »). Que des effets JOUÉS UNE FOIS (arrivée des tuiles, chiffres qui
@@ -17,43 +11,23 @@ import { useLightLevel, LEVEL_OFF } from '../../lib/lightMode';
 // « Réduire les animations » (Android) ou le mode allégé coupé (niveau 2, téléphone chaud ou
 // batterie faible) : tout s'affiche directement à sa place, sans mouvement.
 
-// Les tuiles arrivent l'une après l'autre, juste après le fondu du squelette (useScreenReady).
-export const REVEAL_BASE_MS = 90;
-export const REVEAL_STEP_MS = 70;
-const REVEAL_MS = 460;
-const REVEAL_RISE = 22;
+// Lot 4 (09/12/2026) : les valeurs d'arrivée et la lecture de « Réduire les animations » + mode allégé
+// vivent maintenant dans lib/motionRules.js, hooks/useStill.js et components/common/Reveal.js, pour que
+// TOUTE l'app ait le même rythme que le Profil (la référence). Ce fichier garde ses anciens noms.
+export const REVEAL_BASE_MS = MOTION.enter.base;
+export const REVEAL_STEP_MS = MOTION.enter.step;
 
 /** Vrai = pas d'effet (réduire les animations, ou mode allégé au niveau « coupé »). */
-export function useProfileStill() {
-  const reduced = useReducedMotion();
-  const level = useLightLevel();
-  return reduced || level >= LEVEL_OFF;
-}
+export const useProfileStill = useStill;
 
 /** Moment où la tuile n° `index` commence à arriver (ms). */
-export const revealDelay = (index) => REVEAL_BASE_MS + Math.max(0, index) * REVEAL_STEP_MS;
+export const revealDelay = (index) => staggerDelay(index);
 
 /**
  * Tuile qui arrive : elle monte de quelques pixels en apparaissant. Jouée au montage seulement
  * (donc aussi à chaque changement de rubrique, qui remonte son contenu).
  */
-export function ProfileReveal({ index = 0, style, children }) {
-  const still = useProfileStill();
-  const p = useSharedValue(still ? 1 : 0);
-  useEffect(() => {
-    if (still) {
-      p.value = 1;
-      return;
-    }
-    p.value = withDelay(revealDelay(index), withTiming(1, { duration: REVEAL_MS, easing: easeImpact }));
-    // Jouée une seule fois, au montage.
-  }, []);
-  const anim = useAnimatedStyle(() => ({
-    opacity: p.value,
-    transform: [{ translateY: (1 - p.value) * REVEAL_RISE }, { scale: 0.97 + 0.03 * p.value }],
-  }));
-  return <Animated.View style={[style, anim]}>{children}</Animated.View>;
-}
+export const ProfileReveal = Reveal;
 
 const easeOut = (k) => 1 - Math.pow(1 - k, 3);
 

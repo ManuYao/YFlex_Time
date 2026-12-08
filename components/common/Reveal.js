@@ -1,0 +1,48 @@
+import { useEffect } from 'react';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
+
+import useStill from '../../hooks/useStill';
+import { easeImpact } from '../../lib/animations';
+import { MOTION, staggerDelay } from '../../lib/motionRules';
+
+/**
+ * Reveal — l'arrivée d'un bloc dans une cascade (effet E3 du plan composants/effets, lot 4).
+ * Le bloc monte de quelques pixels en apparaissant, avec un léger décalage selon son rang (`index`,
+ * 8 au plus : au-delà tout arrive ensemble). Valeurs du Profil, la référence validée (lib/motionRules.js).
+ *
+ * Joué UNE SEULE fois, au montage : aucune boucle. Position, taille et transparence seulement, sur le
+ * fil d'interface. « Réduire les animations » ou mode allégé coupé : posé d'emblée à sa place.
+ * ⚠️ Piège n° 20 : ne pas monter d'enfants conditionnels sous un `entering` du MÊME nœud — ici l'effet est
+ * piloté à la main (valeurs partagées), donc les enfants peuvent changer librement.
+ *
+ * Props : index (rang dans la cascade), style, children.
+ */
+export default function Reveal({ index = 0, style, children }) {
+  const still = useStill();
+  const p = useSharedValue(still ? 1 : 0);
+  useEffect(() => {
+    if (still) {
+      p.value = 1;
+      return;
+    }
+    const c = MOTION.enter;
+    p.value = withDelay(staggerDelay(index), withTiming(1, { duration: c.duration, easing: easeImpact }));
+    // Jouée une seule fois, au montage.
+  }, []);
+  const anim = useAnimatedStyle(() => {
+    const c = MOTION.enter;
+    return {
+      opacity: p.value,
+      transform: [
+        { translateY: (1 - p.value) * c.rise },
+        { scale: c.scaleFrom + (1 - c.scaleFrom) * p.value },
+      ],
+    };
+  });
+  return <Animated.View style={[style, anim]}>{children}</Animated.View>;
+}
