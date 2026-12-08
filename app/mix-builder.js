@@ -76,7 +76,7 @@ import { DAYS, loadPlanning, formatBlockAsText } from '../lib/planning';
 import { BLOCK_ROLES, getBlockRole, resolveBlockRole } from '../lib/blockRoles';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
-import { SURFACE_HIGHLIGHT, softSurface } from '../lib/softSurface';
+import { SURFACE_END, SURFACE_HIGHLIGHT, SURFACE_START, softSurface } from '../lib/softSurface';
 import { easeImpact, springBouncy, springEnergetic } from '../lib/animations';
 import {
   BOTTOM_GAP,
@@ -1509,12 +1509,12 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
           {/* Verre doux (piste D, 08/12) : un dégradé teinté par le type du bloc, plus de cercle dans le coin. */}
           <LinearGradient
             colors={softSurface(type.color, 2)}
-            start={{ x: 0.2, y: 0 }}
-            end={{ x: 0.8, y: 1 }}
+            start={SURFACE_START}
+            end={SURFACE_END}
             style={StyleSheet.absoluteFill}
             pointerEvents="none"
           />
-          <View style={[styles.rowIndex, { backgroundColor: `${type.color}33` }]}>
+          <View style={[styles.rowIndex, { backgroundColor: `${type.color}26` }]}>
             <Text style={[styles.rowIndexText, { color: type.color }]}>{index + 1}</Text>
           </View>
 

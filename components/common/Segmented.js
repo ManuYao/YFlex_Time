@@ -4,7 +4,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { fonts } from '../../lib/fonts';
-import { SURFACE_HIGHLIGHT, softSurface, tint } from '../../lib/softSurface';
+import {
+  SURFACE_END,
+  SURFACE_HIGHLIGHT,
+  SURFACE_START,
+  softSurface,
+  tint,
+} from '../../lib/softSurface';
 
 const PAD = 5;
 const CELL_H = 42;
@@ -49,8 +55,8 @@ function Segmented({ options, value, onChange, color, accessibilityLabel }) {
     >
       <LinearGradient
         colors={[top, bottom]}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.8, y: 1 }}
+        start={SURFACE_START}
+        end={SURFACE_END}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
@@ -59,7 +65,7 @@ function Segmented({ options, value, onChange, color, accessibilityLabel }) {
           pointerEvents="none"
           style={[
             styles.pill,
-            { width: cell, backgroundColor: color ? tint(color, 0.34) : 'rgba(255,255,255,0.22)' },
+            { width: cell, backgroundColor: color ? tint(color, 0.22) : 'rgba(255,255,255,0.14)' },
             pillStyle,
           ]}
         />
@@ -99,7 +105,7 @@ const styles = StyleSheet.create({
     left: PAD,
     height: CELL_H,
     borderRadius: CELL_H / 2,
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.16)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.10)',
   },
   cell: {
     flex: 1,

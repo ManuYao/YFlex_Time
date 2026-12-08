@@ -43,7 +43,7 @@ import {
 } from '../../lib/history';
 import { formatClock } from '../../lib/formatters';
 import { fonts } from '../../lib/fonts';
-import { SURFACE_HIGHLIGHT, softSurface } from '../../lib/softSurface';
+import { SURFACE_END, SURFACE_HIGHLIGHT, SURFACE_START, softSurface, tint } from '../../lib/softSurface';
 import { D, easeImpact, popIn, popOut } from '../../lib/animations';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useLongPress } from '../../hooks/useLongPress';
@@ -408,7 +408,7 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
   }, [value, caption, pulseKey]);
   // Piste D (08/12) : plus de cercle dans le coin ; c'est toute la carte qui se teinte un instant.
   const blobStyle = useAnimatedStyle(() => ({
-    opacity: blobPulse.value * 0.16,
+    opacity: blobPulse.value * 0.1,
   }));
 
   // Brillance : une bande claire traverse la carte de gauche à droite.
@@ -427,13 +427,14 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
 
   const card = (
     <View
-      style={styles.heroCard}
+      // Léger bloom de la couleur sous la carte (rayon large, très transparent) : elle se pose dans le fond.
+      style={[styles.heroCard, { boxShadow: `${SURFACE_HIGHLIGHT}, 0 8px 26px -12px ${tint(color, 0.28)}` }]}
       onLayout={(e) => setCardW(e.nativeEvent.layout.width)}
     >
       <LinearGradient
         colors={softSurface(color, 1)}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.8, y: 1 }}
+        start={SURFACE_START}
+        end={SURFACE_END}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />

@@ -2,7 +2,13 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { SURFACE_HIGHLIGHT, SURFACE_RADIUS, softSurface } from '../../lib/softSurface';
+import {
+  SURFACE_END,
+  SURFACE_HIGHLIGHT,
+  SURFACE_RADIUS,
+  SURFACE_START,
+  softSurface,
+} from '../../lib/softSurface';
 
 /**
  * SoftSurface — la surface « verre doux » de l'app (piste D, 08/12/2026) : une carte, une ligne ou
@@ -25,8 +31,8 @@ function SoftSurface({ color, level = 2, radius = SURFACE_RADIUS.card, style, ch
     >
       <LinearGradient
         colors={colors}
-        start={{ x: 0.2, y: 0 }}
-        end={{ x: 0.8, y: 1 }}
+        start={SURFACE_START}
+        end={SURFACE_END}
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
