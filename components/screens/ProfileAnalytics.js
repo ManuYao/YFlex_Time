@@ -35,7 +35,7 @@ const average = (list) => (list.length ? list.reduce((s, v) => s + v, 0) / list.
 // l'analyse avancée », lui, mène à la page Premium (`onGoPremium`).
 const TILE_SHARE = { flexGrow: 1, flexBasis: 0, minWidth: 0 };
 
-export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null, shareWrap = null }) {
+export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null, shareWrap = null, shareEdit = false, shareCount = 0 }) {
   const wrap = shareWrap || ((key, node) => node);
   const locked = !isPremium;
 
@@ -54,7 +54,13 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
 
       {/* Activité dynamique (08/12/2026) : la vue la plus pertinente du moment, un appui passe à la
           suivante, « Voir plus » ouvre une seconde carte ; un réglage permet de tout afficher. */}
-      <ProfileActivity stats={stats} isPremium={isPremium} />
+      <ProfileActivity
+        stats={stats}
+        isPremium={isPremium}
+        shareWrap={shareWrap}
+        shareEdit={shareEdit}
+        shareCount={shareCount}
+      />
 
       {weightSlot}
 

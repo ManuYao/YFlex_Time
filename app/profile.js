@@ -67,6 +67,8 @@ import ShowcaseSheet from '../components/common/ShowcaseSheet';
 import { usePublicProfile } from '../hooks/usePublicProfile';
 import { countIncomingRequests } from '../lib/follows';
 import { unlockedTrophyChoices, isBlockOn, anyBlockOn } from '../lib/publicProfileShape';
+import { buildActivityViews } from '../lib/activityViews';
+import { canAddActivity, activityIdOfBlock, packActivityViews, sanitizeActivityIds } from '../lib/activityShareShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
@@ -333,9 +335,11 @@ function ProfileContent() {
             // Ta semaine : 7 barres (0 = pas de séance, sinon 1 à 100) et la cible par semaine.
             weekDays: weekForShare.days.map((d) => (d.state === 'done' ? Math.max(1, Math.round(d.ratio * 100)) : 0)),
             weekTarget: weekForShare.target,
+            // Cartes d'« Activité » du moment, prêtes à envoyer (seules celles choisies partent).
+            activityShares: packActivityViews(buildActivityViews(stats, new Date(), { isPremium })),
           }
         : null,
-    [ready, dataLoaded, trophyEval, levelView, stats, profile, weekForShare]
+    [ready, dataLoaded, trophyEval, levelView, stats, profile, weekForShare, isPremium]
   );
   const publicProfile = usePublicProfile({
     userId: user?.id ?? null,
@@ -356,6 +360,12 @@ function ProfileContent() {
       if (shareStatus === 'loading' || shareStatus === 'unavailable') return;
       if (key === 'showcase' && !isBlockOn(shareSettings, 'showcase')) {
         setShowcaseSheet(true);
+        return;
+      }
+      // Activités : au plus ACTIVITY_SHARE_MAX cartes montrées (pas de surcharge). Au-delà, une vibration
+      // d'avertissement ; le compteur « 3 / 3 » de la section dit déjà pourquoi.
+      if (activityIdOfBlock(key) && !isBlockOn(shareSettings, key) && !canAddActivity(shareSettings.activities)) {
+        haptic.warning();
         return;
       }
       toggleBlock(key);
@@ -486,6 +496,8 @@ function ProfileContent() {
                 <ProfileReveal index={0}>
                 <ProfileAnalytics
                   shareWrap={shareWrap}
+                  shareEdit={editMode}
+                  shareCount={sanitizeActivityIds(shareSettings.activities).length}
                   stats={stats}
                   isPremium={isPremium}
                   onGoPremium={() => router.push('/premium')}

@@ -11,7 +11,7 @@ import { STAR_ON } from '../components/common/StarRating';
 import Button from '../components/common/Button';
 import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
 import ProfileTabs from '../components/screens/ProfileTabs';
-import { VisitorLevel, VisitorWeek, VisitorTiles } from '../components/screens/VisitorBlocks';
+import { VisitorLevel, VisitorWeek, VisitorTiles, VisitorActivity } from '../components/screens/VisitorBlocks';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchProfileCard, fetchMyPublicProfile } from '../lib/publicProfiles';
 import { cardFromRow } from '../lib/publicProfileShape';
@@ -280,7 +280,10 @@ function UserProfile() {
               {!card.isPrivate && tab === 'stats' && (
                 <>
                   <VisitorTiles stats={card.stats.filter((s) => s.key !== 'progress')} />
-                  {!card.stats.some((s) => s.key !== 'progress') && (
+                  {card.activities.map((a) => (
+                    <VisitorActivity key={a.id} activity={a} />
+                  ))}
+                  {!card.stats.some((s) => s.key !== 'progress') && card.activities.length === 0 && (
                     <Text style={styles.empty}>Rien à montrer ici.</Text>
                   )}
                 </>
