@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import Button from '../common/Button';
+import PressTap from '../common/PressTap';
 import { SHARE_VIOLET } from './ShareBlock';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
@@ -41,7 +42,9 @@ export default function ShareEditBar({
       <View style={styles.row}>
         <Button variant="glass" size="sm" label="Changer mon nom" haptic={haptic.light} onPress={onChangeName} />
         {anyOn && <Button variant="ghost" size="sm" label="Tout cacher" haptic={haptic.light} onPress={onHideAll} />}
-        <Button variant="solid" size="sm" label="Terminé" haptic={haptic.medium} onPress={onDone} style={styles.done} />
+        <PressTap onPress={() => { haptic.medium(); onDone?.(); }} containerStyle={styles.done} style={styles.doneFill} accessibilityRole="button" accessibilityLabel="Terminé">
+          <Text style={styles.doneText}>Terminé</Text>
+        </PressTap>
       </View>
     </View>
   );
@@ -61,5 +64,8 @@ const styles = StyleSheet.create({
   text: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)' },
   error: { fontFamily: fonts.sansMedium, fontSize: 12, color: '#FF7A7A' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  done: { marginLeft: 'auto', backgroundColor: SHARE_VIOLET },
+  done: { marginLeft: 'auto' },
+  // Aplat violet plein, coins presque carrés (demande du 08/12).
+  doneFill: { height: 36, paddingHorizontal: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: SHARE_VIOLET },
+  doneText: { fontFamily: fonts.sansBold, fontSize: 14, color: '#FFFFFF' },
 });
