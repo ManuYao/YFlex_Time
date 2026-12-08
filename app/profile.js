@@ -69,7 +69,7 @@ import { usePublicProfile } from '../hooks/usePublicProfile';
 import { countIncomingRequests } from '../lib/follows';
 import { unlockedTrophyChoices, isBlockOn, anyBlockOn } from '../lib/publicProfileShape';
 import { buildActivityViews } from '../lib/activityViews';
-import { canAddActivity, activityIdOfBlock, packActivityViews, sanitizeActivityIds } from '../lib/activityShareShape';
+import { canAddActivity, activityBlockKey, activityIdOfBlock, packActivityViews, packExtraShares, sanitizeActivityIds } from '../lib/activityShareShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
@@ -337,10 +337,14 @@ function ProfileContent() {
             weekDays: weekForShare.days.map((d) => (d.state === 'done' ? Math.max(1, Math.round(d.ratio * 100)) : 0)),
             weekTarget: weekForShare.target,
             // Cartes d'« Activité » du moment, prêtes à envoyer (seules celles choisies partent).
-            activityShares: packActivityViews(buildActivityViews(stats, new Date(), { isPremium })),
+            // + le poids et le temps sous tension (Premium), choisis dans le mode partage comme le reste.
+            activityShares: {
+              ...packActivityViews(buildActivityViews(stats, new Date(), { isPremium })),
+              ...packExtraShares({ weights, stats, isPremium }),
+            },
           }
         : null,
-    [ready, dataLoaded, trophyEval, levelView, stats, profile, weekForShare, isPremium]
+    [ready, dataLoaded, trophyEval, levelView, stats, profile, weekForShare, isPremium, weights]
   );
   const publicProfile = usePublicProfile({
     userId: user?.id ?? null,
@@ -504,13 +508,18 @@ function ProfileContent() {
                   onGoPremium={() => router.push('/premium')}
                   onLockedPress={() => denyPremium(gatePromptText('stats.advanced'))}
                   onOpenAnalysis={() => router.push('/analysis')}
-                  weightSlot={
-                    <ProfileWeight
-                      entries={weights}
-                      onAdd={() => setWeightSheet(true)}
-                      onRemove={async (id) => setWeights(await removeBodyWeight(id))}
-                    />
-                  }
+                  weightSlot={(() => {
+                    const weightNode = (
+                      <ProfileWeight
+                        entries={weights}
+                        onAdd={() => setWeightSheet(true)}
+                        onRemove={async (id) => setWeights(await removeBodyWeight(id))}
+                      />
+                    );
+                    // Le poids se montre aux autres seulement si on veut (éteint par défaut) et s'il y a
+                    // au moins deux pesées à tracer ; sinon rien à choisir.
+                    return weights.length >= 2 ? shareWrap(activityBlockKey('weight'), weightNode, undefined, 28) : weightNode;
+                  })()}
                 />
                 </ProfileReveal>
               )}
