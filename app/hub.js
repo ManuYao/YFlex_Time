@@ -32,6 +32,8 @@ import { SOFT_EDGE } from '../lib/softEdge';
 // Dégradé du MIX, repris tel quel de lib/timers-config.js (via le contexte) :
 // la carte du hub est « un MIX » avant d'être un lien.
 const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
+// Marge sous la dernière tuile (voir `listContent`).
+const LIST_BOTTOM_PAD = 32;
 
 /**
  * Hub — le menu global, ouvert par le bouton en haut à gauche de l'accueil
@@ -79,6 +81,10 @@ export default function Hub() {
   // une entrée cachée (petit téléphone) avant de la mesurer.
   const scrollRef = useRef(null);
   const scrollYRef = useRef(0);
+  // Hauteur visible et hauteur du contenu : si seule la marge du bas dépasse, rien à faire défiler.
+  const [viewportH, setViewportH] = useState(0);
+  const [contentH, setContentH] = useState(0);
+  const menuFits = viewportH > 0 && contentH > 0 && contentH - LIST_BOTTOM_PAD <= viewportH + 1;
   const targets = useRef({
     mix: React.createRef(),
     history: React.createRef(),
@@ -213,7 +219,13 @@ export default function Hub() {
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
-          scrollEnabled={!tipsOn}
+          // Le menu tient sur un écran : il reste RIGIDE (plus de défilement par accident). Il ne
+          // défile que sur un très petit écran où il ne tient vraiment pas.
+          scrollEnabled={!tipsOn && !menuFits}
+          bounces={false}
+          overScrollMode="never"
+          onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
+          onContentSizeChange={(_w, h) => setContentH(h)}
           scrollEventThrottle={32}
           onScroll={(e) => {
             scrollYRef.current = e.nativeEvent.contentOffset.y;
@@ -423,7 +435,7 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   listContent: {
     paddingHorizontal: 20,
-    paddingBottom: 32,
+    paddingBottom: LIST_BOTTOM_PAD,
     gap: 12,
   },
 
