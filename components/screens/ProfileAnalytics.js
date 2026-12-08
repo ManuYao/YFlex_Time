@@ -15,14 +15,15 @@ import { withAlpha } from '../../lib/phase-colors';
 import { haptic } from '../../hooks/useHaptic';
 import ProfileActivity from './ProfileActivity';
 
-// Fondu de l'aperçu verrouillé : net en haut, fond noir en bas, avec des
-// paliers intermédiaires pour éviter une barre visible.
+// Fondu de l'aperçu verrouillé : net en haut, couleur du fond de la page en bas (#0A0A0A, pas un noir
+// pur : il faisait une bande plus sombre que le fond), avec des paliers intermédiaires pour éviter
+// une barre visible.
 const FADE_COLORS = [
-  'rgba(0,0,0,0)',
-  'rgba(0,0,0,0.25)',
-  'rgba(0,0,0,0.6)',
-  'rgba(0,0,0,0.88)',
-  'rgba(0,0,0,1)',
+  'rgba(10,10,10,0)',
+  'rgba(10,10,10,0.25)',
+  'rgba(10,10,10,0.6)',
+  'rgba(10,10,10,0.88)',
+  'rgba(10,10,10,1)',
 ];
 const FADE_LOCATIONS = [0.55, 0.68, 0.8, 0.92, 1];
 
