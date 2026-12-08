@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -53,6 +53,8 @@ import { pickProfileAccent, sessionsToNextLevel, buildWeek } from '../lib/profil
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
 import ShareBlock from '../components/screens/ShareBlock';
 import ShareEditBar from '../components/screens/ShareEditBar';
+import { ModeToggle } from '../components/screens/ProfileActivity';
+import { getActivityFloat, subscribeActivityFloat } from '../lib/activityFloat';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
 import ProfileTabs from '../components/screens/ProfileTabs';
 import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
@@ -94,6 +96,7 @@ function ProfileContent() {
   const [logoutConfirm, setLogoutConfirm] = useState(false);
   // Rubrique affichée (components/screens/ProfileTabs.js) : me | stats | community.
   const [tab, setTab] = useState('me');
+  const activityFloat = useSyncExternalStore(subscribeActivityFloat, getActivityFloat);
   // Demandes pour me suivre (pastille de « Trouver des sportifs »), relues à chaque retour.
   const [requestCount, setRequestCount] = useState(0);
   // Profil public : feuille de la vitrine et confirmation du retrait.
@@ -520,6 +523,13 @@ function ProfileContent() {
               )}
             </Animated.ScrollView>
 
+            {/* Toutes les vues d'« Activité » affichées : le sélecteur reste en bas pour revenir à une vue. */}
+            {tab === 'stats' && activityFloat && (
+              <View pointerEvents="box-none" style={styles.activityFloat}>
+                <ModeToggle floating mode={activityFloat.mode} onChange={activityFloat.onChange} />
+              </View>
+            )}
+
             {/* Barre du mode partage : posée par-dessus, elle ne décale rien. */}
             {editMode && (
               <ShareEditBar
@@ -686,6 +696,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   body: { flex: 1 },
+  activityFloat: { position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' },
   list: { flex: 1 },
   skeletonLayer: {
     ...StyleSheet.absoluteFill,

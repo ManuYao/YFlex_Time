@@ -20,6 +20,7 @@ import { useProfileStill } from './profileMotion';
 import { durationWords } from '../../lib/profileInsights';
 import { buildActivityViews, nextViewId, resolveSlots } from '../../lib/activityViews';
 import { loadActivityMode, saveActivityMode } from '../../lib/activityMode';
+import { setActivityFloat } from '../../lib/activityFloat';
 
 // « Activité » du Profil › Stats, version dynamique (demande du 08/12/2026) : la carte montre la vue la
 // plus pertinente du moment, un appui passe à la suivante (comme « Ce que je remarque »), « Voir plus »
@@ -160,7 +161,7 @@ function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
   );
 }
 
-function ModeToggle({ mode, onChange }) {
+export function ModeToggle({ mode, onChange, floating = false }) {
   const item = (value, label) => (
     <PressTap
       onPress={() => {
@@ -179,7 +180,7 @@ function ModeToggle({ mode, onChange }) {
     </PressTap>
   );
   return (
-    <View style={styles.segWrap}>
+    <View style={[styles.segWrap, floating && styles.segFloating]}>
       {item('dynamic', 'Une vue')}
       {item('all', 'Tout afficher')}
     </View>
@@ -200,6 +201,13 @@ function ProfileActivity({ stats, isPremium }) {
       alive = false;
     };
   }, []);
+
+  // Toutes les vues affichées : le sélecteur reste accessible en bas de l'écran pendant le défilement.
+  useEffect(() => {
+    if (mode !== 'all') return undefined;
+    setActivityFloat({ mode, onChange: changeMode });
+    return () => setActivityFloat(null);
+  }, [mode]);
 
   const views = useMemo(() => buildActivityViews(stats, new Date(), { isPremium }), [stats, isPremium]);
   const { first, second } = resolveSlots(views, slotA, slotB);
@@ -296,6 +304,12 @@ const styles = StyleSheet.create({
     padding: 3,
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  segFloating: {
+    backgroundColor: '#1B1B1D',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+    boxShadow: '0 6px 20px rgba(0,0,0,0.55)',
   },
   seg: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
   segOn: { backgroundColor: '#FFFFFF' },
