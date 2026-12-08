@@ -6,6 +6,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import AppIcon from '../common/AppIcon';
 import Button from '../common/Button';
 import PressTap from '../common/PressTap';
+import { SoftFill } from '../common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import BarChart from '../common/BarChart';
 import HeatmapGrid from '../common/HeatmapGrid';
 import DonutChart from '../common/DonutChart';
@@ -66,6 +68,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
         {/* Le volume reste en tête ; la grille de régularité se déplie sous
             « Voir plus » pour garder le bloc compact. */}
         <View style={styles.card}>
+          <SoftFill level={1} />
           <CardHeader
             title="Volume de séances"
             subtitle="8 dernières semaines"
@@ -178,6 +181,7 @@ function LockedList({ sessionCount, tensionTotal = null }) {
         const teaser = item.icon === 'clock' && tensionTotal ? tensionTotal : null;
         return (
         <View key={item.title} style={styles.lockedRow}>
+          <SoftFill level={2} />
           <View style={styles.lockedIcon}>
             <AppIcon name={item.icon} size={14} color={GOLD} />
           </View>
@@ -332,14 +336,17 @@ function RhythmCard({ stats, foldable = false, block = false }) {
     >
       <View style={styles.rhythmTiles}>
         <View style={styles.rhythmTile}>
+          <SoftFill level={2} />
           <Text style={styles.rhythmLabel}>SÉANCE MOY.</Text>
           <Text style={styles.rhythmValue}>{r.avgSeconds > 0 ? shortDuration(r.avgSeconds) : '—'}</Text>
         </View>
         <View style={styles.rhythmTile}>
+          <SoftFill level={2} />
           <Text style={styles.rhythmLabel}>PLUS LONGUE</Text>
           <Text style={styles.rhythmValue}>{r.longestSeconds > 0 ? shortDuration(r.longestSeconds) : '—'}</Text>
         </View>
         <View style={styles.rhythmTile}>
+          <SoftFill level={2} />
           <Text style={styles.rhythmLabel}>RECORD STREAK</Text>
           <Text style={styles.rhythmValue}>{`${stats.bestStreak} j`}</Text>
         </View>
@@ -457,6 +464,7 @@ function FormatBreakdown({ data }) {
 function MetricTile({ icon, label, value, unit, caption }) {
   return (
     <View style={styles.tile}>
+      <SoftFill level={2} />
       <View style={styles.tileHead}>
         <AppIcon name={icon} size={14} color="#FFFFFF" opacity={0.7} />
         <Text style={styles.tileLabel} numberOfLines={1}>
@@ -500,9 +508,11 @@ function CardHeader({ title, subtitle, rightLabel, rightValue }) {
 }
 
 // Style « Ta couleur » du Profil (08/12/2026) : tuiles sans bordure, très arrondies.
+// Surface douce depuis le 08/12/2026 : pas de fond plein, un <SoftFill> à l'intérieur.
 const CARD = {
-  backgroundColor: 'rgba(255,255,255,0.06)',
   borderRadius: 24,
+  overflow: 'hidden',
+  boxShadow: SURFACE_HIGHLIGHT,
 };
 
 const styles = StyleSheet.create({
@@ -668,10 +678,8 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 16,
+    overflow: 'hidden',
   },
   lockedIcon: {
     width: 30,
@@ -786,8 +794,8 @@ const styles = StyleSheet.create({
     minWidth: 0,
     paddingVertical: 10,
     paddingHorizontal: 10,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 14,
+    overflow: 'hidden',
   },
   rhythmLabel: {
     fontFamily: fonts.monoRegular,

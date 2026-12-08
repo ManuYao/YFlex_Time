@@ -2375,7 +2375,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   pubChipActive: {
     backgroundColor: '#FFFFFF',
@@ -2769,9 +2770,10 @@ const sheetStyles = StyleSheet.create({
     padding: 14,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
     backgroundColor: 'rgba(255,255,255,0.06)',
     overflow: 'hidden',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   gridBlob: {
     position: 'absolute',
@@ -2909,9 +2911,10 @@ const sheetStyles = StyleSheet.create({
   importPicker: {
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderColor: 'transparent',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     padding: 10,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   importDayRow: {
     gap: 6,

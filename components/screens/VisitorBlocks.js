@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { bigNumberStyle, tileLabelStyle, tileStyle, tileTitleStyle, TILE_GAP } from './profileTheme';
 import { fonts } from '../../lib/fonts';
+import { SoftFill } from '../common/SoftSurface';
 
 // Blocs vus par un AUTRE sportif (fiche d'un profil public) : mêmes tuiles que le Profil de la
 // personne, mais figées et seulement avec ce qu'elle a choisi de montrer.
@@ -33,6 +34,7 @@ export const VisitorWeek = memo(function VisitorWeek({ days, target }) {
   const done = days.filter((d) => d > 0).length;
   return (
     <View style={[tileStyle, styles.tileGap]}>
+      <SoftFill color={ACCENT} level={1} />
       <View style={styles.headRow}>
         <Text style={tileTitleStyle}>Sa semaine</Text>
         <Text style={styles.headNote}>{`${done} sur ${target}`}</Text>
@@ -64,6 +66,7 @@ export const VisitorTiles = memo(function VisitorTiles({ stats }) {
     <View style={styles.tiles}>
       {stats.map((s) => (
         <View key={s.key} style={[tileStyle, styles.tile]}>
+          <SoftFill color={ACCENT} level={2} />
           <Text style={tileLabelStyle}>{s.label}</Text>
           <Text style={[bigNumberStyle(40), styles.tileValue]} numberOfLines={1}>{s.value}</Text>
         </View>

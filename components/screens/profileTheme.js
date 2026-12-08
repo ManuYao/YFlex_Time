@@ -1,4 +1,5 @@
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 
 /**
  * Grammaire visuelle commune du Profil, style « Ta couleur » (maquette B choisie par
@@ -14,10 +15,13 @@ import { fonts } from '../../lib/fonts';
 export const TILE_RADIUS = 28;
 export const TILE_GAP = 12;
 
+// Pas de fond plein : la tuile porte un <SoftFill> (dégradé translucide qui se dissout, réglé le
+// 08/12/2026 : « des blocs sortis de l'application » = trop forts). `overflow: hidden` découpe le dégradé.
 export const tileStyle = {
-  backgroundColor: 'rgba(255,255,255,0.06)',
   borderRadius: TILE_RADIUS,
   padding: 20,
+  overflow: 'hidden',
+  boxShadow: SURFACE_HIGHLIGHT,
 };
 
 export const tileTitleStyle = {

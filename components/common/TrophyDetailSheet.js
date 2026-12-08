@@ -217,8 +217,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderColor: 'transparent',
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   tierName: {
     fontFamily: fonts.display,

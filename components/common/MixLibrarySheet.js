@@ -419,11 +419,12 @@ const styles = StyleSheet.create({
   libRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    borderColor: 'transparent',
     borderWidth: 1,
     borderRadius: 14,
     paddingRight: 8,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   libRowParked: {
     opacity: 0.55,

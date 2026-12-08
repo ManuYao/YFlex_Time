@@ -1,6 +1,8 @@
 import { View, Text, StyleSheet } from 'react-native';
 
 import Button from '../common/Button';
+import { SoftFill } from '../common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { TrophyRing, TrophyChips, NextTrophy, RecentTrophies } from './TrophyParts';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
@@ -21,6 +23,7 @@ export default function ProfileTrophies({ evaluation, onOpenAll, onOpenTrophy })
   return (
     <View style={styles.section}>
       <View style={styles.card}>
+        <SoftFill level={1} />
         <Text style={[tileTitleStyle, styles.title]}>Trophées</Text>
         <View style={styles.head}>
           <TrophyRing size={84} counts={counts} total={total} unlocked={unlockedCount} />
@@ -65,10 +68,10 @@ const styles = StyleSheet.create({
   // Style « Ta couleur » (08/12/2026) : tuile sans bordure, titre dans la tuile.
   section: { marginBottom: TILE_GAP },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: TILE_RADIUS,
     overflow: 'hidden',
     paddingTop: 20,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   title: { paddingHorizontal: 20 },
   head: {
@@ -92,7 +95,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
+    borderTopColor: 'rgba(255,255,255,0.04)',
   },
   recentLabel: {
     fontFamily: fonts.monoBold,

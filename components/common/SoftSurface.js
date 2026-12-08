@@ -41,4 +41,21 @@ function SoftSurface({ color, level = 2, radius = SURFACE_RADIUS.card, style, ch
   );
 }
 
+/**
+ * SoftFill — le même dégradé, mais SEUL, à poser comme premier enfant d'une carte qui a déjà sa
+ * forme (PressTap, Animated.View, tuile du Profil…). La carte porte `overflow: 'hidden'`, son
+ * rayon et, si besoin, `boxShadow: SURFACE_HIGHLIGHT` ; elle n'a PLUS de `backgroundColor` plein.
+ */
+export const SoftFill = memo(function SoftFill({ color, level = 2 }) {
+  return (
+    <LinearGradient
+      colors={softSurface(color, level)}
+      start={SURFACE_START}
+      end={SURFACE_END}
+      style={StyleSheet.absoluteFill}
+      pointerEvents="none"
+    />
+  );
+});
+
 export default memo(SoftSurface);

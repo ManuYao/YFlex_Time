@@ -5,6 +5,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } fro
 import AppIcon from '../common/AppIcon';
 import { useProfileStill } from './profileMotion';
 import PressTap from '../common/PressTap';
+import { SoftFill } from '../common/SoftSurface';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { getDiscipline } from '../../lib/disciplines';
@@ -115,6 +116,7 @@ export default function ProfileHeader({
         accessibilityRole="button"
         accessibilityLabel={bio ? 'Modifier ma description' : 'Ajouter une description'}
       >
+        {bio ? <SoftFill color={accent} level={3} /> : null}
         {bio ? (
           <Text style={styles.bioText}>{bio}</Text>
         ) : (
@@ -232,13 +234,12 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 18,
     borderBottomLeftRadius: 18,
     borderBottomRightRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.07)',
+    overflow: 'hidden',
   },
   bioEmpty: {
-    backgroundColor: 'transparent',
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: 'rgba(255,255,255,0.22)',
+    borderColor: 'rgba(255,255,255,0.14)',
   },
   bioText: {
     flex: 1,

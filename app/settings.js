@@ -1144,11 +1144,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   sectionBody: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    borderColor: 'transparent',
     borderWidth: 1,
     borderRadius: 18,
     overflow: 'hidden',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
 
   row: {

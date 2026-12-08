@@ -151,9 +151,10 @@ const styles = StyleSheet.create({
   tile: {
     padding: 14,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   tileSelected: {
     backgroundColor: 'rgba(255,255,255,0.12)',

@@ -83,7 +83,7 @@ export default function ProfileSeasonRow({ sessions, onOpen, revealIndex = 0 }) 
       accessibilityLabel={`Bilan ${range.label} ${range.yearLabel}`}
     >
       <LinearGradient
-        colors={[withAlpha(accent, 0.38), 'rgba(255,255,255,0.04)']}
+        colors={[withAlpha(accent, 0.24), withAlpha(accent, 0.03)]}
         start={{ x: 0, y: 0 }}
         end={{ x: 0.9, y: 1 }}
         style={styles.card}
@@ -108,6 +108,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: TILE_RADIUS,
     overflow: 'hidden',
+    boxShadow: `inset 0 1px 0 rgba(255,255,255,0.07)`,
     paddingHorizontal: 20,
     paddingTop: 22,
     paddingBottom: 20,
@@ -136,9 +137,11 @@ const styles = StyleSheet.create({
     height: 44,
     paddingHorizontal: 20,
     borderRadius: 22,
-    backgroundColor: '#FFFFFF',
+    // Bouton translucide (08/12/2026) : plus un aplat blanc à texte noir.
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.10)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontFamily: fonts.sansBold, fontSize: 15, color: '#0B0B0E' },
+  buttonText: { fontFamily: fonts.sansBold, fontSize: 15, color: '#FFFFFF' },
 });

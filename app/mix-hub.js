@@ -16,6 +16,8 @@ import MixLibrarySheet from '../components/common/MixLibrarySheet';
 import MixShareSheet from '../components/common/MixShareSheet';
 import MixPublicSheet from '../components/common/MixPublicSheet';
 import { MIX_COLOR } from '../components/common/MixPill';
+import { SoftFill } from '../components/common/SoftSurface';
+import { SURFACE_END, SURFACE_HIGHLIGHT, SURFACE_START, tint } from '../lib/softSurface';
 import { useTimers } from '../contexts/TimersContext';
 import { useCooldown } from '../hooks/useCooldown';
 import { usePremium } from '../hooks/usePremium';
@@ -76,6 +78,7 @@ function MixHubContent() {
 
   const mixTimer = timers.find((t) => t.id === 'mix');
   const mixBg = mixTimer?.bgColors ?? FALLBACK_MIX_BG;
+  const mixSoftBg = [tint(mixBg[0], 0.34), tint(mixBg[1] ?? mixBg[0], 0.16), tint(mixBg[2] ?? mixBg[0], 0.04)];
   const blocks = currentMix?.blocks ?? [];
   const hasMix = blocks.length > 0;
   const totalSec = hasMix ? getMixTotalDuration(blocks) : 0;
@@ -177,12 +180,17 @@ function MixHubContent() {
           showsVerticalScrollIndicator={false}
         >
           {/* ── Ton MIX ── */}
-          <Animated.View entering={slideInY(24, D.big, 0)} style={styles.current}>
+          <Animated.View
+            entering={slideInY(24, D.big, 0)}
+            style={[styles.current, { boxShadow: `${SURFACE_HIGHLIGHT}, 0 14px 34px -18px ${tint(mixBg[0], 0.4)}` }]}
+          >
+            {/* Fond translucide (08/12/2026, « trop fort ») : la couleur du MIX se fond dans le décor
+                au lieu d'un aplat saturé cerné d'un trait. */}
             <LinearGradient
-              colors={mixBg}
+              colors={mixSoftBg}
               locations={[0, 0.5, 1]}
-              start={{ x: 0.2, y: 0 }}
-              end={{ x: 0.8, y: 1 }}
+              start={SURFACE_START}
+              end={SURFACE_END}
               style={StyleSheet.absoluteFill}
             />
             <Text style={styles.currentKicker}>{notOwned ? 'APERÇU · PAS ENCORE À TOI' : 'TON MIX'}</Text>
@@ -339,6 +347,7 @@ function MixHubContent() {
               accessibilityLabel="Ouvrir mon planning"
               style={styles.planningRow}
             >
+              <SoftFill level={2} />
               <View style={styles.planningIcon}>
                 <AppIcon name="calendar" size={22} color="#FFFFFF" />
               </View>
@@ -422,6 +431,7 @@ function Tile({ icon, title, summary, onPress, delay, muted = false }) {
         containerStyle={styles.tileContainer}
         style={styles.tile}
       >
+        <SoftFill color={MIX_COLOR} level={2} />
         <View style={styles.tileIcon}>
           <AppIcon name={icon} size={22} color={MIX_COLOR} />
         </View>
@@ -476,8 +486,6 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     overflow: 'hidden',
     padding: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
   },
   currentKicker: {
     fontFamily: fonts.sansBold,
@@ -558,18 +566,15 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 132,
     padding: 16,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderRadius: 24,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   tileIcon: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: `${MIX_COLOR}26`,
-    borderWidth: 1,
-    borderColor: `${MIX_COLOR}59`,
+    backgroundColor: tint(MIX_COLOR, 0.2),
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
@@ -594,16 +599,15 @@ const styles = StyleSheet.create({
     gap: 14,
     marginTop: 14,
     padding: 16,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderRadius: 24,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   planningIcon: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },

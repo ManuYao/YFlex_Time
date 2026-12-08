@@ -11,6 +11,7 @@ import PressTap from '../common/PressTap';
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { useProfileStill } from './profileMotion';
 
 // Les trois rubriques du Profil (refonte du 08/12/2026) : une page courte par sujet au lieu
@@ -25,10 +26,10 @@ export const PROFILE_TABS = [
 ];
 
 const SLIDE = { duration: 300, easing: easeImpact };
-const LABEL_OFF = 'rgba(255,255,255,0.85)';
-const LABEL_ON = '#0B0B0E';
+const LABEL_OFF = 'rgba(255,255,255,0.62)';
+const LABEL_ON = '#FFFFFF';
 
-// Libellé d'une rubrique : il passe du blanc au noir pendant que la pastille blanche arrive.
+// Libellé d'une rubrique : il s'éclaircit pendant que la pastille translucide arrive.
 function TabLabel({ label, active, still }) {
   const on = useSharedValue(active ? 1 : 0);
   useEffect(() => {
@@ -121,7 +122,9 @@ const styles = StyleSheet.create({
     top: 0,
     height: 40,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    // Pastille translucide (08/12/2026, « trop fort ») : plus un aplat blanc à texte noir.
+    backgroundColor: 'rgba(255,255,255,0.17)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   tab: {
     flexDirection: 'row',
@@ -131,7 +134,7 @@ const styles = StyleSheet.create({
     height: 40,
     paddingHorizontal: 18,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: 'rgba(255,255,255,0.045)',
   },
   // Même graisse pour toutes les rubriques : une pastille qui changerait de largeur à
   // l'ouverture ferait sauter la pastille blanche au lieu de la faire glisser.

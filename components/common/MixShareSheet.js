@@ -952,10 +952,11 @@ const styles = StyleSheet.create({
     gap: 6,
     padding: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
     marginBottom: 16,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   segmentSlot: {
     flex: 1,
@@ -982,12 +983,13 @@ const styles = StyleSheet.create({
   },
 
   summary: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
     borderRadius: 18,
     padding: 14,
     marginBottom: 10,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   summaryFoot: {
     flexDirection: 'row',
@@ -1028,12 +1030,13 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
     borderRadius: 18,
     padding: 14,
     marginBottom: 10,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   cardHead: {
     flexDirection: 'row',
@@ -1048,7 +1051,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   cardHeadText: {
     flex: 1,
@@ -1109,7 +1113,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.10)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.20)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   statusOk: {
     backgroundColor: 'rgba(31,199,119,0.14)',
@@ -1166,9 +1171,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   optionRowActive: {
     borderColor: ACCENT,
@@ -1268,7 +1274,8 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   chipActive: {
     backgroundColor: '#FFFFFF',
@@ -1304,11 +1311,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
     borderRadius: 12,
     padding: 10,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   rowIconBox: {
     width: 28,

@@ -5,6 +5,8 @@ import { useRouter } from 'expo-router';
 import PressTap from '../common/PressTap';
 import AppIcon from '../common/AppIcon';
 import ShineSweep from '../common/ShineSweep';
+import { SoftFill } from '../common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { useAuth } from '../../contexts/AuthContext';
@@ -41,6 +43,7 @@ export default function ProfileAccount() {
       containerStyle={styles.wrap}
       style={styles.card}
     >
+      <SoftFill level={3} />
       <View
         style={styles.row}
         onLayout={(e) => {
@@ -49,7 +52,7 @@ export default function ProfileAccount() {
         }}
       >
         <View style={styles.iconWrap}>
-          <AppIcon name="user" size={20} color="#0A0A0A" />
+          <AppIcon name="user" size={20} color="#FFFFFF" />
         </View>
         <View style={styles.textWrap}>
           <Text style={styles.label}>Se connecter</Text>
@@ -71,9 +74,9 @@ const styles = StyleSheet.create({
   // overflow hidden : c'est lui qui découpe le reflet aux coins arrondis. Style « Ta
   // couleur » (08/12/2026) : tuile très arrondie, sans bordure.
   card: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
     borderRadius: 24,
     overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   row: {
     flexDirection: 'row',
@@ -84,7 +87,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 21,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,

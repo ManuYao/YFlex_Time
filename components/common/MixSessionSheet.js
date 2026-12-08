@@ -189,9 +189,10 @@ const styles = StyleSheet.create({
   row: {
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderColor: 'transparent',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     overflow: 'hidden',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   rowDone: { opacity: 0.55 },
   rowMain: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 11 },

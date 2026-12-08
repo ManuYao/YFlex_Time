@@ -210,11 +210,12 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderColor: 'transparent',
     backgroundColor: 'rgba(255,255,255,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   pillActive: {
     backgroundColor: '#FFFFFF',

@@ -231,11 +231,12 @@ const styles = StyleSheet.create({
   },
   card: {
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    borderColor: 'transparent',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderRadius: 20,
     padding: 16,
     marginBottom: 10,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   cardActive: {
     borderColor: '#FFFFFF',
@@ -295,11 +296,12 @@ const styles = StyleSheet.create({
   detailCard: {
     flex: 1,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.03)',
+    borderColor: 'transparent',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderRadius: 20,
     padding: 16,
     gap: 6,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   detailHead: {
     flexDirection: 'row',

@@ -2,6 +2,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import AppIcon from '../common/AppIcon';
 import PressTap from '../common/PressTap';
+import { SoftFill } from '../common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 
@@ -16,6 +18,7 @@ export default function ProfilePeopleRow({ onOpen, badge = 0 }) {
         accessibilityLabel="Trouver des sportifs"
       >
         <View style={styles.card}>
+          <SoftFill level={3} />
           <View style={styles.iconWrap}>
             <AppIcon name="user" size={22} color="#FFFFFF" />
           </View>
@@ -43,7 +46,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 16,
     borderRadius: 28,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   iconWrap: {
     width: 42,
@@ -51,7 +55,7 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   text: { flex: 1 },
   title: { fontFamily: fonts.sansExtraBold, fontSize: 17, color: '#FFFFFF' },

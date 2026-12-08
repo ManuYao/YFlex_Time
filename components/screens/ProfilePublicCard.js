@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import Button from '../common/Button';
+import { SoftFill } from '../common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { anyBlockOn } from '../../lib/publicProfileShape';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
@@ -20,6 +22,7 @@ export default function ProfilePublicCard({ profile, onLogin, onStartEdit, onAsk
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Profil public</Text>
       <View style={styles.card}>
+        <SoftFill level={2} />
         {status === 'signedOut' && (
           <>
             <Text style={styles.text}>
@@ -80,7 +83,8 @@ const styles = StyleSheet.create({
     gap: 12,
     padding: 20,
     borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   text: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)' },
   remove: { alignSelf: 'flex-start' },

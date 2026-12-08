@@ -273,10 +273,9 @@ const styles = StyleSheet.create({
   center: { flex: 1, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center', gap: 16 },
   input: {
     height: 52,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.065)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.07)',
     paddingHorizontal: 16,
     fontFamily: fonts.sansBold,
     fontSize: 17,

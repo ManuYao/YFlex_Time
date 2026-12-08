@@ -4,6 +4,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import PressTap from '../common/PressTap';
 import AppIcon from '../common/AppIcon';
 import { BlockStrip } from '../common/MixPublicSheet';
+import { SoftFill } from '../common/SoftSurface';
+import { MIX_COLOR } from '../common/MixPill';
+import { SURFACE_HIGHLIGHT, tint } from '../../lib/softSurface';
 import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
@@ -66,6 +69,7 @@ export default function ProfileMixShare({ onOpenPublic, onOpenHub, onPublish, re
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Les mix</Text>
       <View style={styles.card}>
+        <SoftFill color={MIX_COLOR} level={2} />
         {/* Fil conducteur (v16.2.0) : la page centrale du MIX, à un tap d'ici. */}
         {onOpenHub && (
           <>
@@ -131,13 +135,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
     borderRadius: 24,
     overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   divider: {
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    marginHorizontal: 14,
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   row: {
     flexDirection: 'row',
@@ -149,12 +154,10 @@ const styles = StyleSheet.create({
   iconBox: {
     width: 38,
     height: 38,
-    borderRadius: 12,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: tint(MIX_COLOR, 0.16),
     alignSelf: 'flex-start',
   },
   rowBody: {

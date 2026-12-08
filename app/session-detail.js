@@ -313,8 +313,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
     alignItems: 'center',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   statCellLabel: {
     fontFamily: fonts.sansBold,

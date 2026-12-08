@@ -2,6 +2,8 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import PressTap from './PressTap';
 import AppIcon from './AppIcon';
+import { SoftFill } from './SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { STAR_ON } from './StarRating';
 import { initialsOf } from '../../lib/profile';
 import { fonts } from '../../lib/fonts';
@@ -18,6 +20,7 @@ export default function PersonRow({ pseudo, level, isPrivate, onPress, right, ap
   const sub = extra ? (base ? `${base} · ${extra}` : extra) : base;
   return (
     <View style={styles.row}>
+      <SoftFill level={2} />
       <PressTap
         onPress={onPress}
         onHapticIn={haptic.light}
@@ -48,10 +51,9 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: 22,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
     marginBottom: 8,
   },
   main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -61,9 +63,7 @@ const styles = StyleSheet.create({
     borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.20)',
+    backgroundColor: 'rgba(255,255,255,0.09)',
   },
   initials: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: '#FFFFFF' },
   text: { flex: 1 },

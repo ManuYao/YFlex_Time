@@ -15,7 +15,9 @@ import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
 import { computeStreak, streakRemainingDays } from '../../lib/history';
-import { buildWeek, buildInsights, withAlpha, ON_ACCENT } from '../../lib/profileLookShape';
+import { buildWeek, buildInsights, withAlpha } from '../../lib/profileLookShape';
+import { SURFACE_HIGHLIGHT, tint } from '../../lib/softSurface';
+import { SoftFill } from '../common/SoftSurface';
 import { tileStyle, tileTitleStyle, tileLabelStyle, bigNumberStyle, TILE_GAP } from './profileTheme';
 import { CountUpText, ProfileReveal, revealDelay, useProfileStill } from './profileMotion';
 
@@ -135,6 +137,7 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shar
   return (
     <View style={styles.root}>
       {wrap('week', <ProfileReveal index={revealFrom} style={tileStyle}>
+        <SoftFill color={accent} level={1} />
         <View style={styles.headRow}>
           <Text style={tileTitleStyle}>Ta semaine</Text>
           <Text style={styles.headNote}>{`${week.done} sur ${week.target}`}</Text>
@@ -171,15 +174,16 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shar
       </ProfileReveal>)}
 
       <ProfileReveal index={revealFrom + 1} style={styles.pair}>
-        {wrap('streak', <View style={[tileStyle, styles.half, { backgroundColor: accent }]}>
-          <Text style={[tileLabelStyle, styles.onAccent]}>Série</Text>
+        {wrap('streak', <View style={[tileStyle, styles.half, { boxShadow: `${SURFACE_HIGHLIGHT}, 0 10px 28px -14px ${tint(accent, 0.32)}` }]}>
+          <SoftFill color={accent} level={3} />
+          <Text style={tileLabelStyle}>Série</Text>
           <CountUpText
             value={streak}
             delay={pairDelay}
             format={(n) => `${n} J`}
-            style={[bigNumberStyle(44), styles.onAccent]}
+            style={[bigNumberStyle(44), { color: accent }]}
           />
-          <Text style={[styles.halfNote, styles.onAccent]} numberOfLines={2}>
+          <Text style={styles.halfNote} numberOfLines={2}>
             {streak > 0
               ? margin > 0
                 ? `encore ${margin} j de marge`
@@ -189,6 +193,7 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shar
           <ShineOnce delay={pairDelay + 420} still={still} />
         </View>, SHARE_HALF)}
         {wrap('sessions', <View style={[tileStyle, styles.half]}>
+          <SoftFill color={accent} level={2} />
           <Text style={tileLabelStyle}>Séances</Text>
           <CountUpText value={stats.sessionCount} delay={pairDelay + 80} style={bigNumberStyle(44)} />
           <Text style={styles.halfNote} numberOfLines={2}>{`${stats.timeLabel} d’effort`}</Text>
@@ -205,6 +210,7 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shar
             accessibilityRole="button"
             accessibilityLabel={count > 1 ? 'Constat suivant' : 'Ce que je remarque'}
           >
+            <SoftFill color={accent} level={2} />
             <Text style={[styles.quote, { color: accent }]} accessibilityElementsHidden importantForAccessibility="no">
               “
             </Text>
@@ -277,7 +283,6 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row', gap: TILE_GAP },
   half: { flex: 1, padding: 18, overflow: 'hidden' },
   halfNote: { fontFamily: fonts.sansSemibold, fontSize: 13, color: 'rgba(255,255,255,0.65)' },
-  onAccent: { color: ON_ACCENT },
   shine: { position: 'absolute', top: -20, bottom: -20, left: 0, width: SHINE_W },
   quote: {
     fontFamily: fonts.display,
