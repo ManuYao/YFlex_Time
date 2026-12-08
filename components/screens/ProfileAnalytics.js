@@ -7,18 +7,13 @@ import AppIcon from '../common/AppIcon';
 import Button from '../common/Button';
 import PressTap from '../common/PressTap';
 import BarChart from '../common/BarChart';
-import HeatmapGrid from '../common/HeatmapGrid';
 import DonutChart from '../common/DonutChart';
 import FoldPanel, { FoldGap } from '../common/FoldPanel';
 import { fonts } from '../../lib/fonts';
 import { GOLD } from '../../lib/buttonTokens';
 import { withAlpha } from '../../lib/phase-colors';
 import { haptic } from '../../hooks/useHaptic';
-import { HEATMAP_DAY_LABELS } from '../../lib/profileMock';
-
-// Blanc unique : l'échelle de chaleur multicolore a été jugée trop
-// chargée par l'utilisateur (29/09/2026).
-const VOLUME_COLOR = '#FFFFFF';
+import ProfileActivity from './ProfileActivity';
 
 // Fondu de l'aperçu verrouillé : net en haut, fond noir en bas, avec des
 // paliers intermédiaires pour éviter une barre visible.
@@ -43,12 +38,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
   const wrap = shareWrap || ((key, node) => node);
   const locked = !isPremium;
 
-  const [showMore, setShowMore] = useState(false);
   const r = stats;
-  const weeklyAvg = average(stats.weeklyVolume).toFixed(1).replace('.', ',');
-  const allDays = stats.heatmapWeeks.flat();
-  const activeDays = allDays.filter((v) => v > 0).length;
-  const totalDays = allDays.length;
 
   return (
     <View style={styles.root}>
@@ -61,49 +51,9 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
         </View>
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Activité</Text>
-        {/* Le volume reste en tête ; la grille de régularité se déplie sous
-            « Voir plus » pour garder le bloc compact. */}
-        <View style={styles.card}>
-          <CardHeader
-            title="Volume de séances"
-            subtitle="8 dernières semaines"
-            rightLabel="MOY."
-            rightValue={`${weeklyAvg}/sem.`}
-          />
-          <BarChart
-            data={stats.weeklyVolume}
-            labels={stats.weeklyLabels}
-            height={140}
-            color={VOLUME_COLOR}
-            dimOpacity={0.5}
-            interactive
-          />
-
-          {showMore ? (
-            <Animated.View entering={FadeIn.duration(260)} style={styles.moreBlock}>
-              <CardHeader
-                title="Calendrier d'entraînement"
-                subtitle="Une case = un jour · plus c'est clair, plus tu t'es entraîné"
-                rightLabel="JOURS ACTIFS"
-                rightValue={`${activeDays}/${totalDays}`}
-              />
-              <HeatmapGrid weeks={stats.heatmapWeeks} dayLabels={HEATMAP_DAY_LABELS} />
-            </Animated.View>
-          ) : null}
-
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={showMore ? 'close' : 'plus'}
-            label={showMore ? 'Voir moins' : 'Voir plus'}
-            haptic={haptic.light}
-            onPress={() => setShowMore((v) => !v)}
-            style={styles.moreBtn}
-          />
-        </View>
-      </View>
+      {/* Activité dynamique (08/12/2026) : la vue la plus pertinente du moment, un appui passe à la
+          suivante, « Voir plus » ouvre une seconde carte ; un réglage permet de tout afficher. */}
+      <ProfileActivity stats={stats} isPremium={isPremium} />
 
       {weightSlot}
 
@@ -472,29 +422,6 @@ function MetricTile({ icon, label, value, unit, caption }) {
       <Text style={styles.tileCaption} numberOfLines={1}>
         {caption}
       </Text>
-    </View>
-  );
-}
-
-function CardHeader({ title, subtitle, rightLabel, rightValue }) {
-  return (
-    <View style={styles.cardHead}>
-      <View style={styles.cardHeadText}>
-        <Text style={styles.cardTitle} numberOfLines={1}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text style={styles.cardSubtitle} numberOfLines={2}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {rightValue ? (
-        <View style={styles.cardHeadRight}>
-          <Text style={styles.cardRightLabel}>{rightLabel}</Text>
-          <Text style={styles.cardRightValue}>{rightValue}</Text>
-        </View>
-      ) : null}
     </View>
   );
 }
