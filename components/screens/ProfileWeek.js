@@ -134,7 +134,7 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shar
 
   return (
     <View style={styles.root}>
-      <ProfileReveal index={revealFrom} style={tileStyle}>
+      {wrap('week', <ProfileReveal index={revealFrom} style={tileStyle}>
         <View style={styles.headRow}>
           <Text style={tileTitleStyle}>Ta semaine</Text>
           <Text style={styles.headNote}>{`${week.done} sur ${week.target}`}</Text>
@@ -168,7 +168,7 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shar
             </Text>
           ))}
         </View>
-      </ProfileReveal>
+      </ProfileReveal>)}
 
       <ProfileReveal index={revealFrom + 1} style={styles.pair}>
         {wrap('streak', <View style={[tileStyle, styles.half, { backgroundColor: accent }]}>

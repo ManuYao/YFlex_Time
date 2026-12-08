@@ -49,7 +49,7 @@ import ProfileWeek from '../components/screens/ProfileWeek';
 import ProfileGlow from '../components/screens/ProfileGlow';
 import { ProfileReveal, useProfileStill } from '../components/screens/profileMotion';
 import BioSheet from '../components/common/BioSheet';
-import { pickProfileAccent, sessionsToNextLevel } from '../lib/profileLookShape';
+import { pickProfileAccent, sessionsToNextLevel, buildWeek } from '../lib/profileLookShape';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
 import ShareBlock from '../components/screens/ShareBlock';
 import ShareEditBar from '../components/screens/ShareEditBar';
@@ -300,6 +300,7 @@ function ProfileContent() {
   // lib/publicProfileShape.js).
   const trophyChoices = useMemo(() => unlockedTrophyChoices(trophyEval?.list), [trophyEval]);
   const trophyChoiceIds = useMemo(() => trophyChoices.map((c) => c.id), [trophyChoices]);
+  const weekForShare = useMemo(() => buildWeek(sessions), [sessions]);
   const publicStats = useMemo(
     () =>
       ready && dataLoaded && trophyEval
@@ -310,9 +311,12 @@ function ProfileContent() {
             totalSeconds: stats.totalSeconds,
             progressPct: Math.round(levelView.ratio * 100),
             disciplines: profile?.disciplineIds ?? [],
+            // Ta semaine : 7 barres (0 = pas de séance, sinon 1 à 100) et la cible par semaine.
+            weekDays: weekForShare.days.map((d) => (d.state === 'done' ? Math.max(1, Math.round(d.ratio * 100)) : 0)),
+            weekTarget: weekForShare.target,
           }
         : null,
-    [ready, dataLoaded, trophyEval, levelView, stats, profile]
+    [ready, dataLoaded, trophyEval, levelView, stats, profile, weekForShare]
   );
   const publicProfile = usePublicProfile({
     userId: user?.id ?? null,

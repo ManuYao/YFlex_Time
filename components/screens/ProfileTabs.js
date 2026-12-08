@@ -45,7 +45,7 @@ function TabLabel({ label, active, still }) {
 // Style « Ta couleur » (08/12/2026) : des pastilles séparées en verre léger ; une pastille
 // blanche GLISSE sous la rubrique ouverte (texte noir). Position et largeur mesurées sur les
 // vraies pastilles, animées sur le fil d'interface.
-export default function ProfileTabs({ value, onChange, badge = 0 }) {
+export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE_TABS }) {
   const still = useProfileStill();
   const layouts = useRef({});
   const x = useSharedValue(0);
@@ -78,7 +78,7 @@ export default function ProfileTabs({ value, onChange, badge = 0 }) {
   return (
     <View style={styles.row} accessibilityRole="tablist">
       <Animated.View style={[styles.indicator, indicator]} pointerEvents="none" />
-      {PROFILE_TABS.map((tab) => {
+      {tabs.map((tab) => {
         const active = tab.id === value;
         return (
           <View

@@ -9,6 +9,8 @@ import AppIcon from '../components/common/AppIcon';
 import { STAR_ON } from '../components/common/StarRating';
 import Button from '../components/common/Button';
 import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
+import ProfileTabs from '../components/screens/ProfileTabs';
+import { VisitorLevel, VisitorWeek, VisitorTiles } from '../components/screens/VisitorBlocks';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchProfileCard, fetchMyPublicProfile } from '../lib/publicProfiles';
 import { cardFromRow } from '../lib/publicProfileShape';
@@ -31,6 +33,13 @@ import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 
+// Onglets de la fiche : le premier porte le pseudo de la personne.
+const visitorTabs = (pseudo) => [
+  { id: 'me', label: pseudo.length > 14 ? `${pseudo.slice(0, 13)}…` : pseudo },
+  { id: 'stats', label: 'Stats' },
+  { id: 'community', label: 'Communauté' },
+];
+
 /**
  * La fiche d'un autre sportif (ouverte depuis la recherche). Ce qui s'affiche est
  * décidé par la personne ET filtré par la base : un profil privé n'a que son pseudo,
@@ -50,6 +59,7 @@ export default function UserProfile() {
   const [followBusy, setFollowBusy] = useState(false);
   const [followError, setFollowError] = useState(null);
   const isMe = !!user && user.id === userId;
+  const [tab, setTab] = useState('me');
   // Repère « Auteur apprécié » : seulement sur un profil PUBLIC (un profil privé ne montre que le pseudo).
   const [trusted, setTrusted] = useState(false);
 
@@ -210,7 +220,68 @@ export default function UserProfile() {
                 )}
               </View>
 
-              {followReady && !isMe && (
+              {isMe && (
+                <Text style={styles.message}>Voici ton profil tel que les autres le voient.</Text>
+              )}
+
+              {card.isPrivate && (
+                <Text style={styles.message}>
+                  {isMe
+                    ? 'Ton profil est privé : seul ton pseudo se voit. Touche le crayon sur ton Profil pour montrer des blocs.'
+                    : 'Ce sportif garde le reste de son profil pour lui.'}
+                </Text>
+              )}
+
+              {!card.isPrivate && (
+                <ProfileTabs tabs={visitorTabs(card.pseudo)} value={tab} onChange={setTab} />
+              )}
+
+              {!card.isPrivate && tab === 'me' && (
+                <>
+                  {card.level != null && <VisitorLevel level={card.level} pct={card.progressPct} />}
+                  {card.week && <VisitorWeek days={card.week.days} target={card.week.target} />}
+                  {card.disciplines.length > 0 && (
+                    <View style={styles.section}>
+                      <Text style={styles.sectionTitle}>Disciplines</Text>
+                      <View style={styles.chips}>
+                        {card.disciplines.map((did, i) => (
+                          <View key={did} style={styles.chip}>
+                            <Text style={styles.chipText} numberOfLines={1}>
+                              {`${getDiscipline(did).label}${i === 0 ? ' · principale' : ''}`}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+                  {card.showcase.length > 0 && (
+                    <View style={styles.section}>
+                      <Text style={styles.sectionTitle}>Vitrine</Text>
+                      <View style={styles.chips}>
+                        {card.showcase.map((tid) => (
+                          <View key={tid} style={styles.chip}>
+                            <Text style={styles.chipText} numberOfLines={1}>{getTrophy(tid)?.name || tid}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    </View>
+                  )}
+                  {card.level == null && !card.week && !card.disciplines.length && !card.showcase.length && (
+                    <Text style={styles.empty}>Rien à montrer ici.</Text>
+                  )}
+                </>
+              )}
+
+              {!card.isPrivate && tab === 'stats' && (
+                <>
+                  <VisitorTiles stats={card.stats.filter((s) => s.key !== 'progress')} />
+                  {!card.stats.some((s) => s.key !== 'progress') && (
+                    <Text style={styles.empty}>Rien à montrer ici.</Text>
+                  )}
+                </>
+              )}
+
+              {(card.isPrivate || tab === 'community') && followReady && !isMe && (
                 <View style={styles.followBox}>
                   {follow.followsMe && <Text style={styles.followsMe}>TE SUIT</Text>}
                   {follow.state === 'incoming' ? (
@@ -250,60 +321,8 @@ export default function UserProfile() {
                   {!!followError && <Text style={styles.followError}>{followError}</Text>}
                 </View>
               )}
-
-              {isMe && (
-                <Text style={styles.message}>Voici ton profil tel que les autres le voient.</Text>
-              )}
-
-              {card.isPrivate && !isMe && (
-                <Text style={styles.message}>Ce sportif garde le reste de son profil pour lui.</Text>
-              )}
-              {card.isPrivate && isMe && (
-                <Text style={styles.message}>Ton profil est privé : seul ton pseudo se voit.</Text>
-              )}
-
-              {!card.isPrivate && card.disciplines.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Disciplines</Text>
-                  <View style={styles.chips}>
-                    {card.disciplines.map((did, i) => (
-                      <View key={did} style={styles.chip}>
-                        <Text style={styles.chipText} numberOfLines={1}>
-                          {`${getDiscipline(did).label}${i === 0 ? ' · principale' : ''}`}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
-              )}
-
-              {!card.isPrivate && card.showcase.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Vitrine</Text>
-                  {(
-                    <View style={styles.chips}>
-                      {card.showcase.map((tid) => (
-                        <View key={tid} style={styles.chip}>
-                          <Text style={styles.chipText} numberOfLines={1}>{getTrophy(tid)?.name || tid}</Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                </View>
-              )}
-
-              {!card.isPrivate && card.stats.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>En ce moment</Text>
-                  <View style={styles.statGrid}>
-                    {card.stats.map((s) => (
-                      <View key={s.key} style={styles.stat}>
-                        <Text style={styles.statValue}>{s.value}</Text>
-                        <Text style={styles.statLabel}>{s.label}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </View>
+              {!card.isPrivate && tab === 'community' && (isMe || !followReady) && (
+                <Text style={styles.empty}>{isMe ? 'Les autres peuvent te suivre depuis ta fiche.' : 'Suivre n’est pas disponible pour le moment.'}</Text>
               )}
             </View>
           )}
