@@ -341,6 +341,7 @@ function ProfileContent() {
     userId: user?.id ?? null,
     stats: publicStats,
     unlockedIds: trophyChoiceIds,
+    pseudo: profile?.pseudo,
   });
 
   // Mode partage (le crayon) : un appui sur un bloc le montre aux autres (violet) ou le cache.
@@ -445,6 +446,8 @@ function ProfileContent() {
                 accountConnected={!!user}
                 onAccountPress={() => setLogoutConfirm(true)}
                 accountSlot={<ProfileAccount />}
+                handle={myHandle}
+                onEditHandle={() => setHandleSheet(true)}
               />
               <ProfileTabs value={tab} onChange={setTab} badge={requestCount} />
 
@@ -507,6 +510,7 @@ function ProfileContent() {
                   <ProfileReveal index={1}>
                     <ProfileLeaderboard
                       meId={user?.id}
+                      pseudo={profile?.pseudo}
                       sharesMyLevel={publicProfile.status === 'on' && isBlockOn(shareSettings, 'progress')}
                       refreshKey={`${publicProfile.status}-${isBlockOn(shareSettings, 'progress')}`}
                       onOpenPerson={(card) => router.push({ pathname: '/user-profile', params: { id: card.userId } })}

@@ -201,11 +201,6 @@ function People() {
               accessibilityLabel="Chercher un sportif par son pseudo"
             />
 
-            {state === 'idle' && (
-              <Text style={styles.message}>
-                Tape au moins {SEARCH_MIN_LENGTH} lettres du pseudo, ou un identifiant comme @Yming. On te montre les sportifs qui ont activé leur profil public.
-              </Text>
-            )}
             {state === 'idle' && requests.length > 0 && (
               <View style={styles.block}>
                 <Text style={styles.blockTitle}>{`Demandes (${requests.length})`}</Text>
@@ -321,7 +316,7 @@ function People() {
               <Text style={styles.message}>Impossible de chercher pour le moment. Vérifie ta connexion.</Text>
             )}
             {state === 'done' && cards.length === 0 && (
-              <Text style={styles.message}>Aucun sportif trouvé. Essaie une autre orthographe.</Text>
+              <Text style={styles.message}>Aucun sportif trouvé. Il faut qu’il ait activé son profil public.</Text>
             )}
 
             {state === 'done' &&

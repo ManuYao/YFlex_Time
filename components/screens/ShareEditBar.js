@@ -33,7 +33,9 @@ export default function ShareEditBar({
         )}
         {!!error && error !== 'unavailable' && (
           <Text style={styles.error}>
-            {`Pas enregistré (${error}). Vérifie ta connexion puis touche un bloc pour réessayer.`}
+            {error === 'pseudo_taken'
+              ? 'Ce nom est déjà pris par un autre sportif. Change-le avec « Changer mon nom ».'
+              : `Pas enregistré (${error}). Vérifie ta connexion puis touche un bloc pour réessayer.`}
           </Text>
         )}
         <View style={styles.row}>

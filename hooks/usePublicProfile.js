@@ -10,6 +10,7 @@ import {
   withBlock,
 } from '../lib/publicProfileShape';
 import { fetchMyPublicProfile, savePublicProfile, removePublicProfile } from '../lib/publicProfiles';
+import { claimPseudo } from '../lib/pseudos';
 
 // Mon profil public : lit ma ligne, la garde à jour, permet de l'activer, de la
 // régler et de la retirer. Rien ne part tant que la personne n'a pas ACTIVÉ son
@@ -22,7 +23,7 @@ import { fetchMyPublicProfile, savePublicProfile, removePublicProfile } from '..
 // `stats` = { level, streak, sessions, totalSeconds, progressPct } ; null tant
 // que l'historique n'est pas prêt (on n'écrit alors rien).
 // `unlockedIds` = ids des trophées gagnés (la vitrine ne peut en contenir d'autres).
-export function usePublicProfile({ userId, stats, unlockedIds }) {
+export function usePublicProfile({ userId, stats, unlockedIds, pseudo = null }) {
   const [status, setStatus] = useState(userId ? 'loading' : 'signedOut');
   const [settings, setSettings] = useState(DEFAULT_PUBLIC_SETTINGS);
   const [busy, setBusy] = useState(false);
@@ -37,6 +38,20 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
   const dirtyRef = useRef(false);
   const statusRef = useRef(status);
   statusRef.current = status;
+  // Le nom doit être réservé côté serveur pour que les autres me trouvent (recherche, classement :
+  // la vue des profils part de cette table). On le fait une fois par nom et par compte, sans bruit.
+  const pseudoRef = useRef(pseudo);
+  pseudoRef.current = pseudo;
+  const claimedRef = useRef('');
+  const ensurePseudo = useCallback(async () => {
+    const name = pseudoRef.current;
+    if (!userId || !name) return { ok: true };
+    const stamp = `${userId}|${name}`;
+    if (claimedRef.current === stamp) return { ok: true };
+    const res = await claimPseudo(userId, name);
+    if (res.ok) claimedRef.current = stamp;
+    return res;
+  }, [userId]);
   // Remplace les réglages affichés ET ceux que l'enregistrement utilisera.
   const syncSettings = useCallback((next) => {
     latestRef.current = next;
@@ -88,11 +103,13 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
       if (!row || !userId) return { ok: false, reason: 'invalid' };
       const sig = profileRowSignature(row);
       if (sig === serverSigRef.current) return { ok: true };
+      const claim = await ensurePseudo();
+      if (!claim.ok && claim.reason === 'taken') return { ok: false, reason: 'pseudo_taken' };
       const res = await savePublicProfile(userId, row);
       if (res.ok) serverSigRef.current = sig;
       return res;
     },
-    [rowFor, userId]
+    [rowFor, userId, ensurePseudo]
   );
 
   // Mise à jour automatique des chiffres (niveau, série…) : un peu après, pour
@@ -105,6 +122,11 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     }, 1200);
     return () => clearTimeout(timerRef.current);
   }, [status, stats, settings, unlockedIds, push]);
+
+  // Profil déjà publié mais nom jamais réservé (profils créés avant ce correctif) : on le répare.
+  useEffect(() => {
+    if (status === 'on' && pseudo) ensurePseudo();
+  }, [status, pseudo, ensurePseudo]);
 
   const activate = useCallback(async () => {
     if (!userId || !stats) return { ok: false, reason: 'invalid' };
