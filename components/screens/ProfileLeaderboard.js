@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import PressTap from '../common/PressTap';
 import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
-import { fetchLevelRanking } from '../../lib/publicProfiles';
+import { fetchLevelRanking, fetchMyPublicProfile } from '../../lib/publicProfiles';
+import { claimPseudo } from '../../lib/pseudos';
 import { buildLeaderboard, formatHandle } from '../../lib/handleShape';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
@@ -18,7 +19,7 @@ const GOLD = '#F0C954';
  * repérée) ; `sharesMyLevel` = mon bloc Niveau est montré aux autres, sinon je n'y suis pas et on me
  * dit comment apparaître. `refreshKey` relit la liste (changement de mes réglages).
  */
-export default function ProfileLeaderboard({ meId, sharesMyLevel, onOpenPerson, refreshKey = 0 }) {
+export default function ProfileLeaderboard({ meId, pseudo, sharesMyLevel, onOpenPerson, refreshKey = 0 }) {
   // loading | done | unavailable | error
   const [state, setState] = useState({ status: 'loading', cards: [] });
 
@@ -42,6 +43,39 @@ export default function ProfileLeaderboard({ meId, sharesMyLevel, onOpenPerson, 
   // Je suis dans le classement mais plus bas que la 10ᵉ place : ma ligne s'ajoute en dessous.
   const mineBelow = mine && mine.rank > SHOWN ? mine : null;
 
+  // Je partage mon niveau mais je ne suis pas dans la liste : on cherche pourquoi, on répare ce qui
+  // peut l'être (le nom réservé dans la base : sans lui ma fiche est introuvable) et on le dit.
+  const [diag, setDiag] = useState(null);
+  const checkedRef = useRef('');
+  useEffect(() => {
+    if (state.status !== 'done' || !meId || !sharesMyLevel || mine) {
+      if (mine) setDiag(null);
+      return undefined;
+    }
+    const stamp = String(refreshKey);
+    if (checkedRef.current === stamp) return undefined;
+    checkedRef.current = stamp;
+    let cancelled = false;
+    (async () => {
+      const own = await fetchMyPublicProfile(meId);
+      if (cancelled || !own.ok) return;
+      if (!own.row) return setDiag('norow');
+      if (own.row.is_private || !Number.isFinite(own.row.progress_pct)) return setDiag('nolevel');
+      const claim = pseudo ? await claimPseudo(meId, pseudo) : { ok: false, reason: 'invalid' };
+      if (cancelled) return;
+      if (claim.reason === 'taken') return setDiag('taken');
+      const res = await fetchLevelRanking();
+      if (cancelled) return;
+      if (res.ok) {
+        setState({ status: 'done', cards: res.cards });
+        setDiag(res.cards.some((c) => c.userId === meId) ? null : 'hidden');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [state.status, state.cards, meId, pseudo, sharesMyLevel, mine, refreshKey]);
+
   if (!meId) return null;
 
   return (
@@ -57,7 +91,7 @@ export default function ProfileLeaderboard({ meId, sharesMyLevel, onOpenPerson, 
         )}
         {state.status === 'unavailable' && <Text style={styles.text}>Le classement arrive bientôt.</Text>}
         {state.status === 'error' && <Text style={styles.text}>Impossible de charger le classement. Vérifie ta connexion.</Text>}
-        {state.status === 'done' && top.length === 0 && (
+        {state.status === 'done' && top.length === 0 && !diag && (
           <Text style={styles.text}>Personne n’a encore partagé son niveau. Sois le premier !</Text>
         )}
 
@@ -71,6 +105,9 @@ export default function ProfileLeaderboard({ meId, sharesMyLevel, onOpenPerson, 
           </>
         )}
 
+        {state.status === 'done' && !!diag && sharesMyLevel && (
+          <Text style={styles.hint}>{DIAG_TEXT[diag]}</Text>
+        )}
         {state.status === 'done' && !sharesMyLevel && (
           <Text style={styles.hint}>
             Tu n’y es pas : montre ton bloc Niveau (le crayon à côté de ton nom) pour apparaître. Seuls ceux qui
@@ -81,6 +118,13 @@ export default function ProfileLeaderboard({ meId, sharesMyLevel, onOpenPerson, 
     </View>
   );
 }
+
+const DIAG_TEXT = {
+  norow: 'Ton profil public n’est pas encore enregistré. Touche un bloc dans le mode partage, ou vérifie ta connexion.',
+  nolevel: 'Ton niveau n’est pas encore envoyé. Montre le bloc Niveau (violet) dans le mode partage.',
+  taken: 'Ton nom est déjà pris par un autre sportif : change-le (crayon à côté de ton nom) pour apparaître.',
+  hidden: 'Tu n’es pas encore visible dans la liste. Réessaie dans un instant.',
+};
 
 function Row({ row, onOpen }) {
   const { rank, card, isMe } = row;

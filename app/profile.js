@@ -509,6 +509,7 @@ function ProfileContent() {
                   <ProfileReveal index={1}>
                     <ProfileLeaderboard
                       meId={user?.id}
+                      pseudo={profile?.pseudo}
                       sharesMyLevel={publicProfile.status === 'on' && isBlockOn(shareSettings, 'progress')}
                       refreshKey={`${publicProfile.status}-${isBlockOn(shareSettings, 'progress')}`}
                       onOpenPerson={(card) => router.push({ pathname: '/user-profile', params: { id: card.userId } })}
