@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
@@ -13,6 +13,7 @@ import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
 import ProfileTabs from '../components/screens/ProfileTabs';
 import ProfileLeaderboard, { LEADERBOARD_SHOWN_VISIT } from '../components/screens/ProfileLeaderboard';
 import ProfileSharedMixes from '../components/screens/ProfileSharedMixes';
+import MixPublicSheet from '../components/common/MixPublicSheet';
 import { VisitorLevel, VisitorWeek, VisitorTiles, VisitorActivity } from '../components/screens/VisitorBlocks';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchProfileCard, fetchMyPublicProfile } from '../lib/publicProfiles';
@@ -65,6 +66,8 @@ function UserProfile() {
   const [followError, setFollowError] = useState(null);
   const isMe = !!user && user.id === userId;
   const [tab, setTab] = useState('me');
+  const [mixesSheet, setMixesSheet] = useState(false);
+  const { height: screenH } = useWindowDimensions();
   // Repère « Auteur apprécié » : seulement sur un profil PUBLIC (un profil privé ne montre que le pseudo).
   const [trusted, setTrusted] = useState(false);
 
@@ -305,6 +308,7 @@ function UserProfile() {
                   <ProfileSharedMixes
                     ownerId={userId}
                     title={isMe ? 'Mes mix partagés' : `Mix partagés par ${card.pseudo}`}
+                    onOpen={() => setMixesSheet(true)}
                   />
                 </>
               )}
@@ -370,6 +374,15 @@ function UserProfile() {
           )}
         </ScrollView>
       </SafeAreaView>
+      {/* Ses mix partagés : la feuille du fil, limitée à ses séances (tester, enregistrer, noter, commenter). */}
+      {mixesSheet && !!card && (
+        <MixPublicSheet
+          screenH={screenH}
+          ownerId={userId}
+          ownerName={card.pseudo}
+          onClose={() => setMixesSheet(false)}
+        />
+      )}
     </GradientBackground>
   );
 }
