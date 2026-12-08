@@ -8,7 +8,9 @@ import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import PersonRow from '../components/common/PersonRow';
 import { useAuth } from '../contexts/AuthContext';
-import { searchProfiles, fetchProfileCards } from '../lib/publicProfiles';
+import { searchProfiles, fetchProfileCards, discoverPeople } from '../lib/publicProfiles';
+import { loadProfile } from '../lib/profile';
+import { DISCOVER_MODES, DEFAULT_DISCOVER_MODE, sharedLabel } from '../lib/discoverShape';
 import { fetchTrustedList } from '../lib/publicMixes';
 import { appreciatedPeople, formatAuthorRating } from '../lib/feedBoostShape';
 import { listIncomingRequests, listFollowing, acceptFollower, removeFollower } from '../lib/follows';
@@ -43,7 +45,42 @@ export default function People() {
   // Lus une fois à l'ouverture ; sans le SQL de supabase-auteurs-apprecies.sql la liste reste vide et
   // le bloc n'apparaît pas.
   const [trustedBase, setTrustedBase] = useState({ list: [], cards: [] });
+  // « À découvrir » : un mode (nouveaux, connus, actifs, niveau), mes disciplines passent en premier.
+  // idle | loading | done | unavailable | error
+  const [mode, setMode] = useState(DEFAULT_DISCOVER_MODE);
+  const [discover, setDiscover] = useState({ state: 'loading', cards: [] });
+  const [myDisciplines, setMyDisciplines] = useState([]);
+  const discoverSeq = useRef(0);
 
+  useEffect(() => {
+    let cancelled = false;
+    loadProfile().then((p) => {
+      if (!cancelled) setMyDisciplines(p?.disciplineIds ?? []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const followingKey = following.map((card) => card.userId).join(',');
+  useEffect(() => {
+    if (!user) return undefined;
+    const seq = (discoverSeq.current += 1);
+    setDiscover((prev) => ({ state: 'loading', cards: prev.cards }));
+    (async () => {
+      const res = await discoverPeople(mode, {
+        myDisciplines,
+        excludeUserId: user.id,
+        skipIds: followingKey ? followingKey.split(',') : [],
+      });
+      if (seq !== discoverSeq.current) return;
+      if (res.ok) setDiscover({ state: 'done', cards: res.cards });
+      else setDiscover({ state: res.reason === 'unavailable' ? 'unavailable' : 'error', cards: [] });
+    })();
+    return () => {
+      discoverSeq.current += 1;
+    };
+  }, [user, mode, myDisciplines, followingKey]);
   useEffect(() => {
     if (!user) return undefined;
     let cancelled = false;
@@ -198,6 +235,45 @@ export default function People() {
                 ))}
               </View>
             )}
+            {state === 'idle' && (
+              <View style={styles.block}>
+                <Text style={styles.blockTitle}>À découvrir</Text>
+                <View style={styles.modes}>
+                  {DISCOVER_MODES.map((m) => (
+                    <Button
+                      key={m.id}
+                      variant={m.id === mode ? 'solid' : 'glass'}
+                      size="sm"
+                      label={m.label}
+                      haptic={haptic.light}
+                      onPress={() => setMode(m.id)}
+                    />
+                  ))}
+                </View>
+                {discover.state === 'loading' && discover.cards.length === 0 && (
+                  <Text style={styles.message}>Chargement…</Text>
+                )}
+                {discover.state === 'unavailable' && (
+                  <Text style={styles.message}>Cette liste arrive bientôt.</Text>
+                )}
+                {discover.state === 'error' && (
+                  <Text style={styles.message}>Impossible de charger la liste. Vérifie ta connexion.</Text>
+                )}
+                {discover.state === 'done' && discover.cards.length === 0 && (
+                  <Text style={styles.message}>Personne à proposer pour le moment.</Text>
+                )}
+                {discover.cards.map((card) => (
+                  <PersonRow
+                    key={card.userId}
+                    pseudo={card.pseudo}
+                    level={card.level}
+                    isPrivate={card.isPrivate}
+                    extra={sharedLabel(card, myDisciplines)}
+                    onPress={() => open(card)}
+                  />
+                ))}
+              </View>
+            )}
             {state === 'idle' && appreciated.length > 0 && (
               <View style={styles.block}>
                 <Text style={styles.blockTitle}>Sportifs appréciés</Text>
@@ -294,6 +370,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   answer: { flexDirection: 'row', gap: 6 },
+  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
   message: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
