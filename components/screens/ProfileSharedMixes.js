@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BlockStrip } from '../common/MixPublicSheet';
+import PressTap from '../common/PressTap';
+import { haptic } from '../../hooks/useHaptic';
 import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
 import { STAR_ON } from '../common/StarRating';
 import { fetchPublishedMixesOf } from '../../lib/publicMixes';
@@ -20,7 +22,7 @@ const TINT = COMMUNITY.publish;
  * personne ; `tag` = petite étiquette à droite du titre (« Visible par défaut »). Rien du tout tant
  * que le fil public n'existe pas ou qu'il n'y a aucun mix : jamais un bloc vide.
  */
-export default function ProfileSharedMixes({ ownerId, title = 'Mix partagés', tag = null, refreshKey = 0, showEmpty = false }) {
+export default function ProfileSharedMixes({ ownerId, title = 'Mix partagés', tag = null, refreshKey = 0, showEmpty = false, onOpen = undefined }) {
   // loading | ok | error | unavailable
   const [state, setState] = useState({ status: 'loading', items: [] });
 
@@ -69,7 +71,14 @@ export default function ProfileSharedMixes({ ownerId, title = 'Mix partagés', t
         {state.status === 'ok' && state.items.length > 0 && (
           <View style={styles.list}>
             {state.items.map((item) => (
-              <View key={item.id} style={styles.row}>
+              <PressTap
+                key={item.id}
+                tapScale={0.98}
+                onHapticIn={haptic.light}
+                onPress={onOpen}
+                accessibilityLabel={`Ouvrir le mix ${item.name}`}
+                style={styles.row}
+              >
                 <View style={styles.rowTop}>
                   <Text style={styles.name} numberOfLines={1}>
                     {item.name}
@@ -82,7 +91,7 @@ export default function ProfileSharedMixes({ ownerId, title = 'Mix partagés', t
                   {`${item.blockCount} bloc${item.blockCount > 1 ? 's' : ''} · ${formatFeedDuration(item.durationSeconds, item.estimate)}`}
                 </Text>
                 {item.blockTypes.length > 0 && <BlockStrip blocks={item.blockTypes.slice(0, 16)} height={4} style={styles.strip} />}
-              </View>
+              </PressTap>
             ))}
           </View>
         )}

@@ -98,6 +98,7 @@ function ProfileContent() {
   // Mix proposé à la publication depuis le Profil (null = feuille fermée).
   const [publishMixSheet, setPublishMixSheet] = useState(null);
   const [feedRefresh, setFeedRefresh] = useState(0);
+  const [ownMixesSheet, setOwnMixesSheet] = useState(false);
   // Trophées (lib/trophyLoader.js) : le résumé du Profil et la fiche ouverte au toucher.
   const [trophyEval, setTrophyEval] = useState(null);
   const [trophySheet, setTrophySheet] = useState(null); // null | { state, tierIndex }
@@ -547,7 +548,7 @@ function ProfileContent() {
                   {/* Mode partage : mes mix partagés, visibles par défaut (déjà publics dans le fil). */}
                   {editMode && user && (
                     <ProfileReveal index={3}>
-                      <ProfileSharedMixes ownerId={user.id} tag="Visible par défaut" refreshKey={feedRefresh} showEmpty />
+                      <ProfileSharedMixes ownerId={user.id} tag="Visible par défaut" refreshKey={feedRefresh} showEmpty onOpen={() => setOwnMixesSheet(true)} />
                     </ProfileReveal>
                   )}
                   <ProfileReveal index={4}>
@@ -652,6 +653,17 @@ function ProfileContent() {
           initialValue={profile?.bio ?? ''}
           onSubmit={handleBioSubmit}
           onClose={() => setBioSheet(false)}
+        />
+      )}
+      {ownMixesSheet && !!user && (
+        <MixPublicSheet
+          screenH={screenH}
+          ownerId={user.id}
+          ownerName={profile?.pseudo || ''}
+          onClose={() => {
+            setOwnMixesSheet(false);
+            setFeedRefresh((k) => k + 1);
+          }}
         />
       )}
       {publicMixSheet && (
