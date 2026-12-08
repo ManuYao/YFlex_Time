@@ -19,6 +19,7 @@ import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * Trouver des sportifs : on tape un pseudo, on voit les profils publics qui y
@@ -177,6 +178,7 @@ export default function People() {
           </View>
         ) : (
           <ScrollView
+            fadingEdgeLength={SOFT_EDGE}
             style={styles.list}
             contentContainerStyle={styles.listContent}
             keyboardShouldPersistTaps="handled"

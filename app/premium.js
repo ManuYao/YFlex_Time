@@ -13,6 +13,7 @@ import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { PREMIUM_BENEFITS } from '../lib/premiumFeatures';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const GOLD = '#F0C954';
 
@@ -51,7 +52,7 @@ export default function Premium() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView fadingEdgeLength={SOFT_EDGE} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <View style={styles.hero}>
             <AppIcon name="crown" size={52} color={GOLD} style={styles.crown} />
             <Text style={styles.heroTitle}>Flex Timer PRO</Text>

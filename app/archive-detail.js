@@ -12,6 +12,7 @@ import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { haptic } from '../hooks/useHaptic';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 export default function ArchiveDetail() {
   const router = useRouter();
@@ -67,6 +68,7 @@ export default function ArchiveDetail() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

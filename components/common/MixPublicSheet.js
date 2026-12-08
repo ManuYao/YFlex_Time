@@ -43,6 +43,7 @@ import {
   formatRating,
   formatUsage,
 } from '../../lib/publicMixShape';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 const MODE_COLOR = Object.fromEntries(TIMERS.map((t) => [t.id, t.color]));
 const MIX_COLOR = MODE_COLOR.mix;
@@ -776,6 +777,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
 
       {/* BottomSheet grandit vers le haut sans limite : la liste est bornée. */}
       <ScrollView
+        fadingEdgeLength={SOFT_EDGE_SHEET}
         style={{ maxHeight: Math.min(460, screenH * 0.55) }}
         contentContainerStyle={styles.list}
         nestedScrollEnabled

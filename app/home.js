@@ -140,6 +140,7 @@ import {
   springBouncy,
   springSheet,
 } from '../lib/animations';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 // Dimensions.get n'est lu qu'une fois, comme valeur de depart pour rootW/rootH
 // ci-dessous : la source de verite reactive est l'onLayout de la racine (Q9).
@@ -2338,6 +2339,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
   if (isReduced) {
     return (
       <ScrollView
+        fadingEdgeLength={SOFT_EDGE}
         style={{ width: cardWidth }}
         contentContainerStyle={[
           styles.card,

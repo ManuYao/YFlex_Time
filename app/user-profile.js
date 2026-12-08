@@ -32,6 +32,7 @@ import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 // Onglets de la fiche : le premier porte le pseudo de la personne.
 const visitorTabs = (pseudo) => [
@@ -171,6 +172,7 @@ export default function UserProfile() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

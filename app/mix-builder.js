@@ -97,6 +97,7 @@ import { usePremiumGate } from '../hooks/usePremiumGate';
 import { isDownloaded } from '../lib/libraryLimits';
 import { MIX_EDIT_GATE } from '../lib/premiumFeatures';
 import { useAuth } from '../contexts/AuthContext';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const ACCENT = '#9575FF';
 // Un appui sur « Enregistrer » = enregistrement direct (ou mise à jour
@@ -1231,7 +1232,7 @@ export default function MixBuilder() {
             ListHeaderComponent={ListHeader}
             ListFooterComponent={ListFooter}
             contentContainerStyle={styles.listContent}
-            fadingEdgeLength={48}
+            fadingEdgeLength={SOFT_EDGE}
             style={styles.listInner}
             containerStyle={styles.listInner}
             activationDistance={6}

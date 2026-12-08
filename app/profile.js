@@ -66,6 +66,7 @@ import { unlockedTrophyChoices, isBlockOn, anyBlockOn } from '../lib/publicProfi
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * Hub Profil — remplace l'accès direct aux Paramètres depuis l'accueil.
@@ -419,7 +420,7 @@ function ProfileContent() {
               scrollEnabled={ready}
               // Le contenu qui défile s'efface en douceur sous la barre du haut (fondu natif Android :
               // un voile de couleur ne collait pas au fond, il faisait un « chapeau »).
-              fadingEdgeLength={90}
+              fadingEdgeLength={SOFT_EDGE}
               onScroll={onScroll}
               scrollEventThrottle={16}
             >

@@ -56,6 +56,7 @@ import { RAIN_OPTIONS, RAIN_SUBS } from '../lib/rainMode';
 import { goBackSafe, goHomeClean } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { DANGER, ROUND_SIZE } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const CONTACT_EMAIL = 'yaomanuit@gmail.com';
 
@@ -442,6 +443,7 @@ function SettingsContent() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

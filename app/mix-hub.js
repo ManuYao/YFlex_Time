@@ -28,6 +28,7 @@ import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDurati
 import { formatMixClock } from '../lib/formatters';
 import { shouldStashMix } from '../lib/mixes';
 import { findLibraryMatch } from '../lib/mixIdentity';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
 
@@ -172,6 +173,7 @@ function MixHubContent() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

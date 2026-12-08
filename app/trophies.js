@@ -23,6 +23,7 @@ import { loadHistory } from '../lib/history';
 import { loadTrophyEvaluation } from '../lib/trophyLoader';
 import { TROPHY_FAMILIES } from '../lib/trophyCatalog';
 import { computeProfileStats } from '../lib/profileStats';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * Page « Trophées » : tous les trophées rangés par famille (Par mode, Cumul, Régularité,
@@ -133,6 +134,7 @@ export default function Trophies() {
 
             <View style={styles.body}>
               <ScrollView
+                fadingEdgeLength={SOFT_EDGE}
                 style={styles.list}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
