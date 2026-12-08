@@ -1496,6 +1496,7 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
         enabled={!isActive && !readOnly}
         containerStyle={styles.swipeWrap}
       >
+        <View style={styles.rowGap}>
         <Pressable
           onLongPress={readOnly ? undefined : drag}
           delayLongPress={250}
@@ -1567,6 +1568,7 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
             </Svg>
           </View>
         </Pressable>
+        </View>
       </Swipeable>
     </ScaleDecorator>
   );
@@ -2642,12 +2644,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // L'interligne (10) n'est PAS une marge : une marge est hors du Swipeable, donc
+  // sur le vide entre deux blocs seul le geste de glisser-déposer de la liste
+  // recevait le doigt et bloquait le défilement (retour du 08/12). Il vit
+  // maintenant dans `rowGap` (dedans), comme le bloc lui-même.
   swipeWrap: {
-    marginBottom: 10,
-    borderRadius: 16,
     overflow: 'hidden',
   },
+  rowGap: {
+    paddingBottom: 10,
+  },
   swipeDelete: {
+    marginBottom: 10,
     width: 96,
     backgroundColor: '#FF5454',
     alignItems: 'center',
