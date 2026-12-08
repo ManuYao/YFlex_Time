@@ -307,6 +307,8 @@ function SettingsContent() {
         'flexTimer_mixPauseWasPro',
         // Proposition annuelle « les fêtes, chacun à sa façon » (lib/feastNudge.js) : redevient proposable.
         'flexTimer_feastNudge',
+        // Affichage d'« Activité » dans Profil › Stats (lib/activityMode.js) : repart sur « une vue pertinente ».
+        'flexTimer_activityMode',
         // Proposition « Essaie les jeux » (lib/gamesNudge.js) : repart de zéro après un reset.
         'flexTimer_gamesNudge',
         // Astuce du maintien du cercle (lib/holdTip.js) : redevient à montrer.
