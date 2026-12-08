@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
+import { View, StyleSheet, Dimensions, Image } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -29,7 +29,9 @@ const sameColors = (a, b) =>
 // de l'ancien fond se voyait comme un cercle) : un dégradé en diagonale, de la couleur de
 // l'écran en haut à gauche vers le noir en bas à droite, comme la maquette du Profil.
 // Couleurs PLEINES (pas de stopOpacity) : pas de bandes en plus sur Android.
-const AMBIENT_GLOW = 0.3; // part de la couleur de l'écran dans l'angle haut-gauche
+const AMBIENT_GLOW = 0.5; // part de la couleur de l'écran dans l'angle haut-gauche
+const AMBIENT_MID = 0.2; // part encore présente vers le milieu de l'écran
+const GRAIN = require('../../assets/grain.png'); // grain fin de la maquette (tuile 128 px)
 const AMBIENT_INK = '#0A0A0A';
 
 const hex2 = (n) => Math.round(n).toString(16).padStart(2, '0');
@@ -135,6 +137,7 @@ export default function GradientBackground({
 // la même vue et le second ne serait jamais résolu.
 function GradientLayer({ id, colors, ambient, size }) {
   return (
+    <>
     <Svg
       width={size.width}
       height={size.height}
@@ -145,7 +148,8 @@ function GradientLayer({ id, colors, ambient, size }) {
         {ambient ? (
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={mixHex(colors[0], AMBIENT_INK, 1 - AMBIENT_GLOW)} stopOpacity="1" />
-            <Stop offset="0.55" stopColor={AMBIENT_INK} stopOpacity="1" />
+            <Stop offset="0.45" stopColor={mixHex(colors[0], AMBIENT_INK, 1 - AMBIENT_MID)} stopOpacity="1" />
+            <Stop offset="0.85" stopColor={AMBIENT_INK} stopOpacity="1" />
             <Stop offset="1" stopColor="#000000" stopOpacity="1" />
           </LinearGradient>
         ) : (
@@ -158,6 +162,10 @@ function GradientLayer({ id, colors, ambient, size }) {
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id})`} />
     </Svg>
+    {ambient ? (
+      <Image source={GRAIN} resizeMode="repeat" style={StyleSheet.absoluteFill} pointerEvents="none" />
+    ) : null}
+    </>
   );
 }
 

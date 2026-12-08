@@ -5,7 +5,6 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } fro
 import AppIcon from '../common/AppIcon';
 import { useProfileStill } from './profileMotion';
 import PressTap from '../common/PressTap';
-import PulseGlow from '../common/PulseGlow';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { getDiscipline } from '../../lib/disciplines';
@@ -65,7 +64,6 @@ export default function ProfileHeader({
               hitSlop={10}
               accessibilityLabel="Compte connecté"
             >
-              <PulseGlow color="#1FC777" size={18} active />
               <View style={styles.statusDot} />
             </PressTap>
           )}
