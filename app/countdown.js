@@ -262,7 +262,7 @@ export default function Countdown() {
   }, [reduced, ambiance, R, textColor, timer.id]);
 
   return (
-    <GradientBackground colors={timer.bgColors} textMode={timer.textMode} grain={false}>
+    <GradientBackground colors={timer.bgColors} textMode={timer.textMode}>
       {/* Lueur ronde derrière l'anneau */}
       <Animated.View
         pointerEvents="none"

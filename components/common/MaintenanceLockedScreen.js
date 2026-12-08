@@ -47,7 +47,7 @@ export default function MaintenanceLockedScreen({ section, onTap, embedded = fal
   // Page d'un pager (Historique / Planning) : le fond et la zone sûre sont ceux de l'écran parent.
   if (embedded) return <View style={{ width, height }}>{content}</View>;
   return (
-    <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']}>
+    <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} grain>
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         {content}
       </SafeAreaView>

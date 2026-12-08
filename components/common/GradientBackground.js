@@ -63,7 +63,9 @@ export default function GradientBackground({
   // Désactivé pour l'accueil, qui fait déjà son propre fondu entre timers.
   inherit = true,
   // Grain fin du fond (désactivable pour les écrans qu'on ne retouche pas, ex. le décompte).
-  grain = true,
+  // Par défaut : seulement les fonds « ambiance » sombres (Menu, Profil, Réglages…). Les écrans de
+  // timers (accueil, chrono, décompte) restent comme avant, sans grain.
+  grain = ambient,
   children,
 }) {
 
