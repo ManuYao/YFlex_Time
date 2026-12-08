@@ -18,7 +18,7 @@ import { withAlpha } from '../../lib/phase-colors';
 import { haptic } from '../../hooks/useHaptic';
 import { useProfileStill } from './profileMotion';
 import { durationWords } from '../../lib/profileInsights';
-import { buildActivityViews, nextViewId, resolveSlots } from '../../lib/activityViews';
+import { buildActivityViews, nextViewId, pickView, splitActivityViews } from '../../lib/activityViews';
 import { loadActivityMode, saveActivityMode } from '../../lib/activityMode';
 import { setActivityFloat } from '../../lib/activityFloat';
 
@@ -221,18 +221,21 @@ function ProfileActivity({ stats, isPremium }) {
   }, [mode]);
 
   const views = useMemo(() => buildActivityViews(stats, new Date(), { isPremium }), [stats, isPremium]);
-  const { first, second } = resolveSlots(views, slotA, slotB);
+  // Comme « Ce que je remarque » : jamais tout d'un coup. Un groupe pour la carte du haut, un autre pour « Voir plus ».
+  const { main, more: extra } = useMemo(() => splitActivityViews(views), [views]);
+  const first = pickView(main, slotA);
+  const second = pickView(extra, slotB);
 
   const changeMode = (m) => {
     setMode(m);
     saveActivityMode(m);
   };
 
-  const indexOf = (view) => views.findIndex((v) => v.id === view?.id);
+  const indexIn = (list, view) => list.findIndex((v) => v.id === view?.id);
 
-  // Change la vue d'une case ; false = aucune autre vue possible (l'autre carte montre déjà la suivante).
-  const advanceSlot = (current, other, setSlot, step = 1) => {
-    const id = nextViewId(views, current.id, other?.id ?? null, step);
+  // Change la vue d'une carte dans son groupe ; false = aucune autre vue possible.
+  const advanceSlot = (list, current, setSlot, step = 1) => {
+    const id = nextViewId(list, current.id, null, step);
     if (!id || id === current.id) return false;
     setSlot(id);
     return true;
@@ -262,17 +265,17 @@ function ProfileActivity({ stats, isPremium }) {
         <View style={styles.stack}>
           <ActivityCard
             view={first}
-            count={views.length}
-            position={indexOf(first)}
-            onNext={(step) => advanceSlot(first, more ? second : null, setSlotA, step)}
+            count={main.length}
+            position={indexIn(main, first)}
+            onNext={(step) => advanceSlot(main, first, setSlotA, step)}
           />
           {more && second && (
             <Animated.View entering={FadeIn.duration(260)}>
               <ActivityCard
                 view={second}
-                count={views.length}
-                position={indexOf(second)}
-                onNext={(step) => advanceSlot(second, first, setSlotB, step)}
+                count={extra.length}
+                position={indexIn(extra, second)}
+                onNext={(step) => advanceSlot(extra, second, setSlotB, step)}
               />
             </Animated.View>
           )}
