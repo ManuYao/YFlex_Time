@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import PressTap from './PressTap';
+import AppIcon from './AppIcon';
+import { STAR_ON } from './StarRating';
 import { initialsOf } from '../../lib/profile';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
@@ -8,9 +10,12 @@ import { haptic } from '../../hooks/useHaptic';
 /**
  * Une ligne de sportif (recherche, demandes, abonnements) : initiales, pseudo, et
  * « Niv. N » ou « Profil privé ». `right` = un petit contenu à droite (boutons).
+ * `appreciated` = repère « Auteur apprécié » (médaille) ; `extra` = un complément après le niveau
+ * (ex. « 4,8 ★ · 23 notes »).
  */
-export default function PersonRow({ pseudo, level, isPrivate, onPress, right }) {
-  const sub = isPrivate ? 'Profil privé' : level ? `Niveau ${level}` : '';
+export default function PersonRow({ pseudo, level, isPrivate, onPress, right, appreciated = false, extra = '' }) {
+  const base = isPrivate ? 'Profil privé' : level ? `Niveau ${level}` : '';
+  const sub = extra ? (base ? `${base} · ${extra}` : extra) : base;
   return (
     <View style={styles.row}>
       <PressTap
@@ -24,8 +29,11 @@ export default function PersonRow({ pseudo, level, isPrivate, onPress, right }) 
           <Text style={styles.initials} numberOfLines={1}>{initialsOf(pseudo)}</Text>
         </View>
         <View style={styles.text}>
-          <Text style={styles.pseudo} numberOfLines={1}>{pseudo}</Text>
-          {!!sub && <Text style={styles.sub}>{sub}</Text>}
+          <View style={styles.pseudoRow}>
+            <Text style={styles.pseudo} numberOfLines={1}>{pseudo}</Text>
+            {appreciated && <AppIcon name="medal" size={13} color={STAR_ON} />}
+          </View>
+          {!!sub && <Text style={styles.sub} numberOfLines={1}>{sub}</Text>}
         </View>
       </PressTap>
       {right}
@@ -59,6 +67,7 @@ const styles = StyleSheet.create({
   },
   initials: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: '#FFFFFF' },
   text: { flex: 1 },
-  pseudo: { fontFamily: fonts.sansBold, fontSize: 16, color: '#FFFFFF' },
+  pseudoRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pseudo: { flexShrink: 1, fontFamily: fonts.sansBold, fontSize: 16, color: '#FFFFFF' },
   sub: { fontFamily: fonts.sansMedium, fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 1 },
 });
