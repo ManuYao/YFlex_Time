@@ -31,7 +31,7 @@ const sameColors = (a, b) =>
 // Couleurs PLEINES (pas de stopOpacity) : pas de bandes en plus sur Android.
 const AMBIENT_GLOW = 0.5; // part de la couleur de l'écran dans l'angle haut-gauche
 const AMBIENT_MID = 0.2; // part encore présente vers le milieu de l'écran
-const GRAIN = require('../../assets/grain.png'); // grain fin de la maquette (tuile 128 px)
+const GRAIN = require('../../assets/grain.png'); // grain fin de la maquette (tuile 256 px)
 const AMBIENT_INK = '#0A0A0A';
 
 const hex2 = (n) => Math.round(n).toString(16).padStart(2, '0');
@@ -126,6 +126,8 @@ export default function GradientBackground({
         />
       ) : null}
 
+      {ambient ? <GrainLayer size={size} /> : null}
+
       {children}
     </View>
   );
@@ -137,7 +139,6 @@ export default function GradientBackground({
 // la même vue et le second ne serait jamais résolu.
 function GradientLayer({ id, colors, ambient, size }) {
   return (
-    <>
     <Svg
       width={size.width}
       height={size.height}
@@ -162,10 +163,31 @@ function GradientLayer({ id, colors, ambient, size }) {
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id})`} />
     </Svg>
-    {ambient ? (
-      <Image source={GRAIN} resizeMode="repeat" style={StyleSheet.absoluteFill} pointerEvents="none" />
-    ) : null}
-    </>
+  );
+}
+
+// Grain posé en tuiles à la main : sur Android (Nouvelle Architecture)  ne
+// répète pas l'image et laissait un carré de grain dans l'angle. Une seule couche par écran.
+const GRAIN_TILE = 256;
+function GrainLayer({ size }) {
+  const cols = Math.max(1, Math.ceil(size.width / GRAIN_TILE));
+  const rows = Math.max(1, Math.ceil(size.height / GRAIN_TILE));
+  const tiles = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      tiles.push(
+        <Image
+          key={r * cols + c}
+          source={GRAIN}
+          style={{ position: 'absolute', left: c * GRAIN_TILE, top: r * GRAIN_TILE, width: GRAIN_TILE, height: GRAIN_TILE }}
+        />
+      );
+    }
+  }
+  return (
+    <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
+      {tiles}
+    </View>
   );
 }
 
