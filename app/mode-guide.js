@@ -10,6 +10,7 @@ import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { getTokens } from '../lib/tokens';
 import { useHaptic } from '../hooks/useHaptic';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * "Voir plus" depuis HowToSheet — une vraie page (pas une feuille) pour aller
@@ -41,6 +42,7 @@ export default function ModeGuide() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}

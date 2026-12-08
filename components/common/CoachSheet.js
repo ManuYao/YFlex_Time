@@ -91,7 +91,7 @@ export default function CoachSheet({
               <Pressable
                 key={opt.value}
                 onPress={() => {
-                  haptic.selection();
+                  if (!active) haptic.selection();
                   onChangeStyle(opt.value);
                   play(`style:${opt.value}`, { style: opt.value, gender, detail });
                 }}
@@ -127,7 +127,7 @@ export default function CoachSheet({
                 <Pressable
                   key={opt.value}
                   onPress={() => {
-                    haptic.selection();
+                    if (!active) haptic.selection();
                     onChangeDetail?.(opt.value);
                     play(`detail:${opt.value}`, { style, gender, detail: opt.value });
                   }}
@@ -168,7 +168,7 @@ export default function CoachSheet({
                     <Pressable
                       key={opt.value}
                       onPress={() => {
-                        haptic.selection();
+                        if (!active) haptic.selection();
                         onChangeGender(opt.value);
                         play(`gender:${opt.value}`, { style, gender: opt.value, detail });
                       }}

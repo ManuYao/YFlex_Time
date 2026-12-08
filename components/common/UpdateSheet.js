@@ -12,6 +12,7 @@ import { haptic } from '../../hooks/useHaptic';
 import { playSound } from '../../lib/sounds';
 import { CHANGELOG_HISTORY } from '../../lib/changelog';
 import { D, slideInY } from '../../lib/animations';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 // Le même dégradé 4 couleurs que le launch splash / Confetti : signature
 // "toute l'app" plutôt qu'une couleur inventée pour l'occasion.
@@ -177,6 +178,7 @@ export default function UpdateSheet({ screenH, mode = 'pending', showHistory = f
           ) : (
             <View style={styles.listWrap}>
               <ScrollView
+                fadingEdgeLength={SOFT_EDGE_SHEET}
                 style={[styles.list, { maxHeight: listMaxHeight }]}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}

@@ -6,6 +6,7 @@ import { haptic, setHapticEnabled, setHapticStrength } from '../../hooks/useHapt
 import { RAIN_OPTIONS, RAIN_SUBS } from '../../lib/rainMode';
 import { markSeasonNudgeSeen } from '../../lib/seasonNudge';
 import { fonts } from '../../lib/fonts';
+import { SOFT_EDGE } from '../../lib/softEdge';
 
 /**
  * Étape « Tes réglages » de l'onboarding (premier démarrage seulement) : les
@@ -60,14 +61,14 @@ export default function OnboardingSetup({ width, onSkip }) {
   const rain = settings.rainMode || 'normal';
 
   const pickAmbiance = (v) => {
-    haptic.selection();
+    if (v !== ambiance) haptic.selection();
     update('ambianceMode', v);
     // Un choix fait ici est délibéré : l'alerte « ambiance de saison » de
     // l'accueil (lib/seasonNudge.js) n'a plus lieu d'être.
     markSeasonNudgeSeen();
   };
   const pickCoach = (v) => {
-    haptic.selection();
+    if (v !== coach) haptic.selection();
     if (v === 'off') {
       update('voiceCoach', false);
       return;
@@ -86,16 +87,18 @@ export default function OnboardingSetup({ width, onSkip }) {
     // les lui donne tout de suite pour que le tap fasse sentir le niveau choisi.
     setHapticEnabled(true);
     setHapticStrength(v);
+    // Re-toucher le niveau déjà actif le fait sentir (c'est le but de cette ligne) : on garde.
     haptic.medium();
   };
   const pickRain = (v) => {
-    haptic.selection();
+    if (v !== rain) haptic.selection();
     update('rainMode', v);
   };
 
   return (
     <View style={[styles.slide, { width }]}>
       <ScrollView
+        fadingEdgeLength={SOFT_EDGE}
         style={styles.scroll}
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}

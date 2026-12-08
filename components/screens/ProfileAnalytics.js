@@ -9,27 +9,24 @@ import PressTap from '../common/PressTap';
 import { SoftFill } from '../common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import BarChart from '../common/BarChart';
-import HeatmapGrid from '../common/HeatmapGrid';
 import DonutChart from '../common/DonutChart';
 import FoldPanel, { FoldGap } from '../common/FoldPanel';
 import { fonts } from '../../lib/fonts';
 import { GOLD } from '../../lib/buttonTokens';
 import { withAlpha } from '../../lib/phase-colors';
 import { haptic } from '../../hooks/useHaptic';
-import { HEATMAP_DAY_LABELS } from '../../lib/profileMock';
+import ProfileActivity from './ProfileActivity';
+import { activityBlockKey } from '../../lib/activityShareShape';
 
-// Blanc unique : l'échelle de chaleur multicolore a été jugée trop
-// chargée par l'utilisateur (29/09/2026).
-const VOLUME_COLOR = '#FFFFFF';
-
-// Fondu de l'aperçu verrouillé : net en haut, fond noir en bas, avec des
-// paliers intermédiaires pour éviter une barre visible.
+// Fondu de l'aperçu verrouillé : net en haut, couleur du fond de la page en bas (#0A0A0A, pas un noir
+// pur : il faisait une bande plus sombre que le fond), avec des paliers intermédiaires pour éviter
+// une barre visible.
 const FADE_COLORS = [
-  'rgba(0,0,0,0)',
-  'rgba(0,0,0,0.25)',
-  'rgba(0,0,0,0.6)',
-  'rgba(0,0,0,0.88)',
-  'rgba(0,0,0,1)',
+  'rgba(10,10,10,0)',
+  'rgba(10,10,10,0.25)',
+  'rgba(10,10,10,0.6)',
+  'rgba(10,10,10,0.88)',
+  'rgba(10,10,10,1)',
 ];
 const FADE_LOCATIONS = [0.55, 0.68, 0.8, 0.92, 1];
 
@@ -41,16 +38,11 @@ const average = (list) => (list.length ? list.reduce((s, v) => s + v, 0) / list.
 // l'analyse avancée », lui, mène à la page Premium (`onGoPremium`).
 const TILE_SHARE = { flexGrow: 1, flexBasis: 0, minWidth: 0 };
 
-export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null, shareWrap = null }) {
+export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null, shareWrap = null, shareEdit = false, shareCount = 0 }) {
   const wrap = shareWrap || ((key, node) => node);
   const locked = !isPremium;
 
-  const [showMore, setShowMore] = useState(false);
   const r = stats;
-  const weeklyAvg = average(stats.weeklyVolume).toFixed(1).replace('.', ',');
-  const allDays = stats.heatmapWeeks.flat();
-  const activeDays = allDays.filter((v) => v > 0).length;
-  const totalDays = allDays.length;
 
   return (
     <View style={styles.root}>
@@ -63,50 +55,15 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
         </View>
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Activité</Text>
-        {/* Le volume reste en tête ; la grille de régularité se déplie sous
-            « Voir plus » pour garder le bloc compact. */}
-        <View style={styles.card}>
-          <SoftFill level={1} />
-          <CardHeader
-            title="Volume de séances"
-            subtitle="8 dernières semaines"
-            rightLabel="MOY."
-            rightValue={`${weeklyAvg}/sem.`}
-          />
-          <BarChart
-            data={stats.weeklyVolume}
-            labels={stats.weeklyLabels}
-            height={140}
-            color={VOLUME_COLOR}
-            dimOpacity={0.5}
-            interactive
-          />
-
-          {showMore ? (
-            <Animated.View entering={FadeIn.duration(260)} style={styles.moreBlock}>
-              <CardHeader
-                title="Calendrier d'entraînement"
-                subtitle="Une case = un jour · plus c'est clair, plus tu t'es entraîné"
-                rightLabel="JOURS ACTIFS"
-                rightValue={`${activeDays}/${totalDays}`}
-              />
-              <HeatmapGrid weeks={stats.heatmapWeeks} dayLabels={HEATMAP_DAY_LABELS} />
-            </Animated.View>
-          ) : null}
-
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={showMore ? 'close' : 'plus'}
-            label={showMore ? 'Voir moins' : 'Voir plus'}
-            haptic={haptic.light}
-            onPress={() => setShowMore((v) => !v)}
-            style={styles.moreBtn}
-          />
-        </View>
-      </View>
+      {/* Activité dynamique (08/12/2026) : la vue la plus pertinente du moment, un appui passe à la
+          suivante, « Voir plus » ouvre une seconde carte ; un réglage permet de tout afficher. */}
+      <ProfileActivity
+        stats={stats}
+        isPremium={isPremium}
+        shareWrap={shareWrap}
+        shareEdit={shareEdit}
+        shareCount={shareCount}
+      />
 
       {weightSlot}
 
@@ -149,7 +106,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
           </View>
         ) : (
           <Animated.View entering={FadeIn.duration(320)}>
-            <PremiumContent stats={stats} onOpenAnalysis={onOpenAnalysis} />
+            <PremiumContent stats={stats} onOpenAnalysis={onOpenAnalysis} wrap={wrap} />
           </Animated.View>
         )}
       </View>
@@ -398,14 +355,17 @@ export function AdvancedCards({ stats }) {
   );
 }
 
-function PremiumContent({ stats, preview = false, onOpenAnalysis }) {
+function PremiumContent({ stats, preview = false, onOpenAnalysis, wrap = null }) {
   // Aperçu verrouillé : toujours le MÊME bloc (jamais au hasard), sinon un
   // non-Premium pourrait relancer l'écran pour voir tour à tour toutes les stats.
   if (preview) return <View><TensionCard stats={stats} preview /></View>;
 
+  // Le temps sous tension peut se montrer aux autres (mode partage) : seulement s'il y a de l'effort mesuré.
+  const tension = <TensionCard stats={stats} />;
+  const shareable = wrap && stats.tension && stats.tension.totalSeconds > 0;
   return (
     <View>
-      <TensionCard stats={stats} />
+      {shareable ? wrap(activityBlockKey('tension'), tension, undefined, 24) : tension}
       {/* Le reste (formats, temps par format, mois, rythme) vit sur sa page. */}
       <Button
         variant="ghost"
@@ -484,29 +444,6 @@ function MetricTile({ icon, label, value, unit, caption }) {
   );
 }
 
-function CardHeader({ title, subtitle, rightLabel, rightValue }) {
-  return (
-    <View style={styles.cardHead}>
-      <View style={styles.cardHeadText}>
-        <Text style={styles.cardTitle} numberOfLines={1}>
-          {title}
-        </Text>
-        {subtitle ? (
-          <Text style={styles.cardSubtitle} numberOfLines={2}>
-            {subtitle}
-          </Text>
-        ) : null}
-      </View>
-      {rightValue ? (
-        <View style={styles.cardHeadRight}>
-          <Text style={styles.cardRightLabel}>{rightLabel}</Text>
-          <Text style={styles.cardRightValue}>{rightValue}</Text>
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 // Style « Ta couleur » du Profil (08/12/2026) : tuiles sans bordure, très arrondies.
 // Surface douce depuis le 08/12/2026 : pas de fond plein, un <SoftFill> à l'intérieur.
 const CARD = {
@@ -520,28 +457,28 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   section: {
-    marginBottom: 24,
+    marginBottom: 36,
   },
   sectionTitle: {
     fontFamily: fonts.sansExtraBold,
     fontSize: 17,
     color: '#FFFFFF',
-    marginBottom: 10,
+    marginBottom: 14,
     paddingHorizontal: 4,
   },
 
   tiles: {
     flexDirection: 'row',
     alignSelf: 'stretch',
-    gap: 8,
+    gap: 10,
   },
   tile: {
     ...CARD,
     flexGrow: 1,
     flexBasis: 0,
     minWidth: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 18,
   },
   tileHead: {
     flexDirection: 'row',
@@ -558,12 +495,12 @@ const styles = StyleSheet.create({
   tileValueRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginTop: 10,
+    marginTop: 16,
   },
   tileValue: {
     flexShrink: 1,
     fontFamily: fonts.display,
-    fontSize: 30,
+    fontSize: 34,
     color: '#FFFFFF',
     includeFontPadding: false,
   },

@@ -30,6 +30,7 @@ import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDurati
 import { formatMixClock } from '../lib/formatters';
 import { shouldStashMix } from '../lib/mixes';
 import { findLibraryMatch } from '../lib/mixIdentity';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
 
@@ -133,7 +134,6 @@ function MixHubContent() {
       haptic.warning();
       return;
     }
-    haptic.light();
     setSheet({ type: 'share', tab, mix, focus });
   };
 
@@ -175,6 +175,7 @@ function MixHubContent() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -278,20 +279,14 @@ function MixHubContent() {
               icon="list"
               title="Mes mix"
               summary={`${library.length} enregistré${library.length > 1 ? 's' : ''}`}
-              onPress={() => {
-                haptic.light();
-                setSheet('library');
-              }}
+              onPress={() => setSheet('library')}
             />
             <Tile
               delay={130}
               icon="globe"
               title="Fil public"
               summary="Teste ou enregistre les mix des autres sportifs"
-              onPress={() => {
-                haptic.light();
-                setSheet('feed');
-              }}
+              onPress={() => setSheet('feed')}
             />
             <Tile
               delay={180}
@@ -329,20 +324,16 @@ function MixHubContent() {
               icon="user"
               title="Mes publications"
               summary="Modifier, tester ou retirer tes mix publiés"
-              onPress={() => {
-                haptic.light();
-                setSheet('mine');
-              }}
+              onPress={() => setSheet('mine')}
             />
           </View>
 
           {/* ── Depuis le planning ── */}
           <Animated.View entering={slideInY(24, D.big, 340)}>
             <PressTap
-              onPress={() => {
-                haptic.light();
-                router.push({ pathname: '/history', params: { page: 'planning' } });
-              }}
+              onPress={() => router.push({ pathname: '/history', params: { page: 'planning' } })}
+              onHapticIn={haptic.light}
+              quietRepeat
               tapScale={0.98}
               accessibilityLabel="Ouvrir mon planning"
               style={styles.planningRow}
@@ -426,6 +417,10 @@ function Tile({ icon, title, summary, onPress, delay, muted = false }) {
     <Animated.View entering={slideInY(24, D.big, delay)} style={[styles.tileWrap, muted && styles.tileMuted]}>
       <PressTap
         onPress={onPress}
+        // Vibre au toucher (une seule fois de suite) ; une tuile grisée n'en a pas : openShare
+        // donne alors son propre refus.
+        onHapticIn={muted ? undefined : haptic.light}
+        quietRepeat
         tapScale={0.97}
         accessibilityLabel={title}
         containerStyle={styles.tileContainer}

@@ -6,6 +6,7 @@ import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import {
   loadArchives,
@@ -19,10 +20,11 @@ import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { useHaptic } from '../hooks/useHaptic';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
-export default function DayArchives() {
+function DayArchives() {
   const router = useRouter();
   const haptic = useHaptic();
   const { day } = useLocalSearchParams();
@@ -72,6 +74,7 @@ export default function DayArchives() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -271,3 +274,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('planning', DayArchives);

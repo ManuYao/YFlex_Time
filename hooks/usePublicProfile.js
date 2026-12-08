@@ -10,6 +10,7 @@ import {
   withBlock,
 } from '../lib/publicProfileShape';
 import { fetchMyPublicProfile, savePublicProfile, removePublicProfile } from '../lib/publicProfiles';
+import { claimPseudo } from '../lib/pseudos';
 
 // Mon profil public : lit ma ligne, la garde à jour, permet de l'activer, de la
 // régler et de la retirer. Rien ne part tant que la personne n'a pas ACTIVÉ son
@@ -22,7 +23,7 @@ import { fetchMyPublicProfile, savePublicProfile, removePublicProfile } from '..
 // `stats` = { level, streak, sessions, totalSeconds, progressPct } ; null tant
 // que l'historique n'est pas prêt (on n'écrit alors rien).
 // `unlockedIds` = ids des trophées gagnés (la vitrine ne peut en contenir d'autres).
-export function usePublicProfile({ userId, stats, unlockedIds }) {
+export function usePublicProfile({ userId, stats, unlockedIds, pseudo = null }) {
   const [status, setStatus] = useState(userId ? 'loading' : 'signedOut');
   const [settings, setSettings] = useState(DEFAULT_PUBLIC_SETTINGS);
   const [busy, setBusy] = useState(false);
@@ -30,6 +31,32 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
   // Signature de ce que le serveur connaît déjà.
   const serverSigRef = useRef(null);
   const timerRef = useRef(null);
+  // Enregistrements du mode partage : un seul à la fois, toujours avec les DERNIERS réglages
+  // (des appuis rapprochés ne se marchent plus dessus et un échec ne défait plus le violet).
+  const latestRef = useRef(DEFAULT_PUBLIC_SETTINGS);
+  const flushingRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  // Le nom doit être réservé côté serveur pour que les autres me trouvent (recherche, classement :
+  // la vue des profils part de cette table). On le fait une fois par nom et par compte, sans bruit.
+  const pseudoRef = useRef(pseudo);
+  pseudoRef.current = pseudo;
+  const claimedRef = useRef('');
+  const ensurePseudo = useCallback(async () => {
+    const name = pseudoRef.current;
+    if (!userId || !name) return { ok: true };
+    const stamp = `${userId}|${name}`;
+    if (claimedRef.current === stamp) return { ok: true };
+    const res = await claimPseudo(userId, name);
+    if (res.ok) claimedRef.current = stamp;
+    return res;
+  }, [userId]);
+  // Remplace les réglages affichés ET ceux que l'enregistrement utilisera.
+  const syncSettings = useCallback((next) => {
+    latestRef.current = next;
+    setSettings(next);
+  }, []);
 
   // Lecture au premier affichage (et si le compte change).
   useEffect(() => {
@@ -38,7 +65,7 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     serverSigRef.current = null;
     if (!userId) {
       setStatus('signedOut');
-      setSettings(DEFAULT_PUBLIC_SETTINGS);
+      syncSettings(DEFAULT_PUBLIC_SETTINGS);
       return undefined;
     }
     setStatus('loading');
@@ -51,10 +78,10 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
       }
       if (res.row) {
         serverSigRef.current = profileRowSignature(res.row);
-        setSettings(settingsFromRow(res.row));
+        syncSettings(settingsFromRow(res.row));
         setStatus('on');
       } else {
-        setSettings(DEFAULT_PUBLIC_SETTINGS);
+        syncSettings(DEFAULT_PUBLIC_SETTINGS);
         setStatus('off');
       }
     })();
@@ -76,11 +103,13 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
       if (!row || !userId) return { ok: false, reason: 'invalid' };
       const sig = profileRowSignature(row);
       if (sig === serverSigRef.current) return { ok: true };
+      const claim = await ensurePseudo();
+      if (!claim.ok && claim.reason === 'taken') return { ok: false, reason: 'pseudo_taken' };
       const res = await savePublicProfile(userId, row);
       if (res.ok) serverSigRef.current = sig;
       return res;
     },
-    [rowFor, userId]
+    [rowFor, userId, ensurePseudo]
   );
 
   // Mise à jour automatique des chiffres (niveau, série…) : un peu après, pour
@@ -94,6 +123,11 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     return () => clearTimeout(timerRef.current);
   }, [status, stats, settings, unlockedIds, push]);
 
+  // Profil déjà publié mais nom jamais réservé (profils créés avant ce correctif) : on le répare.
+  useEffect(() => {
+    if (status === 'on' && pseudo) ensurePseudo();
+  }, [status, pseudo, ensurePseudo]);
+
   const activate = useCallback(async () => {
     if (!userId || !stats) return { ok: false, reason: 'invalid' };
     setBusy(true);
@@ -102,7 +136,7 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     const res = await push(fresh);
     setBusy(false);
     if (res.ok) {
-      setSettings(fresh);
+      syncSettings(fresh);
       setStatus('on');
     } else {
       setError(res.reason);
@@ -116,36 +150,45 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     async (rawNext) => {
       if (!userId || !stats) return { ok: false, reason: 'invalid' };
       const next = { ...rawNext, isPrivate: !anyBlockOn(rawNext) };
-      const previous = settings;
+      latestRef.current = next;
       setSettings(next);
       setError(null);
-      const res = await push(next);
-      if (res.ok) {
-        if (status !== 'on') setStatus('on');
-      } else {
-        setSettings(previous);
-        setError(res.reason);
+      dirtyRef.current = true;
+      if (flushingRef.current) return { ok: true, queued: true };
+      flushingRef.current = true;
+      let res = { ok: true };
+      while (dirtyRef.current) {
+        dirtyRef.current = false;
+        res = await push(latestRef.current);
+        if (res.ok) {
+          if (statusRef.current !== 'on') setStatus('on');
+        } else {
+          // On garde ce que la personne a choisi à l'écran ; l'erreur est affichée et le prochain
+          // appui retente avec les derniers réglages.
+          setError(res.reason);
+        }
       }
+      flushingRef.current = false;
       return res;
     },
-    [userId, stats, settings, status, push]
+    [userId, stats, push]
   );
 
   const update = useCallback(
     (patch) =>
       applySettings({
-        ...settings,
+        ...latestRef.current,
         ...patch,
-        widgets: { ...settings.widgets, ...(patch.widgets || {}) },
+        widgets: { ...latestRef.current.widgets, ...(patch.widgets || {}) },
       }),
-    [settings, applySettings]
+    [applySettings]
   );
 
   // Montre ou cache un bloc du Profil (mode partage). La vitrine se choisit dans une feuille : on
   // ne fait que la vider ici.
   const toggleBlock = useCallback(
-    (key) => applySettings(withBlock(settings, key, !isBlockOn(settings, key))),
-    [settings, applySettings]
+    (key) => applySettings(withBlock(latestRef.current, key, !isBlockOn(latestRef.current, key))),
+    [applySettings]
   );
 
   const hideAll = useCallback(
@@ -165,7 +208,7 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     setBusy(false);
     if (res.ok) {
       serverSigRef.current = null;
-      setSettings(DEFAULT_PUBLIC_SETTINGS);
+      syncSettings(DEFAULT_PUBLIC_SETTINGS);
       setStatus('off');
     } else {
       setError(res.reason);

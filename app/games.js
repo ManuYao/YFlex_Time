@@ -19,6 +19,7 @@ import { bestScore } from '../lib/gameCount';
 import { loadScores } from '../lib/gameScores';
 import { loadPyramidScores } from '../lib/gamePyramidScores';
 import { loadComboScores } from '../lib/gameComboStore';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * Menu › Jeux. Une carte par jeu ; d'autres arriveront (autres exercices).
@@ -78,6 +79,7 @@ function GamesContent() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.flex}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}

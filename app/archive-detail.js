@@ -5,6 +5,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import { loadArchives, formatArchiveDate, getDay } from '../lib/planning';
 import { categoryChip } from '../lib/exercises';
@@ -12,8 +13,9 @@ import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { haptic } from '../hooks/useHaptic';
+import { SOFT_EDGE } from '../lib/softEdge';
 
-export default function ArchiveDetail() {
+function ArchiveDetail() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
   // `loading` distingue « pas encore chargé » de « id inconnu » : sans ça
@@ -67,6 +69,7 @@ export default function ArchiveDetail() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -259,3 +262,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('planning', ArchiveDetail);

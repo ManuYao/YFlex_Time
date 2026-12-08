@@ -34,6 +34,7 @@ import {
   requestNotificationPermission,
 } from '../../lib/permissionPrimer';
 import { openBatteryOptimizationSettings } from '../../lib/batteryOptimization';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 const OK_GREEN = '#1FC777';
 const MOCK_PHASE_SECONDS = 20;
@@ -432,6 +433,7 @@ export default function PermissionPrimer({
 
         <Animated.View style={[styles.flex, contentStyle]}>
           <ScrollView
+            fadingEdgeLength={SOFT_EDGE_SHEET}
             style={styles.flex}
             contentContainerStyle={[
               styles.scroll,

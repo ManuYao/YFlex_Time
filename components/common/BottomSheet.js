@@ -12,6 +12,7 @@ import Animated, {
 
 import { D, easeImpact, springSheet } from '../../lib/animations';
 import { useKeyboardHeight, scrollToFocusedInput } from '../../hooks/useKeyboardHeight';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 // Espace gardé entre le bas du contenu et le haut du clavier.
 const KEYBOARD_GAP = 12;
@@ -117,6 +118,7 @@ export default function BottomSheet({ screenH, onClose, children, zIndex = 90, k
         </View>
         {keyboardAware ? (
           <ScrollView
+            fadingEdgeLength={SOFT_EDGE_SHEET}
             ref={scrollRef}
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}

@@ -4,19 +4,24 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import PersonRow from '../components/common/PersonRow';
 import { useAuth } from '../contexts/AuthContext';
-import { searchProfiles, fetchProfileCards } from '../lib/publicProfiles';
+import { searchProfiles, fetchProfileCards, discoverPeople } from '../lib/publicProfiles';
+import { loadProfile } from '../lib/profile';
+import { DISCOVER_MODES, DEFAULT_DISCOVER_MODE, sharedLabel } from '../lib/discoverShape';
 import { fetchTrustedList } from '../lib/publicMixes';
 import { appreciatedPeople, formatAuthorRating } from '../lib/feedBoostShape';
 import { listIncomingRequests, listFollowing, acceptFollower, removeFollower } from '../lib/follows';
 import { searchKey, SEARCH_MIN_LENGTH } from '../lib/publicProfileShape';
+import { parseSearch } from '../lib/handleShape';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * Trouver des sportifs : on tape un pseudo, on voit les profils publics qui y
@@ -26,7 +31,7 @@ import { ROUND_SIZE } from '../lib/buttonTokens';
  */
 const DEBOUNCE_MS = 350;
 
-export default function People() {
+function People() {
   const router = useRouter();
   const { user } = useAuth();
   const [text, setText] = useState('');
@@ -43,7 +48,42 @@ export default function People() {
   // Lus une fois à l'ouverture ; sans le SQL de supabase-auteurs-apprecies.sql la liste reste vide et
   // le bloc n'apparaît pas.
   const [trustedBase, setTrustedBase] = useState({ list: [], cards: [] });
+  // « À découvrir » : un mode (nouveaux, connus, actifs, niveau), mes disciplines passent en premier.
+  // idle | loading | done | unavailable | error
+  const [mode, setMode] = useState(DEFAULT_DISCOVER_MODE);
+  const [discover, setDiscover] = useState({ state: 'loading', cards: [] });
+  const [myDisciplines, setMyDisciplines] = useState([]);
+  const discoverSeq = useRef(0);
 
+  useEffect(() => {
+    let cancelled = false;
+    loadProfile().then((p) => {
+      if (!cancelled) setMyDisciplines(p?.disciplineIds ?? []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const followingKey = following.map((card) => card.userId).join(',');
+  useEffect(() => {
+    if (!user) return undefined;
+    const seq = (discoverSeq.current += 1);
+    setDiscover((prev) => ({ state: 'loading', cards: prev.cards }));
+    (async () => {
+      const res = await discoverPeople(mode, {
+        myDisciplines,
+        excludeUserId: user.id,
+        skipIds: followingKey ? followingKey.split(',') : [],
+      });
+      if (seq !== discoverSeq.current) return;
+      if (res.ok) setDiscover({ state: 'done', cards: res.cards });
+      else setDiscover({ state: res.reason === 'unavailable' ? 'unavailable' : 'error', cards: [] });
+    })();
+    return () => {
+      discoverSeq.current += 1;
+    };
+  }, [user, mode, myDisciplines, followingKey]);
   useEffect(() => {
     if (!user) return undefined;
     let cancelled = false;
@@ -94,7 +134,8 @@ export default function People() {
   useEffect(() => {
     if (!user) return undefined;
     const seq = (seqRef.current += 1);
-    if (searchKey(text).length < SEARCH_MIN_LENGTH) {
+    const { handleOnly, handleKey } = parseSearch(text);
+    if ((handleOnly ? handleKey : searchKey(text)).length < SEARCH_MIN_LENGTH) {
       setCards([]);
       setState('idle');
       return undefined;
@@ -140,6 +181,7 @@ export default function People() {
           </View>
         ) : (
           <ScrollView
+            fadingEdgeLength={SOFT_EDGE}
             style={styles.list}
             contentContainerStyle={styles.listContent}
             keyboardShouldPersistTaps="handled"
@@ -148,10 +190,10 @@ export default function People() {
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder="Chercher un pseudo"
+              placeholder="Chercher un pseudo ou @identifiant"
               placeholderTextColor="rgba(255,255,255,0.30)"
               selectionColor="#FFFFFF"
-              maxLength={20}
+              maxLength={21}
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="search"
@@ -159,11 +201,6 @@ export default function People() {
               accessibilityLabel="Chercher un sportif par son pseudo"
             />
 
-            {state === 'idle' && (
-              <Text style={styles.message}>
-                Tape au moins {SEARCH_MIN_LENGTH} lettres du pseudo. On te montre les sportifs qui ont activé leur profil public.
-              </Text>
-            )}
             {state === 'idle' && requests.length > 0 && (
               <View style={styles.block}>
                 <Text style={styles.blockTitle}>{`Demandes (${requests.length})`}</Text>
@@ -171,6 +208,7 @@ export default function People() {
                   <PersonRow
                     key={card.userId}
                     pseudo={card.pseudo}
+                    handle={card.handle}
                     level={card.level}
                     isPrivate={card.isPrivate}
                     onPress={() => open(card)}
@@ -198,6 +236,46 @@ export default function People() {
                 ))}
               </View>
             )}
+            {state === 'idle' && (
+              <View style={styles.block}>
+                <Text style={styles.blockTitle}>À découvrir</Text>
+                <View style={styles.modes}>
+                  {DISCOVER_MODES.map((m) => (
+                    <Button
+                      key={m.id}
+                      variant={m.id === mode ? 'solid' : 'glass'}
+                      size="sm"
+                      label={m.label}
+                      haptic={haptic.light}
+                      onPress={() => setMode(m.id)}
+                    />
+                  ))}
+                </View>
+                {discover.state === 'loading' && discover.cards.length === 0 && (
+                  <Text style={styles.message}>Chargement…</Text>
+                )}
+                {discover.state === 'unavailable' && (
+                  <Text style={styles.message}>Cette liste arrive bientôt.</Text>
+                )}
+                {discover.state === 'error' && (
+                  <Text style={styles.message}>Impossible de charger la liste. Vérifie ta connexion.</Text>
+                )}
+                {discover.state === 'done' && discover.cards.length === 0 && (
+                  <Text style={styles.message}>Personne à proposer pour le moment.</Text>
+                )}
+                {discover.cards.map((card) => (
+                  <PersonRow
+                    key={card.userId}
+                    pseudo={card.pseudo}
+                    handle={card.handle}
+                    level={card.level}
+                    isPrivate={card.isPrivate}
+                    extra={sharedLabel(card, myDisciplines)}
+                    onPress={() => open(card)}
+                  />
+                ))}
+              </View>
+            )}
             {state === 'idle' && appreciated.length > 0 && (
               <View style={styles.block}>
                 <Text style={styles.blockTitle}>Sportifs appréciés</Text>
@@ -205,6 +283,7 @@ export default function People() {
                   <PersonRow
                     key={card.userId}
                     pseudo={card.pseudo}
+                    handle={card.handle}
                     level={card.level}
                     isPrivate={card.isPrivate}
                     appreciated
@@ -221,6 +300,7 @@ export default function People() {
                   <PersonRow
                     key={card.userId}
                     pseudo={card.pseudo}
+                    handle={card.handle}
                     level={card.level}
                     isPrivate={card.isPrivate}
                     onPress={() => open(card)}
@@ -236,7 +316,7 @@ export default function People() {
               <Text style={styles.message}>Impossible de chercher pour le moment. Vérifie ta connexion.</Text>
             )}
             {state === 'done' && cards.length === 0 && (
-              <Text style={styles.message}>Aucun sportif trouvé. Essaie une autre orthographe.</Text>
+              <Text style={styles.message}>Aucun sportif trouvé. Il faut qu’il ait activé son profil public.</Text>
             )}
 
             {state === 'done' &&
@@ -244,6 +324,7 @@ export default function People() {
                 <PersonRow
                   key={card.userId}
                   pseudo={card.pseudo}
+                    handle={card.handle}
                   level={card.level}
                   isPrivate={card.isPrivate}
                   onPress={() => open(card)}
@@ -293,6 +374,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   answer: { flexDirection: 'row', gap: 6 },
+  modes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
   message: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
@@ -302,3 +384,6 @@ const styles = StyleSheet.create({
     marginVertical: 8,
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('profile', People);

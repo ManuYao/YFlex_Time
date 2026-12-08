@@ -27,6 +27,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import MixBuilderSkeleton from '../components/screens/MixBuilderSkeleton';
 import { useScreenReady } from '../hooks/useScreenReady';
 import BottomSheet from '../components/common/BottomSheet';
@@ -98,6 +99,7 @@ import { usePremiumGate } from '../hooks/usePremiumGate';
 import { isDownloaded } from '../lib/libraryLimits';
 import { MIX_EDIT_GATE } from '../lib/premiumFeatures';
 import { useAuth } from '../contexts/AuthContext';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const ACCENT = '#9575FF';
 // Un appui sur « Enregistrer » = enregistrement direct (ou mise à jour
@@ -107,7 +109,7 @@ const ACCENT = '#9575FF';
 // (retour du 17/11 : 1,5 s paraissait interminable) : la feuille ne détruit rien.
 const SAVE_HOLD_MS = 800;
 
-export default function MixBuilder() {
+function MixBuilder() {
   const router = useRouter();
   const haptic = useHaptic();
   const { height: screenH } = useWindowDimensions();
@@ -1068,6 +1070,7 @@ export default function MixBuilder() {
                   key={d.id}
                   tapScale={0.94}
                   onHapticIn={haptic.selection}
+                  selected={active}
                   onPress={() => handleChangeCategory(d.id)}
                   style={[styles.pubChip, active && styles.pubChipActive]}
                 >
@@ -1232,6 +1235,7 @@ export default function MixBuilder() {
             ListHeaderComponent={ListHeader}
             ListFooterComponent={ListFooter}
             contentContainerStyle={styles.listContent}
+            fadingEdgeLength={SOFT_EDGE}
             style={styles.listInner}
             containerStyle={styles.listInner}
             activationDistance={6}
@@ -1493,6 +1497,7 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
         enabled={!isActive && !readOnly}
         containerStyle={styles.swipeWrap}
       >
+        <View style={styles.rowGap}>
         <Pressable
           onLongPress={readOnly ? undefined : drag}
           delayLongPress={250}
@@ -1560,6 +1565,7 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
             </Svg>
           </View>
         </Pressable>
+        </View>
       </Swipeable>
     </ScaleDecorator>
   );
@@ -2628,12 +2634,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // L'interligne (10) n'est PAS une marge : une marge est hors du Swipeable, donc
+  // sur le vide entre deux blocs seul le geste de glisser-déposer de la liste
+  // recevait le doigt et bloquait le défilement (retour du 08/12). Il vit
+  // maintenant dans `rowGap` (dedans), comme le bloc lui-même.
   swipeWrap: {
-    marginBottom: 10,
-    borderRadius: 16,
     overflow: 'hidden',
   },
+  rowGap: {
+    paddingBottom: 10,
+  },
   swipeDelete: {
+    marginBottom: 10,
     width: 96,
     backgroundColor: '#FF5454',
     alignItems: 'center',
@@ -2655,7 +2667,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 10,
     paddingBottom: BOTTOM_GAP,
-    backgroundColor: 'rgba(0,0,0,0.62)',
+    // Pas de fond : une bande noire opaque ne suit pas le dégradé de la page (coupure nette vue le
+    // 08/12). La liste s'efface en douceur au-dessus (fadingEdgeLength).
+    backgroundColor: 'transparent',
   },
   bottomActions: {
     flexDirection: 'row',
@@ -2958,4 +2972,10 @@ const sheetStyles = StyleSheet.create({
     color: 'rgba(255,255,255,0.50)',
   },
 
+});
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+// Exception : l'aperçu lecture seule d'un mix du fil public (le lancer) reste libre.
+export default withMaintenanceLock('mix-builder', MixBuilder, {
+  allow: (params) => params.preview === '1',
 });

@@ -7,6 +7,7 @@ import AppIcon from './AppIcon';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { useBlockedUsers } from '../../hooks/useBlockedUsers';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 // Paramètres > Compte > Personnes bloquées. La liste de ceux que JE bloque (depuis
 // le fil public ou les commentaires) : leurs mix et leurs commentaires sont
@@ -40,6 +41,7 @@ export default function BlockedUsersSheet({ screenH, onClose }) {
           </Text>
 
           <ScrollView
+            fadingEdgeLength={SOFT_EDGE_SHEET}
             style={{ maxHeight: Math.min(320, screenH * 0.4) }}
             contentContainerStyle={styles.list}
             nestedScrollEnabled

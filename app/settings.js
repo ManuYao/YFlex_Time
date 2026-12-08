@@ -56,6 +56,7 @@ import { RAIN_OPTIONS, RAIN_SUBS } from '../lib/rainMode';
 import { goBackSafe, goHomeClean } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { DANGER, ROUND_SIZE } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const CONTACT_EMAIL = 'yaomanuit@gmail.com';
 
@@ -307,6 +308,8 @@ function SettingsContent() {
         'flexTimer_mixPauseWasPro',
         // Proposition annuelle « les fêtes, chacun à sa façon » (lib/feastNudge.js) : redevient proposable.
         'flexTimer_feastNudge',
+        // Affichage d'« Activité » dans Profil › Stats (lib/activityMode.js) : repart sur « une vue pertinente ».
+        'flexTimer_activityMode',
         // Proposition « Essaie les jeux » (lib/gamesNudge.js) : repart de zéro après un reset.
         'flexTimer_gamesNudge',
         // Astuce du maintien du cercle (lib/holdTip.js) : redevient à montrer.
@@ -440,6 +443,7 @@ function SettingsContent() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -1003,7 +1007,9 @@ function Choice({ value, options, onChange, onSelect, color = '#FFFFFF', disable
               // d'autres choix (voix du coach…) qui n'ont rien à voir avec
               // les vibrations.
               onSelect?.(opt.value);
-              haptic.medium();
+              // Déjà le choix actif : pas de vibration pour rien. Seule exception : le réglage
+              // d'intensité (`onSelect`), où re-toucher sert justement à sentir le niveau.
+              if (!active || onSelect) haptic.medium();
             }}
             style={[
               styles.choiceItem,

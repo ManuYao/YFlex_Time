@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Pressable } from 'react-native';
 import Animated, {
   useSharedValue,
@@ -7,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { springEnergetic } from '../../lib/animations';
+import { shouldVibrate } from '../../lib/hapticRepeat';
 
 /**
  * <PressTap> — wrapper Pressable + Reanimated qui rejoue le whileTap des maquettes
@@ -15,6 +17,14 @@ import { springEnergetic } from '../../lib/animations';
  * - tapScale : valeur cible au pressIn (0.96 par défaut, 0.94 pour chips, 0.92 pour chip phase, 0.88 pour boutons ronds)
  * - extraStyle / style : style passé au View animé
  * - onHapticIn : callback haptic optionnel déclenché au pressIn
+ * - selected : l'élément est DÉJÀ l'actif (onglet, puce, option choisie). Règle du
+ *   08/12/2026 : on ne vibre pas pour rien — l'effet visuel suffit et la vibration est
+ *   déjà là quand on CHANGE de choix. Le tap garde son enfoncement visuel.
+ * - quietRepeat : ACTIF PAR DÉFAUT (décision du 08/12/2026 : sur le Profil, la règle posée à la main
+ *   sur quelques éléments seulement ne se voyait pas). Retouché seul, le même élément ne revient pas
+ *   vibrer (il vibre à nouveau après avoir touché un autre élément) ; règles et exceptions dans
+ *   lib/hapticRepeat.js. Mettre `quietRepeat={false}` seulement si répéter l'appui est le but.
+ *   ⚠️ La vibration doit être donnée par `onHapticIn`, jamais dans `onPress` : sinon la règle ne la voit pas.
  * - containerStyle : style de la zone d'appui elle-même (flex, alignSelf,
  *   marges) — `style` ne touche que la vue animée à l'intérieur
  * - onPressStart / onPressEnd : callbacks au toucher / au relâchement (ou à
@@ -36,6 +46,8 @@ export default function PressTap({
   style,
   hitSlop,
   onHapticIn,
+  selected = false,
+  quietRepeat = true,
   pointerEvents,
   accessibilityLabel,
   pressValue,
@@ -45,6 +57,7 @@ export default function PressTap({
   pressRetentionOffset,
 }) {
   const scale = useSharedValue(1);
+  const token = useRef({}).current; // identité de CET élément (règle « une seule vibration de suite »)
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -55,7 +68,9 @@ export default function PressTap({
       onPressIn={() => {
         scale.value = withSpring(tapScale, springEnergetic);
         if (pressValue) pressValue.value = withTiming(1, { duration: 90 });
-        onHapticIn?.();
+        // Toujours enregistré (toucher un autre élément « libère » le précédent), vibre ou non.
+        const buzz = shouldVibrate(token, quietRepeat);
+        if (buzz && !selected) onHapticIn?.();
         onPressStart?.();
       }}
       onPressOut={() => {

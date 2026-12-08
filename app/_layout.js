@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
+import { setHapticRoute } from '../lib/hapticRepeat';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -61,6 +62,16 @@ setAudioModeAsync({
   // les deux volumes restent independants.
   interruptionMode: 'duckOthers',
 }).catch(() => {});
+
+// Dit à la règle « une seule vibration de suite » (lib/hapticRepeat.js) sur quel écran on est :
+// séance, décompte et jeux gardent toutes leurs vibrations. Ne rend rien, ne fait rien rendre.
+function HapticRouteWatcher() {
+  const pathname = usePathname();
+  useEffect(() => {
+    setHapticRoute(pathname);
+  }, [pathname]);
+  return null;
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -152,6 +163,7 @@ export default function RootLayout() {
                   (fenêtre flottante Samsung), voir lib/responsive.js. */}
               <WindowSizeProvider style={{ flex: 1 }}>
                 <StatusBar style="light" />
+                <HapticRouteWatcher />
                 <Stack
                   screenOptions={{
                     headerShown: false,

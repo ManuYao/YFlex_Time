@@ -5,6 +5,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import Animated from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import AppIcon from '../components/common/AppIcon';
@@ -25,6 +26,7 @@ import { computeGameStats } from '../lib/gameStats';
 import { loadScores } from '../lib/gameScores';
 import { loadPyramidScores } from '../lib/gamePyramidScores';
 import { loadComboScores } from '../lib/gameComboStore';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 // Couleur du grand groupe « Tes jeux » : celle du chef d'orchestre, le premier jeu.
 const GAMES_ACCENT = '#4DD8E8';
@@ -46,7 +48,7 @@ function ratioToBest(series) {
  * non plus). Les jeux gardent leurs propres scores, visibles par tout le monde
  * dans leur écran : seule l'analyse d'ensemble est ici.
  */
-export default function Analysis() {
+function Analysis() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { timers } = useTimers();
@@ -140,6 +142,7 @@ export default function Analysis() {
 
           <View style={styles.body}>
             <ScrollView
+              fadingEdgeLength={SOFT_EDGE}
               style={styles.list}
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
@@ -263,3 +266,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('profile', Analysis);

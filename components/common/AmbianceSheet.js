@@ -46,8 +46,10 @@ export default function AmbianceSheet({ screenH, onClose }) {
   const router = useRouter();
 
   const choose = (value) => {
+    // Déjà le choix actif : ni vibration ni écriture (l'effet visuel est déjà là).
+    if (value === settings.ambianceMode) return;
     haptic.light();
-    if (value !== settings.ambianceMode) update('ambianceMode', value);
+    update('ambianceMode', value);
   };
 
   return (

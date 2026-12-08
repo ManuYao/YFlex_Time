@@ -24,6 +24,7 @@ import { haptic } from '../../hooks/useHaptic';
 import { playDenied } from '../../lib/sounds';
 import { D, easeImpact, springBouncy, springSheet } from '../../lib/animations';
 import { setLegalAccepted } from '../../lib/legalConsent';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 const MODE_DOTS = ['#FF5454', '#FFC933', '#1FC777', '#9575FF'];
 const DENY_RED = '#FF5454';
@@ -116,6 +117,7 @@ function LegalPage({ page, width, height }) {
   return (
     <View style={{ width, height }}>
       <ScrollView
+        fadingEdgeLength={SOFT_EDGE_SHEET}
         style={styles.pageScroll}
         contentContainerStyle={styles.pageContent}
         showsVerticalScrollIndicator={false}

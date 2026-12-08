@@ -29,6 +29,7 @@ import { fetchUsageCounts } from '../../lib/mixUsage';
 import {
   fetchFeed,
   fetchMyPublishedMixes,
+  fetchPublishedMixesOf,
   fetchMyRatings,
   fetchMyReports,
   rateMix,
@@ -43,6 +44,7 @@ import {
   formatRating,
   formatUsage,
 } from '../../lib/publicMixShape';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 const MODE_COLOR = Object.fromEntries(TIMERS.map((t) => [t.id, t.color]));
 const MIX_COLOR = MODE_COLOR.mix;
@@ -344,8 +346,10 @@ function FeedCard({
   );
 }
 
-function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launchOnTest }) {
+function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launchOnTest, ownerId = null, ownerName = '' }) {
   const router = useRouter();
+  // Mix partagés d'UNE personne (depuis sa fiche) : mêmes cartes et mêmes actions que le fil, sans filtres.
+  const byOwner = !!ownerId && !mine;
   const openPreview = () => router.push({ pathname: '/mix-builder', params: { preview: '1' } });
   const { user } = useAuth();
   // Ouvrir l'aperçu monte tout le constructeur : les points montrent que ça charge.
@@ -405,7 +409,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
         setStatus('ok');
         return;
       }
-      const res = await fetchFeed({ category, sort });
+      const res = byOwner ? await fetchPublishedMixesOf(ownerId, 30) : await fetchFeed({ category, sort });
       if (cancelled) return;
       if (!res.ok) {
         setStatus(res.reason === 'unavailable' ? 'unavailable' : 'error');
@@ -424,7 +428,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
     return () => {
       cancelled = true;
     };
-  }, [category, sort, reloadKey, userId, mine]);
+  }, [category, sort, reloadKey, userId, mine, byOwner, ownerId]);
 
   // Compteurs de commentaires : jamais bloquants (un échec = pas de compteur).
   // Relus à chaque changement de liste et au retour d'un fil de commentaires.
@@ -698,9 +702,9 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
     <View>
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
-          <Text style={styles.kicker}>{mine ? 'MES PUBLICATIONS' : 'FIL PUBLIC'}</Text>
+          <Text style={styles.kicker}>{mine ? 'MES PUBLICATIONS' : byOwner ? 'MIX PARTAGÉS' : 'FIL PUBLIC'}</Text>
           <Text style={styles.title} numberOfLines={1}>
-            {mine ? 'Tes mix publiés' : 'Les mixes des autres'}
+            {mine ? 'Tes mix publiés' : byOwner ? (ownerName ? `Les mix de ${ownerName}` : 'Ses mix') : 'Les mixes des autres'}
           </Text>
         </View>
         <IconButton
@@ -724,7 +728,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
 
       {/* Catégories et tri : seulement dans le fil. « Mes publications » est une
           courte liste à soi, rien à filtrer. */}
-      {!mine && (
+      {!mine && !byOwner && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -738,6 +742,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
                 key={id ?? 'all'}
                 tapScale={0.94}
                 onHapticIn={haptic.selection}
+                selected={active}
                 onPress={() => setCategory(id)}
                 style={[styles.chip, active && styles.chipActive]}
               >
@@ -754,7 +759,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
         <Text style={styles.countText}>
           {status === 'ok' ? `${visibleItems.length} MIX` : ' '}
         </Text>
-        {!mine && (
+        {!mine && !byOwner && (
           <View style={styles.sorts}>
             {FEED_SORTS.map((s) => {
               const active = s.id === sort;
@@ -763,6 +768,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
                   key={s.id}
                   tapScale={0.94}
                   onHapticIn={haptic.selection}
+                  selected={active}
                   onPress={() => setSort(s.id)}
                   hitSlop={8}
                 >
@@ -776,6 +782,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
 
       {/* BottomSheet grandit vers le haut sans limite : la liste est bornée. */}
       <ScrollView
+        fadingEdgeLength={SOFT_EDGE_SHEET}
         style={{ maxHeight: Math.min(460, screenH * 0.55) }}
         contentContainerStyle={styles.list}
         nestedScrollEnabled
@@ -888,7 +895,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
  * fil. `onEdit(mix, item)` (facultatif) remplace « ouvrir le constructeur » :
  * le constructeur s'en sert pour charger la publication dans son brouillon.
  */
-export default function MixPublicSheet({ screenH, onClose, onTest, onEdit, mine = false, launchOnTest = false }) {
+export default function MixPublicSheet({ screenH, onClose, onTest, onEdit, mine = false, launchOnTest = false, ownerId = null, ownerName = '' }) {
   const afterCloseRef = useRef(null);
 
   // Une navigation demandée depuis la feuille (connexion, accueil) attend la
@@ -915,6 +922,8 @@ export default function MixPublicSheet({ screenH, onClose, onTest, onEdit, mine 
           onEdit={onEdit}
           mine={mine}
           launchOnTest={launchOnTest}
+          ownerId={ownerId}
+          ownerName={ownerName}
         />
       )}
     </BottomSheet>

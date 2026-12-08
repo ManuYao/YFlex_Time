@@ -20,6 +20,7 @@ export default function ActionLinkRow({ icon, title, sub, onPress, accessibility
     <PressTap
       onPress={onPress}
       onHapticIn={haptic.light}
+      quietRepeat
       tapScale={0.98}
       accessibilityLabel={accessibilityLabel || title}
       style={[styles.row, style]}

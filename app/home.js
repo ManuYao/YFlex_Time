@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { usePendingRequests } from '../hooks/usePendingRequests';
 import { BlurView, BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
@@ -120,6 +121,7 @@ import { useSettings } from '../contexts/SettingsContext';
 import HoldOverlay from '../components/common/HoldOverlay';
 import { holdDurations } from '../lib/rainMode';
 import { useHaptic } from '../hooks/useHaptic';
+import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import { useTimerHeat } from '../hooks/useTimerHeat';
 import { useScreenReady } from '../hooks/useScreenReady';
 import { resolveStartIndex } from '../lib/smartStart';
@@ -139,6 +141,7 @@ import {
   springBouncy,
   springSheet,
 } from '../lib/animations';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 // Dimensions.get n'est lu qu'une fois, comme valeur de depart pour rootW/rootH
 // ci-dessous : la source de verite reactive est l'onLayout de la racine (Q9).
@@ -1844,6 +1847,10 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
   }, [dotFactor]);
   const dotStyle = useAnimatedStyle(() => ({ opacity: dotPulse.value }));
 
+  const profileLocked = useMaintenanceLock('profile').locked;
+  // Demandes de suivi en attente : un point sur le bouton Profil (jamais quand la section est grisée).
+  const pendingRequests = usePendingRequests();
+
   if (isLaunching) return null;
 
   return (
@@ -1888,15 +1895,23 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
         </Animated.Text>
 
         {/* Hub Profil : les Paramètres y sont accessibles par l'engrenage. */}
-        <View ref={profileRef} collapsable={false}>
+        {/* Section en travaux pendant une maintenance : le bouton passe en gris (sans couronne de
+            saison), mais reste appuyable : l'écran « en travaux » porte le déblocage aux 10 appuis. */}
+        <View
+          ref={profileRef}
+          collapsable={false}
+          style={profileLocked ? styles.lockedButton : null}
+        >
           <IconButton
             icon="user"
-            halo="right"
+            halo={profileLocked ? undefined : 'right'}
+            variant={profileLocked ? 'ghost' : undefined}
             tone={tone}
             onPress={onProfile}
             haptic={onTapHaptic}
-            accessibilityLabel="Profil"
+            accessibilityLabel={pendingRequests > 0 && !profileLocked ? `Profil, ${pendingRequests} demande${pendingRequests > 1 ? 's' : ''} en attente` : 'Profil'}
           />
+          {pendingRequests > 0 && !profileLocked && <View pointerEvents="none" style={styles.requestDot} />}
         </View>
       </Animated.View>
     </>
@@ -2328,6 +2343,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
   if (isReduced) {
     return (
       <ScrollView
+        fadingEdgeLength={SOFT_EDGE}
         style={{ width: cardWidth }}
         contentContainerStyle={[
           styles.card,
@@ -3055,6 +3071,10 @@ const styles = StyleSheet.create({
   },
 
   // Top bar (C)
+  // Bouton d'une section « en travaux » (maintenance) : grisé, comme l'écran qu'il ouvre.
+  lockedButton: { opacity: 0.38 },
+  // Point d'alerte (demandes de suivi) posé sur le coin du bouton Profil, avec un liseré sombre.
+  requestDot: { position: 'absolute', top: 2, right: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#FF4F64', borderWidth: 2, borderColor: '#0B0B0E' },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',

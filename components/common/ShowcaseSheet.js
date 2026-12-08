@@ -8,6 +8,7 @@ import AppIcon from './AppIcon';
 import { SHOWCASE_MAX } from '../../lib/publicProfileShape';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 /**
  * Choisir jusqu'à 3 trophées à mettre en vitrine sur son profil public.
@@ -37,7 +38,7 @@ export default function ShowcaseSheet({ screenH, choices, selected, onSave, onCl
               : "Tu n'as pas encore de trophée à montrer. Ils arrivent avec tes séances."}
           </Text>
 
-          <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
+          <ScrollView fadingEdgeLength={SOFT_EDGE_SHEET} style={styles.list} showsVerticalScrollIndicator={false}>
             {choices.map((choice) => {
               const on = picked.includes(choice.id);
               const full = !on && picked.length >= SHOWCASE_MAX;

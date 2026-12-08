@@ -6,6 +6,7 @@ import { BlurTargetView } from 'expo-blur';
 import Animated from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import AppIcon from '../components/common/AppIcon';
 import BadgeMedal from '../components/common/BadgeMedal';
@@ -23,6 +24,7 @@ import { loadHistory } from '../lib/history';
 import { loadTrophyEvaluation } from '../lib/trophyLoader';
 import { TROPHY_FAMILIES } from '../lib/trophyCatalog';
 import { computeProfileStats } from '../lib/profileStats';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 /**
  * Page « Trophées » : tous les trophées rangés par famille (Par mode, Cumul, Régularité,
@@ -35,7 +37,7 @@ import { computeProfileStats } from '../lib/profileStats';
  * Toucher un trophée ouvre sa fiche ; les cinq modes ouvrent leur panneau de stats, comme
  * avant.
  */
-export default function Trophies() {
+function Trophies() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
@@ -133,6 +135,7 @@ export default function Trophies() {
 
             <View style={styles.body}>
               <ScrollView
+                fadingEdgeLength={SOFT_EDGE}
                 style={styles.list}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
@@ -302,3 +305,6 @@ const styles = StyleSheet.create({
   skeletonHero: { alignItems: 'center', paddingTop: 4 },
   skeletonGap: { marginTop: 16 },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('profile', Trophies);

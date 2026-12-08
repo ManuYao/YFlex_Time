@@ -5,6 +5,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
@@ -37,6 +38,7 @@ import {
   planAfter,
   tempoMs,
 } from '../lib/gameCount';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const RING = 280;
@@ -62,7 +64,7 @@ const scoreValue = (s) => s.count;
  * Solo, sur la confiance : aucun capteur, aucun envoi, scores gardés sur le
  * téléphone (lib/gameScores.js) et supprimables.
  */
-export default function GameCount() {
+function GameCount() {
   const router = useRouter();
   const { height } = useWindowDimensions();
   const { announce: announceTrophy, trophySheet } = useTrophySheet('game');
@@ -327,6 +329,7 @@ export default function GameCount() {
           <>
             {renderTop('Le chef d’orchestre')}
             <ScrollView
+              fadingEdgeLength={SOFT_EDGE}
               ref={tag.readyScrollRef}
               style={styles.flex}
               contentContainerStyle={styles.readyContent}
@@ -736,3 +739,6 @@ const styles = StyleSheet.create({
     bottom: 16,
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('games', GameCount);

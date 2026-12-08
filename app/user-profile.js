@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import AppIcon from '../components/common/AppIcon';
 import { STAR_ON } from '../components/common/StarRating';
 import Button from '../components/common/Button';
 import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
 import ProfileTabs from '../components/screens/ProfileTabs';
-import { VisitorLevel, VisitorWeek, VisitorTiles } from '../components/screens/VisitorBlocks';
+import ProfileLeaderboard, { LEADERBOARD_SHOWN_VISIT } from '../components/screens/ProfileLeaderboard';
+import ProfileSharedMixes from '../components/screens/ProfileSharedMixes';
+import MixPublicSheet from '../components/common/MixPublicSheet';
+import { VisitorLevel, VisitorWeek, VisitorTiles, VisitorActivity } from '../components/screens/VisitorBlocks';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchProfileCard, fetchMyPublicProfile } from '../lib/publicProfiles';
 import { cardFromRow } from '../lib/publicProfileShape';
 import { claimPseudo } from '../lib/pseudos';
+import { formatHandle } from '../lib/handleShape';
 import { fetchTrustedAuthors } from '../lib/publicMixes';
 import { isTrustedId } from '../lib/feedBoostShape';
 import {
@@ -32,6 +37,7 @@ import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 // Onglets de la fiche : le premier porte le pseudo de la personne.
 const visitorTabs = (pseudo) => [
@@ -45,7 +51,7 @@ const visitorTabs = (pseudo) => [
  * décidé par la personne ET filtré par la base : un profil privé n'a que son pseudo,
  * un chiffre n'apparaît que si elle a allumé son widget (DATA/supabase-profils-publics.sql).
  */
-export default function UserProfile() {
+function UserProfile() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
   const userId = Array.isArray(id) ? id[0] : id;
@@ -60,6 +66,8 @@ export default function UserProfile() {
   const [followError, setFollowError] = useState(null);
   const isMe = !!user && user.id === userId;
   const [tab, setTab] = useState('me');
+  const [mixesSheet, setMixesSheet] = useState(false);
+  const { height: screenH } = useWindowDimensions();
   // Repère « Auteur apprécié » : seulement sur un profil PUBLIC (un profil privé ne montre que le pseudo).
   const [trusted, setTrusted] = useState(false);
 
@@ -171,6 +179,7 @@ export default function UserProfile() {
         </View>
 
         <ScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -207,6 +216,7 @@ export default function UserProfile() {
                   <Text style={styles.initials} numberOfLines={1}>{initialsOf(card.pseudo)}</Text>
                 </View>
                 <Text style={styles.pseudo} numberOfLines={1}>{card.pseudo}</Text>
+                {!!card.handle && <Text style={styles.sub}>{formatHandle(card.handle)}</Text>}
                 {card.isPrivate ? (
                   <Text style={styles.sub}>PROFIL PRIVÉ</Text>
                 ) : card.level != null ? (
@@ -275,9 +285,31 @@ export default function UserProfile() {
               {!card.isPrivate && tab === 'stats' && (
                 <>
                   <VisitorTiles stats={card.stats.filter((s) => s.key !== 'progress')} />
-                  {!card.stats.some((s) => s.key !== 'progress') && (
+                  {card.activities.map((a) => (
+                    <VisitorActivity key={a.id} activity={a} />
+                  ))}
+                  {!card.stats.some((s) => s.key !== 'progress') && card.activities.length === 0 && (
                     <Text style={styles.empty}>Rien à montrer ici.</Text>
                   )}
+                </>
+              )}
+
+              {/* Communauté de la personne : le classement (5 premiers), ses mix partagés, puis de quoi
+                  continuer à chercher d'autres sportifs sans quitter ce menu. */}
+              {!card.isPrivate && tab === 'community' && (
+                <>
+                  <ProfileLeaderboard
+                    meId={user?.id}
+                    sharesMyLevel={false}
+                    showHints={false}
+                    shown={LEADERBOARD_SHOWN_VISIT}
+                    onOpenPerson={(c) => router.push({ pathname: '/user-profile', params: { id: c.userId } })}
+                  />
+                  <ProfileSharedMixes
+                    ownerId={userId}
+                    title={isMe ? 'Mes mix partagés' : `Mix partagés par ${card.pseudo}`}
+                    onOpen={() => setMixesSheet(true)}
+                  />
                 </>
               )}
 
@@ -324,10 +356,33 @@ export default function UserProfile() {
               {!card.isPrivate && tab === 'community' && (isMe || !followReady) && (
                 <Text style={styles.empty}>{isMe ? 'Les autres peuvent te suivre depuis ta fiche.' : 'Suivre n’est pas disponible pour le moment.'}</Text>
               )}
+
+              {/* Petit bouton pour rester dans ce menu et chercher d'autres profils. */}
+              {(card.isPrivate || tab === 'community') && (
+                <View style={styles.findBox}>
+                  <Button
+                    variant="glass"
+                    size="md"
+                    icon="user"
+                    label="Trouver des sportifs"
+                    haptic={haptic.light}
+                    onPress={() => router.push('/people')}
+                  />
+                </View>
+              )}
             </View>
           )}
         </ScrollView>
       </SafeAreaView>
+      {/* Ses mix partagés : la feuille du fil, limitée à ses séances (tester, enregistrer, noter, commenter). */}
+      {mixesSheet && !!card && (
+        <MixPublicSheet
+          screenH={screenH}
+          ownerId={userId}
+          ownerName={card.pseudo}
+          onClose={() => setMixesSheet(false)}
+        />
+      )}
     </GradientBackground>
   );
 }
@@ -374,6 +429,7 @@ const styles = StyleSheet.create({
   trustedBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
   trustedBadgeText: { fontFamily: fonts.sansBold, fontSize: 11, letterSpacing: 2.5, color: STAR_ON },
   followBox: { alignItems: 'center', gap: 10, marginBottom: 18 },
+  findBox: { alignItems: 'center', marginTop: 18 },
   followsMe: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 3, color: 'rgba(255,255,255,0.55)' },
   followPair: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   followMain: { flex: 1 },
@@ -410,3 +466,6 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: '#FFFFFF' },
   statLabel: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 2, color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', marginTop: 2 },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('profile', UserProfile);

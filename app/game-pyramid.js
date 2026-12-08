@@ -5,6 +5,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
@@ -51,6 +52,7 @@ import {
   seriesStepMs,
   totalReps,
 } from '../lib/gamePyramid';
+import { SOFT_EDGE } from '../lib/softEdge';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const DEMO_SCORE_ID = 'demo'; // score d'exemple de la démo de la bulle (jamais enregistré)
@@ -105,7 +107,7 @@ const PyramidBars = React.memo(function PyramidBars({ sets, activeIndex, height 
  * Solo, sur la confiance : aucun capteur, aucun envoi, scores gardés sur le
  * téléphone (lib/gamePyramidScores.js) et supprimables.
  */
-export default function GamePyramid() {
+function GamePyramid() {
   const router = useRouter();
   const { height } = useWindowDimensions();
   const { announce: announceTrophy, trophySheet } = useTrophySheet('game');
@@ -552,6 +554,7 @@ export default function GamePyramid() {
           <>
             {renderTop('La pyramide')}
             <ScrollView
+              fadingEdgeLength={SOFT_EDGE}
               ref={tag.readyScrollRef}
               style={styles.flex}
               contentContainerStyle={styles.readyContent}
@@ -1084,3 +1087,6 @@ const styles = StyleSheet.create({
     bottom: 16,
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('games', GamePyramid);

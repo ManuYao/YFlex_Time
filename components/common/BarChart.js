@@ -29,10 +29,12 @@ export default function BarChart({
   formatValue = (v) => String(v),
   maxBarWidth = 26,
   dimOpacity = 0.28,
+  initialIndex = null,
 }) {
   const n = data.length;
   const [width, setWidth] = useState(0);
-  const [selected, setSelected] = useState(n - 1);
+  // `initialIndex` : barre mise en avant au départ (la dernière sinon), ex. le jour fort.
+  const [selected, setSelected] = useState(Number.isInteger(initialIndex) && initialIndex >= 0 && initialIndex < n ? initialIndex : n - 1);
 
   const max = Math.max(1, ...data);
   const hasLabels = Array.isArray(labels) && labels.length === n;
