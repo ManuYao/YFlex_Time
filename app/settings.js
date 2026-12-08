@@ -24,6 +24,8 @@ import AppIcon from '../components/common/AppIcon';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
 import Toggle from '../components/common/Toggle';
+import { useDevMode } from '../hooks/useDevMode';
+import { setDevMode } from '../lib/devMode';
 import HighlightPulse from '../components/common/HighlightPulse';
 import UpdateSheet from '../components/common/UpdateSheet';
 import ContactSheet from '../components/common/ContactSheet';
@@ -96,6 +98,7 @@ function SettingsContent() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { settings, update, reset } = useSettings();
+  const devMode = useDevMode();
   const { resetAll: resetAllTimers } = useTimers();
   const { isPremium, setIsPremium } = usePremium();
   const { user, signOut, deleteAccount } = useAuth();
@@ -257,6 +260,8 @@ function SettingsContent() {
         'flexTimer_maxLevel',
         // Sections « en travaux » débloquées pendant une maintenance (lib/maintenanceLock.js).
         'flexTimer_maintenanceUnlock',
+        // Mode développeur (lib/devMode.js).
+        'flexTimer_devMode',
         'flexTimer_namePrompted',
         'flexTimer_onboarded',
         'flexTimer_planning',
@@ -738,6 +743,11 @@ function SettingsContent() {
                 haptic.light();
                 router.push('/permissions');
               }}
+            />
+            <Row
+              label="Mode développeur"
+              sub="Activé : tu entres dans les parties en travaux. Désactivé : tu vois ce que voit un testeur"
+              control={<Toggle value={devMode} onChange={(v) => { haptic.light(); setDevMode(v); }} />}
             />
             <LinkRow
               label="Mémoire"

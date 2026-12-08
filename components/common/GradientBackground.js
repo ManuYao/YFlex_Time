@@ -132,7 +132,7 @@ export default function GradientBackground({
 
       {/* Grain = signature photo de l'utilisateur (08/12/2026) : partout, sur le FOND seulement
           (derrière tout le contenu, jamais par-dessus). */}
-      {grain ? <GrainLayer width={size.width} height={size.height} /> : null}
+      {grain ? <GrainLayer width={size.width} height={size.height} colors={colors} /> : null}
 
       {children}
     </View>
@@ -175,35 +175,58 @@ function GradientLayer({ id, colors, ambient, size }) {
 // Grain posé en tuiles à la main : sur Android (Nouvelle Architecture)  ne
 // répète pas l'image et laissait un carré de grain dans l'angle. Une seule couche par écran.
 // Le grain est posé à 1 grain = 1 pixel de l'écran (tuile de 256 px natifs, convertie en dp) :
-// à taille « 256 dp » il était 2,6 fois trop gros sur un téléphone dense. Il s'efface en
-// descendant (dense en haut à gauche, absent en bas), tuile par tuile.
+// à « 256 dp » il était 2,6 fois trop gros sur un téléphone dense. Il s'efface en descendant
+// (dense en haut à gauche, absent en bas) SANS marches : les tuiles sont toutes à pleine opacité,
+// puis un voile reprend exactement le dégradé du fond (mêmes couleurs, même axe) avec une
+// opacité qui monte de 0 à 1 le long de la diagonale — il cache le grain peu à peu.
 const GRAIN_PX = 256;
-const GRAIN_MAX = 0.9; // opacité du grain tout en haut à gauche
-const GRAIN_REACH = 0.85; // part de la diagonale où le grain a disparu
-const GrainLayer = memo(function GrainLayer({ width, height }) {
+const GRAIN_OPACITY = 0.9; // grain tout en haut à gauche
+const COVER_STOPS = [
+  { offset: 0, opacity: 0 },
+  { offset: 0.12, opacity: 0.15 },
+  { offset: 0.3, opacity: 0.6 },
+  { offset: 0.5, opacity: 0.92 },
+  { offset: 0.62, opacity: 1 },
+];
+const COVER_END = 0.62; // au-delà : voile opaque, inutile de poser des tuiles
+const GrainLayer = memo(function GrainLayer({ width, height, colors }) {
   const tile = GRAIN_PX / Math.max(1, PixelRatio.get());
   const cols = Math.max(1, Math.ceil(width / tile));
   const rows = Math.max(1, Math.ceil(height / tile));
   const tiles = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      // Position du centre de la tuile le long de la diagonale (0 = haut gauche, 1 = bas droite).
-      const t = (((c + 0.5) * tile) / width) * 0.3 + (((r + 0.5) * tile) / height) * 0.7;
-      const fade = Math.max(0, 1 - t / GRAIN_REACH);
-      const opacity = GRAIN_MAX * fade * fade;
-      if (opacity < 0.03) continue;
+      // Axe du dégradé : de (0,0) à (1,1) du rectangle, donc t = (x/L + y/H) / 2.
+      const tMin = ((c * tile) / width + (r * tile) / height) / 2;
+      if (tMin >= COVER_END) continue;
       tiles.push(
         <Image
           key={r * cols + c}
           source={GRAIN}
-          style={{ position: 'absolute', left: c * tile, top: r * tile, width: tile, height: tile, opacity }}
+          style={{ position: 'absolute', left: c * tile, top: r * tile, width: tile, height: tile }}
         />
       );
     }
   }
+  // Couleur du fond à un offset donné (mêmes stops que GradientLayer en mode ambiance).
+  const inkAt = (o) => {
+    if (o <= 0.45) return mixHex(colors[0], AMBIENT_INK, 1 - (AMBIENT_GLOW + (AMBIENT_MID - AMBIENT_GLOW) * (o / 0.45)));
+    if (o <= 0.85) return mixHex(mixHex(colors[0], AMBIENT_INK, 1 - AMBIENT_MID), AMBIENT_INK, (o - 0.45) / 0.4);
+    return mixHex(AMBIENT_INK, '#000000', (o - 0.85) / 0.15);
+  };
   return (
     <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
-      {tiles}
+      <View style={[StyleSheet.absoluteFill, { opacity: GRAIN_OPACITY }]}>{tiles}</View>
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+        <Defs>
+          <LinearGradient id="grainCover" x1="0" y1="0" x2="1" y2="1">
+            {COVER_STOPS.map((s) => (
+              <Stop key={s.offset} offset={s.offset} stopColor={inkAt(s.offset)} stopOpacity={s.opacity} />
+            ))}
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#grainCover)" />
+      </Svg>
     </View>
   );
 });

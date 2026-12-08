@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 
 import { useMaintenanceState } from './useAPKCheck';
+import { useDevMode } from './useDevMode';
 import { haptic } from './useHaptic';
 import {
   isSectionLocked,
@@ -61,10 +62,11 @@ function useMaintenanceCore() {
  */
 export function useMaintenanceLocks() {
   const { checked, isMaintenance, message, unlocked } = useMaintenanceCore();
+  const devMode = useDevMode();
   return useCallback(
     (section) =>
-      isSectionLocked({ section, isMaintenance, checked, message, unlocked: unlocked ?? null }),
-    [checked, isMaintenance, message, unlocked]
+      !devMode && isSectionLocked({ section, isMaintenance, checked, message, unlocked: unlocked ?? null }),
+    [checked, isMaintenance, message, unlocked, devMode]
   );
 }
 
@@ -76,14 +78,17 @@ export function useMaintenanceLocks() {
 export function useMaintenanceLock(section) {
   const { checked, isMaintenance, message, unlocked, setUnlocked } = useMaintenanceCore();
   const tapRef = useRef({ count: 0, last: 0 });
+  const devMode = useDevMode();
 
-  const locked = isSectionLocked({
-    section,
-    isMaintenance,
-    checked,
-    message,
-    unlocked: unlocked ?? null,
-  });
+  const locked =
+    !devMode &&
+    isSectionLocked({
+      section,
+      isMaintenance,
+      checked,
+      message,
+      unlocked: unlocked ?? null,
+    });
 
   const tap = useCallback(async () => {
     const result = registerTap(tapRef.current, Date.now());

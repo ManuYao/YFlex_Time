@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, BackHandler, Modal } from 'react-native';
+import { View, Text, StyleSheet, BackHandler, Modal, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 import { usePathname } from 'expo-router';
@@ -73,6 +73,8 @@ export default function MaintenanceScreen({
   title = 'MAINTENANCE',
   message = '',
   onClose,
+  // Appui sur la carte du message (sections en travaux : 10 appuis de suite = débloquer).
+  onCardTap,
 }) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
@@ -209,9 +211,11 @@ export default function MaintenanceScreen({
               un frère ajouté APRÈS lui, donc dessiné par-dessus son bord.
             */}
             <View onLayout={onLayout} style={styles.cardWrap}>
-              <Animated.View entering={slideInY(14, D.base, 180)} style={styles.card}>
-                <Text style={styles.message}>{message}</Text>
-              </Animated.View>
+              <Pressable onPress={onCardTap} disabled={!onCardTap}>
+                <Animated.View entering={slideInY(14, D.base, 180)} style={styles.card}>
+                  <Text style={styles.message}>{message}</Text>
+                </Animated.View>
+              </Pressable>
 
               {border ? (
                 <Animated.View
