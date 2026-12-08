@@ -1489,6 +1489,12 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
         overshootRight={false}
         friction={2}
         rightThreshold={40}
+        // Mission « Bloc scroll » : par défaut (10 px) le Swipeable volait le
+        // geste dès qu'un scroll vertical dérivait un peu en horizontal, ce qui
+        // bloquait la liste et donnait une impression de saccade. Seuil plus
+        // haut = le scroll vertical reste fluide, le swipe reste volontaire.
+        dragOffsetFromRightEdge={28}
+        dragOffsetFromLeftEdge={28}
         enabled={!isActive && !readOnly}
         containerStyle={styles.swipeWrap}
       >
