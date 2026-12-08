@@ -96,18 +96,29 @@ function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
     if (!still) fade.value = withTiming(1, { duration: 320, easing: easeImpact });
   }, [view.id]);
   // `onNext` rend false quand il n'y a pas d'autre vue à montrer : le contenu revient alors tout seul.
-  const advance = () => {
-    if (onNext() === false) fade.value = withTiming(1, { duration: 200 });
+  // `step` : 1 = vue suivante (appui à droite), -1 = vue précédente (appui à gauche).
+  const advance = (step) => {
+    if (onNext(step) === false) fade.value = withTiming(1, { duration: 200 });
   };
-  const next = () => {
+  const go = (step) => {
     if (!dynamic) return;
     if (still) {
-      advance();
+      advance(step);
       return;
     }
     fade.value = withTiming(0, { duration: 130 }, (finished) => {
-      if (finished) runOnJS(advance)();
+      if (finished) runOnJS(advance)(step);
     });
+  };
+  // Moitié gauche de la carte = en arrière, moitié droite = en avant (se tromper ne force plus à tout refaire).
+  const box = useRef(null);
+  const next = (e) => {
+    const px = e?.nativeEvent?.pageX;
+    if (px == null || !box.current) {
+      go(1);
+      return;
+    }
+    box.current.measureInWindow((x, _y, w) => go(px < x + w / 2 ? -1 : 1));
   };
   const bodyStyle = useAnimatedStyle(() => ({
     opacity: fade.value,
@@ -116,7 +127,7 @@ function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
 
   const tone = TONE_MARK[view.tone] || TONE_MARK.plus;
   const content = (
-    <>
+    <View ref={box} collapsable={false}>
       <Animated.View style={bodyStyle}>
         <View style={styles.head}>
           <View style={styles.headText}>
@@ -138,12 +149,14 @@ function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
       </Animated.View>
       {dynamic && (
         <View style={styles.dots}>
+          <Text style={styles.arrow} accessibilityElementsHidden importantForAccessibility="no">‹</Text>
           {Array.from({ length: count }).map((_, i) => (
             <View key={i} style={[styles.pip, i === position && styles.pipActive]} />
           ))}
+          <Text style={styles.arrow} accessibilityElementsHidden importantForAccessibility="no">›</Text>
         </View>
       )}
-    </>
+    </View>
   );
 
   if (!dynamic) return <View style={styles.card}>{content}</View>;
@@ -154,7 +167,7 @@ function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
       tapScale={0.98}
       style={styles.card}
       accessibilityRole="button"
-      accessibilityLabel={`${view.title}. Toucher pour une autre vue`}
+      accessibilityLabel={`${view.title}. Toucher à droite pour la vue suivante, à gauche pour la précédente`}
     >
       {content}
     </PressTap>
@@ -220,8 +233,8 @@ function ProfileActivity({ stats, isPremium }) {
   const indexOf = (view) => views.findIndex((v) => v.id === view?.id);
 
   // Change la vue d'une case ; false = aucune autre vue possible (l'autre carte montre déjà la suivante).
-  const advanceSlot = (current, other, setSlot) => {
-    const id = nextViewId(views, current.id, other?.id ?? null);
+  const advanceSlot = (current, other, setSlot, step = 1) => {
+    const id = nextViewId(views, current.id, other?.id ?? null, step);
     if (!id || id === current.id) return false;
     setSlot(id);
     return true;
@@ -253,7 +266,7 @@ function ProfileActivity({ stats, isPremium }) {
             view={first}
             count={views.length}
             position={indexOf(first)}
-            onNext={() => advanceSlot(first, more ? second : null, setSlotA)}
+            onNext={(step) => advanceSlot(first, more ? second : null, setSlotA, step)}
           />
           {more && second && (
             <Animated.View entering={FadeIn.duration(260)}>
@@ -261,7 +274,7 @@ function ProfileActivity({ stats, isPremium }) {
                 view={second}
                 count={views.length}
                 position={indexOf(second)}
-                onNext={() => advanceSlot(second, first, setSlotB)}
+                onNext={(step) => advanceSlot(second, first, setSlotB, step)}
               />
             </Animated.View>
           )}
@@ -343,7 +356,8 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: 'rgba(255,255,255,0.78)',
   },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 14 },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, marginTop: 14 },
+  arrow: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 18, color: 'rgba(255,255,255,0.4)', marginHorizontal: 6 },
   pip: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.28)' },
   pipActive: { width: 14, backgroundColor: '#FFFFFF' },
 
