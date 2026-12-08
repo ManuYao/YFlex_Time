@@ -20,9 +20,11 @@ import { shouldVibrate } from '../../lib/hapticRepeat';
  * - selected : l'élément est DÉJÀ l'actif (onglet, puce, option choisie). Règle du
  *   08/12/2026 : on ne vibre pas pour rien — l'effet visuel suffit et la vibration est
  *   déjà là quand on CHANGE de choix. Le tap garde son enfoncement visuel.
- * - quietRepeat : retouché seul, le même élément ne revient pas vibrer (il vibre à nouveau
- *   après avoir touché un autre élément) ; règles et exceptions dans lib/hapticRepeat.js.
- *   `Button` et `IconButton` la posent d'office.
+ * - quietRepeat : ACTIF PAR DÉFAUT (décision du 08/12/2026 : sur le Profil, la règle posée à la main
+ *   sur quelques éléments seulement ne se voyait pas). Retouché seul, le même élément ne revient pas
+ *   vibrer (il vibre à nouveau après avoir touché un autre élément) ; règles et exceptions dans
+ *   lib/hapticRepeat.js. Mettre `quietRepeat={false}` seulement si répéter l'appui est le but.
+ *   ⚠️ La vibration doit être donnée par `onHapticIn`, jamais dans `onPress` : sinon la règle ne la voit pas.
  * - containerStyle : style de la zone d'appui elle-même (flex, alignSelf,
  *   marges) — `style` ne touche que la vue animée à l'intérieur
  * - onPressStart / onPressEnd : callbacks au toucher / au relâchement (ou à
@@ -45,7 +47,7 @@ export default function PressTap({
   hitSlop,
   onHapticIn,
   selected = false,
-  quietRepeat = false,
+  quietRepeat = true,
   pointerEvents,
   accessibilityLabel,
   pressValue,

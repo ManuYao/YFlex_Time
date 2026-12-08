@@ -1,5 +1,7 @@
 import * as Haptics from 'expo-haptics';
 
+import { isTapHapticMuted } from '../lib/hapticRepeat';
+
 let vibrateEnabled = true;
 // 'light' | 'medium' | 'strong' — reglage Parametres. expo-haptics n'expose
 // pas d'amplitude libre, seulement trois styles d'impact : l'intensite se
@@ -33,7 +35,10 @@ const safe = (fn) => {
   return fn().catch(() => {});
 };
 
-const impact = (base) => safe(() => Haptics.impactAsync(IMPACT[scaled(base)]));
+// Règle « une seule vibration de suite sur le même élément » (lib/hapticRepeat.js) : un toucher
+// répété réduit au silence coupe aussi les vibrations d'appui données depuis un `onPress`.
+const impact = (base) =>
+  isTapHapticMuted() ? Promise.resolve() : safe(() => Haptics.impactAsync(IMPACT[scaled(base)]));
 
 export const haptic = {
   light: () => impact('light'),
@@ -44,7 +49,9 @@ export const haptic = {
   selection: () =>
     strength === 'strong'
       ? impact('light')
-      : safe(() => Haptics.selectionAsync()),
+      : isTapHapticMuted()
+        ? Promise.resolve()
+        : safe(() => Haptics.selectionAsync()),
   success: () => safe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)),
   warning: () => safe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)),
   error: () => safe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)),
