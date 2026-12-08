@@ -29,7 +29,6 @@ import { useSettings } from '../contexts/SettingsContext';
 import { haptic } from '../hooks/useHaptic';
 import PremiumTag from '../components/common/PremiumTag';
 import { usePremiumGate } from '../hooks/usePremiumGate';
-import { useFeatureRoute } from '../hooks/useFeatureGate';
 import { GAME_GATES } from '../lib/premiumFeatures';
 import { useKeyboardHeight, scrollToFocusedInput } from '../hooks/useKeyboardHeight';
 import { fonts } from '../lib/fonts';
@@ -100,8 +99,6 @@ const wordSize = (len) => (len <= 4 ? 104 : len <= 6 ? 80 : len <= 8 ? 62 : len 
  * sur le téléphone (lib/gameComboStore.js) et supprimables.
  */
 export default function GameCombo() {
-  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
-  useFeatureRoute('game.combo');
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();

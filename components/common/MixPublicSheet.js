@@ -15,7 +15,6 @@ import { useSubmitGuard } from '../../hooks/useSubmitGuard';
 import { useBlockedUsers } from '../../hooks/useBlockedUsers';
 import StarRating, { STAR_ON } from './StarRating';
 import { haptic } from '../../hooks/useHaptic';
-import { useFeatureGate } from '../../hooks/useFeatureGate';
 import { useAuth } from '../../contexts/AuthContext';
 import { setPreviewMix } from '../../lib/previewMix';
 import { useTimers } from '../../contexts/TimersContext';
@@ -325,8 +324,6 @@ function FeedCard({
 
 function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launchOnTest }) {
   const router = useRouter();
-  // Modifier un mix publié ouvre le constructeur : zone 'mix.builder' (lib/featureSwitches.js).
-  const { guard: featureGuard } = useFeatureGate();
   const openPreview = () => router.push({ pathname: '/mix-builder', params: { preview: '1' } });
   const { user } = useAuth();
   // Ouvrir l'aperçu monte tout le constructeur : les points montrent que ça charge.
@@ -566,7 +563,6 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
   // les corrections vers le fil). Depuis le constructeur lui-même, `onEdit`
   // charge le brouillon sur place au lieu de naviguer.
   const handleEdit = async (item) => {
-    if (!featureGuard('mix.builder')) return;
     const base = feedItemToMix(item);
     if (!base) {
       haptic.error();

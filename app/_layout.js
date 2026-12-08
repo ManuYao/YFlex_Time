@@ -26,7 +26,6 @@ import { useAPKCheck } from '../hooks/useAPKCheck';
 import { useOtaUpdate } from '../hooks/useOtaUpdate';
 import { shouldShowSplash, markSplashShown, markSplashCleared, noteSplashEnded, onSplashRequest } from '../lib/splash';
 import { loadCustomCategories } from '../lib/exercises';
-import { loadDevMode } from '../lib/devMode';
 import { registerTimerNotification } from '../lib/timerNotification';
 import { ensureSessionRecovered } from '../lib/sessionDraft';
 import { TimersProvider } from '../contexts/TimersContext';
@@ -35,17 +34,12 @@ import { AuthProvider } from '../contexts/AuthContext';
 import LibraryLimitGate from '../components/common/LibraryLimitGate';
 import MixPauseGate from '../components/common/MixPauseGate';
 import PremiumPromptGate from '../components/common/PremiumPromptGate';
-import FeatureLockedGate from '../components/common/FeatureLockedGate';
 import MemoryBadge from '../components/common/MemoryBadge';
 import BatteryEcoGate from '../components/common/BatteryEcoGate';
 
 // Hydrate le cache des catégories perso avant que le premier écran du
 // planning ne rende ses chips : getCategory() est synchrone et lit ce cache.
 loadCustomCategories().catch(() => {});
-
-// Mode développeur (lib/devMode.js) : lu dès le chargement du bundle, avant tout écran, pour que
-// les zones en 'dev' (lib/featureSwitches.js) sachent tout de suite si elles sont ouvertes.
-loadDevMode().catch(() => {});
 
 // Service de premier plan + handlers des boutons de la notification de
 // séance : doivent exister dès le chargement du bundle, avant tout écran.
@@ -183,6 +177,8 @@ export default function RootLayout() {
                     options={{ animation: 'fade', animationDuration: 400 }}
                   />
                   <Stack.Screen name="profile" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="people" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="user-profile" options={{ animation: 'fade' }} />
                   <Stack.Screen name="analysis" options={{ animation: 'fade' }} />
                   <Stack.Screen name="trophies" options={{ animation: 'fade' }} />
                   <Stack.Screen name="login" options={{ animation: 'fade' }} />
@@ -221,8 +217,6 @@ export default function RootLayout() {
                 <MixPauseGate />
                 {/* Pop-up Premium commun (refus d'une fonction réservée) : couronne + « Voir Premium ». */}
                 <PremiumPromptGate />
-                {/* Message « En préparation » (refus d'une zone verrouillée, lib/featureSwitches.js). */}
-                <FeatureLockedGate />
                 {/* Compteur de mémoire (Paramètres › Mémoire) : rien tant que le réglage est coupé. */}
                 <MemoryBadge />
                 {/* Économie de batterie : coupe les décors animés à 20 % (lib/batteryEco.js). */}

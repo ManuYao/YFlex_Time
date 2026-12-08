@@ -19,7 +19,6 @@ import HoldToTag from '../components/common/HoldToTag';
 import { useSettings } from '../contexts/SettingsContext';
 import { haptic } from '../hooks/useHaptic';
 import { usePremiumGate } from '../hooks/usePremiumGate';
-import { useFeatureRoute } from '../hooks/useFeatureGate';
 import { GAME_GATES } from '../lib/premiumFeatures';
 import { useGameExerciseTag } from '../hooks/useGameExerciseTag';
 import { fonts } from '../lib/fonts';
@@ -107,8 +106,6 @@ const PyramidBars = React.memo(function PyramidBars({ sets, activeIndex, height 
  * téléphone (lib/gamePyramidScores.js) et supprimables.
  */
 export default function GamePyramid() {
-  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
-  useFeatureRoute('game.pyramid');
   const router = useRouter();
   const { height } = useWindowDimensions();
   const { announce: announceTrophy, trophySheet } = useTrophySheet('game');

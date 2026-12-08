@@ -12,8 +12,6 @@ import GradientBackground from '../components/common/GradientBackground';
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
 import HistoryPage from '../components/screens/HistoryPage';
 import PlanningPage from '../components/screens/PlanningPage';
-import FeatureLockedPage from '../components/screens/FeatureLockedPage';
-import { useFeatureGate } from '../hooks/useFeatureGate';
 import { haptic } from '../hooks/useHaptic';
 import { AMBIANCE_WIND_MAX, ambianceWind } from '../lib/ambianceMotion';
 
@@ -22,11 +20,6 @@ const keyExtractor = (item) => item;
 
 export default function History() {
   const listRef = useAnimatedRef();
-  // Les deux pages sont deux zones (lib/featureSwitches.js) : une page fermée laisse la place à
-  // « En préparation », l'autre reste utilisable. Dev : tout est ouvert.
-  const { locked: featureLocked } = useFeatureGate();
-  const historyLocked = featureLocked('menu.history');
-  const planningLocked = featureLocked('menu.planning');
   // Arrivée directe sur le planning (conseil de surcharge progressive depuis
   // l'accueil, lib/progression.js) : `page=planning`, plus l'étiquette à
   // ouvrir quand elle existe encore. Lus une seule fois au montage.
@@ -108,21 +101,7 @@ export default function History() {
 
   const renderItem = useCallback(
     ({ item }) =>
-      item === 'history' && historyLocked ? (
-        <FeatureLockedPage
-          width={rootW}
-          height={rootH}
-          title="Mon historique"
-          hint={planningLocked ? null : 'Glisse vers Mon planning.'}
-        />
-      ) : item === 'planning' && planningLocked ? (
-        <FeatureLockedPage
-          width={rootW}
-          height={rootH}
-          title="Mon planning"
-          hint={historyLocked ? null : 'Glisse vers Mon historique.'}
-        />
-      ) : item === 'history' ? (
+      item === 'history' ? (
         <HistoryPage
           width={rootW}
           height={rootH}
@@ -140,7 +119,7 @@ export default function History() {
           focus={focus}
         />
       ),
-    [rootW, rootH, page, focus, historyLocked, planningLocked]
+    [rootW, rootH, page, focus]
   );
 
   return (

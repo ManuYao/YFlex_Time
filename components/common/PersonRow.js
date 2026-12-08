@@ -1,0 +1,64 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import PressTap from './PressTap';
+import { initialsOf } from '../../lib/profile';
+import { fonts } from '../../lib/fonts';
+import { haptic } from '../../hooks/useHaptic';
+
+/**
+ * Une ligne de sportif (recherche, demandes, abonnements) : initiales, pseudo, et
+ * « Niv. N » ou « Profil privé ». `right` = un petit contenu à droite (boutons).
+ */
+export default function PersonRow({ pseudo, level, isPrivate, onPress, right }) {
+  const sub = isPrivate ? 'Profil privé' : level ? `Niveau ${level}` : '';
+  return (
+    <View style={styles.row}>
+      <PressTap
+        onPress={onPress}
+        onHapticIn={haptic.light}
+        accessibilityRole="button"
+        accessibilityLabel={`Profil de ${pseudo}`}
+        style={styles.main}
+      >
+        <View style={styles.avatar}>
+          <Text style={styles.initials} numberOfLines={1}>{initialsOf(pseudo)}</Text>
+        </View>
+        <View style={styles.text}>
+          <Text style={styles.pseudo} numberOfLines={1}>{pseudo}</Text>
+          {!!sub && <Text style={styles.sub}>{sub}</Text>}
+        </View>
+      </PressTap>
+      {right}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    marginBottom: 8,
+  },
+  main: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.20)',
+  },
+  initials: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: '#FFFFFF' },
+  text: { flex: 1 },
+  pseudo: { fontFamily: fonts.sansBold, fontSize: 16, color: '#FFFFFF' },
+  sub: { fontFamily: fonts.sansMedium, fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 1 },
+});

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { useFeatureRoute } from '../hooks/useFeatureGate';
 import Svg, { Path } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
@@ -15,8 +14,6 @@ import { ROUND_SIZE } from '../lib/buttonTokens';
 import { haptic } from '../hooks/useHaptic';
 
 export default function ArchiveDetail() {
-  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
-  useFeatureRoute('menu.planning');
   const router = useRouter();
   const { id } = useLocalSearchParams();
   // `loading` distingue « pas encore chargé » de « id inconnu » : sans ça

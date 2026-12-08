@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useFeatureRoute } from '../hooks/useFeatureGate';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
@@ -84,8 +83,6 @@ const seasonColors = (accent) => [darken(accent, 0.55), darken(accent, 0.82), '#
 const PREMIUM_COLORS = ['#3F3210', '#1D1706', '#050505'];
 
 export default function SeasonRecap() {
-  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
-  useFeatureRoute('profile.seasonRecap');
   const router = useRouter();
   const haptic = useHaptic();
   const { key } = useLocalSearchParams();

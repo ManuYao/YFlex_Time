@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { useFeatureGate, useFeatureRoute } from '../hooks/useFeatureGate';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated from 'react-native-reanimated';
 
@@ -46,11 +45,6 @@ const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
  *   Depuis ton planning  un bloc du planning devient un MIX
  */
 export default function MixHub() {
-  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
-  useFeatureRoute('menu.mix');
-  const { guard: featureGuard, locked: featureLocked } = useFeatureGate();
-  // Créer / modifier un mix : zone 'mix.builder' (le lancer reste libre).
-  const openBuilder = () => featureGuard('mix.builder', () => router.push('/mix-builder'));
   const router = useRouter();
   const { height: screenH } = useWindowDimensions();
   const {
@@ -222,9 +216,8 @@ export default function MixHub() {
                   <Button
                     variant="glass"
                     label="Modifier"
-                    icon={featureLocked('mix.builder') ? 'lock' : undefined}
                     haptic={haptic.light}
-                    onPress={openBuilder}
+                    onPress={() => router.push('/mix-builder')}
                   />
                 )}
                 <Button
@@ -240,10 +233,10 @@ export default function MixHub() {
             ) : (
               <Button
                 variant="solid"
-                icon={featureLocked('mix.builder') ? 'lock' : 'plus'}
+                icon="plus"
                 label="Créer mon premier mix"
                 haptic={haptic.light}
-                onPress={openBuilder}
+                onPress={() => router.push('/mix-builder')}
                 fullWidth
                 style={styles.createCta}
               />
@@ -329,12 +322,10 @@ export default function MixHub() {
           {/* ── Depuis le planning ── */}
           <Animated.View entering={slideInY(24, D.big, 340)}>
             <PressTap
-              onPress={() =>
-                featureGuard('menu.planning', () => {
-                  haptic.light();
-                  router.push({ pathname: '/history', params: { page: 'planning' } });
-                })
-              }
+              onPress={() => {
+                haptic.light();
+                router.push({ pathname: '/history', params: { page: 'planning' } });
+              }}
               tapScale={0.98}
               accessibilityLabel="Ouvrir mon planning"
               style={styles.planningRow}

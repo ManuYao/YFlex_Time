@@ -16,7 +16,6 @@ import { fonts } from '../lib/fonts';
 import { BOTTOM_GAP, PAIR_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
 import { useTimers } from '../contexts/TimersContext';
 import { haptic } from '../hooks/useHaptic';
-import { useFeatureGate, useFeatureRoute } from '../hooks/useFeatureGate';
 
 const ACCENT = '#9575FF'; // couleur MIX, cf. lib/timers-config.js
 
@@ -30,11 +29,6 @@ const ACCENT = '#9575FF'; // couleur MIX, cf. lib/timers-config.js
  */
 export default function ImportMix() {
   const router = useRouter();
-  useFeatureRoute('mix.import');
-  // Le mix ajouté s'ouvre dans le constructeur ; s'il est fermé (lib/featureSwitches.js), on
-  // retombe sur Mix et Partage, où il se lance sans l'éditer.
-  const { locked: featureLocked } = useFeatureGate();
-  const afterAddRoute = featureLocked('mix.builder') ? '/mix-hub' : '/mix-builder';
   const { m } = useLocalSearchParams();
   const { receiveMix, saveCurrentMix, library } = useTimers();
   const [saving, setSaving] = useState(false);
@@ -59,7 +53,7 @@ export default function ImportMix() {
       setSaving(true);
       haptic.light();
       await saveCurrentMix(match.entry);
-      router.replace(afterAddRoute);
+      router.replace('/mix-builder');
       return;
     }
     setSaving(true);
@@ -70,7 +64,7 @@ export default function ImportMix() {
       return;
     }
     await saveCurrentMix(res.entry);
-    router.replace(afterAddRoute);
+    router.replace('/mix-builder');
   };
 
   const handleIgnore = () => {

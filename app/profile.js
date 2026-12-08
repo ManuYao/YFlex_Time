@@ -27,7 +27,6 @@ import { useTimers } from '../contexts/TimersContext';
 import { useAuth } from '../contexts/AuthContext';
 import { usePremium } from '../hooks/usePremium';
 import { denyPremium } from '../hooks/usePremiumGate';
-import { useFeatureGate } from '../hooks/useFeatureGate';
 import { gatePromptText } from '../lib/premiumFeatures';
 import { useScreenReady } from '../hooks/useScreenReady';
 import { haptic } from '../hooks/useHaptic';
@@ -44,6 +43,17 @@ import {
   DEFAULT_PSEUDO,
 } from '../lib/profile';
 import { computeProfileStats } from '../lib/profileStats';
+import { computeLevel, displayLevel, LEVEL_MAX_KEY } from '../lib/levelShape';
+import ProfileLevel from '../components/screens/ProfileLevel';
+import ProfilePublicCard from '../components/screens/ProfilePublicCard';
+import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
+import ProfileTabs from '../components/screens/ProfileTabs';
+import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
+import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
+import ShowcaseSheet from '../components/common/ShowcaseSheet';
+import { usePublicProfile } from '../hooks/usePublicProfile';
+import { countIncomingRequests } from '../lib/follows';
+import { unlockedTrophyChoices } from '../lib/publicProfileShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
@@ -52,10 +62,8 @@ import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
  * Hub Profil — remplace l'accès direct aux Paramètres depuis l'accueil.
  * Données réelles : profil persisté, historique, disciplines, stats calculées.
  */
-export default function Profile() {
+function ProfileContent() {
   const router = useRouter();
-  // Zones verrouillables (lib/featureSwitches.js) : analyse, bilans de saison, trophées, Mix et Partage.
-  const { guard: featureGuard } = useFeatureGate();
   // Marges de sécurité lues côté JS (connues dès le premier rendu) au lieu du
   // SafeAreaView natif : celui-ci appliquait sa marge un instant APRÈS le
   // premier affichage d'un écran, la page « montait » puis redescendait.
@@ -77,6 +85,13 @@ export default function Profile() {
   const [trophyEval, setTrophyEval] = useState(null);
   const [trophySheet, setTrophySheet] = useState(null); // null | { state, tierIndex }
   const [logoutConfirm, setLogoutConfirm] = useState(false);
+  // Rubrique affichée (components/screens/ProfileTabs.js) : me | stats | community.
+  const [tab, setTab] = useState('me');
+  // Demandes pour me suivre (pastille de « Trouver des sportifs »), relues à chaque retour.
+  const [requestCount, setRequestCount] = useState(0);
+  // Profil public : feuille de la vitrine et confirmation du retrait.
+  const [showcaseSheet, setShowcaseSheet] = useState(false);
+  const [removePublicConfirm, setRemovePublicConfirm] = useState(false);
   const [pseudoSheet, setPseudoSheet] = useState(null); // null | 'edit' | 'welcome' | 'taken'
   // Suivi du poids (local) : lu avec le reste, pour que la hauteur de la page
   // soit connue avant de montrer le contenu (voir ProfileSkeleton).
@@ -101,6 +116,8 @@ export default function Profile() {
   // secondes, puis elle « redescendait ». Une minuterie de sécurité (1,5 s)
   // évite qu'un état lent bloque l'écran sur le squelette.
   const [dataLoaded, setDataLoaded] = useState(false);
+  // Plus haut niveau déjà atteint (lib/levelShape.js) : ne redescend jamais.
+  const [storedMaxLevel, setStoredMaxLevel] = useState(1);
   // Le mécanisme (squelette → contenu en fondu, minuterie de sécurité) est celui
   // de tous les écrans : hooks/useScreenReady.js.
   const { ready, skeletonGone, contentStyle, skeletonStyle } = useScreenReady({
@@ -112,15 +129,17 @@ export default function Profile() {
     React.useCallback(() => {
       let cancelled = false;
       (async () => {
-        const [prof, hist, kgs, trophies] = await Promise.all([
+        const [prof, hist, kgs, trophies, maxRaw] = await Promise.all([
           loadProfile(),
           loadHistory(),
           loadBodyWeights(),
           loadTrophyEvaluation(),
+          AsyncStorage.getItem(LEVEL_MAX_KEY).catch(() => null),
         ]);
         if (cancelled) return;
         setProfile(prof);
         setSessions(hist);
+        setStoredMaxLevel(Math.max(1, Number(maxRaw) || 1));
         setWeights(kgs);
         setTrophyEval(trophies);
         setDataLoaded(true);
@@ -129,6 +148,23 @@ export default function Profile() {
         cancelled = true;
       };
     }, [])
+  );
+
+  const userIdForFollow = user?.id ?? null;
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!userIdForFollow) {
+        setRequestCount(0);
+        return undefined;
+      }
+      let cancelled = false;
+      countIncomingRequests(userIdForFollow).then((res) => {
+        if (!cancelled && res.ok) setRequestCount(res.count);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }, [userIdForFollow])
   );
 
   // Persister les disciplines quand elles changent
@@ -197,7 +233,7 @@ export default function Profile() {
         ? currentMix
         : library.find((m) => m.blocks?.length) || null;
     if (!candidate) {
-      featureGuard('menu.mix', () => router.push('/mix-hub'));
+      router.push('/mix-hub');
       return;
     }
     setPublishMixSheet(candidate);
@@ -209,6 +245,46 @@ export default function Profile() {
     () => computeProfileStats(ready ? sessions : [], timers),
     [ready, sessions, timers]
   );
+
+  // Niveau : calculé sur l'historique prêt ; le plus haut atteint est gardé.
+  const levelCalc = useMemo(
+    () => computeLevel(ready ? sessions : [], storedMaxLevel),
+    [ready, sessions, storedMaxLevel]
+  );
+  const levelView = useMemo(
+    () => displayLevel(levelCalc.xp, levelCalc.maxLevel),
+    [levelCalc]
+  );
+  React.useEffect(() => {
+    if (!dataLoaded || levelCalc.maxLevel <= storedMaxLevel) return;
+    setStoredMaxLevel(levelCalc.maxLevel);
+    AsyncStorage.setItem(LEVEL_MAX_KEY, String(levelCalc.maxLevel)).catch(() => {});
+  }, [dataLoaded, levelCalc.maxLevel, storedMaxLevel]);
+
+  // Profil public : trophées qu'on peut mettre en vitrine + chiffres envoyés
+  // (seulement une fois l'écran prêt ; jamais ceux d'un widget éteint, voir
+  // lib/publicProfileShape.js).
+  const trophyChoices = useMemo(() => unlockedTrophyChoices(trophyEval?.list), [trophyEval]);
+  const trophyChoiceIds = useMemo(() => trophyChoices.map((c) => c.id), [trophyChoices]);
+  const publicStats = useMemo(
+    () =>
+      ready && dataLoaded && trophyEval
+        ? {
+            level: levelView.level,
+            streak: stats.streak,
+            sessions: stats.sessionCount,
+            totalSeconds: stats.totalSeconds,
+            progressPct: Math.round(levelView.ratio * 100),
+            disciplines: profile?.disciplineIds ?? [],
+          }
+        : null,
+    [ready, dataLoaded, trophyEval, levelView, stats, profile]
+  );
+  const publicProfile = usePublicProfile({
+    userId: user?.id ?? null,
+    stats: publicStats,
+    unlockedIds: trophyChoiceIds,
+  });
 
   // Identité du profil
   const identity = useMemo(
@@ -272,39 +348,64 @@ export default function Profile() {
                 onAccountPress={() => setLogoutConfirm(true)}
                 accountSlot={<ProfileAccount />}
               />
-              <ProfileAnalytics
-                stats={stats}
-                isPremium={isPremium}
-                onGoPremium={() => router.push('/premium')}
-                onLockedPress={() => denyPremium(gatePromptText('stats.advanced'))}
-                onOpenAnalysis={() => featureGuard('profile.analysis', () => router.push('/analysis'))}
-                weightSlot={
-                  <ProfileWeight
-                    entries={weights}
-                    onAdd={() => setWeightSheet(true)}
-                    onRemove={async (id) => setWeights(await removeBodyWeight(id))}
+              <ProfileTabs value={tab} onChange={setTab} badge={requestCount} />
+
+              {tab === 'me' && (
+                <>
+                  <ProfileLevel
+                    level={levelView.level}
+                    into={levelView.into}
+                    need={levelView.need}
+                    ratio={levelView.ratio}
                   />
-                }
-              />
-              <ProfileMixShare
-                onOpenPublic={() => setPublicMixSheet(true)}
-                onOpenHub={() => featureGuard('menu.mix', () => router.push('/mix-hub'))}
-                onPublish={handlePublishMix}
-                refreshKey={feedRefresh}
-              />
-              <ProfileSeasonRow
-                sessions={sessions}
-                onOpen={(key) =>
-                  featureGuard('profile.seasonRecap', () =>
-                    router.push({ pathname: '/season-recap', params: { key } })
-                  )
-                }
-              />
-              <ProfileGamification
-                evaluation={trophyEval}
-                onOpenAllTrophies={() => featureGuard('profile.trophies', () => router.push('/trophies'))}
-                onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
-              />
+                  <ProfileSeasonRow
+                    sessions={sessions}
+                    onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
+                  />
+                  <ProfileGamification
+                    evaluation={trophyEval}
+                    onOpenAllTrophies={() => router.push('/trophies')}
+                    onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
+                  />
+                </>
+              )}
+
+              {tab === 'stats' && (
+                <ProfileAnalytics
+                  stats={stats}
+                  isPremium={isPremium}
+                  onGoPremium={() => router.push('/premium')}
+                  onLockedPress={() => denyPremium(gatePromptText('stats.advanced'))}
+                  onOpenAnalysis={() => router.push('/analysis')}
+                  weightSlot={
+                    <ProfileWeight
+                      entries={weights}
+                      onAdd={() => setWeightSheet(true)}
+                      onRemove={async (id) => setWeights(await removeBodyWeight(id))}
+                    />
+                  }
+                />
+              )}
+
+              {tab === 'community' && (
+                <>
+                  <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
+                  <ProfilePublicCard
+                    profile={publicProfile}
+                    choices={trophyChoices}
+                    onLogin={() => router.push('/login')}
+                    onPickShowcase={() => setShowcaseSheet(true)}
+                    onAskRemove={() => setRemovePublicConfirm(true)}
+                    onPreview={() => user && router.push({ pathname: '/user-profile', params: { id: user.id } })}
+                  />
+                  <ProfileMixShare
+                    onOpenPublic={() => setPublicMixSheet(true)}
+                    onOpenHub={() => router.push('/mix-hub')}
+                    onPublish={handlePublishMix}
+                    refreshKey={feedRefresh}
+                  />
+                </>
+              )}
               </Animated.View>
               )}
             </ScrollView>
@@ -377,6 +478,26 @@ export default function Profile() {
           onClose={() => setTrophySheet(null)}
         />
       )}
+      {showcaseSheet && (
+        <ShowcaseSheet
+          screenH={screenH}
+          choices={trophyChoices}
+          selected={publicProfile.settings.showcase}
+          onSave={(ids) => publicProfile.update({ showcase: ids })}
+          onClose={() => setShowcaseSheet(false)}
+        />
+      )}
+      {removePublicConfirm && (
+        <ConfirmSheet
+          screenH={screenH}
+          title="Retirer ton profil public ?"
+          body="On ne pourra plus te retrouver. Ton niveau et tes trophées restent sur ton téléphone."
+          confirmLabel="Retirer"
+          cancelLabel="Annuler"
+          onConfirm={() => publicProfile.remove()}
+          onClose={() => setRemovePublicConfirm(false)}
+        />
+      )}
       {logoutConfirm && (
         <ConfirmSheet
           screenH={screenH}
@@ -391,6 +512,15 @@ export default function Profile() {
       )}
     </View>
   );
+}
+
+// Pendant une maintenance, le Profil est GRISÉ tant qu'on le retravaille (règle du 08/12/2026,
+// lib/maintenanceLock.js) : rien n'est monté dessous, 10 appuis de suite le débloquent. Hors
+// maintenance, ou une fois débloqué, c'est le Profil normal.
+export default function Profile() {
+  const gate = useMaintenanceLock('profile');
+  if (gate.locked) return <MaintenanceLockedScreen section="profile" onTap={gate.tap} />;
+  return <ProfileContent />;
 }
 
 const styles = StyleSheet.create({

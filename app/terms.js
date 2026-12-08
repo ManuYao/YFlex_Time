@@ -31,6 +31,7 @@ const SECTIONS = [
       "Les commentaires sous un MIX publié sont visibles par tous et suivent les mêmes règles que le reste : pas de contenu illégal, injurieux, haineux, trompeur ou dangereux. Tu peux signaler un MIX ou un commentaire, et bloquer un auteur (ses mix et ses commentaires sont alors masqués pour toi seulement).",
       "Un MIX ou un commentaire signalé par trois personnes est masqué automatiquement. L'auteur d'un MIX peut retirer un commentaire sur son MIX : le retrait est indiqué à l'écran. Un commentaire qui reçoit trois likes ou plus est « approuvé par la communauté » : l'auteur du MIX ne peut alors plus le retirer (il reste signalable). L'éditeur peut aussi retirer un contenu ou fermer un compte en cas d'abus.",
       "Les MIX du fil sont créés par des utilisateurs : l'éditeur ne les vérifie pas et n'est pas responsable de leur contenu ni de leur intensité. Vérifie qu'un MIX te convient avant de le suivre.",
+      "Profil public et suivi : tu peux activer un profil public (pseudo, niveau, vitrine de trophées, et les chiffres que tu choisis), visible des personnes qui ont un compte, le passer en privé ou le retirer quand tu veux. Tu peux demander à suivre un sportif : il doit accepter, et chacun peut mettre fin au lien à tout moment. Les règles de respect du fil public s'appliquent aussi aux pseudos et aux profils : pas de contenu illégal, injurieux, haineux ou trompeur, pas d'usurpation, pas de demandes de suivi en masse. L'éditeur peut retirer un profil ou fermer un compte en cas d'abus. Le niveau est calculé par l'application à partir de tes séances : c'est un repère amical, pas un classement certifié.",
     ],
   },
   {
@@ -63,7 +64,7 @@ export default function Terms() {
   return (
     <LegalScreen
       title="Conditions d'utilisation"
-      updatedAt="17 novembre 2026 · version bêta"
+      updatedAt="8 décembre 2026 · version bêta"
       sections={SECTIONS}
     />
   );

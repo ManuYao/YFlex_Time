@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useFeatureRoute } from '../hooks/useFeatureGate';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
@@ -64,8 +63,6 @@ const scoreValue = (s) => s.count;
  * téléphone (lib/gameScores.js) et supprimables.
  */
 export default function GameCount() {
-  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
-  useFeatureRoute('game.count');
   const router = useRouter();
   const { height } = useWindowDimensions();
   const { announce: announceTrophy, trophySheet } = useTrophySheet('game');

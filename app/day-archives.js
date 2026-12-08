@@ -3,7 +3,6 @@ import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
-import { useFeatureRoute } from '../hooks/useFeatureGate';
 import Svg, { Path } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
@@ -24,8 +23,6 @@ import { useHaptic } from '../hooks/useHaptic';
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 export default function DayArchives() {
-  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
-  useFeatureRoute('menu.planning');
   const router = useRouter();
   const haptic = useHaptic();
   const { day } = useLocalSearchParams();

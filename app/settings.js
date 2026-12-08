@@ -43,11 +43,6 @@ import { useSettings } from '../contexts/SettingsContext';
 import { useTimers } from '../contexts/TimersContext';
 import { useAuth } from '../contexts/AuthContext';
 import { usePremium } from '../hooks/usePremium';
-import { useDevMode } from '../hooks/useDevMode';
-import { useFeatureGate } from '../hooks/useFeatureGate';
-import { setDevAsTester, setDevModeOn } from '../lib/devMode';
-import { FEATURES } from '../lib/featureSwitches';
-import { showFeaturePrompt } from '../lib/featurePrompt';
 import { useOtaUpdate } from '../hooks/useOtaUpdate';
 import { markUpdatePopupSeen, resolveUpdateCandidate } from '../lib/updatePopup';
 import { haptic, setHapticStrength } from '../hooks/useHaptic';
@@ -88,21 +83,12 @@ const PRO_TOGGLE_TAPS = 10;
 const PRO_TOGGLE_MAX_GAP_MS = 2000;
 const PRO_TOGGLE_FEEDBACK_MS = 2200;
 
-// Mode développeur (lib/devMode.js) : il ouvre les zones en 'dev' de lib/featureSwitches.js, que
-// les testeurs ne voient pas. Geste caché, DIFFÉRENT de celui du mode Pro de test (que les
-// testeurs connaissent) : 10 appuis d'affilée sur le numéro de version, tout en bas de la page.
-const DEV_TOGGLE_TAPS = 10;
-const DEV_TOGGLE_MAX_GAP_MS = 2000;
-
 export default function Settings() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { settings, update, reset } = useSettings();
   const { resetAll: resetAllTimers } = useTimers();
   const { isPremium, setIsPremium } = usePremium();
-  const dev = useDevMode();
-  const { guard: featureGuard } = useFeatureGate();
-  const devTaps = useRef({ count: 0, last: 0 });
   const { user, signOut, deleteAccount } = useAuth();
   const [premiumDenied, setPremiumDenied] = useState(false);
   // null | 'on' | 'off' — confirmation brève après le 10e appui.
@@ -200,23 +186,6 @@ export default function Settings() {
     };
   }, []);
 
-  // 10 appuis d'affilée sur le numéro de version : allume ou éteint le mode développeur.
-  // Les 9 premiers ne disent rien (rien ne doit trahir le geste), le 10e confirme.
-  const handleVersionTap = () => {
-    const now = Date.now();
-    const taps = devTaps.current;
-    taps.count = now - taps.last > DEV_TOGGLE_MAX_GAP_MS ? 1 : taps.count + 1;
-    taps.last = now;
-    if (taps.count < DEV_TOGGLE_TAPS) return;
-    taps.count = 0;
-    const next = !dev.on;
-    setDevModeOn(next);
-    playSound('achievement');
-    if (next) haptic.success();
-    else haptic.warning();
-    showFeaturePrompt(next ? 'Mode développeur activé' : 'Mode développeur désactivé');
-  };
-
   // Achat Premium désactivé pendant la bêta — pas de navigation vers
   // /premium, juste un refus visuel + haptique clair. Sauf au 10e appui
   // d'affilée : là, on bascule le mode Pro de test (voir PRO_TOGGLE_TAPS).
@@ -275,6 +244,10 @@ export default function Settings() {
         'flexTimer_libraryMigrated_v2',
         'flexTimer_history',
         'flexTimer_historyDeleted',
+        // Plus haut niveau atteint (lib/levelShape.js) : repart de 1 avec l'historique.
+        'flexTimer_maxLevel',
+        // Sections « en travaux » débloquées pendant une maintenance (lib/maintenanceLock.js).
+        'flexTimer_maintenanceUnlock',
         'flexTimer_namePrompted',
         'flexTimer_onboarded',
         'flexTimer_planning',
@@ -713,12 +686,10 @@ export default function Settings() {
                   nested
                   label="Le constructeur MIX"
                   sub="Blocs, repos, kg et réorganisation"
-                  onPress={() =>
-                    featureGuard('mix.builder', () => {
-                      haptic.light();
-                      router.push({ pathname: '/mix-builder', params: { tutorial: '1' } });
-                    })
-                  }
+                  onPress={() => {
+                    haptic.light();
+                    router.push({ pathname: '/mix-builder', params: { tutorial: '1' } });
+                  }}
                 />
                 <LinkRow
                   nested
@@ -770,35 +741,6 @@ export default function Settings() {
             <LinkRow label="Contact" sub={CONTACT_EMAIL} onPress={handleContact} isLast />
           </Section>
 
-          {/* Mode développeur : visible SEULEMENT quand il est allumé (geste caché plus bas). */}
-          {dev.on && (
-            <Section title="Mode développeur">
-              <Row
-                label="Voir comme un testeur"
-                sub="Ferme les zones en préparation, comme chez les testeurs, pour les vérifier"
-                control={<Toggle value={dev.asTester} onChange={(v) => setDevAsTester(v)} />}
-              />
-              {FEATURES.map((f) => (
-                <Row
-                  key={f.id}
-                  label={f.label}
-                  sub={`${f.where} · ${
-                    f.state === 'dev' ? 'en préparation (verrouillé pour les testeurs)' : 'ouvert à tous'
-                  }`}
-                />
-              ))}
-              <LinkRow
-                label="Quitter le mode développeur"
-                sub="Les zones en préparation se ferment sur ce téléphone"
-                onPress={() => {
-                  haptic.light();
-                  setDevModeOn(false);
-                }}
-                isLast
-              />
-            </Section>
-          )}
-
           {/* Action destructive : lien texte en rouge (DANGER), comme
               « Supprimer ce bloc » dans BlockSheet. La vibration vient de
               handleResetAll (une seule). */}
@@ -810,11 +752,6 @@ export default function Settings() {
             onPress={handleResetAll}
             style={styles.resetBtn}
           />
-
-          {/* Numéro de version, en bas : sert aussi de geste caché du mode développeur. */}
-          <Pressable onPress={handleVersionTap} style={styles.footerVersion} accessibilityRole="text">
-            <Text style={styles.footerVersionText}>Flex Timer {APP_VERSION}</Text>
-          </Pressable>
         </ScrollView>
 
         {updateSheet && (
@@ -1347,15 +1284,6 @@ const styles = StyleSheet.create({
 
   resetBtn: {
     marginTop: 8,
-  },
-  footerVersion: {
-    alignItems: 'center',
-    paddingVertical: 18,
-  },
-  footerVersionText: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.28)',
   },
   resetLabel: {
     color: DANGER,

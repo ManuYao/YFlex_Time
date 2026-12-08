@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import { useFeatureRoute } from '../hooks/useFeatureGate';
 import { BlurTargetView } from 'expo-blur';
 import Animated from 'react-native-reanimated';
 
@@ -37,8 +36,6 @@ import { computeProfileStats } from '../lib/profileStats';
  * avant.
  */
 export default function Trophies() {
-  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
-  useFeatureRoute('profile.trophies');
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();

@@ -94,7 +94,6 @@ import MixTutorialSheet from '../components/screens/MixTutorialSheet';
 import { loadMixTutorialSeen, markMixTutorialSeen, shouldShowMixTutorial } from '../lib/mixTutorial';
 import { usePremium } from '../hooks/usePremium';
 import { usePremiumGate } from '../hooks/usePremiumGate';
-import { useFeatureRoute } from '../hooks/useFeatureGate';
 import { isDownloaded } from '../lib/libraryLimits';
 import { MIX_EDIT_GATE } from '../lib/premiumFeatures';
 import { useAuth } from '../contexts/AuthContext';
@@ -108,9 +107,6 @@ const ACCENT = '#9575FF';
 const SAVE_HOLD_MS = 800;
 
 export default function MixBuilder() {
-  // Zone verrouillable (lib/featureSwitches.js) : refus + retour si elle est fermée.
-  // Seule exception : l'aperçu lecture seule d'un mix du fil public (le lancer reste libre).
-  useFeatureRoute('mix.builder', { allow: useLocalSearchParams().preview === '1' });
   const router = useRouter();
   const haptic = useHaptic();
   const { height: screenH } = useWindowDimensions();
