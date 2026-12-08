@@ -8,10 +8,11 @@ import { claimPseudo } from '../../lib/pseudos';
 import { buildLeaderboard, formatHandle } from '../../lib/handleShape';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
+import { COMMUNITY, CommunityTile, RANK_COLORS, SECTION_GAP, withAlpha } from './communityTheme';
 
 // Le classement affiche 10 places ; la base en envoie 30 pour trouver la mienne un peu plus bas.
 const SHOWN = 10;
-const GOLD = '#F0C954';
+const TINT = COMMUNITY.ranking;
 
 /**
  * Classement des meilleurs niveaux (onglet Communauté du Profil). Seuls les sportifs qui PARTAGENT
@@ -80,8 +81,11 @@ export default function ProfileLeaderboard({ meId, pseudo, sharesMyLevel, onOpen
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Classement des niveaux</Text>
-      <View style={styles.card}>
+      <View style={styles.head}>
+        <View style={styles.headDot} />
+        <Text style={styles.sectionTitle}>Classement des niveaux</Text>
+      </View>
+      <CommunityTile tint={TINT} strength={0.14} style={styles.card}>
         {state.status === 'loading' && (
           <SkeletonGroup style={styles.skeleton}>
             {[0, 1, 2].map((i) => (
@@ -114,7 +118,7 @@ export default function ProfileLeaderboard({ meId, pseudo, sharesMyLevel, onOpen
             partagent leur niveau sont classés.
           </Text>
         )}
-      </View>
+      </CommunityTile>
     </View>
   );
 }
@@ -129,6 +133,7 @@ const DIAG_TEXT = {
 function Row({ row, onOpen }) {
   const { rank, card, isMe } = row;
   const tag = formatHandle(card.handle);
+  const medal = rank >= 1 && rank <= 3 ? RANK_COLORS[rank - 1] : null;
   return (
     <PressTap
       onPress={() => onOpen && onOpen(card)}
@@ -137,7 +142,10 @@ function Row({ row, onOpen }) {
       accessibilityLabel={`Place ${rank}, ${card.pseudo}, niveau ${card.level}`}
     >
       <View style={[styles.row, isMe && styles.rowMe]}>
-        <Text style={[styles.rank, rank === 1 && { color: GOLD }]}>{rank}</Text>
+        {/* Les trois premières places ont leur médaille de couleur (or, argent, bronze). */}
+        <View style={[styles.rankBadge, medal && { backgroundColor: withAlpha(medal, 0.2) }]}>
+          <Text style={[styles.rank, medal && { color: medal }]}>{rank}</Text>
+        </View>
         <View style={styles.names}>
           <Text style={styles.pseudo} numberOfLines={1}>
             {card.pseudo}
@@ -149,23 +157,25 @@ function Row({ row, onOpen }) {
             </Text>
           )}
         </View>
-        <Text style={styles.level}>{`Niv. ${card.level}`}</Text>
+        <View style={styles.levelPill}>
+          <Text style={styles.level}>{`Niv. ${card.level}`}</Text>
+        </View>
       </View>
     </PressTap>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 12 },
+  section: { marginBottom: SECTION_GAP },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 6 },
+  headDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: TINT },
   sectionTitle: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 17,
+    fontSize: 19,
     color: '#FFFFFF',
-    marginBottom: 10,
-    paddingHorizontal: 4,
   },
-  card: { gap: 6, padding: 14, borderRadius: 24, backgroundColor: 'rgba(255,255,255,0.06)' },
-  skeleton: { gap: 6 },
+  card: { gap: 8, padding: 14 },
+  skeleton: { gap: 8 },
   text: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)', padding: 6 },
   hint: { fontFamily: fonts.sansMedium, fontSize: 12, lineHeight: 18, color: 'rgba(255,255,255,0.5)', padding: 6, marginTop: 4 },
   gap: { textAlign: 'center', color: 'rgba(255,255,255,0.4)', fontFamily: fonts.sansBold },
@@ -173,14 +183,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    height: 52,
-    paddingHorizontal: 12,
-    borderRadius: 16,
+    height: 58,
+    paddingHorizontal: 10,
+    borderRadius: 20,
   },
-  rowMe: { backgroundColor: 'rgba(255,255,255,0.12)' },
-  rank: { width: 26, fontFamily: fonts.sansExtraBold, fontSize: 17, color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
+  rowMe: { backgroundColor: withAlpha(TINT, 0.18) },
+  rankBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.07)',
+  },
+  rank: { fontFamily: fonts.sansExtraBold, fontSize: 16, color: 'rgba(255,255,255,0.7)', textAlign: 'center' },
   names: { flex: 1 },
   pseudo: { fontFamily: fonts.sansBold, fontSize: 15, color: '#FFFFFF' },
   tag: { fontFamily: fonts.sansMedium, fontSize: 12, color: 'rgba(255,255,255,0.5)', marginTop: 1 },
-  level: { fontFamily: fonts.sansExtraBold, fontSize: 15, color: '#FFFFFF' },
+  levelPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: withAlpha(TINT, 0.2),
+  },
+  level: { fontFamily: fonts.sansExtraBold, fontSize: 14, color: '#FFFFFF' },
 });

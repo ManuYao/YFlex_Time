@@ -5,6 +5,9 @@ import { anyBlockOn } from '../../lib/publicProfileShape';
 import { formatHandle, cooldownText } from '../../lib/handleShape';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
+import { COMMUNITY, CommunityTile, SECTION_GAP, withAlpha } from './communityTheme';
+
+const TINT = COMMUNITY.profile;
 
 /**
  * Carte « Profil public » de l'onglet Communauté. Les réglages se font maintenant DANS le Profil
@@ -22,8 +25,22 @@ export default function ProfilePublicCard({ profile, handle, onEditHandle, onLog
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Profil public</Text>
-      <View style={styles.card}>
+      <CommunityTile tint={TINT} strength={0.26} style={styles.card}>
+        {/* Le titre est DANS la tuile (grammaire du Profil) avec l'état en un coup d'œil. */}
+        <View style={styles.head}>
+          <Text style={styles.sectionTitle}>Profil public</Text>
+          {status === 'on' && (
+            <View style={[styles.chip, { backgroundColor: withAlpha('#1FC777', 0.2) }]}>
+              <View style={[styles.chipDot, { backgroundColor: '#1FC777' }]} />
+              <Text style={styles.chipText}>{shared ? 'Visible' : 'Pseudo seul'}</Text>
+            </View>
+          )}
+          {status === 'off' && (
+            <View style={styles.chip}>
+              <Text style={styles.chipText}>Non public</Text>
+            </View>
+          )}
+        </View>
         {showHandle && (
           <View style={styles.handleRow}>
             <View style={styles.handleText}>
@@ -91,29 +108,44 @@ export default function ProfilePublicCard({ profile, handle, onEditHandle, onLog
             />
           </>
         )}
-      </View>
+      </CommunityTile>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 24 },
+  section: { marginBottom: SECTION_GAP },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   sectionTitle: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 17,
+    fontSize: 19,
     color: '#FFFFFF',
-    marginBottom: 10,
-    paddingHorizontal: 4,
   },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+  },
+  chipDot: { width: 7, height: 7, borderRadius: 3.5 },
+  chipText: { fontFamily: fonts.sansBold, fontSize: 12, color: '#FFFFFF' },
   card: {
-    gap: 12,
-    padding: 20,
-    borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    gap: 16,
+    padding: 22,
   },
   text: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)' },
   remove: { alignSelf: 'flex-start' },
-  handleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  handleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.22)',
+  },
   handleText: { flex: 1 },
   handleLabel: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 3, color: 'rgba(255,255,255,0.50)', textTransform: 'uppercase' },
   handleValue: { fontFamily: fonts.sansExtraBold, fontSize: 19, color: '#FFFFFF', marginTop: 2 },
