@@ -8,7 +8,7 @@ const GLOW_H = 560;
 // Couleur du fond du Profil en bas de la lueur (GradientBackground « ambiance »).
 const PAGE_INK = '#0A0A0A';
 
-// Lueur de couleur en haut du Profil (style « Ta couleur », retouche du 09/12/2026) : un
+// Lueur de couleur en haut du Profil (style « Ta couleur », retouche du 08/12/2026) : un
 // dégradé en diagonale, de la couleur du profil en haut à gauche vers le fond, comme la
 // maquette. Plus de disque ni d'ovale : le dégradé natif est lisse, sans bord. Un second
 // dégradé, vertical, fond le bas de la lueur dans le fond de la page (aucune arête).

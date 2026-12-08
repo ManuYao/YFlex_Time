@@ -25,7 +25,7 @@ const TRANSITION_MS = 520;
 const sameColors = (a, b) =>
   a === b || (!!a && !!b && a.length === b.length && a.every((c, i) => c === b[i]));
 
-// Fond « ambiance » des écrans hors chrono (retouche du 09/12/2026 : le disque de couleur
+// Fond « ambiance » des écrans hors chrono (retouche du 08/12/2026 : le disque de couleur
 // de l'ancien fond se voyait comme un cercle) : un dégradé en diagonale, de la couleur de
 // l'écran en haut à gauche vers le noir en bas à droite, comme la maquette du Profil.
 // Couleurs PLEINES (pas de stopOpacity) : pas de bandes en plus sur Android.
