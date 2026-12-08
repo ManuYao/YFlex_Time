@@ -51,6 +51,8 @@ import { ProfileReveal, useProfileStill } from '../components/screens/profileMot
 import BioSheet from '../components/common/BioSheet';
 import { pickProfileAccent, sessionsToNextLevel } from '../lib/profileLookShape';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
+import ShareBlock from '../components/screens/ShareBlock';
+import ShareEditBar from '../components/screens/ShareEditBar';
 import ProfilePeopleRow from '../components/screens/ProfilePeopleRow';
 import ProfileTabs from '../components/screens/ProfileTabs';
 import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
@@ -58,7 +60,7 @@ import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
 import { usePublicProfile } from '../hooks/usePublicProfile';
 import { countIncomingRequests } from '../lib/follows';
-import { unlockedTrophyChoices } from '../lib/publicProfileShape';
+import { unlockedTrophyChoices, isBlockOn, anyBlockOn } from '../lib/publicProfileShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
@@ -318,6 +320,33 @@ function ProfileContent() {
     unlockedIds: trophyChoiceIds,
   });
 
+  // Mode partage (le crayon) : un appui sur un bloc le montre aux autres (violet) ou le cache.
+  const [editMode, setEditMode] = useState(false);
+  const { settings: shareSettings, toggleBlock, hideAll, status: shareStatus } = publicProfile;
+  const onShareTap = React.useCallback(
+    (key) => {
+      if (!user) {
+        router.push('/login');
+        return;
+      }
+      if (shareStatus === 'loading' || shareStatus === 'unavailable') return;
+      if (key === 'showcase' && !isBlockOn(shareSettings, 'showcase')) {
+        setShowcaseSheet(true);
+        return;
+      }
+      toggleBlock(key);
+    },
+    [user, router, shareStatus, shareSettings, toggleBlock]
+  );
+  const shareWrap = React.useCallback(
+    (key, node, style, radius) => (
+      <ShareBlock edit={editMode} on={isBlockOn(shareSettings, key)} onPress={() => onShareTap(key)} style={style} radius={radius}>
+        {node}
+      </ShareBlock>
+    ),
+    [editMode, shareSettings, onShareTap]
+  );
+
   // Identité du profil
   const identity = useMemo(
     () =>
@@ -387,27 +416,40 @@ function ProfileContent() {
                 bio={profile?.bio ?? ''}
                 onEditBio={() => setBioSheet(true)}
                 onEditDisciplines={() => setDisciplineSheet(true)}
-                onEditPseudo={() => setPseudoSheet('edit')}
+                onEditPseudo={() => setEditMode((v) => !v)}
+                editing={editMode}
+                shareWrap={shareWrap}
                 accountConnected={!!user}
                 onAccountPress={() => setLogoutConfirm(true)}
                 accountSlot={<ProfileAccount />}
               />
+              {editMode && (
+                <ShareEditBar
+                  status={shareStatus}
+                  error={publicProfile.error}
+                  anyOn={anyBlockOn(shareSettings)}
+                  onLogin={() => router.push('/login')}
+                  onChangeName={() => setPseudoSheet('edit')}
+                  onHideAll={hideAll}
+                  onDone={() => setEditMode(false)}
+                />
+              )}
               <ProfileTabs value={tab} onChange={setTab} badge={requestCount} />
 
               {tab === 'me' && (
                 <>
                   {/* Les tuiles arrivent l'une après l'autre (components/screens/profileMotion.js). */}
                   <ProfileReveal index={0}>
-                    <ProfileLevel
+                    {shareWrap('progress', <ProfileLevel
                       level={levelView.level}
                       into={levelView.into}
                       need={levelView.need}
                       ratio={levelView.ratio}
                       accent={accent.color}
                       sessionsLeft={sessionsLeft}
-                    />
+                    />)}
                   </ProfileReveal>
-                  <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} />
+                  <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
                   <ProfileReveal index={4}>
                     <ProfileSeasonRow
                       sessions={sessions}
@@ -416,11 +458,11 @@ function ProfileContent() {
                     />
                   </ProfileReveal>
                   <ProfileReveal index={5}>
-                    <ProfileGamification
+                    {shareWrap('showcase', <ProfileGamification
                       evaluation={trophyEval}
                       onOpenAllTrophies={() => router.push('/trophies')}
                       onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
-                    />
+                    />, undefined, 28)}
                   </ProfileReveal>
                 </>
               )}
@@ -428,6 +470,7 @@ function ProfileContent() {
               {tab === 'stats' && (
                 <ProfileReveal index={0}>
                 <ProfileAnalytics
+                  shareWrap={shareWrap}
                   stats={stats}
                   isPremium={isPremium}
                   onGoPremium={() => router.push('/premium')}
@@ -452,9 +495,11 @@ function ProfileContent() {
                   <ProfileReveal index={1}>
                   <ProfilePublicCard
                     profile={publicProfile}
-                    choices={trophyChoices}
                     onLogin={() => router.push('/login')}
-                    onPickShowcase={() => setShowcaseSheet(true)}
+                    onStartEdit={() => {
+                      setTab('me');
+                      setEditMode(true);
+                    }}
                     onAskRemove={() => setRemovePublicConfirm(true)}
                     onPreview={() => user && router.push({ pathname: '/user-profile', params: { id: user.id } })}
                   />

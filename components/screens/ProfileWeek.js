@@ -15,15 +15,25 @@ import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
 import { computeStreak, streakRemainingDays } from '../../lib/history';
-import { buildWeek, buildInsights, ON_ACCENT } from '../../lib/profileLookShape';
+import { buildWeek, buildInsights, withAlpha, ON_ACCENT } from '../../lib/profileLookShape';
 import { tileStyle, tileTitleStyle, tileLabelStyle, bigNumberStyle, TILE_GAP } from './profileTheme';
 import { CountUpText, ProfileReveal, revealDelay, useProfileStill } from './profileMotion';
+
+// Petit repère à côté de « Ce que je remarque » : « + » (un plus), « − » (un point à améliorer, doux :
+// orange, jamais rouge) ou « → » (une invitation). Jamais de « − » pour qui s'entraîne peu.
+const TONE_MARK = {
+  plus: { glyph: '+', color: '#4FD08A' },
+  minus: { glyph: '−', color: '#FFB347' },
+  nudge: { glyph: '→', color: '#8EC5FF' },
+};
 
 const BAR_H = 86;
 const BAR_STEP_MS = 55;
 const SHINE_W = 90;
 
 // Barre d'un jour : elle pousse depuis le bas avec un léger rebond (échelle, jamais la hauteur).
+const SHARE_HALF = { flex: 1 };
+
 function GrowBar({ height, color, delay, still }) {
   const p = useSharedValue(still ? 1 : 0);
   useEffect(() => {
@@ -81,13 +91,18 @@ function ShineOnce({ delay, still }) {
  * vraies statistiques, un appui passe au suivant). Règles : lib/profileLookShape.js.
  * `revealFrom` : rang de la première tuile dans l'arrivée en cascade de la rubrique.
  */
-function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1 }) {
+function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shareWrap = null }) {
+  const wrap = shareWrap || ((key, node) => node);
   const still = useProfileStill();
   const week = useMemo(() => buildWeek(sessions), [sessions]);
   // Série = règle de l'Historique (tolère des jours de repos selon le rythme, lib/history.js).
   const streak = useMemo(() => computeStreak(sessions || []), [sessions]);
   const margin = useMemo(() => streakRemainingDays(sessions || []), [sessions]);
-  const insights = useMemo(() => buildInsights(stats), [stats]);
+  // Les constats changent chaque semaine et s'adaptent à la personne (lib/profileInsights.js).
+  const insights = useMemo(
+    () => buildInsights(stats, new Date(), { streak, margin, week }),
+    [stats, streak, margin, week]
+  );
   const [insightIndex, setInsightIndex] = useState(0);
   const count = insights.length;
   const current = count ? insightIndex % count : 0;
@@ -156,7 +171,7 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1 }) {
       </ProfileReveal>
 
       <ProfileReveal index={revealFrom + 1} style={styles.pair}>
-        <View style={[tileStyle, styles.half, { backgroundColor: accent }]}>
+        {wrap('streak', <View style={[tileStyle, styles.half, { backgroundColor: accent }]}>
           <Text style={[tileLabelStyle, styles.onAccent]}>Série</Text>
           <CountUpText
             value={streak}
@@ -172,12 +187,12 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1 }) {
               : 'une séance la lance'}
           </Text>
           <ShineOnce delay={pairDelay + 420} still={still} />
-        </View>
-        <View style={[tileStyle, styles.half]}>
+        </View>, SHARE_HALF)}
+        {wrap('sessions', <View style={[tileStyle, styles.half]}>
           <Text style={tileLabelStyle}>Séances</Text>
           <CountUpText value={stats.sessionCount} delay={pairDelay + 80} style={bigNumberStyle(44)} />
           <Text style={styles.halfNote} numberOfLines={2}>{`${stats.timeLabel} d’effort`}</Text>
-        </View>
+        </View>, SHARE_HALF)}
       </ProfileReveal>
 
       {insight && (
@@ -195,7 +210,7 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1 }) {
             </Text>
             <Animated.View style={textStyle}>
               <Text style={styles.insight}>
-                {insight.map((part, i) => (
+                {insight.parts.map((part, i) => (
                   <Text key={i} style={part.strong ? styles.insightStrong : null}>
                     {part.text}
                   </Text>
@@ -203,7 +218,16 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1 }) {
               </Text>
             </Animated.View>
             <View style={styles.insightFoot}>
-              <Text style={styles.insightNote}>Ce que je remarque</Text>
+              <View style={styles.noteRow}>
+                <Text style={styles.insightNote}>Ce que je remarque</Text>
+                {TONE_MARK[insight.tone] && (
+                  <View style={[styles.toneChip, { backgroundColor: withAlpha(TONE_MARK[insight.tone].color, 0.18) }]}>
+                    <Text style={[styles.toneGlyph, { color: TONE_MARK[insight.tone].color }]}>
+                      {TONE_MARK[insight.tone].glyph}
+                    </Text>
+                  </View>
+                )}
+              </View>
               {count > 1 && (
                 <View style={styles.dots}>
                   {insights.map((_, i) => (
@@ -275,6 +299,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 12,
   },
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  toneChip: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  toneGlyph: { fontFamily: fonts.sansExtraBold, fontSize: 13, lineHeight: 16, includeFontPadding: false },
   insightNote: {
     fontFamily: fonts.sansMedium,
     fontSize: 12,

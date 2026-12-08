@@ -9,6 +9,7 @@ import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { getDiscipline } from '../../lib/disciplines';
 
+const DISC_SHARE = { alignSelf: 'flex-start' };
 const AVATAR = 72;
 const RING = 3;
 
@@ -25,6 +26,9 @@ export default function ProfileHeader({
   onEditBio,
   onEditDisciplines,
   onEditPseudo,
+  // Mode partage (crayon) : crayon allumé en violet ; `shareWrap(key, node)` enveloppe un bloc.
+  editing = false,
+  shareWrap = null,
   // Connexion optionnelle (contexts/AuthContext.js) : un petit point vert sur l'avatar suffit
   // à dire « connecté » ; un appui propose de se déconnecter.
   accountConnected = false,
@@ -32,6 +36,7 @@ export default function ProfileHeader({
   // Carte « Se connecter » (ProfileAccount) quand personne n'est connecté, sinon null.
   accountSlot = null,
 }) {
+  const wrap = shareWrap || ((key, node) => node);
   const labels = (disciplineIds || []).map((id) => getDiscipline(id)?.label).filter(Boolean);
 
   // L'avatar arrive avec un petit rebond à l'ouverture du Profil (une fois).
@@ -77,14 +82,14 @@ export default function ProfileHeader({
             }}
             tapScale={0.97}
             style={styles.pseudoRow}
-            accessibilityLabel="Modifier mon nom"
+            accessibilityLabel="Choisir ce que les autres voient"
           >
             <Text style={styles.pseudo} numberOfLines={1}>
               {identity.pseudo}
             </Text>
-            <AppIcon name="edit" size={14} color="rgba(255,255,255,0.45)" />
+            <AppIcon name="edit" size={14} color={editing ? '#B6A0FF' : 'rgba(255,255,255,0.45)'} />
           </PressTap>
-          <PressTap
+          {wrap('disciplines', <PressTap
             onPress={() => {
               haptic.light();
               onEditDisciplines?.();
@@ -97,7 +102,7 @@ export default function ProfileHeader({
               {labels.length ? labels.join(' & ') : 'Choisis tes disciplines'}
             </Text>
             <AppIcon name="sliders" size={13} color="rgba(255,255,255,0.45)" />
-          </PressTap>
+          </PressTap>, DISC_SHARE, 14)}
           <Text style={styles.since}>Membre depuis {identity.memberSince}</Text>
         </View>
       </View>

@@ -199,9 +199,9 @@ export default function UserProfile() {
                 <Text style={styles.pseudo} numberOfLines={1}>{card.pseudo}</Text>
                 {card.isPrivate ? (
                   <Text style={styles.sub}>PROFIL PRIVÉ</Text>
-                ) : (
+                ) : card.level != null ? (
                   <Text style={styles.sub}>{`NIVEAU ${card.level}`}</Text>
-                )}
+                ) : null}
                 {trusted && (
                   <View style={styles.trustedBadge} accessibilityLabel="Auteur apprécié">
                     <AppIcon name="medal" size={14} color={STAR_ON} />
@@ -277,12 +277,10 @@ export default function UserProfile() {
                 </View>
               )}
 
-              {!card.isPrivate && (
+              {!card.isPrivate && card.showcase.length > 0 && (
                 <View style={styles.section}>
                   <Text style={styles.sectionTitle}>Vitrine</Text>
-                  {card.showcase.length === 0 ? (
-                    <Text style={styles.empty}>Pas de trophée en vitrine.</Text>
-                  ) : (
+                  {(
                     <View style={styles.chips}>
                       {card.showcase.map((tid) => (
                         <View key={tid} style={styles.chip}>

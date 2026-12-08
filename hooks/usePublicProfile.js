@@ -5,6 +5,9 @@ import {
   profileRowSignature,
   settingsFromRow,
   DEFAULT_PUBLIC_SETTINGS,
+  anyBlockOn,
+  isBlockOn,
+  withBlock,
 } from '../lib/publicProfileShape';
 import { fetchMyPublicProfile, savePublicProfile, removePublicProfile } from '../lib/publicProfiles';
 
@@ -107,20 +110,52 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
     return res;
   }, [userId, stats, push]);
 
-  const update = useCallback(
-    async (patch) => {
-      const next = {
-        ...settings,
-        ...patch,
-        widgets: { ...settings.widgets, ...(patch.widgets || {}) },
-      };
+  // Applique de nouveaux réglages (le profil devient privé tout seul si plus aucun bloc n'est
+  // montré). Sans ligne sur le serveur (statut 'off'), le premier bloc montré CRÉE le profil.
+  const applySettings = useCallback(
+    async (rawNext) => {
+      if (!userId || !stats) return { ok: false, reason: 'invalid' };
+      const next = { ...rawNext, isPrivate: !anyBlockOn(rawNext) };
+      const previous = settings;
       setSettings(next);
       setError(null);
       const res = await push(next);
-      if (!res.ok) setError(res.reason);
+      if (res.ok) {
+        if (status !== 'on') setStatus('on');
+      } else {
+        setSettings(previous);
+        setError(res.reason);
+      }
       return res;
     },
-    [settings, push]
+    [userId, stats, settings, status, push]
+  );
+
+  const update = useCallback(
+    (patch) =>
+      applySettings({
+        ...settings,
+        ...patch,
+        widgets: { ...settings.widgets, ...(patch.widgets || {}) },
+      }),
+    [settings, applySettings]
+  );
+
+  // Montre ou cache un bloc du Profil (mode partage). La vitrine se choisit dans une feuille : on
+  // ne fait que la vider ici.
+  const toggleBlock = useCallback(
+    (key) => applySettings(withBlock(settings, key, !isBlockOn(settings, key))),
+    [settings, applySettings]
+  );
+
+  const hideAll = useCallback(
+    () =>
+      applySettings({
+        ...DEFAULT_PUBLIC_SETTINGS,
+        isPrivate: true,
+        widgets: { ...DEFAULT_PUBLIC_SETTINGS.widgets },
+      }),
+    [applySettings]
   );
 
   const remove = useCallback(async () => {
@@ -139,7 +174,7 @@ export function usePublicProfile({ userId, stats, unlockedIds }) {
   }, [userId]);
 
   return useMemo(
-    () => ({ status, settings, busy, error, activate, update, remove }),
-    [status, settings, busy, error, activate, update, remove]
+    () => ({ status, settings, busy, error, activate, update, toggleBlock, hideAll, remove }),
+    [status, settings, busy, error, activate, update, toggleBlock, hideAll, remove]
   );
 }

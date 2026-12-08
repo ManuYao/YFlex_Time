@@ -1,0 +1,65 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import Button from '../common/Button';
+import { SHARE_VIOLET } from './ShareBlock';
+import { haptic } from '../../hooks/useHaptic';
+import { fonts } from '../../lib/fonts';
+
+/**
+ * Bandeau du mode partage (le crayon du Profil) : explique le principe, permet de changer son nom,
+ * de tout cacher et de terminer. `status` vient de usePublicProfile (signedOut | loading | off | on |
+ * unavailable).
+ */
+export default function ShareEditBar({
+  status,
+  error,
+  anyOn,
+  onLogin,
+  onChangeName,
+  onHideAll,
+  onDone,
+}) {
+  return (
+    <View style={styles.card}>
+      <Text style={styles.title}>Ce que les autres voient</Text>
+      {status === 'signedOut' ? (
+        <>
+          <Text style={styles.text}>Connecte-toi pour partager ton profil avec les autres sportifs.</Text>
+          <Button variant="solid" size="sm" label="Se connecter" haptic={haptic.medium} onPress={onLogin} />
+        </>
+      ) : status === 'unavailable' ? (
+        <Text style={styles.text}>Le profil public n’est pas encore disponible. Il arrive bientôt.</Text>
+      ) : (
+        <Text style={styles.text}>
+          Touche un bloc : en violet, les autres le voient ; sinon il reste pour toi. Toi, tu vois toujours
+          tout. Sans bloc violet, seul ton pseudo se voit.
+        </Text>
+      )}
+      {!!error && error !== 'unavailable' && (
+        <Text style={styles.error}>Impossible d’enregistrer pour le moment. Vérifie ta connexion.</Text>
+      )}
+      <View style={styles.row}>
+        <Button variant="glass" size="sm" label="Changer mon nom" haptic={haptic.light} onPress={onChangeName} />
+        {anyOn && <Button variant="ghost" size="sm" label="Tout cacher" haptic={haptic.light} onPress={onHideAll} />}
+        <Button variant="solid" size="sm" label="Terminé" haptic={haptic.medium} onPress={onDone} style={styles.done} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    gap: 10,
+    padding: 16,
+    marginBottom: 16,
+    borderRadius: 22,
+    backgroundColor: 'rgba(149,117,255,0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(176,152,255,0.55)',
+  },
+  title: { fontFamily: fonts.sansExtraBold, fontSize: 16, color: '#FFFFFF' },
+  text: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 19, color: 'rgba(255,255,255,0.75)' },
+  error: { fontFamily: fonts.sansMedium, fontSize: 12, color: '#FF7A7A' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  done: { marginLeft: 'auto', backgroundColor: SHARE_VIOLET },
+});
