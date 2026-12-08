@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from 'expo-router';
 
@@ -9,6 +9,7 @@ import {
   isSectionLocked,
   MAINTENANCE_UNLOCK_KEY,
   registerTap,
+  resolveLockedSections,
   shouldForgetUnlock,
   withUnlocked,
 } from '../lib/maintenanceLock';
@@ -28,7 +29,7 @@ const readUnlocked = async () => {
 // Socle commun : état de maintenance + mémoire du déblocage. Relue à chaque retour sur l'écran
 // (un déblocage fait sur une autre page doit se voir tout de suite sur le menu).
 function useMaintenanceCore() {
-  const { checked, isMaintenance, message } = useMaintenanceState();
+  const { checked, isMaintenance, message, lockedSections } = useMaintenanceState();
   // undefined = pas encore lu (on reste grisé le temps de la lecture, quelques millisecondes).
   const [unlocked, setUnlocked] = useState(undefined);
 
@@ -52,7 +53,10 @@ function useMaintenanceCore() {
     AsyncStorage.removeItem(MAINTENANCE_UNLOCK_KEY).catch(() => {});
   }, [checked, isMaintenance, message, unlocked]);
 
-  return { checked, isMaintenance, message, unlocked, setUnlocked };
+  // Liste effective des sections à griser (Gist en priorité, sinon la liste locale) ; mémorisée pour
+  // ne pas changer d'identité à chaque rendu.
+  const effectiveSections = useMemo(() => resolveLockedSections(lockedSections), [lockedSections]);
+  return { checked, isMaintenance, message, lockedSections: effectiveSections, unlocked, setUnlocked };
 }
 
 /**
@@ -61,11 +65,11 @@ function useMaintenanceCore() {
  * MAINTENANCE_LOCKED_SECTIONS ET pas débloquée).
  */
 export function useMaintenanceLocks() {
-  const { checked, isMaintenance, message, unlocked } = useMaintenanceCore();
+  const { checked, isMaintenance, message, lockedSections, unlocked } = useMaintenanceCore();
   return useCallback(
     (section) =>
-      isSectionLocked({ section, isMaintenance, checked, message, unlocked: unlocked ?? null }),
-    [checked, isMaintenance, message, unlocked]
+      isSectionLocked({ section, isMaintenance, checked, message, unlocked: unlocked ?? null, lockedSections }),
+    [checked, isMaintenance, message, lockedSections, unlocked]
   );
 }
 
@@ -78,7 +82,7 @@ export function useMaintenanceLock(section) {
   if (typeof __DEV__ !== 'undefined' && __DEV__ && !isKnownSection(section)) {
     console.warn(`[maintenance] section inconnue : "${section}" (à déclarer dans lib/maintenanceLock.js)`);
   }
-  const { checked, isMaintenance, message, unlocked, setUnlocked } = useMaintenanceCore();
+  const { checked, isMaintenance, message, lockedSections, unlocked, setUnlocked } = useMaintenanceCore();
   const tapRef = useRef({ count: 0, last: 0 });
 
   const locked = isSectionLocked({
@@ -87,6 +91,7 @@ export function useMaintenanceLock(section) {
     checked,
     message,
     unlocked: unlocked ?? null,
+    lockedSections,
   });
 
   const tap = useCallback(async () => {
