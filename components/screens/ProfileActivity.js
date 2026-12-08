@@ -67,7 +67,7 @@ function ViewBody({ view, interactive }) {
       key={view.id}
       data={view.chart.data}
       labels={view.chart.labels}
-      height={140}
+      height={170}
       color={CHART_COLOR}
       dimOpacity={0.5}
       initialIndex={view.chart.highlight}
@@ -149,11 +149,9 @@ function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
       </Animated.View>
       {dynamic && (
         <View style={styles.dots}>
-          <Text style={styles.arrow} accessibilityElementsHidden importantForAccessibility="no">‹</Text>
           {Array.from({ length: count }).map((_, i) => (
             <View key={i} style={[styles.pip, i === position && styles.pipActive]} />
           ))}
-          <Text style={styles.arrow} accessibilityElementsHidden importantForAccessibility="no">›</Text>
         </View>
       )}
     </View>
@@ -298,19 +296,19 @@ function ProfileActivity({ stats, isPremium }) {
 export default memo(ProfileActivity);
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 24 },
+  section: { marginBottom: 36 },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: 14,
     paddingHorizontal: 4,
     minHeight: 34,
   },
   sectionTitle: { fontFamily: fonts.sansExtraBold, fontSize: 17, color: '#FFFFFF' },
   placeholder: { height: 260 },
   emptyNote: { marginTop: 6, fontFamily: fonts.sansMedium, fontSize: 12.5, lineHeight: 17, color: 'rgba(255,255,255,0.6)' },
-  stack: { gap: 10 },
+  stack: { gap: 16 },
 
   segWrap: {
     flexDirection: 'row',
@@ -329,11 +327,11 @@ const styles = StyleSheet.create({
   segText: { fontFamily: fonts.sansBold, fontSize: 12, color: 'rgba(255,255,255,0.7)' },
   segTextOn: { color: '#0B0B0C' },
 
-  card: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 24, padding: 20 },
-  head: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14 },
+  card: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 28, padding: 24 },
+  head: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 22 },
   headText: { flexGrow: 1, flexShrink: 1 },
-  title: { fontFamily: fonts.sansBold, fontSize: 14, color: '#FFFFFF' },
-  subtitle: { marginTop: 2, fontFamily: fonts.sansMedium, fontSize: 11.5, color: 'rgba(255,255,255,0.55)' },
+  title: { fontFamily: fonts.sansBold, fontSize: 16, color: '#FFFFFF' },
+  subtitle: { marginTop: 4, fontFamily: fonts.sansMedium, fontSize: 12.5, color: 'rgba(255,255,255,0.55)' },
   headRight: { alignItems: 'flex-end', marginLeft: 12, flexShrink: 0 },
   rightLabel: { fontFamily: fonts.monoRegular, fontSize: 9, letterSpacing: 1, color: 'rgba(255,255,255,0.5)' },
   rightValue: { marginTop: 2, fontFamily: fonts.monoBold, fontSize: 12, color: '#FFFFFF' },
@@ -342,8 +340,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    marginTop: 16,
-    paddingTop: 14,
+    marginTop: 22,
+    paddingTop: 18,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.08)',
   },
@@ -352,14 +350,13 @@ const styles = StyleSheet.create({
   reason: {
     flex: 1,
     fontFamily: fonts.sansMedium,
-    fontSize: 12.5,
-    lineHeight: 17,
+    fontSize: 14,
+    lineHeight: 20,
     color: 'rgba(255,255,255,0.78)',
   },
-  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, marginTop: 14 },
-  arrow: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 18, color: 'rgba(255,255,255,0.4)', marginHorizontal: 6 },
-  pip: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.28)' },
-  pipActive: { width: 14, backgroundColor: '#FFFFFF' },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, marginTop: 20 },
+  pip: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.28)' },
+  pipActive: { width: 18, backgroundColor: '#FFFFFF' },
 
   rows: { gap: 10 },
   rowHead: { flexDirection: 'row', alignItems: 'center' },

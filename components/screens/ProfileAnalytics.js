@@ -437,28 +437,28 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
   },
   section: {
-    marginBottom: 24,
+    marginBottom: 36,
   },
   sectionTitle: {
     fontFamily: fonts.sansExtraBold,
     fontSize: 17,
     color: '#FFFFFF',
-    marginBottom: 10,
+    marginBottom: 14,
     paddingHorizontal: 4,
   },
 
   tiles: {
     flexDirection: 'row',
     alignSelf: 'stretch',
-    gap: 8,
+    gap: 10,
   },
   tile: {
     ...CARD,
     flexGrow: 1,
     flexBasis: 0,
     minWidth: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 18,
   },
   tileHead: {
     flexDirection: 'row',
@@ -475,12 +475,12 @@ const styles = StyleSheet.create({
   tileValueRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    marginTop: 10,
+    marginTop: 16,
   },
   tileValue: {
     flexShrink: 1,
     fontFamily: fonts.display,
-    fontSize: 30,
+    fontSize: 34,
     color: '#FFFFFF',
     includeFontPadding: false,
   },
