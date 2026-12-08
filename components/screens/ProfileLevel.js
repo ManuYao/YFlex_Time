@@ -14,12 +14,10 @@ const TICKS = 30;
 const FILL_MS = 900;
 const POP_MS = 700;
 
-// Le niveau a SA couleur : le spectre des modes (EMOM vert → TABATA jaune → AMRAP rouge → MIX violet),
-// jamais une palette neuve. Il ne dépend pas de la couleur du profil (souvent grise).
+// Le niveau a SA couleur : UN seul dégradé doux, du blanc au violet du MIX (demande du 09/12/2026 : le
+// spectre des cinq modes faisait « cirque »). Il ne dépend pas de la couleur du profil (souvent grise).
 const SPECTRUM = [
-  { at: 0, color: '#1FC777' },
-  { at: 0.4, color: '#FFC933' },
-  { at: 0.72, color: '#FF5454' },
+  { at: 0, color: '#FFFFFF' },
   { at: 1, color: '#9575FF' },
 ];
 const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
