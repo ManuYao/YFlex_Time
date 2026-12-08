@@ -504,10 +504,12 @@ function ProfileContent() {
 
               {tab === 'community' && (
                 <>
+                  {/* Rythme de la rubrique : une grande tuile d'entrée, puis une pause avant chaque
+                      section (index 0, 2, 4, 6 = 140 ms entre deux arrivées au lieu de 70). */}
                   <ProfileReveal index={0}>
                     <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
                   </ProfileReveal>
-                  <ProfileReveal index={1}>
+                  <ProfileReveal index={2}>
                     <ProfileLeaderboard
                       meId={user?.id}
                       pseudo={profile?.pseudo}
@@ -516,7 +518,7 @@ function ProfileContent() {
                       onOpenPerson={(card) => router.push({ pathname: '/user-profile', params: { id: card.userId } })}
                     />
                   </ProfileReveal>
-                  <ProfileReveal index={2}>
+                  <ProfileReveal index={4}>
                   <ProfilePublicCard
                     handle={myHandle}
                     onEditHandle={() => setHandleSheet(true)}
@@ -530,7 +532,7 @@ function ProfileContent() {
                     onPreview={() => user && router.push({ pathname: '/user-profile', params: { id: user.id } })}
                   />
                   </ProfileReveal>
-                  <ProfileReveal index={3}>
+                  <ProfileReveal index={6}>
                     <ProfileMixShare
                       onOpenPublic={() => setPublicMixSheet(true)}
                       onOpenHub={() => router.push('/mix-hub')}
