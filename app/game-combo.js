@@ -14,6 +14,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
@@ -98,7 +99,7 @@ const wordSize = (len) => (len <= 4 ? 104 : len <= 6 ? 80 : len <= 8 ? 62 : len 
  * entendus. Solo, sur la confiance : aucun capteur, aucun envoi, scores gardés
  * sur le téléphone (lib/gameComboStore.js) et supprimables.
  */
-export default function GameCombo() {
+function GameCombo() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -965,3 +966,6 @@ const styles = StyleSheet.create({
     bottom: 16,
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('games', GameCombo);

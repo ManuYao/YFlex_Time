@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import PersonRow from '../components/common/PersonRow';
@@ -24,7 +25,7 @@ import { ROUND_SIZE } from '../lib/buttonTokens';
  */
 const DEBOUNCE_MS = 350;
 
-export default function People() {
+function People() {
   const router = useRouter();
   const { user } = useAuth();
   const [text, setText] = useState('');
@@ -258,3 +259,6 @@ const styles = StyleSheet.create({
     marginVertical: 8,
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('profile', People);

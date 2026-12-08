@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import PressTap from '../components/common/PressTap';
@@ -44,7 +45,7 @@ const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
  *   Recevoir / Envoyer   par lien, sans compte (ou publication dans le fil)
  *   Depuis ton planning  un bloc du planning devient un MIX
  */
-export default function MixHub() {
+function MixHub() {
   const router = useRouter();
   const { height: screenH } = useWindowDimensions();
   const {
@@ -620,3 +621,6 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.45)',
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('mix', MixHub);

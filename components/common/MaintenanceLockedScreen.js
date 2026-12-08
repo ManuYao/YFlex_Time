@@ -17,31 +17,40 @@ import { ROUND_SIZE } from '../../lib/buttonTokens';
  * contenu n'est monté dessous. Le retour fonctionne ; la carte reçoit les appuis : au 10ᵉ de
  * suite la section se débloque (hooks/useMaintenanceLock.js). Rien n'indique qu'il faut taper :
  * c'est un Easter egg.
+ *
+ * `embedded` + `width` / `height` : prend la place d'UNE PAGE d'un pager (Historique / Planning,
+ * app/history.js) au lieu d'un écran entier — le fond et la marge haute sont alors ceux de l'écran.
  */
-export default function MaintenanceLockedScreen({ section, onTap }) {
+export default function MaintenanceLockedScreen({ section, onTap, embedded = false, width, height }) {
   const router = useRouter();
   const label = SECTION_LABELS[section] || 'Cette partie';
+  const body = (
+    <>
+      <View style={styles.topBar}>
+        <IconButton
+          icon="back"
+          haptic={haptic.light}
+          onPress={() => goBackSafe(router)}
+          accessibilityLabel="Retour"
+        />
+        <View style={styles.ghost} />
+      </View>
+      <View style={styles.center}>
+        <PressTap onPress={onTap} tapScale={1} accessibilityRole="text" style={styles.card}>
+          <View style={styles.iconWrap}>
+            <AppIcon name="lock" size={26} color="rgba(255,255,255,0.45)" />
+          </View>
+          <Text style={styles.title}>{`${label} est en travaux`}</Text>
+          <Text style={styles.body}>On améliore cette partie. Elle revient très bientôt.</Text>
+        </PressTap>
+      </View>
+    </>
+  );
+  if (embedded) return <View style={{ width, height }}>{body}</View>;
   return (
     <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']}>
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <View style={styles.topBar}>
-          <IconButton
-            icon="back"
-            haptic={haptic.light}
-            onPress={() => goBackSafe(router)}
-            accessibilityLabel="Retour"
-          />
-          <View style={styles.ghost} />
-        </View>
-        <View style={styles.center}>
-          <PressTap onPress={onTap} tapScale={1} accessibilityRole="text" style={styles.card}>
-            <View style={styles.iconWrap}>
-              <AppIcon name="lock" size={26} color="rgba(255,255,255,0.45)" />
-            </View>
-            <Text style={styles.title}>{`${label} est en travaux`}</Text>
-            <Text style={styles.body}>On améliore cette partie. Elle revient très bientôt.</Text>
-          </PressTap>
-        </View>
+        {body}
       </SafeAreaView>
     </GradientBackground>
   );

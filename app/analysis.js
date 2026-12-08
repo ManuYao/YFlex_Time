@@ -5,6 +5,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import Animated from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import AppIcon from '../components/common/AppIcon';
@@ -46,7 +47,7 @@ function ratioToBest(series) {
  * non plus). Les jeux gardent leurs propres scores, visibles par tout le monde
  * dans leur écran : seule l'analyse d'ensemble est ici.
  */
-export default function Analysis() {
+function Analysis() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { timers } = useTimers();
@@ -263,3 +264,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('profile', Analysis);

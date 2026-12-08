@@ -27,6 +27,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import MixBuilderSkeleton from '../components/screens/MixBuilderSkeleton';
 import { useScreenReady } from '../hooks/useScreenReady';
 import BottomSheet from '../components/common/BottomSheet';
@@ -106,7 +107,7 @@ const ACCENT = '#9575FF';
 // (retour du 17/11 : 1,5 s paraissait interminable) : la feuille ne détruit rien.
 const SAVE_HOLD_MS = 800;
 
-export default function MixBuilder() {
+function MixBuilder() {
   const router = useRouter();
   const haptic = useHaptic();
   const { height: screenH } = useWindowDimensions();
@@ -2966,4 +2967,10 @@ const sheetStyles = StyleSheet.create({
     color: 'rgba(255,255,255,0.50)',
   },
 
+});
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+// Exception : l'aperçu lecture seule d'un mix du fil public (le lancer) reste libre.
+export default withMaintenanceLock('mix-builder', MixBuilder, {
+  allow: (params) => params.preview === '1',
 });

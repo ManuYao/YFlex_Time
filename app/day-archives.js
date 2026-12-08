@@ -6,6 +6,7 @@ import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
+import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import {
   loadArchives,
@@ -22,7 +23,7 @@ import { useHaptic } from '../hooks/useHaptic';
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
-export default function DayArchives() {
+function DayArchives() {
   const router = useRouter();
   const haptic = useHaptic();
   const { day } = useLocalSearchParams();
@@ -271,3 +272,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
 });
+
+// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
+export default withMaintenanceLock('planning', DayArchives);
