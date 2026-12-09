@@ -133,7 +133,7 @@ export function SkeletonLayer({ wipe, show, style, children }) {
 }
 
 // Le reflet d'UN bloc : une bande qui glisse de sa droite (hors du bloc) à sa gauche — le MÊME sens que la fonte du
-// squelette (droite → gauche), comme dans l'exemple Motion (10/12/2026 : « son effet apparaît à l'envers, dans le mauvais
+// squelette (droite → gauche), comme dans l'exemple Motion (09/12/2026 : « son effet apparaît à l'envers, dans le mauvais
 // sens » : le reflet allait de gauche à droite pendant que la fonte allait de droite à gauche).
 function Shine({ ctx, boxW, wipe }) {
   const { phase, width, angle, peak } = ctx;
