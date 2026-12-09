@@ -125,6 +125,19 @@ export function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
       if (w > 0 && h > 0) setActivityFocus({ rect: { x, y, w, h }, view });
     });
   };
+  // Le rebond d'appui n'a lieu que sur les bords (vue précédente / suivante) : au centre, qui agrandit, la carte ne bouge pas.
+  const edgeRect = useRef(null);
+  const trackEdges = () => {
+    box.current?.measureInWindow?.((x, _y, w) => {
+      if (w > 0) edgeRect.current = { x, w };
+    });
+  };
+  const edgeScale = (e) => {
+    const px = e?.nativeEvent?.pageX;
+    const r = edgeRect.current;
+    if (px == null || !r) return 0.98;
+    return tapZone((px - r.x) / r.w) === 'focus' ? 1 : 0.98;
+  };
   const next = (e) => {
     const px = e?.nativeEvent?.pageX;
     if (px == null || !box.current) {
@@ -144,7 +157,7 @@ export function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
 
   const tone = TONE_MARK[view.tone] || TONE_MARK.plus;
   const content = (
-    <View ref={box} collapsable={false}>
+    <View ref={box} collapsable={false} onLayout={trackEdges}>
       <Animated.View style={bodyStyle}>
         <View style={styles.head}>
           <View style={styles.headText}>
@@ -187,7 +200,7 @@ export function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
       <PressTap
         onPress={next}
         onHapticIn={haptic.light}
-        tapScale={1}
+        tapScale={edgeScale}
         style={styles.card}
         accessibilityRole="button"
         accessibilityLabel={`${view.title}. Toucher à droite pour la vue suivante, à gauche pour la précédente, au centre pour agrandir`}

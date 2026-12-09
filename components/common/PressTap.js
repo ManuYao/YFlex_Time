@@ -43,7 +43,7 @@ export default function PressTap({
   onPress,
   onLongPress,
   disabled = false,
-  tapScale = 0.96,
+  tapScale = 0.96, // nombre, ou fonction (événement de toucher) → nombre : le rebond dépend de l'endroit touché
   style,
   hitSlop,
   onHapticIn,
@@ -67,7 +67,7 @@ export default function PressTap({
   return (
     <Pressable
       onPressIn={(e) => {
-        scale.value = withSpring(tapScale, springPress);
+        scale.value = withSpring(typeof tapScale === 'function' ? tapScale(e) : tapScale, springPress);
         if (pressValue) pressValue.value = withTiming(1, { duration: 120 });
         // Toujours enregistré (toucher un autre élément « libère » le précédent), vibre ou non.
         const buzz = shouldVibrate(token, quietRepeat);
