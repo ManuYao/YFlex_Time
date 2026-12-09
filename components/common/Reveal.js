@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useNavigation } from 'expo-router';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -10,6 +11,15 @@ import useStill from '../../hooks/useStill';
 import { easeCalm } from '../../lib/animations';
 import { arrivalActive, arrivalGroup, whenCalm } from '../../lib/calmFrames';
 import { MOTION, staggerDelay } from '../../lib/motionRules';
+
+// useNavigation lève une erreur hors d'un écran : ici on veut seulement « rien » dans ce cas.
+function useSafeNavigation() {
+  try {
+    return useNavigation();
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Reveal — l'arrivée d'un bloc dans une cascade (effet E3 du plan composants/effets, lot 4).
@@ -48,6 +58,42 @@ export default function Reveal({ index = 0, style, children }) {
       { order: 1, claim: staggerDelay(index) + c.duration, group: arrivalGroup(1) }
     );
   }, []);
+  // RETOUR EN ARRIÈRE (10/12/2026 : « quand on revient sur une page, elle doit réapparaître comme au début, pas un bloc qui
+  // surgit ») : une page de la pile reste montée quand on en ouvre une autre par-dessus ; à son retour au premier plan
+  // (après avoir été quittée) le bloc repart de zéro et rejoue SON arrivée, avec le même décalage et la même file calme.
+  const navigation = useSafeNavigation();
+  useEffect(() => {
+    if (still || !navigation?.addListener) return undefined;
+    let left = false;
+    let stop = null;
+    let unsubBlur;
+    let unsubFocus;
+    try {
+      unsubBlur = navigation.addListener('blur', () => {
+        left = true;
+      });
+      unsubFocus = navigation.addListener('focus', () => {
+        if (!left) return;
+        left = false;
+        if (stop) stop();
+        p.value = 0;
+        const c = MOTION.enter;
+        stop = whenCalm(
+          () => {
+            p.value = withDelay(staggerDelay(index), withTiming(1, { duration: c.duration, easing: easeCalm }));
+          },
+          { order: 1, claim: staggerDelay(index) + c.duration }
+        );
+      });
+    } catch {
+      // pas de navigateur autour (ne devrait pas arriver) : le bloc reste comme avant
+    }
+    return () => {
+      if (stop) stop();
+      if (unsubBlur) unsubBlur();
+      if (unsubFocus) unsubFocus();
+    };
+  }, [still, navigation, index]);
   const anim = useAnimatedStyle(() => {
     const c = MOTION.enter;
     return {
