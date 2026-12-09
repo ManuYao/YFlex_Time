@@ -8,7 +8,7 @@ import {
 } from 'react-native-reanimated';
 
 import { easeCalm } from '../lib/animations';
-import { holdArrival, whenCalm } from '../lib/calmFrames';
+import { holdArrival, signalReveal, whenCalm } from '../lib/calmFrames';
 import { useLightLevel } from '../lib/lightMode';
 import { resolveSwap } from '../lib/motionRules';
 
@@ -98,6 +98,7 @@ export default function useTabSwap(tab) {
           const paintedAt = Date.now();
           stopCalm = whenCalm(
             () => {
+              signalReveal(); // chiffres et petits effets partent avec la fonte, pas après
               wipe.value = withDelay(
                 cfg.delay,
                 withTiming(1, { duration: cfg.wipe, easing: easeCalm }, (finished) => {

@@ -9,7 +9,7 @@ import {
 } from 'react-native-reanimated';
 
 import { easeCalm } from '../lib/animations';
-import { CALM, holdArrival, whenCalm } from '../lib/calmFrames';
+import { CALM, holdArrival, signalReveal, whenCalm } from '../lib/calmFrames';
 import { useLightLevel } from '../lib/lightMode';
 import { resolveWipe } from '../lib/motionRules';
 
@@ -139,6 +139,7 @@ export function useScreenReady({
     // minimum (un reflet complet) depuis qu'il est à l'écran : « il n'attend pas de faire l'animation complète ».
     return whenCalm(
       () => {
+        signalReveal(); // chiffres et petits effets partent avec la fonte, pas après
         wipe.value = withDelay(
           cfg.delay,
           withTiming(1, { duration: cfg.duration, easing: easeCalm }, (finished) => {
