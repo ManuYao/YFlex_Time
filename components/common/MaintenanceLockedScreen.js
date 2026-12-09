@@ -5,6 +5,7 @@ import GradientBackground from './GradientBackground';
 import MaintenanceScreen from './MaintenanceScreen';
 import { goBackSafe } from '../../lib/navigation';
 import { useMaintenanceState } from '../../hooks/useAPKCheck';
+import { useAnnounceLockedScreen } from '../../lib/lockedScreenSignal';
 
 /**
  * Section EN TRAVAUX pendant une maintenance (règle du 08/12/2026) : on montre la page de
@@ -18,12 +19,15 @@ const FALLBACK = 'On améliore cette partie. Elle revient très bientôt.';
 export default function MaintenanceLockedScreen({ onTap, embedded = false, width, height }) {
   const router = useRouter();
   const { message } = useMaintenanceState();
+  useAnnounceLockedScreen(); // cache le bandeau du haut tant que cet écran est là
   const page = (
     <MaintenanceScreen
       title="MAINTENANCE"
       message={message || FALLBACK}
       onClose={() => goBackSafe(router)}
       onCardTap={onTap}
+      inline
+      safeTop={!embedded}
     />
   );
   // Page d'un pager (Historique / Planning) : le fond est celui de l'écran parent.
