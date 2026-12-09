@@ -751,11 +751,11 @@ export function MotionPage() {
       </Demo>
       <Demo
         title="1 · Squelette : reflet, puis fonte"
-        note="Pendant le chargement, une bande de lumière douce traverse CHAQUE bloc, sans arrêt. Quand c'est prêt, le squelette se dissout de la droite vers la gauche avec un bord très doux, et la vraie carte apparaît par le même bord : elle se découvre en même temps, dans le même sens, et les deux finissent à la même seconde. C'est le même mouvement sur le Profil, l'Accueil, les Trophées…"
+        note="Pendant le chargement, une bande de lumière douce traverse CHAQUE bloc, de la droite vers la gauche (le même sens que la fonte qui suit), sans arrêt. Quand c'est prêt, le squelette se dissout de la droite vers la gauche avec un bord très doux, et la vraie carte apparaît par le même bord : elle se découvre en même temps, dans le même sens, et les deux finissent à la même seconde. C'est le même mouvement sur le Profil, l'Accueil, les Trophées…"
       >
         <CardLoadDemo />
         <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
-          {`reflet : ${secs(MOTION.shimmer.period)} par passage, sans pause · fonte : ${secs(MOTION.wipe.duration)}, bord = ${Math.round(MOTION.wipe.soft * 100)} % de la largeur, départ après ${secs(MOTION.wipe.delay)} · le squelette reste visible au moins ${secs(MOTION.skeleton.minShow)} · ralenti ×2 si le téléphone chauffe · immobile si « réduire les animations »`}
+          {`reflet : ${secs(MOTION.shimmer.period)} par passage, droite → gauche, sans pause · fonte : ${secs(MOTION.wipe.duration)}, bord = ${Math.round(MOTION.wipe.soft * 100)} % de la largeur, départ après ${secs(MOTION.wipe.delay)} · le squelette reste visible au moins ${secs(MOTION.skeleton.minShow)} · ralenti ×2 si le téléphone chauffe · immobile si « réduire les animations »`}
         </Text>
       </Demo>
       <Demo

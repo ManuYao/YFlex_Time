@@ -22,7 +22,7 @@ import { MOTION, WIPE_RAMP, resolveShimmer } from '../../lib/motionRules';
  * pour que l'écran ne reste ni vide ni figé.
  *
  * REFLET (effet E1, exemple Motion `react-skeleton-shimmer`, 09/12/2026 : « cette animation de folie ») :
- * une bande de lumière très douce traverse CHAQUE bloc de gauche à droite, en continu, sans bord net (le
+ * une bande de lumière très douce traverse CHAQUE bloc de droite à gauche (le sens de la fonte), en continu, sans bord net (le
  * dégradé s'efface des deux côtés) ; découpée à la forme du bloc. Rythme et intensité : lib/motionRules.js.
  *
  * Un `SkeletonGroup` pilote UNE seule animation pour tous ses blocs (sur le fil d'interface : elle ne
@@ -63,7 +63,7 @@ export function SkeletonGroup({ children, style }) {
       phase.value = 0;
       return undefined;
     }
-    // Un passage de gauche à droite (la bande attend hors du bloc), puis retour instantané au départ :
+    // Un passage de droite à gauche (la bande attend hors du bloc), puis retour instantané au départ :
     // la bande est hors du bloc aux deux bouts, le saut ne se voit pas.
     phase.value = 0;
     const pass = withTiming(1, { duration: cfg.period, easing: Easing.inOut(Easing.sin) });
@@ -132,7 +132,9 @@ export function SkeletonLayer({ wipe, show, style, children }) {
   );
 }
 
-// Le reflet d'UN bloc : une bande qui glisse de sa gauche (hors du bloc) à sa droite.
+// Le reflet d'UN bloc : une bande qui glisse de sa droite (hors du bloc) à sa gauche — le MÊME sens que la fonte du
+// squelette (droite → gauche), comme dans l'exemple Motion (10/12/2026 : « son effet apparaît à l'envers, dans le mauvais
+// sens » : le reflet allait de gauche à droite pendant que la fonte allait de droite à gauche).
 function Shine({ ctx, boxW, wipe }) {
   const { phase, width, angle, peak } = ctx;
   const bandW = Math.max(48, boxW * width);
@@ -140,8 +142,8 @@ function Shine({ ctx, boxW, wipe }) {
     // Dès que la fonte commence, le reflet s'éteint vite : il n'a plus de fond sur lequel briller.
     opacity: wipe ? Math.max(0, 1 - wipe.value * 10) : 1,
     transform: angle
-      ? [{ translateX: -bandW + phase.value * (boxW + bandW * 2) }, { skewX: `-${angle}deg` }]
-      : [{ translateX: -bandW + phase.value * (boxW + bandW * 2) }],
+      ? [{ translateX: boxW + bandW - phase.value * (boxW + bandW * 2) }, { skewX: `${angle}deg` }]
+      : [{ translateX: boxW + bandW - phase.value * (boxW + bandW * 2) }],
   }));
   const mid = `rgba(255,255,255,${peak})`;
   const soft = `rgba(255,255,255,${(peak * 0.4).toFixed(3)})`;
