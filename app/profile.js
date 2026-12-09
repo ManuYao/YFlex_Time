@@ -152,7 +152,9 @@ function ProfileContent() {
   // de tous les écrans : hooks/useScreenReady.js.
   const { ready, skeletonGone, wipe } = useScreenReady({
     dataReady: dataLoaded,
-    softReady: premiumLoaded && authHydrated,
+    // La ligne « @identifiant » de l'en-tête arrive avec le compte : on attend qu'elle soit connue pour que la page n'ait
+    // plus à grandir de ~24 dp après l'apparition du contenu (la minuterie de sécurité lève l'attente si elle traîne).
+    softReady: premiumLoaded && authHydrated && myHandle.status !== 'loading',
   });
   // Le halo de couleur remonte moins vite que la page (léger effet de profondeur) et s'estompe
   // un peu quand on descend. Calculé sur le fil d'interface, rien ne se redessine côté JS.
@@ -625,7 +627,7 @@ function ProfileContent() {
             {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
             {!skeletonGone && (
               <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
-                <ProfileSkeleton showAccount={!user} weightCount={weights.length} />
+                <ProfileSkeleton showAccount={!user} showHandle={!!user && myHandle.status !== 'unavailable'} />
               </SkeletonLayer>
             )}
             </View>

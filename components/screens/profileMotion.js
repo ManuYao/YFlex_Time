@@ -37,7 +37,7 @@ const easeOut = (k) => 1 - Math.pow(1 - k, 3);
  * le nombre affiché change. Si la valeur change plus tard (nouvelles données), il repart de
  * l'ancienne valeur au lieu de zéro.
  */
-export function CountUpText({ value, delay = 0, format, style, ...rest }) {
+export function CountUpText({ value, delay = 0, duration: fixedDuration, format, style, ...rest }) {
   const still = useProfileStill();
   const target = Number.isFinite(value) ? Math.round(value) : 0;
   const fromRef = useRef(still ? target : 0);
@@ -51,7 +51,8 @@ export function CountUpText({ value, delay = 0, format, style, ...rest }) {
       return undefined;
     }
     // Petit écart = défilement court ; jamais plus d'une seconde.
-    const duration = Math.min(1000, 420 + Math.abs(target - from) * 30);
+    // `duration` (facultatif) : imposée par l'appelant, pour que le chiffre finisse avec l'effet qui l'accompagne.
+    const duration = fixedDuration ?? Math.min(1000, 420 + Math.abs(target - from) * 30);
     let raf = null;
     let start = null;
     const step = (t) => {
