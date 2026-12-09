@@ -5,7 +5,6 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import WipeReveal from '../components/common/WipeReveal';
 
 import GradientBackground from '../components/common/GradientBackground';
-import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import AppIcon from '../components/common/AppIcon';
@@ -267,5 +266,4 @@ const styles = StyleSheet.create({
   },
 });
 
-// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
-export default withMaintenanceLock('profile', Analysis);
+export default Analysis;

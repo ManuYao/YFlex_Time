@@ -5,8 +5,6 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import GradientBackground from '../components/common/GradientBackground';
-import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
-import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import PressTap from '../components/common/PressTap';
@@ -48,14 +46,7 @@ const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
  *   Recevoir / Envoyer   par lien, sans compte (ou publication dans le fil)
  *   Depuis ton planning  un bloc du planning devient un MIX
  */
-// Section « en travaux » pendant une maintenance : écran grisé (lib/maintenanceLock.js).
 export default function MixHub() {
-  const gate = useMaintenanceLock('mix');
-  if (gate.locked) return <MaintenanceLockedScreen section="mix" onTap={gate.tap} />;
-  return <MixHubContent />;
-}
-
-function MixHubContent() {
   const router = useRouter();
   const { height: screenH } = useWindowDimensions();
   const {

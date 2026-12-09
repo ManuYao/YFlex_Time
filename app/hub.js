@@ -18,7 +18,6 @@ import { HUB_TIPS, loadHubTipsSeen, markHubTipsSeen, shouldShowHubTips } from '.
 import { useTimers } from '../contexts/TimersContext';
 import useAmbiance from '../hooks/useAmbiance';
 import { haptic } from '../hooks/useHaptic';
-import { useMaintenanceLocks } from '../hooks/useMaintenanceLock';
 import { rgba } from '../lib/ambiance';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
@@ -48,8 +47,6 @@ const LIST_BOTTOM_PAD = 32;
  */
 export default function Hub() {
   const router = useRouter();
-  // Sections « en travaux » pendant une maintenance : leur bouton est grisé (lib/maintenanceLock.js).
-  const isLocked = useMaintenanceLocks();
   const { timers, currentMix, library } = useTimers();
   // Ambiance de saison : null quand le réglage est sur « Aucune » — tout le
   // menu est alors strictement celui d'avant.
@@ -211,16 +208,13 @@ export default function Hub() {
             accessibilityLabel="Retour"
           />
           <Text style={styles.topTitle}>Menu</Text>
-          <View style={isLocked('settings') ? styles.lockedButton : null}>
-            <IconButton
-              icon="gear"
-              halo={isLocked('settings') ? undefined : 'right'}
-              variant={isLocked('settings') ? 'ghost' : undefined}
-              haptic={haptic.light}
-              onPress={() => router.push('/settings')}
-              accessibilityLabel="Réglages"
-            />
-          </View>
+          <IconButton
+            icon="gear"
+            halo="right"
+            haptic={haptic.light}
+            onPress={() => router.push('/settings')}
+            accessibilityLabel="Réglages"
+          />
         </View>
 
         <ScrollView
@@ -250,7 +244,7 @@ export default function Hub() {
               quietRepeat
               tapScale={0.98}
               accessibilityLabel="Ouvrir Mix et Partage"
-              style={[styles.mixCard, mixRim ? { borderColor: mixRim } : null, isLocked('mix') ? styles.lockedButton : null]}
+              style={[styles.mixCard, mixRim ? { borderColor: mixRim } : null]}
             >
               <LinearGradient
                 colors={mixBg}
@@ -354,7 +348,6 @@ export default function Hub() {
                   summary="Fais du sport en t’amusant"
                   rim={tileRim}
                   compact
-                  maintenance={isLocked('games')}
                   onPress={() => go('/games')}
                 />
               </View>
@@ -370,7 +363,7 @@ export default function Hub() {
 }
 
 // `rim` : liseré teinté de l'ambiance de saison (null = le liseré habituel).
-function HubTile({ icon, title, summary, onPress, rim = null, locked = false, compact = false, maintenance = false }) {
+function HubTile({ icon, title, summary, onPress, rim = null, locked = false, compact = false }) {
   return (
     <PressTap
       onPress={onPress}
@@ -379,7 +372,7 @@ function HubTile({ icon, title, summary, onPress, rim = null, locked = false, co
       tapScale={0.97}
       accessibilityLabel={locked ? `${title}, réservé à Premium` : title}
       containerStyle={styles.tileContainer}
-      style={[styles.tile, compact ? styles.tileCompact : null, rim && !maintenance ? { borderColor: rim } : null, maintenance ? styles.lockedButton : null]}
+      style={[styles.tile, compact ? styles.tileCompact : null, rim ? { borderColor: rim } : null]}
     >
       <View style={styles.tileIcon}>
         <AppIcon name={icon} size={26} color="#FFFFFF" />
@@ -409,8 +402,6 @@ function HubTile({ icon, title, summary, onPress, rim = null, locked = false, co
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  // Bouton d'une section « en travaux » (maintenance) : grisé, comme l'écran qu'il ouvre.
-  lockedButton: { opacity: 0.38 },
   tileSkeleton: {
     gap: 6,
     paddingTop: 4,

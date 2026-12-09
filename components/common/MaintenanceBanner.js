@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { usePathname } from 'expo-router';
-import { useLockedScreenShown } from '../../lib/lockedScreenSignal';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
@@ -42,7 +41,6 @@ const ACCENT = '#FFC933';
  */
 export default function MaintenanceBanner({ message, onPress, onDismiss }) {
   const pathname = usePathname();
-  const lockedScreenShown = useLockedScreenShown();
   const insets = useSafeAreaInsets();
   const translateY = useSharedValue(-160);
   const opacity = useSharedValue(0);
@@ -77,7 +75,7 @@ export default function MaintenanceBanner({ message, onPress, onDismiss }) {
     });
   };
 
-  if (!message || HIDDEN_ROUTES.has(pathname) || lockedScreenShown) return null;
+  if (!message || HIDDEN_ROUTES.has(pathname)) return null;
 
   return (
     <Animated.View

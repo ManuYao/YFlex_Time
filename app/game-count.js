@@ -5,7 +5,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
-import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
@@ -740,5 +739,4 @@ const styles = StyleSheet.create({
   },
 });
 
-// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
-export default withMaintenanceLock('games', GameCount);
+export default GameCount;
