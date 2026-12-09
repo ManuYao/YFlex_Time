@@ -645,13 +645,16 @@ function ProfileCardSkeleton() {
     </SkeletonGroup>
   );
 }
+// Le voile de la fonte doit avoir la couleur du plan qui est derrière le squelette : ici la carte (blanc à 4 % sur le
+// fond des pages ≈ #141414), sinon un trait net se voit à la jonction. Sur un écran sans carte, le voile par défaut va.
+const CARD_VEIL = '#141414';
 function CardLoadDemo() {
   const { phase, start, wipe } = useLoadCycle(2400);
   return (
     <>
       <View style={styles.cardFrame}>
         {phase !== 'loading' ? (
-          <WipeReveal wipe={wipe}>
+          <WipeReveal wipe={wipe} veil={CARD_VEIL}>
             <ProfileCardReal />
           </WipeReveal>
         ) : null}
@@ -762,7 +765,7 @@ export function MotionPage() {
         <View key={run} style={styles.tiles}>
           {CASCADE_TILES.map((tile, i) => (
             <Reveal key={tile.title} index={i} style={tile.wide ? styles.tileWide : styles.tile}>
-              <SoftSurface level={2} radius={20} style={styles.tileBody}>
+              <SoftSurface color="#9575FF" level={2} radius={24} style={styles.tileBody}>
                 <Text style={styles.lineLabel}>{tile.title}</Text>
                 <Text style={styles.lineSub}>{tile.sub}</Text>
               </SoftSurface>
@@ -1044,7 +1047,7 @@ const styles = StyleSheet.create({
   revealBox: { height: 280, borderRadius: 20, overflow: 'hidden' },
   revealContent: { paddingVertical: SPACE.md, gap: SPACE.xl },
   revealLine: { fontFamily: fonts.sansExtraBold, fontSize: 22, lineHeight: 30, color: 'rgba(255,255,255,0.92)' },
-  cardFrame: { minHeight: 318, borderRadius: 26, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.04)' },
+  cardFrame: { width: '100%', maxWidth: 360, minHeight: 318, borderRadius: 24, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.04)' },
   cardCover: { height: 110 },
   cardBody: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg },
   cardAvatar: { width: 56, height: 56, borderRadius: 28, marginTop: -28, marginBottom: SPACE.md, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFC933', borderWidth: 3, borderColor: '#14111B' },
@@ -1076,7 +1079,7 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   tile: { flexBasis: '45%', flexGrow: 1 },
   tileWide: { width: '100%' },
-  tileBody: { paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg },
+  tileBody: { minHeight: 84, padding: 16 },
   phone: { width: 250, height: 340, alignSelf: 'center', borderRadius: 34, overflow: 'hidden', backgroundColor: '#0A0A0A', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', paddingTop: 30, paddingHorizontal: 16 },
   phoneTitle: { fontFamily: fonts.sansExtraBold, fontSize: 20, color: '#FFFFFF', marginBottom: 12 },
   phoneTabs: { flexDirection: 'row', gap: 8, marginBottom: 12 },

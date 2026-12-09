@@ -27,6 +27,11 @@ import { MOTION, WIPE_RAMP, wipeEdgeStart, wipeRevealOffset } from '../../lib/mo
  * marges… elle va sur la vue-fenêtre), pointerEvents (facultatif : « none » pour un décor), `veil` (la couleur du
  * fond derrière le contenu ; `null` = pas de voile).
  * Sans squelette (immobile, ou déjà prêt) : `wipe` vaut 1 dès le départ, le contenu est posé d'emblée.
+ *
+ * Référence : l'exemple Motion « Skeleton Shimmer » — le vrai contenu est ENTIER dessous (jamais masqué ni fondu lui-même),
+ * le squelette se dissout par-dessus de la droite vers la gauche. Ici c'est le voile qui joue le rôle du squelette
+ * opaque : sa couleur doit être celle du plan qui est derrière le squelette (le fond de l'écran par défaut ; la couleur
+ * de la carte si le squelette est posé sur une carte), sinon un trait net se voit à la jonction (vu dans la galerie).
  */
 export const WIPE_VEIL = '#0C0C0C';
 
