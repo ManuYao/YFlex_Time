@@ -7,6 +7,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import PressTap from '../common/PressTap';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
+import { easeCalm } from '../../lib/animations';
 import { useProfileStill } from './profileMotion';
 
 // Violet du mode partage : « ce bloc est vu par les autres » (08/12/2026).
@@ -20,6 +21,13 @@ const GLOW_FADE = { duration: 1100 };
 // l'espace entre deux blocs, sinon la lueur passe par-dessus le bloc voisin (elle est dessinée après lui).
 const GLOW_REACH = 12;
 const NO_TRIM = { top: 0, bottom: 0 };
+// Place RÉSERVÉE au décor du mode partage (règle du 09/12/2026 : jamais deux éléments l'un sur l'autre).
+// En mode partage, les graduations violettes occupent le bas du bloc (de 8 à 17 dp du bord) et l'étiquette
+// PRIVÉ / VISIBLE déborde de 8 dp sous le liseré du haut. Un bloc « nu » (sans tuile : le niveau, la vitrine)
+// colle son contenu au bord : il demande donc cette place avec `reserve`. Les tuiles (padding 20) n'en ont pas besoin.
+export const SHARE_RESERVE_BARE = Object.freeze({ top: 22, bottom: 28, side: 18 });
+const RESERVE_NONE = null;
+const RESERVE_MS = 480;
 
 // Fond de projecteur : une lueur violette DERRIÈRE le bloc. Ne touche pas au contenu (le bloc est
 // translucide : la lueur se devine à travers et déborde doucement autour).
@@ -55,19 +63,34 @@ function Spotlight({ id }) {
  *
  * `trim` = marges du bloc (haut / bas) à exclure de la surface touchable et colorée : sans ça le
  * voile couvrirait l'espace entre deux blocs et ils sembleraient collés.
+ * `reserve` = place à RÉSERVER au décor (graduations en bas, étiquette en haut) pour un bloc nu dont le
+ * contenu colle au bord : sans elle, les graduations passent sur la dernière ligne de texte.
  */
-export default function ShareBlock({ edit, on, onPress, radius = 28, style, trim = NO_TRIM, blockKey, children }) {
+export default function ShareBlock({ edit, on, onPress, radius = 28, style, trim = NO_TRIM, reserve = RESERVE_NONE, blockKey, children }) {
   const still = useProfileStill();
   const lit = useSharedValue(on ? 1 : 0);
   const glow = useSharedValue(on ? 1 : 0);
+  // `open` : 0 → 1 à l'ouverture du mode partage ; la place du décor se libère en douceur (jamais d'à-coup).
+  const open = useSharedValue(edit ? 1 : 0);
   useEffect(() => {
     lit.value = still ? (on ? 1 : 0) : withTiming(on ? 1 : 0, FADE);
     glow.value = still ? (on ? 1 : 0) : withTiming(on ? 1 : 0, GLOW_FADE);
   }, [on, still]);
+  useEffect(() => {
+    open.value = still ? (edit ? 1 : 0) : withTiming(edit ? 1 : 0, { duration: RESERVE_MS, easing: easeCalm });
+  }, [edit, still]);
 
   const onStyle = useAnimatedStyle(() => ({ opacity: lit.value }));
   const offStyle = useAnimatedStyle(() => ({ opacity: 1 - lit.value }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
+  const reserveStyle = useAnimatedStyle(() => {
+    if (!reserve) return {};
+    return {
+      paddingTop: reserve.top * open.value,
+      paddingBottom: reserve.bottom * open.value,
+      paddingHorizontal: reserve.side * open.value,
+    };
+  });
 
   const top = trim.top || 0;
   const bottom = trim.bottom || 0;
@@ -84,7 +107,7 @@ export default function ShareBlock({ edit, on, onPress, radius = 28, style, trim
       >
         <Spotlight id={`spot-${blockKey || 'x'}`} />
       </Animated.View>
-      {children}
+      {reserve ? <Animated.View style={reserveStyle}>{children}</Animated.View> : children}
       {edit && (
         <>
           <PressTap

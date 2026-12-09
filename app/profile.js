@@ -16,6 +16,9 @@ import ConfirmSheet from '../components/common/ConfirmSheet';
 import PseudoSheet from '../components/common/PseudoSheet';
 import BodyWeightSheet from '../components/common/BodyWeightSheet';
 import ProfileSkeleton from '../components/screens/ProfileSkeleton';
+import ProfileTabSkeleton from '../components/screens/ProfileTabSkeleton';
+import { SkeletonLayer } from '../components/common/Skeleton';
+import useTabSwap from '../hooks/useTabSwap';
 import ProfileHeader from '../components/screens/ProfileHeader';
 import ProfileAccount from '../components/screens/ProfileAccount';
 import ProfileAnalytics from '../components/screens/ProfileAnalytics';
@@ -51,7 +54,7 @@ import { ProfileReveal, useProfileStill } from '../components/screens/profileMot
 import BioSheet from '../components/common/BioSheet';
 import { pickProfileAccent, sessionsToNextLevel, buildWeek } from '../lib/profileLookShape';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
-import ShareBlock from '../components/screens/ShareBlock';
+import ShareBlock, { SHARE_RESERVE_BARE } from '../components/screens/ShareBlock';
 import ShareEditBar from '../components/screens/ShareEditBar';
 import { ModeToggle } from '../components/screens/ProfileActivity';
 import { getActivityFloat, subscribeActivityFloat } from '../lib/activityFloat';
@@ -106,6 +109,8 @@ function ProfileContent() {
   const [logoutConfirm, setLogoutConfirm] = useState(false);
   // Rubrique affichée (components/screens/ProfileTabs.js) : me | stats | community.
   const [tab, setTab] = useState('me');
+  // Changement de rubrique doux : `swap.shown` = la rubrique dont le contenu est monté.
+  const swap = useTabSwap(tab);
   const activityFloat = useSyncExternalStore(subscribeActivityFloat, getActivityFloat);
   // Demandes pour me suivre (pastille de « Trouver des sportifs »), relues à chaque retour.
   const [requestCount, setRequestCount] = useState(0);
@@ -143,7 +148,7 @@ function ProfileContent() {
   const [storedMaxLevel, setStoredMaxLevel] = useState(1);
   // Le mécanisme (squelette → contenu en fondu, minuterie de sécurité) est celui
   // de tous les écrans : hooks/useScreenReady.js.
-  const { ready, skeletonGone, contentStyle, skeletonStyle } = useScreenReady({
+  const { ready, skeletonGone, contentStyle, wipe } = useScreenReady({
     dataReady: dataLoaded,
     softReady: premiumLoaded && authHydrated,
   });
@@ -380,8 +385,8 @@ function ProfileContent() {
     [user, router, shareStatus, shareSettings, toggleBlock]
   );
   const shareWrap = React.useCallback(
-    (key, node, style, radius, trim) => (
-      <ShareBlock edit={editMode} on={isBlockOn(shareSettings, key)} onPress={() => onShareTap(key)} style={style} radius={radius} trim={trim} blockKey={key}>
+    (key, node, style, radius, trim, reserve) => (
+      <ShareBlock edit={editMode} on={isBlockOn(shareSettings, key)} onPress={() => onShareTap(key)} style={style} radius={radius} trim={trim} reserve={reserve} blockKey={key}>
         {node}
       </ShareBlock>
     ),
@@ -468,7 +473,11 @@ function ProfileContent() {
               />
               <ProfileTabs value={tab} onChange={setTab} badge={requestCount} />
 
-              {tab === 'me' && (
+              {/* Changement de rubrique en douceur (hooks/useTabSwap.js) : l'ancien contenu s'efface, un
+                  squelette tient la place pendant que le nouveau se monte derrière, puis il apparaît. */}
+              <View>
+              <Animated.View style={swap.contentStyle}>
+              {swap.shown === 'me' && (
                 <>
                   {/* Les tuiles arrivent l'une après l'autre (components/screens/profileMotion.js). */}
                   <ProfileReveal index={0}>
@@ -479,7 +488,7 @@ function ProfileContent() {
                       ratio={levelView.ratio}
                       accent={accent.color}
                       sessionsLeft={sessionsLeft}
-                    />, undefined, 28, { bottom: STACK_GAP })}
+                    />, undefined, 28, { bottom: STACK_GAP }, SHARE_RESERVE_BARE)}
                   </ProfileReveal>
                   <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
                   <ProfileReveal index={4}>
@@ -494,12 +503,12 @@ function ProfileContent() {
                       evaluation={trophyEval}
                       onOpenAllTrophies={() => router.push('/trophies')}
                       onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
-                    />, undefined, 28, { top: 0, bottom: 24 })}
+                    />, undefined, 28, { top: 0, bottom: 24 }, SHARE_RESERVE_BARE)}
                   </ProfileReveal>
                 </>
               )}
 
-              {tab === 'stats' && (
+              {swap.shown === 'stats' && (
                 <ProfileReveal index={0}>
                 <ProfileAnalytics
                   shareWrap={shareWrap}
@@ -526,7 +535,7 @@ function ProfileContent() {
                 </ProfileReveal>
               )}
 
-              {tab === 'community' && (
+              {swap.shown === 'community' && (
                 <>
                   {/* Rythme de la rubrique : une grande tuile d'entrée, puis une pause avant chaque
                       section (index 0, 2, 4, 6 = 140 ms entre deux arrivées au lieu de 70). */}
@@ -577,11 +586,18 @@ function ProfileContent() {
                 </>
               )}
               </Animated.View>
+              {swap.swapping && (
+                <SkeletonLayer wipe={swap.wipe} show={swap.show} style={styles.tabSkeleton}>
+                  <ProfileTabSkeleton tab={tab} />
+                </SkeletonLayer>
+              )}
+              </View>
+              </Animated.View>
               )}
             </Animated.ScrollView>
 
             {/* Toutes les vues d'« Activité » affichées : le sélecteur reste en bas pour revenir à une vue. */}
-            {tab === 'stats' && activityFloat && (
+            {swap.shown === 'stats' && !swap.swapping && activityFloat && (
               <View pointerEvents="box-none" style={styles.activityFloat}>
                 <ModeToggle floating mode={activityFloat.mode} onChange={activityFloat.onChange} />
               </View>
@@ -600,11 +616,11 @@ function ProfileContent() {
               />
             )}
 
-            {/* Squelette par-dessus, il s'efface en fondu puis se retire. */}
+            {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
             {!skeletonGone && (
-              <Animated.View style={[styles.skeletonLayer, skeletonStyle]} pointerEvents="none">
+              <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
                 <ProfileSkeleton showAccount={!user} weightCount={weights.length} />
-              </Animated.View>
+              </SkeletonLayer>
             )}
             </View>
           </View>
@@ -776,6 +792,8 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   activityFloat: { position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' },
   list: { flex: 1 },
+  // Squelette d'une rubrique pendant un changement (hooks/useTabSwap.js) : posé par-dessus le contenu.
+  tabSkeleton: { position: 'absolute', top: 0, left: 0, right: 0 },
   skeletonLayer: {
     ...StyleSheet.absoluteFill,
     overflow: 'hidden',

@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { fonts } from '../../lib/fonts';
+import { MOTION } from '../../lib/motionRules';
 import {
   SURFACE_END,
   SURFACE_HIGHLIGHT,
@@ -14,7 +15,8 @@ import {
 
 const PAD = 5;
 const CELL_H = 42;
-const PILL_SPRING = { damping: 15, stiffness: 230, mass: 0.8 };
+// Ressort doux de la pastille (lib/motionRules.js, 09/12/2026 : « tout est pressé »).
+const PILL_SPRING = MOTION.select.pill;
 
 /**
  * Segmented — le sélecteur à 2 ou 3 choix « verre doux » (piste D, 08/12/2026) : une piste translucide

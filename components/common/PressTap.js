@@ -7,7 +7,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { springEnergetic } from '../../lib/animations';
+import { springPress } from '../../lib/animations';
 import { shouldVibrate } from '../../lib/hapticRepeat';
 
 /**
@@ -66,16 +66,16 @@ export default function PressTap({
   return (
     <Pressable
       onPressIn={() => {
-        scale.value = withSpring(tapScale, springEnergetic);
-        if (pressValue) pressValue.value = withTiming(1, { duration: 90 });
+        scale.value = withSpring(tapScale, springPress);
+        if (pressValue) pressValue.value = withTiming(1, { duration: 120 });
         // Toujours enregistré (toucher un autre élément « libère » le précédent), vibre ou non.
         const buzz = shouldVibrate(token, quietRepeat);
         if (buzz && !selected) onHapticIn?.();
         onPressStart?.();
       }}
       onPressOut={() => {
-        scale.value = withSpring(1, springEnergetic);
-        if (pressValue) pressValue.value = withTiming(0, { duration: 260 });
+        scale.value = withSpring(1, springPress);
+        if (pressValue) pressValue.value = withTiming(0, { duration: 380 });
         onPressEnd?.();
       }}
       onPress={onPress}

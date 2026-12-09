@@ -3,14 +3,20 @@ import { InteractionManager } from 'react-native';
 import {
   runOnJS,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 
+import { easeCalm } from '../lib/animations';
+import { useLightLevel } from '../lib/lightMode';
+import { resolveWipe } from '../lib/motionRules';
+
 /**
  * Chargement fluide d'un écran : le squelette (components/common/Skeleton.js) est
- * montré tant que l'écran n'est pas prêt, puis il s'efface en fondu pendant que
- * le vrai contenu apparaît dessous.
+ * montré tant que l'écran n'est pas prêt, puis il FOND d'un bord à l'autre (de la droite
+ * vers la gauche, bord très doux, 09/12/2026) pendant que le vrai contenu apparaît dessous.
  *
  * Pourquoi : monter d'un coup tout l'arbre lourd d'un écran (cartes à 60 graduations
  * SVG, graphiques, listes) fige le fil JavaScript le temps du montage — un
@@ -24,13 +30,13 @@ import {
  * jamais bloquer l'écran sur son squelette. `softReady` = une condition annexe
  * (connexion, réglage Premium…) que cette même minuterie peut lever aussi.
  *
- *   const { ready, skeletonGone, skeletonStyle, contentStyle } =
+ *   const { ready, skeletonGone, wipe, contentStyle } =
  *     useScreenReady({ dataReady: loaded });
  *   {ready && <Animated.View style={contentStyle}>…</Animated.View>}
  *   {!skeletonGone && (
- *     <Animated.View style={[StyleSheet.absoluteFill, skeletonStyle]} pointerEvents="none">
+ *     <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
  *       <MonSquelette />
- *     </Animated.View>
+ *     </SkeletonLayer>
  *   )}
  *
  * Pas de `entering` sur le contenu : un fondu piloté à la main évite le piège
@@ -44,7 +50,6 @@ export function useScreenReady({
   waitForInteractions = true,
   paintFirst = false,
   timeoutMs = 1500,
-  fadeMs = 260,
 } = {}) {
   // `paintFirst` : montrer le squelette AU MOINS une image avant de monter le vrai écran, même si
   // les données sont déjà en mémoire. Sinon un écran lourd dont tout est déjà prêt (l'accueil au
@@ -59,7 +64,12 @@ export function useScreenReady({
   // de squelette du tout — le montrer une fraction de seconde puis l'effacer
   // serait un clignotement, pas un chargement.
   const [skeletonGone, setSkeletonGone] = useState(ready);
-  const fade = useSharedValue(ready ? 1 : 0);
+  // `wipe` : la fonte du squelette (0 = entier, 1 = dissous, voir SkeletonLayer) ; `contentIn` : le contenu qui arrive.
+  const wipe = useSharedValue(ready ? 1 : 0);
+  const contentIn = useSharedValue(ready ? 1 : 0);
+  const reduced = useReducedMotion();
+  const level = useLightLevel();
+  const cfg = resolveWipe({ reduced, level });
 
   useEffect(() => {
     const timer = setTimeout(() => setTimedOut(true), timeoutMs);
@@ -89,13 +99,25 @@ export function useScreenReady({
 
   useEffect(() => {
     if (!ready) return;
-    fade.value = withTiming(1, { duration: fadeMs }, (finished) => {
-      if (finished) runOnJS(setSkeletonGone)(true);
-    });
+    if (!cfg.animate) {
+      // Immobile : le squelette disparaît, le contenu est posé d'emblée.
+      wipe.value = 1;
+      contentIn.value = 1;
+      setSkeletonGone(true);
+      return;
+    }
+    // Un tout petit départ (> 0) : le calque monte ses blocs « en fonte » ; la fonte démarre `delay` ms après.
+    wipe.value = 0.0001;
+    wipe.value = withDelay(
+      cfg.delay,
+      withTiming(1, { duration: cfg.duration, easing: easeCalm }, (finished) => {
+        if (finished) runOnJS(setSkeletonGone)(true);
+      })
+    );
+    contentIn.value = withDelay(cfg.contentDelay, withTiming(1, { duration: cfg.contentFade, easing: easeCalm }));
   }, [ready]);
 
-  const contentStyle = useAnimatedStyle(() => ({ opacity: fade.value }));
-  const skeletonStyle = useAnimatedStyle(() => ({ opacity: 1 - fade.value }));
+  const contentStyle = useAnimatedStyle(() => ({ opacity: contentIn.value }));
 
-  return { ready, skeletonGone, contentStyle, skeletonStyle };
+  return { ready, skeletonGone, contentStyle, wipe };
 }

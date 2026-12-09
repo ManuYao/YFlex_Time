@@ -18,6 +18,7 @@ import {
   BannersPage,
   ButtonsPage,
   ChipPage,
+  EffectsPage,
   MotionPage,
   SegmentedPage,
   SheetPage,
@@ -65,6 +66,7 @@ const PAGE_BODIES = {
   surfaces: SurfacesPage,
   banners: BannersPage,
   motion: MotionPage,
+  effects: EffectsPage,
 };
 
 export default function ComponentsPreview() {

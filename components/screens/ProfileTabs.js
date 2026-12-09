@@ -9,7 +9,8 @@ import Animated, {
 
 import PressTap from '../common/PressTap';
 import { fonts } from '../../lib/fonts';
-import { easeImpact } from '../../lib/animations';
+import { easeCalm } from '../../lib/animations';
+import { MOTION } from '../../lib/motionRules';
 import { haptic } from '../../hooks/useHaptic';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { useProfileStill } from './profileMotion';
@@ -25,7 +26,9 @@ export const PROFILE_TABS = [
   { id: 'community', label: 'Communauté' },
 ];
 
-const SLIDE = { duration: 300, easing: easeImpact };
+// Calme (09/12/2026 : « tout est pressé ») : la pastille glisse en 480 ms, le libellé s'éclaircit en 260 ms.
+const SLIDE = { duration: MOTION.select.slide, easing: easeCalm };
+const LABEL_FADE = { duration: MOTION.select.fade, easing: easeCalm };
 const LABEL_OFF = 'rgba(255,255,255,0.62)';
 const LABEL_ON = '#FFFFFF';
 
@@ -33,7 +36,7 @@ const LABEL_ON = '#FFFFFF';
 function TabLabel({ label, active, still }) {
   const on = useSharedValue(active ? 1 : 0);
   useEffect(() => {
-    on.value = still ? (active ? 1 : 0) : withTiming(active ? 1 : 0, SLIDE);
+    on.value = still ? (active ? 1 : 0) : withTiming(active ? 1 : 0, LABEL_FADE);
   }, [active, still]);
   const anim = useAnimatedStyle(() => ({ color: interpolateColor(on.value, [0, 1], [LABEL_OFF, LABEL_ON]) }));
   return (

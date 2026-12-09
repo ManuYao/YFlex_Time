@@ -7,13 +7,14 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import useStill from '../../hooks/useStill';
-import { easeImpact } from '../../lib/animations';
+import { easeCalm } from '../../lib/animations';
 import { MOTION, staggerDelay } from '../../lib/motionRules';
 
 /**
  * Reveal — l'arrivée d'un bloc dans une cascade (effet E3 du plan composants/effets, lot 4).
  * Le bloc monte de quelques pixels en apparaissant, avec un léger décalage selon son rang (`index`,
- * 8 au plus : au-delà tout arrive ensemble). Valeurs du Profil, la référence validée (lib/motionRules.js).
+ * 8 au plus : au-delà tout arrive ensemble). Rythme CALME (lib/motionRules.js, ralenti le 09/12/2026 :
+ * « l'application est pressée »).
  *
  * Joué UNE SEULE fois, au montage : aucune boucle. Position, taille et transparence seulement, sur le
  * fil d'interface. « Réduire les animations » ou mode allégé coupé : posé d'emblée à sa place.
@@ -31,7 +32,7 @@ export default function Reveal({ index = 0, style, children }) {
       return;
     }
     const c = MOTION.enter;
-    p.value = withDelay(staggerDelay(index), withTiming(1, { duration: c.duration, easing: easeImpact }));
+    p.value = withDelay(staggerDelay(index), withTiming(1, { duration: c.duration, easing: easeCalm }));
     // Jouée une seule fois, au montage.
   }, []);
   const anim = useAnimatedStyle(() => {

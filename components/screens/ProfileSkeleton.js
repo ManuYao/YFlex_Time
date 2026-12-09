@@ -1,10 +1,12 @@
 import { View, StyleSheet } from 'react-native';
 
 import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
+import { GAP_SIDE, GAP_STACK } from '../../lib/spacing';
 
 const AVATAR = 72;
 const TILE_RADIUS = 28;
-const GAP = 12;
+// Écarts du lot 1 (lib/spacing.js) : 12 côte à côte, 24 entre blocs empilés (comme ProfileLevel, ProfileWeek...).
+const GAP = GAP_SIDE;
 
 /**
  * Squelette du Profil, style « Ta couleur » (08/12/2026) : il a la FORME de la rubrique « Moi »
@@ -105,19 +107,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 18,
     height: 137,
-    marginBottom: 14,
+    marginBottom: GAP_STACK,
   },
   levelSide: {
     flex: 1,
     gap: 10,
   },
   tile: {
-    marginBottom: GAP,
+    marginBottom: GAP_STACK,
   },
   pair: {
     flexDirection: 'row',
     gap: GAP,
-    marginBottom: GAP,
+    marginBottom: GAP_STACK,
   },
   half: {
     flex: 1,

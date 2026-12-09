@@ -29,6 +29,7 @@ import Animated, {
 import GradientBackground from '../components/common/GradientBackground';
 import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import MixBuilderSkeleton from '../components/screens/MixBuilderSkeleton';
+import { SkeletonLayer } from '../components/common/Skeleton';
 import { useScreenReady } from '../hooks/useScreenReady';
 import BottomSheet from '../components/common/BottomSheet';
 import WheelPicker from '../components/common/WheelPicker';
@@ -260,7 +261,7 @@ function MixBuilder() {
   // Le constructeur (liste déplaçable, feuilles) est lourd à monter : un
   // squelette respire sur le fil d'interface pendant ce temps, au lieu de
   // laisser l'écran vide et figé (hooks/useScreenReady.js).
-  const { ready, skeletonGone, skeletonStyle } = useScreenReady({ dataReady: !!draft });
+  const { ready, skeletonGone, wipe } = useScreenReady({ dataReady: !!draft });
 
   // Tutoriel du MIX (lib/mixTutorial.js) : s'ouvre une seule fois à la première
   // arrivée ici, ou à la demande (Paramètres › Tutoriel, paramètre `tutorial=1`).
@@ -1448,9 +1449,9 @@ function MixBuilder() {
       </>
       )}
       {!skeletonGone && (
-        <Animated.View style={[StyleSheet.absoluteFill, skeletonStyle]} pointerEvents="none">
+        <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
           <MixBuilderSkeleton />
-        </Animated.View>
+        </SkeletonLayer>
       )}
     </GradientBackground>
   );

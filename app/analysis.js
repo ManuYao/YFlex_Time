@@ -9,7 +9,7 @@ import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import AppIcon from '../components/common/AppIcon';
-import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
+import { SkeletonGroup, SkeletonBlock, SkeletonLayer } from '../components/common/Skeleton';
 import { AdvancedCards } from '../components/screens/ProfileAnalytics';
 import GameStatsCards from '../components/screens/GameStatsCards';
 import FoldGroup from '../components/common/FoldGroup';
@@ -57,7 +57,7 @@ function Analysis() {
   const [sessions, setSessions] = useState([]);
   const [gameLists, setGameLists] = useState(null);
   const [dataLoaded, setDataLoaded] = useState(false);
-  const { ready, skeletonGone, contentStyle, skeletonStyle } = useScreenReady({
+  const { ready, skeletonGone, contentStyle, wipe } = useScreenReady({
     dataReady: dataLoaded,
     softReady: premiumLoaded,
   });
@@ -201,16 +201,16 @@ function Analysis() {
               )}
             </ScrollView>
 
-            {/* Squelette par-dessus, il s'efface en fondu puis se retire. */}
+            {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
             {!skeletonGone && (
-              <Animated.View style={[styles.skeletonLayer, skeletonStyle]} pointerEvents="none">
+              <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
                 <SkeletonGroup style={styles.skeleton}>
                   <SkeletonBlock height={150} radius={18} />
                   <SkeletonBlock height={190} radius={18} style={styles.skeletonGap} />
                   <SkeletonBlock height={190} radius={18} style={styles.skeletonGap} />
                   <SkeletonBlock height={220} radius={18} style={styles.skeletonGap} />
                 </SkeletonGroup>
-              </Animated.View>
+              </SkeletonLayer>
             )}
           </View>
         </View>

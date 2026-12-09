@@ -12,7 +12,7 @@ import AppIcon from '../components/common/AppIcon';
 import BadgeMedal from '../components/common/BadgeMedal';
 import ModeStatsSheet from '../components/common/ModeStatsSheet';
 import TrophyDetailSheet from '../components/common/TrophyDetailSheet';
-import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
+import { SkeletonGroup, SkeletonBlock, SkeletonLayer } from '../components/common/Skeleton';
 import { TrophyRing, TrophyChips, NextTrophy, FamilySection, EarnedList, EarnedSkeleton } from '../components/screens/TrophyParts';
 import { useTimers } from '../contexts/TimersContext';
 import { usePremium } from '../hooks/usePremium';
@@ -73,7 +73,7 @@ function Trophies() {
     };
   }, [filter]);
 
-  const { ready, skeletonGone, contentStyle, skeletonStyle } = useScreenReady({
+  const { ready, skeletonGone, contentStyle, wipe } = useScreenReady({
     dataReady: !!data,
     softReady: premiumLoaded,
   });
@@ -190,9 +190,9 @@ function Trophies() {
                 )}
               </ScrollView>
 
-              {/* Squelette par-dessus, il s'efface en fondu puis se retire. */}
+              {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
               {!skeletonGone && (
-                <Animated.View style={[styles.skeletonLayer, skeletonStyle]} pointerEvents="none">
+                <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
                   <SkeletonGroup style={styles.skeleton}>
                     <View style={styles.skeletonHero}>
                       <SkeletonBlock width={220} height={220} radius={110} />
@@ -201,7 +201,7 @@ function Trophies() {
                     <SkeletonBlock height={230} radius={18} style={styles.skeletonGap} />
                     <SkeletonBlock height={230} radius={18} style={styles.skeletonGap} />
                   </SkeletonGroup>
-                </Animated.View>
+                </SkeletonLayer>
               )}
             </View>
           </View>

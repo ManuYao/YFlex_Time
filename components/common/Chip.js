@@ -13,6 +13,7 @@ import PressTap from './PressTap';
 import { SoftFill } from './SoftSurface';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
+import { MOTION } from '../../lib/motionRules';
 import { BUTTON_HEIGHT, TAP_SCALE } from '../../lib/buttonTokens';
 import { SURFACE_HIGHLIGHT, tint } from '../../lib/softSurface';
 import { SPACE } from '../../lib/spacing';
@@ -25,7 +26,7 @@ import { SPACE } from '../../lib/spacing';
  * Les 5 états :
  *  - normal   : fond calme (niveau 2), texte à 72 %
  *  - appui    : enfoncement (PressTap, `TAP_SCALE.sm`)
- *  - choisi   : pastille teintée en fondu (180 ms, opacité seulement), texte blanc ; une puce DÉJÀ
+ *  - choisi   : pastille teintée en fondu (260 ms, opacité seulement ; lib/motionRules.js), texte blanc ; une puce DÉJÀ
  *               choisie ne revibre pas (`selected` de PressTap : règle du 08/12)
  *  - désactivé: 40 % d'opacité, aucun appui
  *  - chargement: trois points à la place du texte (la taille de la puce ne bouge pas)
@@ -56,7 +57,7 @@ function Chip({
   const reduced = useReducedMotion();
   const on = useSharedValue(selected ? 1 : 0);
   useEffect(() => {
-    on.value = withTiming(selected ? 1 : 0, { duration: reduced ? 0 : 180 });
+    on.value = withTiming(selected ? 1 : 0, { duration: reduced ? 0 : MOTION.select.fade });
   }, [selected, reduced]);
   const selectedStyle = useAnimatedStyle(() => ({ opacity: on.value }));
 

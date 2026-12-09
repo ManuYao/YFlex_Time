@@ -43,6 +43,7 @@ import useAmbiance from '../hooks/useAmbiance';
 import useSeasonIcon from '../hooks/useSeasonIcon';
 import { AMBIANCE_WIND_MAX, ambianceWind } from '../lib/ambianceMotion';
 import HomeSkeleton from '../components/screens/HomeSkeleton';
+import { SkeletonLayer } from '../components/common/Skeleton';
 import TickRing from '../components/common/TickRing';
 import WheelPicker from '../components/common/WheelPicker';
 import DurationKeypad from '../components/common/DurationKeypad';
@@ -209,14 +210,13 @@ export default function Home() {
   const { timers, hydrated } = useTimers();
   const { heatMap, statsMap, loaded: heatLoaded } = useTimerHeat();
   const { lastTimerId } = useLocalSearchParams();
-  const { ready, skeletonGone, skeletonStyle } = useScreenReady({
+  const { ready, skeletonGone, wipe } = useScreenReady({
     dataReady: hydrated && (!!lastTimerId || heatLoaded),
     waitForInteractions: false,
     // Retour d'une séance : tout est déjà en mémoire, mais monter l'accueil d'un coup dans la
     // transition faisait un micro-gel sans rien à voir. On montre d'abord le squelette du
-    // démarrage (peint avant le montage), l'accueil se monte derrière lui puis le remplace en fondu.
+    // démarrage (peint avant le montage), l'accueil se monte derrière lui puis le squelette fond.
     paintFirst: !!lastTimerId,
-    fadeMs: 240,
   });
 
   // Figé une fois pour toutes à la première fois qu'on est prêt : relire
@@ -241,9 +241,9 @@ export default function Home() {
         <HomeScreen initialIndex={startIndexRef.current ?? 0} heatMap={heatMap} statsMap={statsMap} />
       )}
       {!skeletonGone && (
-        <Animated.View style={[StyleSheet.absoluteFill, skeletonStyle]} pointerEvents="none">
+        <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
           <HomeSkeleton />
-        </Animated.View>
+        </SkeletonLayer>
       )}
     </Animated.View>
   );
