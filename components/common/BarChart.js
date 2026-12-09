@@ -91,7 +91,7 @@ export default function BarChart({
             return (
               <PressTap
                 key={i}
-                tapScale={0.94}
+                tapScale={i === selected ? 1 : 0.94}
                 onPress={() => select(i)}
                 accessibilityLabel={hasLabels ? `${labels[i]} : ${formatValue(v)}` : formatValue(v)}
               >
