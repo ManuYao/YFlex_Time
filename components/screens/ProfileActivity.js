@@ -1,4 +1,4 @@
-﻿import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   FadeIn,
@@ -26,15 +26,15 @@ import { setActivityFloat } from '../../lib/activityFloat';
 import { setActivityFocus, tapZone } from '../../lib/activityFocus';
 import { ACTIVITY_SHARE_MAX, activityBlockKey } from '../../lib/activityShareShape';
 
-// Â« ActivitÃ© Â» du Profil â€º Stats, version dynamique (demande du 08/12/2026) : la carte montre la vue la
-// plus pertinente du moment, un appui passe Ã  la suivante (comme Â« Ce que je remarque Â»), Â« Voir plus Â»
-// ouvre une seconde carte qui fonctionne pareil. Un rÃ©glage permet de tout afficher d'un coup.
-// RÃ¨gles de choix des vues : lib/activityViews.js (aucune vue Premium visible pour un non-abonnÃ©).
+// « Activité » du Profil › Stats, version dynamique (demande du 08/12/2026) : la carte montre la vue la
+// plus pertinente du moment, un appui passe à la suivante (comme « Ce que je remarque »), « Voir plus »
+// ouvre une seconde carte qui fonctionne pareil. Un réglage permet de tout afficher d'un coup.
+// Règles de choix des vues : lib/activityViews.js (aucune vue Premium visible pour un non-abonné).
 
-// MÃªme repÃ¨re que Â« Ce que je remarque Â» : Â« + Â» (un plus) ou Â« â†’ Â» (une invitation).
+// Même repère que « Ce que je remarque » : « + » (un plus) ou « → » (une invitation).
 const TONE_MARK = {
   plus: { glyph: '+', color: '#4FD08A' },
-  nudge: { glyph: 'â†’', color: '#F0B35A' },
+  nudge: { glyph: '→', color: '#F0B35A' },
 };
 
 const CHART_COLOR = '#FFFFFF';
@@ -82,8 +82,8 @@ function ViewBody({ view, interactive }) {
 }
 
 /**
- * Une carte d'activitÃ©. `onNext` renseignÃ© = carte dynamique (un appui change de vue, des points
- * montrent oÃ¹ l'on en est) ; absent = carte fixe du mode Â« tout afficher Â» (les barres se touchent).
+ * Une carte d'activité. `onNext` renseigné = carte dynamique (un appui change de vue, des points
+ * montrent où l'on en est) ; absent = carte fixe du mode « tout afficher » (les barres se touchent).
  */
 export function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
   const still = useProfileStill();
@@ -99,8 +99,8 @@ export function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
     }
     if (!still) fade.value = withTiming(1, { duration: 320, easing: easeImpact });
   }, [view.id]);
-  // `onNext` rend false quand il n'y a pas d'autre vue Ã  montrer : le contenu revient alors tout seul.
-  // `step` : 1 = vue suivante (appui Ã  droite), -1 = vue prÃ©cÃ©dente (appui Ã  gauche).
+  // `onNext` rend false quand il n'y a pas d'autre vue à montrer : le contenu revient alors tout seul.
+  // `step` : 1 = vue suivante (appui à droite), -1 = vue précédente (appui à gauche).
   const advance = (step) => {
     if (onNext(step) === false) fade.value = withTiming(1, { duration: 200 });
   };
@@ -114,8 +114,8 @@ export function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
       if (finished) runOnJS(advance)(step);
     });
   };
-  // Trois zones (lib/activityFocus.js, `tapZone`) : le bord gauche = en arriÃ¨re, le bord droit = en avant (se tromper
-  // ne force plus Ã  tout refaire), le CENTRE agrandit la carte sur un fond floutÃ© (10/12/2026, components/screens/ActivityFocus.js).
+  // Trois zones (lib/activityFocus.js, `tapZone`) : le bord gauche = en arrière, le bord droit = en avant (se tromper
+  // ne force plus à tout refaire), le CENTRE agrandit la carte sur un fond flouté (10/12/2026, components/screens/ActivityFocus.js).
   const box = useRef(null);
   const cardRef = useRef(null);
   const openFocus = () => {
@@ -190,7 +190,7 @@ export function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
         tapScale={1}
         style={styles.card}
         accessibilityRole="button"
-        accessibilityLabel={`${view.title}. Toucher Ã  droite pour la vue suivante, Ã  gauche pour la prÃ©cÃ©dente, au centre pour agrandir`}
+        accessibilityLabel={`${view.title}. Toucher à droite pour la vue suivante, à gauche pour la précédente, au centre pour agrandir`}
       >
         <SoftFill level={1} />
         {content}
@@ -226,14 +226,14 @@ export function ModeToggle({ mode, onChange, floating = false }) {
 }
 
 /**
- * `shareWrap(clÃ©, nÅ“ud, style, rayon)` = enveloppe du mode partage (app/profile.js) : une carte d'activitÃ©
- * peut Ãªtre montrÃ©e aux autres (violet), jusqu'Ã  ACTIVITY_SHARE_MAX cartes. `shareEdit` = le mode partage
+ * `shareWrap(clé, nœud, style, rayon)` = enveloppe du mode partage (app/profile.js) : une carte d'activité
+ * peut être montrée aux autres (violet), jusqu'à ACTIVITY_SHARE_MAX cartes. `shareEdit` = le mode partage
  * est ouvert : toutes les cartes s'affichent d'un coup pour qu'on puisse les choisir. `shareCount` = nombre
- * de cartes dÃ©jÃ  montrÃ©es.
+ * de cartes déjà montrées.
  */
 function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false, shareCount = 0 }) {
   const wrap = (id, node) => (shareWrap ? shareWrap(activityBlockKey(id), node, undefined, 28) : node);
-  // null tant que le rÃ©glage n'est pas lu : l'espace est rÃ©servÃ©, rien ne saute.
+  // null tant que le réglage n'est pas lu : l'espace est réservé, rien ne saute.
   const [mode, setMode] = useState(null);
   const [more, setMore] = useState(false);
   const [slotA, setSlotA] = useState(null);
@@ -247,16 +247,16 @@ function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false
     };
   }, []);
 
-  // Toutes les vues affichÃ©es : le sÃ©lecteur reste accessible en bas de l'Ã©cran pendant le dÃ©filement.
+  // Toutes les vues affichées : le sélecteur reste accessible en bas de l'écran pendant le défilement.
   useEffect(() => {
-    // Pas de sÃ©lecteur flottant pendant le mode partage : la barre du mode partage occupe le bas de l'Ã©cran.
+    // Pas de sélecteur flottant pendant le mode partage : la barre du mode partage occupe le bas de l'écran.
     if (mode !== 'all' || shareEdit) return undefined;
     setActivityFloat({ mode, onChange: changeMode });
     return () => setActivityFloat(null);
   }, [mode, shareEdit]);
 
   const views = useMemo(() => buildActivityViews(stats, new Date(), { isPremium }), [stats, isPremium]);
-  // Comme Â« Ce que je remarque Â» : jamais tout d'un coup. Un groupe pour la carte du haut, un autre pour Â« Voir plus Â».
+  // Comme « Ce que je remarque » : jamais tout d'un coup. Un groupe pour la carte du haut, un autre pour « Voir plus ».
   const { main, more: extra } = useMemo(() => splitActivityViews(views), [views]);
   const first = pickView(main, slotA);
   const second = pickView(extra, slotB);
@@ -279,10 +279,10 @@ function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false
   return (
     <View style={styles.section}>
       <View style={styles.sectionHead}>
-        <Text style={styles.sectionTitle}>ActivitÃ©</Text>
+        <Text style={styles.sectionTitle}>Activité</Text>
         {shareEdit ? (
           <View style={styles.shareCount}>
-            <Text style={styles.shareCountText}>{`${shareCount} / ${ACTIVITY_SHARE_MAX} montrÃ©es`}</Text>
+            <Text style={styles.shareCountText}>{`${shareCount} / ${ACTIVITY_SHARE_MAX} montrées`}</Text>
           </View>
         ) : (
           mode !== null && views.length > 1 && <ModeToggle mode={mode} onChange={changeMode} />
@@ -299,8 +299,8 @@ function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false
       ) : !first ? (
         <View style={styles.card}>
           <SoftFill level={1} />
-          <Text style={styles.title}>Ton activitÃ©</Text>
-          <Text style={styles.emptyNote}>DÃ¨s ta premiÃ¨re sÃ©ance, ton volume, ton calendrier et tes habitudes se dessinent ici.</Text>
+          <Text style={styles.title}>Ton activité</Text>
+          <Text style={styles.emptyNote}>Dès ta première séance, ton volume, ton calendrier et tes habitudes se dessinent ici.</Text>
         </View>
       ) : mode === 'all' || shareEdit ? (
         <View style={styles.stack}>
@@ -394,12 +394,12 @@ const styles = StyleSheet.create({
     boxShadow: '0 6px 20px rgba(0,0,0,0.55)',
   },
   seg: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999 },
-  // Pastille translucide (mÃªme rÃ¨gle que les onglets du Profil) au lieu d'un aplat blanc.
+  // Pastille translucide (même règle que les onglets du Profil) au lieu d'un aplat blanc.
   segOn: { backgroundColor: 'rgba(255,255,255,0.17)', boxShadow: SURFACE_HIGHLIGHT },
   segText: { fontFamily: fonts.sansBold, fontSize: 12, color: 'rgba(255,255,255,0.62)' },
   segTextOn: { color: '#FFFFFF' },
 
-  // Surface douce : pas de fond plein, un <SoftFill> posÃ© en premier enfant.
+  // Surface douce : pas de fond plein, un <SoftFill> posé en premier enfant.
   card: { borderRadius: 28, padding: 24, overflow: 'hidden', boxShadow: SURFACE_HIGHLIGHT },
   head: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 22 },
   headText: { flexGrow: 1, flexShrink: 1 },
