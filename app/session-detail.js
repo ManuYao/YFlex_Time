@@ -9,6 +9,7 @@ import TickRing from '../components/common/TickRing';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
 import MixCompositionBar from '../components/common/MixCompositionBar';
+import Reveal from '../components/common/Reveal';
 import { loadHistory, formatMixBreakdown } from '../lib/history';
 import { GAME_ROUTES, gameTagLabel, isGameSession } from '../lib/gameHistoryShape';
 import { sessionWorkSeconds } from '../lib/profileStats';
@@ -25,7 +26,8 @@ import { denyCooldown } from '../hooks/usePremiumGate';
 function SessionDetail() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
-  const [session, setSession] = useState(null);
+  // undefined = l'historique n'est pas encore lu ; null = séance introuvable (avant, « introuvable » clignotait un instant).
+  const [session, setSession] = useState(undefined);
   const ui = useUiScale();
   const ring = scaled(240, ui);
   // (V) Même correctif que /end-session : le temps au centre était figé alors
@@ -66,6 +68,9 @@ function SessionDetail() {
     };
   }, [id]);
 
+  if (session === undefined) {
+    return <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient />;
+  }
   if (!session) {
     return (
       <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
@@ -106,11 +111,11 @@ function SessionDetail() {
         </View>
 
         <View style={styles.body}>
-          <View style={styles.badge}>
+          <Reveal index={0} style={styles.badge}>
             <View style={[styles.badgeDot, { backgroundColor: session.color }]} />
             <Text style={[styles.badgeName, { color: session.color }]}>{session.name}</Text>
             <Text style={styles.badgeDate}>· {dateLabel}</Text>
-          </View>
+          </Reveal>
 
           <View style={[styles.ringWrap, { width: ring, height: ring, marginBottom: scaled(28, ui) }]}>
             <TickRing
@@ -149,21 +154,21 @@ function SessionDetail() {
             </View>
           </View>
 
-          <View style={styles.statsGrid}>
+          <Reveal index={1} style={styles.statsGrid}>
             <StatCell label={isGame ? 'RÉPÉTITIONS' : 'TOURS'} value={roundsLabel} color="#FFFFFF" />
             <StatCell label="TRAVAIL" value={workValue} color="#1FC777" />
             <StatCell label="REPOS" value={restValue} color="#4A90FF" />
-          </View>
+          </Reveal>
           {!!formatMixBreakdown(session) && (
-            <View style={{ marginTop: 16, paddingHorizontal: 12 }}>
+            <Reveal index={2} style={{ marginTop: 16, paddingHorizontal: 12 }}>
               <MixCompositionBar session={session} height={8} detail />
-            </View>
+            </Reveal>
           )}
         </View>
 
         {/* Même rangée que la fin de séance. Couleur du texte réglée par la
             règle de contraste (accentTextOn) : noir sur TABATA, EMOM, BASIC. */}
-        <View style={styles.actions}>
+        <Reveal index={3} style={styles.actions}>
           <Button
             variant="glass"
             label="Historique"
@@ -178,7 +183,7 @@ function SessionDetail() {
             onPress={handleReplay}
             style={styles.actionMain}
           />
-        </View>
+        </Reveal>
       </SafeAreaView>
     </GradientBackground>
   );

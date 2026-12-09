@@ -4,6 +4,7 @@ import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Reveal from '../common/Reveal';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import PressTap from '../common/PressTap';
@@ -104,6 +105,8 @@ function PlanningContent({
   const { saveCurrentMix, library } = useTimers();
   const launchMix = useMixLauncher();
   const [planning, setPlanning] = useState(emptyPlanning);
+  // Faux tant que le planning n'est pas lu : sans ça « Aucun bloc » clignotait un instant avant les vrais blocs.
+  const [planningLoaded, setPlanningLoaded] = useState(false);
   const [dayKey, setDayKey] = useState(() =>
     focus?.dayKey && DAYS.some((d) => d.key === focus.dayKey) ? focus.dayKey : todayKey()
   );
@@ -256,6 +259,7 @@ function PlanningContent({
       loadPlanning().then((p) => {
         if (cancelled) return;
         setPlanning(p);
+        setPlanningLoaded(true);
         if (focusConsumed.current || !focus?.blockId || !focus?.tagId) return;
         focusConsumed.current = true;
         // Vérifié sur le planning fraîchement lu, pas sur les params : entre
@@ -425,6 +429,8 @@ function PlanningContent({
         }}
       >
         <View ref={bodyContentRef} collapsable={false}>
+          {planningLoaded && (
+          <Reveal index={0}>
           <View style={styles.dayTitleRow}>
             <Text style={styles.dayTitle}>{day.long}</Text>
             {archived && (
@@ -473,6 +479,10 @@ function PlanningContent({
             </SaveFlashRing>
           )}
 
+          </Reveal>
+          )}
+          {planningLoaded && (
+          <Reveal index={1}>
           {dayState.blocks.length === 0 ? (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>Aucun bloc</Text>
@@ -513,6 +523,8 @@ function PlanningContent({
                 }}
               />
             ))
+          )}
+          </Reveal>
           )}
         </View>
         <Animated.View style={keyboardSpacer} />

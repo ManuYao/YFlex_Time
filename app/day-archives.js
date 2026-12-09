@@ -8,6 +8,7 @@ import Svg, { Path } from 'react-native-svg';
 import GradientBackground from '../components/common/GradientBackground';
 import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
+import Reveal from '../components/common/Reveal';
 import {
   loadArchives,
   archivesForDay,
@@ -29,7 +30,8 @@ function DayArchives() {
   const haptic = useHaptic();
   const { day } = useLocalSearchParams();
   const dayInfo = getDay(day);
-  const [archives, setArchives] = useState([]);
+  // null = pas encore lu : « Aucune archive » ne s'affiche qu'une fois la liste lue (avant, il clignotait un instant).
+  const [archives, setArchives] = useState(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -46,10 +48,10 @@ function DayArchives() {
   const handleDelete = async (id) => {
     haptic.warning();
     const next = await removeArchive(id);
-    setArchives(next ?? archives.filter((a) => a.id !== id));
+    setArchives(next ?? (archives ?? []).filter((a) => a.id !== id));
   };
 
-  const entries = archivesForDay(archives, dayInfo.key);
+  const entries = archives ? archivesForDay(archives, dayInfo.key) : null;
 
   return (
     <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
@@ -79,7 +81,7 @@ function DayArchives() {
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
-          {entries.length === 0 ? (
+          {entries === null ? null : entries.length === 0 ? (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>Aucune archive</Text>
               <Text style={styles.emptyHint}>
@@ -87,9 +89,9 @@ function DayArchives() {
               </Text>
             </View>
           ) : (
-            entries.map((entry) => (
+            entries.map((entry, i) => (
+              <Reveal key={entry.id} index={i}>
               <ArchiveRow
-                key={entry.id}
                 entry={entry}
                 onPress={() => {
                   haptic.light();
@@ -100,6 +102,7 @@ function DayArchives() {
                 }}
                 onDelete={() => handleDelete(entry.id)}
               />
+              </Reveal>
             ))
           )}
         </ScrollView>

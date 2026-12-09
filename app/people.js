@@ -8,6 +8,8 @@ import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import PersonRow from '../components/common/PersonRow';
+import Reveal from '../components/common/Reveal';
+import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { searchProfiles, fetchProfileCards, discoverPeople } from '../lib/publicProfiles';
 import { loadProfile } from '../lib/profile';
@@ -30,6 +32,23 @@ import { SOFT_EDGE } from '../lib/softEdge';
  * public sont trouvables (DATA/supabase-profils-publics.sql).
  */
 const DEBOUNCE_MS = 350;
+
+// Squelette d'une liste de sportifs : trois lignes à la forme de PersonRow (rond, pseudo, niveau).
+function PeopleSkeleton() {
+  return (
+    <SkeletonGroup>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={styles.skelRow}>
+          <SkeletonBlock width={42} height={42} radius={21} />
+          <View style={styles.skelText}>
+            <SkeletonBlock width={i === 1 ? '38%' : '52%'} height={14} radius={7} />
+            <SkeletonBlock width='34%' height={10} radius={5} />
+          </View>
+        </View>
+      ))}
+    </SkeletonGroup>
+  );
+}
 
 function People() {
   const router = useRouter();
@@ -187,6 +206,7 @@ function People() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
+            <Reveal index={0}>
             <TextInput
               value={text}
               onChangeText={setText}
@@ -200,7 +220,11 @@ function People() {
               style={styles.input}
               accessibilityLabel="Chercher un sportif par son pseudo"
             />
+            </Reveal>
 
+            {/* Les listes arrivent d'un seul bloc, après le champ : elles se remplacent entre elles (recherche, retour)
+                sans rejouer l'effet, sinon elles resteraient invisibles à chaque retour à l'écran de départ. */}
+            <Reveal index={1}>
             {state === 'idle' && requests.length > 0 && (
               <View style={styles.block}>
                 <Text style={styles.blockTitle}>{`Demandes (${requests.length})`}</Text>
@@ -251,9 +275,7 @@ function People() {
                     />
                   ))}
                 </View>
-                {discover.state === 'loading' && discover.cards.length === 0 && (
-                  <Text style={styles.message}>Chargement…</Text>
-                )}
+                {discover.state === 'loading' && discover.cards.length === 0 && <PeopleSkeleton />}
                 {discover.state === 'unavailable' && (
                   <Text style={styles.message}>Cette liste arrive bientôt.</Text>
                 )}
@@ -330,6 +352,7 @@ function People() {
                   onPress={() => open(card)}
                 />
               ))}
+            </Reveal>
           </ScrollView>
         )}
       </SafeAreaView>
@@ -374,6 +397,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   answer: { flexDirection: 'row', gap: 6 },
+  // Mêmes marges qu'une ligne de sportif (components/common/PersonRow.js) : rien ne bouge quand les vraies lignes arrivent.
+  skelRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 8 },
+  skelText: { flex: 1, gap: 7 },
   modes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
   message: {
     fontFamily: fonts.sansMedium,

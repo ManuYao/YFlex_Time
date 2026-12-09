@@ -3,12 +3,12 @@ import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import PressTap from '../components/common/PressTap';
 import AppIcon from '../components/common/AppIcon';
+import Reveal from '../components/common/Reveal';
 import TickRing from '../components/common/TickRing';
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
 import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
@@ -22,12 +22,12 @@ import { useMaintenanceLocks } from '../hooks/useMaintenanceLock';
 import { rgba } from '../lib/ambiance';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
-import { D, slideInY } from '../lib/animations';
 import { loadHistory, computeTotals, computeScopedTotals, computeStreak, streakRemainingDays } from '../lib/history';
 import { loadPlanning, todayKey } from '../lib/planning';
 import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDuration } from '../lib/mix-blocks';
 import { formatMixClock } from '../lib/formatters';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { whenCalm } from '../lib/calmFrames';
 
 // Dégradé du MIX, repris tel quel de lib/timers-config.js (via le contexte) :
 // la carte du hub est « un MIX » avant d'être un lien.
@@ -101,14 +101,24 @@ export default function Hub() {
     if (!dataReady) return undefined;
     let cancelled = false;
     let timer = null;
+    let stop = null;
     loadHubTipsSeen().then((seen) => {
       if (cancelled || !shouldShowHubTips({ seen })) return;
-      timer = setTimeout(() => {
-        if (!cancelled) setTipsOn(true);
-      }, 900);
+      // La cascade des tuiles (components/common/Reveal.js) part quand l'écran est calme, après le rideau : les bulles
+      // attendent SON tour dans la file des effets (ordre 2, juste après la cascade) puis un court répit, sinon
+      // elles mesureraient les tuiles en plein mouvement et l'éclairage tomberait à côté.
+      stop = whenCalm(
+        () => {
+          timer = setTimeout(() => {
+            if (!cancelled) setTipsOn(true);
+          }, 400);
+        },
+        { order: 2, claim: 0 }
+      );
     });
     return () => {
       cancelled = true;
+      if (stop) stop();
       if (timer) clearTimeout(timer);
     };
   }, [dataReady]);
@@ -232,7 +242,7 @@ export default function Hub() {
           }}
         >
           {/* ── Mix et Partage : la grande carte ── */}
-          <Animated.View entering={slideInY(24, D.big, 0)}>
+          <Reveal index={0}>
             <View ref={targets.mix} collapsable={false}>
             <PressTap
               onPress={() => go('/mix-hub')}
@@ -310,11 +320,11 @@ export default function Hub() {
               </View>
             </PressTap>
             </View>
-          </Animated.View>
+          </Reveal>
 
           {/* ── Historique et Planning : deux tuiles ── */}
           <View style={styles.tiles}>
-            <Animated.View entering={slideInY(24, D.big, 90)} style={styles.tileWrap}>
+            <Reveal index={1} style={styles.tileWrap}>
               <View ref={targets.history} collapsable={false} style={styles.tileMeasure}>
                 <HubTile
                   icon="history"
@@ -325,8 +335,8 @@ export default function Hub() {
                   onPress={() => go('/history')}
                 />
               </View>
-            </Animated.View>
-            <Animated.View entering={slideInY(24, D.big, 170)} style={styles.tileWrap}>
+            </Reveal>
+            <Reveal index={2} style={styles.tileWrap}>
               <View ref={targets.planning} collapsable={false} style={styles.tileMeasure}>
                 <HubTile
                   icon="calendar"
@@ -337,8 +347,8 @@ export default function Hub() {
                   onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
                 />
               </View>
-            </Animated.View>
-            <Animated.View entering={slideInY(24, D.big, 250)} style={styles.tileWrapFull}>
+            </Reveal>
+            <Reveal index={3} style={styles.tileWrapFull}>
               <View ref={targets.games} collapsable={false} style={styles.tileMeasure}>
                 <HubTile
                   icon="puzzle"
@@ -350,7 +360,7 @@ export default function Hub() {
                   onPress={() => go('/games')}
                 />
               </View>
-            </Animated.View>
+            </Reveal>
           </View>
         </ScrollView>
       </SafeAreaView>

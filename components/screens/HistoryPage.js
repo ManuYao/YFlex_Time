@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useState, useRef } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -19,6 +19,7 @@ import PageDots from '../common/PageDots';
 import Button from '../common/Button';
 import IconButton from '../common/IconButton';
 import MixPill from '../common/MixPill';
+import CollapsingHeader, { useCollapsingHeader } from '../common/CollapsingHeader';
 import { goBackSafe } from '../../lib/navigation';
 import { TIMERS } from '../../lib/timers-config';
 import MixCompositionBar from '../common/MixCompositionBar';
@@ -93,6 +94,8 @@ function HistoryPage({
   const router = useRouter();
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
+  // En-tête qui se replie : titre à gauche, aligné sur les marges de la page (24), collé sous les boutons du haut.
+  const header = useCollapsingHeader({ paddingTop: 0, paddingHorizontal: 24 });
   // `null` tant que l'historique n'est pas lu : l'écran montre alors un squelette
   // (HistoryListSkeleton) au lieu du message « Aucune séance » qui clignotait une
   // fraction de seconde avant l'arrivée des vraies données.
@@ -176,6 +179,16 @@ function HistoryPage({
   const countTotals = computeScopedTotals(sessions, countScope);
   const breakdown = scope ? computeTypeBreakdown(sessions, scope) : [];
 
+  // Ligne sous le titre : la série si elle est lancée, sinon le cumul de toujours (elle s'efface quand on défile).
+  const allTotals = computeScopedTotals(sessions, 'all');
+  const subtitle = !loaded
+    ? ' '
+    : sessions.length === 0
+      ? 'Ta première séance t’attend'
+      : streak > 0
+        ? `${streak} jour${streak > 1 ? 's' : ''} de suite · il te reste ${streakLeft} j`
+        : `${allTotals.count} séances · ${allTotals.timeLabel}`;
+
   const handleFilter = (f) => {
     setFilter(f);
     setVisibleDays(DAYS_PER_PAGE);
@@ -203,10 +216,6 @@ function HistoryPage({
           accessibilityLabel="Retour"
         />
 
-        <View style={styles.topCenter}>
-          <Text style={styles.topTitle}>Mon historique</Text>
-        </View>
-
         <IconButton
           icon="gear"
           halo="right"
@@ -216,6 +225,20 @@ function HistoryPage({
         />
       </View>
 
+      {/* En-tête qui se replie (E2, planche section 6) : le grand titre rétrécit et la ligne d'explication s'efface quand la
+          liste défile. Posé DANS LE FLUX, sans fond (components/common/CollapsingHeader.js) : sur ce fond dégradé et ce décor de
+          saison, un fond plein ferait une bande plus sombre. Les cartes de tête, la répartition et les filtres sont les
+          premiers éléments de la liste : ils défilent avec elle et rendent la place à la liste. */}
+      <CollapsingHeader header={header} title="Mon historique" subtitle={subtitle} flow />
+
+      <Animated.ScrollView
+        {...header.scrollProps}
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        // Les cartes s'effacent en douceur sous le titre (jamais une coupure nette au bord de la liste).
+        fadingEdgeLength={SOFT_EDGE}
+      >
       <View style={styles.heroRow}>
         <HeroStat
           label="SÉANCES"
@@ -324,14 +347,7 @@ function HistoryPage({
           );
         })}
       </ChipRow>
-
-      <ScrollView
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        // Les cartes s'effacent en douceur sous les filtres (jamais une coupure nette au bord de la liste).
-        fadingEdgeLength={SOFT_EDGE}
-      >
+        <View style={styles.sessions}>
         {!loaded ? (
           <HistorySkeleton />
         ) : grouped.length === 0 ? (
@@ -375,7 +391,8 @@ function HistoryPage({
             )}
           </>
         )}
-      </ScrollView>
+        </View>
+      </Animated.ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: 8 + insets.bottom }]}>
         <PageDots count={2} activeIndex={pageIndex} onSelect={onSelectPage} />
@@ -699,16 +716,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: 16,
-  },
-  topCenter: {
-    alignItems: 'center',
-  },
-  topTitle: {
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 20,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
+    paddingBottom: 8,
   },
 
   heroRow: {
@@ -854,8 +862,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: 24,
     paddingBottom: 24,
+  },
+  // Les séances ont leurs marges (les cartes de tête, la répartition et les filtres ont déjà les leurs).
+  sessions: {
+    paddingHorizontal: 24,
   },
 
   bottom: {

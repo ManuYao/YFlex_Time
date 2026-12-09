@@ -23,6 +23,7 @@ import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import AppIcon from '../components/common/AppIcon';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
+import Reveal from '../components/common/Reveal';
 import Toggle from '../components/common/Toggle';
 import { useDevMode } from '../hooks/useDevMode';
 import { setDevMode } from '../lib/devMode';
@@ -450,6 +451,7 @@ function SettingsContent() {
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
+          <Reveal index={0}>
           <Pressable
             onPress={handlePremiumPress}
             style={({ pressed }) => [
@@ -481,8 +483,9 @@ function SettingsContent() {
               </Text>
             </View>
           </Pressable>
+          </Reveal>
 
-          <Section title="Audio et haptique">
+          <Section title="Audio et haptique" index={1}>
             <Row
               label="Sons"
               sub="Décompte, changements de phase et fin de séance"
@@ -546,7 +549,7 @@ function SettingsContent() {
             )}
           </Section>
 
-          <Section title="Timers">
+          <Section title="Timers" index={2}>
             <Row
               label="Mode pluie"
               sub={RAIN_SUBS[settings.rainMode] || RAIN_SUBS.normal}
@@ -590,7 +593,7 @@ function SettingsContent() {
             )}
           </Section>
 
-          <Section title="Notifications">
+          <Section title="Notifications" index={3}>
             <Row
               label="Rappels quotidiens"
               sub="Pour garder ta streak · bientôt disponible"
@@ -600,7 +603,7 @@ function SettingsContent() {
           </Section>
 
           {(user || accountDeleted) && (
-            <Section title="Compte">
+            <Section title="Compte" index={4}>
               {user ? (
                 <>
                   <Row label="Connecté" sub={user.email} />
@@ -633,7 +636,7 @@ function SettingsContent() {
             </Section>
           )}
 
-          <Section title="Apparence">
+          <Section title="Apparence" index={5}>
             {/* Le SEUL bouton animé au repos de toute l'app (voulu) : sa
                 couronne de graduations tourne très doucement. Ne le copier
                 nulle part ailleurs. Le rond est décoratif : tout le tap va à
@@ -664,7 +667,7 @@ function SettingsContent() {
             />
           </Section>
 
-          <Section title="À propos">
+          <Section title="À propos" index={6}>
             <LinkRow
               label="Version"
               sub={pending ? 'Mise à jour prête à installer' : `Flex Timer ${APP_VERSION} · build 42`}
@@ -863,12 +866,13 @@ function SettingsContent() {
   );
 }
 
-function Section({ title, children }) {
+// index = son rang dans la cascade d'arrivée (components/common/Reveal.js) ; au-delà du 8ᵉ bloc tout arrive ensemble.
+function Section({ title, index = 0, children }) {
   return (
-    <View style={styles.section}>
+    <Reveal index={index} style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
       <View style={styles.sectionBody}>{children}</View>
-    </View>
+    </Reveal>
   );
 }
 

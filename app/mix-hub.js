@@ -3,7 +3,6 @@ import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
 import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
@@ -16,6 +15,7 @@ import MixLibrarySheet from '../components/common/MixLibrarySheet';
 import MixShareSheet from '../components/common/MixShareSheet';
 import MixPublicSheet from '../components/common/MixPublicSheet';
 import { MIX_COLOR } from '../components/common/MixPill';
+import Reveal from '../components/common/Reveal';
 import { SoftFill } from '../components/common/SoftSurface';
 import { SURFACE_END, SURFACE_HIGHLIGHT, SURFACE_START, tint } from '../lib/softSurface';
 import { useTimers } from '../contexts/TimersContext';
@@ -25,7 +25,6 @@ import { useMixLauncher } from '../hooks/useMixLauncher';
 import { haptic } from '../hooks/useHaptic';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
-import { D, slideInY } from '../lib/animations';
 import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDuration } from '../lib/mix-blocks';
 import { formatMixClock } from '../lib/formatters';
 import { shouldStashMix } from '../lib/mixes';
@@ -181,8 +180,8 @@ function MixHubContent() {
           showsVerticalScrollIndicator={false}
         >
           {/* ── Ton MIX ── */}
-          <Animated.View
-            entering={slideInY(24, D.big, 0)}
+          <Reveal
+            index={0}
             style={[styles.current, { boxShadow: `${SURFACE_HIGHLIGHT}, 0 14px 34px -18px ${tint(mixBg[0], 0.4)}` }]}
           >
             {/* Fond translucide (08/12/2026, « trop fort ») : la couleur du MIX se fond dans le décor
@@ -269,34 +268,34 @@ function MixHubContent() {
                     } cette semaine`}
               </Text>
             )}
-          </Animated.View>
+          </Reveal>
 
           {/* ── Bibliothèque et partage ── */}
           <Text style={styles.sectionTitle}>RETROUVER ET PARTAGER</Text>
           <View style={styles.tiles}>
             <Tile
-              delay={80}
+              index={1}
               icon="list"
               title="Mes mix"
               summary={`${library.length} enregistré${library.length > 1 ? 's' : ''}`}
               onPress={() => setSheet('library')}
             />
             <Tile
-              delay={130}
+              index={2}
               icon="globe"
               title="Fil public"
               summary="Teste ou enregistre les mix des autres sportifs"
               onPress={() => setSheet('feed')}
             />
             <Tile
-              delay={180}
+              index={3}
               icon="link"
               title="Recevoir un mix"
               summary="Colle un lien reçu d'un ami ou d'un coach"
               onPress={() => openShare('receive', currentMix)}
             />
             <Tile
-              delay={230}
+              index={4}
               icon="share"
               title="Envoyer mon mix"
               summary={
@@ -308,7 +307,7 @@ function MixHubContent() {
             {/* Règle des trois fois : publier a son entrée à part, qui dit ce
                 qu'elle fait (avant, il fallait deviner « Envoyer »). */}
             <Tile
-              delay={255}
+              index={5}
               icon="globe"
               title="Publier mon mix"
               summary={
@@ -320,7 +319,7 @@ function MixHubContent() {
             {/* Ce que j'ai publié : modifier, tester, retirer — sans passer par
                 la suppression du compte (v16.3.0). */}
             <Tile
-              delay={280}
+              index={6}
               icon="user"
               title="Mes publications"
               summary="Modifier, tester ou retirer tes mix publiés"
@@ -329,7 +328,7 @@ function MixHubContent() {
           </View>
 
           {/* ── Depuis le planning ── */}
-          <Animated.View entering={slideInY(24, D.big, 340)}>
+          <Reveal index={7}>
             <PressTap
               onPress={() => router.push({ pathname: '/history', params: { page: 'planning' } })}
               onHapticIn={haptic.light}
@@ -353,7 +352,7 @@ function MixHubContent() {
               {!isPremium && <AppIcon name="crown" size={14} color="#F0C954" />}
               <Text style={styles.chevron}>›</Text>
             </PressTap>
-          </Animated.View>
+          </Reveal>
         </ScrollView>
       </SafeAreaView>
 
@@ -412,9 +411,9 @@ function MixHubContent() {
   );
 }
 
-function Tile({ icon, title, summary, onPress, delay, muted = false }) {
+function Tile({ icon, title, summary, onPress, index, muted = false }) {
   return (
-    <Animated.View entering={slideInY(24, D.big, delay)} style={[styles.tileWrap, muted && styles.tileMuted]}>
+    <Reveal index={index} style={[styles.tileWrap, muted && styles.tileMuted]}>
       <PressTap
         onPress={onPress}
         // Vibre au toucher (une seule fois de suite) ; une tuile grisée n'en a pas : openShare
@@ -437,7 +436,7 @@ function Tile({ icon, title, summary, onPress, delay, muted = false }) {
           {summary}
         </Text>
       </PressTap>
-    </Animated.View>
+    </Reveal>
   );
 }
 

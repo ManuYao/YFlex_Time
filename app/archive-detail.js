@@ -7,6 +7,7 @@ import Svg, { Path } from 'react-native-svg';
 import GradientBackground from '../components/common/GradientBackground';
 import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
+import Reveal from '../components/common/Reveal';
 import { loadArchives, formatArchiveDate, getDay } from '../lib/planning';
 import { categoryChip } from '../lib/exercises';
 import { goBackSafe } from '../lib/navigation';
@@ -87,7 +88,11 @@ function ArchiveDetail() {
               <Text style={styles.emptyHint}>Ce jour a été archivé sans exercice</Text>
             </View>
           ) : (
-            entry.blocks.map((block) => <BlockCard key={block.id} block={block} />)
+            entry.blocks.map((block, i) => (
+              <Reveal key={block.id} index={i}>
+                <BlockCard block={block} />
+              </Reveal>
+            ))
           )}
         </ScrollView>
       </SafeAreaView>

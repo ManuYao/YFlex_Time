@@ -926,7 +926,7 @@ export function EffectsPage() {
     <>
       <Demo
         title="6 · En-tête qui se replie"
-        note="En faisant défiler la liste, le grand titre rétrécit et la ligne d'explication disparaît ; en remontant, tout revient. Pour l'Accueil et l'Historique (lot Menus et listes). Fais défiler la liste."
+        note="En faisant défiler la liste, le grand titre rétrécit et la ligne d'explication disparaît ; en remontant, tout revient. Branché sur l'Historique (lot Menus et listes) : là, l'en-tête est posé dans le flux, sans fond, et les cartes de tête, la répartition et les filtres défilent avec la liste. Fais défiler la liste."
       >
         <CollapseDemo />
         <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>

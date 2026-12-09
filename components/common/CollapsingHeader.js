@@ -17,9 +17,14 @@ import { headerCollapse } from '../../lib/motionRules';
  *     <Animated.ScrollView {...header.scrollProps} fadingEdgeLength={SOFT_EDGE} contentContainerStyle={{ paddingTop: header.height }}>…</Animated.ScrollView>
  *     <CollapsingHeader header={header} title="Historique" subtitle="148 séances · 96 h d'effort" />
  *   </View>
- * L'en-tête est posé PAR-DESSUS la liste (absolu, en haut) : le contenu défile derrière, le bas de l'en-tête s'efface en
- * dégradé vers la transparence (jamais de bord net). `useStill` (« réduire les animations ») : l'en-tête ne bouge pas.
- * Pas encore branché sur l'Accueil ni l'Historique (lot « Menus et listes ») : montré dans la galerie des composants.
+ * Deux façons de le poser :
+ *  - PAR-DESSUS la liste (par défaut : absolu, en haut) : le contenu défile derrière, le bas de l'en-tête s'efface en
+ *    dégradé vers la transparence (jamais de bord net). Bon sur une carte de fond uni (la galerie, la planche) ; sur un écran
+ *    à fond dégradé ou à décor de saison, son fond plein ferait une bande plus sombre (règle « jamais de bord net »).
+ *  - DANS LE FLUX (`flow`, lot Menus et listes) : l'en-tête est un bloc normal au-dessus de la liste, sans fond ; la liste
+ *    défile dans sa propre zone et s'efface en douceur sous lui (`fadingEdgeLength`). Rien n'est recouvert, aucun fond.
+ * `useStill` (« réduire les animations ») : l'en-tête ne bouge pas.
+ * Branché sur l'Historique ; montré aussi dans la galerie des composants.
  */
 const TITLE_SIZE = 26;
 const SUB_SIZE = 12;
@@ -29,7 +34,7 @@ const PAD_BOTTOM = 10;
 // haut + titre (taille + 4 d'interligne) + marge de 2 + ligne d'explication dépliée (20) + bas
 export const COLLAPSING_HEADER_HEIGHT = PAD_TOP + (TITLE_SIZE + 4) + 2 + 20 + PAD_BOTTOM;
 
-export function useCollapsingHeader({ background = '#0A0A0A' } = {}) {
+export function useCollapsingHeader({ background = '#0A0A0A', paddingTop = PAD_TOP, paddingHorizontal = 16 } = {}) {
   const y = useSharedValue(0);
   const still = useStill();
   const onScroll = useAnimatedScrollHandler((e) => {
@@ -39,13 +44,16 @@ export function useCollapsingHeader({ background = '#0A0A0A' } = {}) {
     y,
     still,
     background,
-    height: COLLAPSING_HEADER_HEIGHT,
+    paddingTop,
+    paddingHorizontal,
+    height: paddingTop + (TITLE_SIZE + 4) + 2 + 20 + PAD_BOTTOM,
     scrollProps: { onScroll, scrollEventThrottle: 16 },
   };
 }
 
-export default function CollapsingHeader({ header, title, subtitle, paddingTop = PAD_TOP }) {
+export default function CollapsingHeader({ header, title, subtitle, flow = false }) {
   const bg = header.background;
+  const { paddingTop, paddingHorizontal } = header;
   const titleStyle = useAnimatedStyle(() => {
     const c = header.still ? headerCollapse(0) : headerCollapse(header.y.value);
     return { transform: [{ scale: c.scale }] };
@@ -55,14 +63,16 @@ export default function CollapsingHeader({ header, title, subtitle, paddingTop =
     return { opacity: c.subOpacity, maxHeight: c.subHeight };
   });
   return (
-    <View pointerEvents="none" style={styles.wrap}>
+    <View pointerEvents="none" style={flow ? null : styles.wrap}>
       {/* Le fond de l'en-tête s'efface vers le bas : le contenu qui passe dessous ne se coupe jamais net. */}
-      <LinearGradient
-        colors={[bg, bg, `${bg}00`]}
-        locations={[0, 0.82, 1]}
-        style={StyleSheet.absoluteFill}
-      />
-      <View style={{ paddingTop, paddingBottom: PAD_BOTTOM, paddingHorizontal: 16 }}>
+      {flow ? null : (
+        <LinearGradient
+          colors={[bg, bg, `${bg}00`]}
+          locations={[0, 0.82, 1]}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      <View style={{ paddingTop, paddingBottom: PAD_BOTTOM, paddingHorizontal }}>
         <Animated.Text style={[styles.title, titleStyle]} numberOfLines={1}>
           {title}
         </Animated.Text>
