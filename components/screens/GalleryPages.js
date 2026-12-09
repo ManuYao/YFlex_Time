@@ -9,6 +9,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import Button from '../common/Button';
+import CollapsingHeader, { useCollapsingHeader } from '../common/CollapsingHeader';
 import MorphDialog from '../common/MorphDialog';
 import RollingNumber from '../common/RollingNumber';
 import ScrollReveal, { ScrollRevealScope, useScrollReveal } from '../common/ScrollReveal';
@@ -474,8 +475,21 @@ function TabSwapDemo() {
   );
 }
 
+// Un bloc gris de la maquette (planche : « .mini ») : dégradé blanc très doux.
+function MiniBar({ height = 54, radius = 18 }) {
+  return (
+    <LinearGradient
+      colors={['rgba(255,255,255,0.09)', 'rgba(255,255,255,0.01)']}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ height, borderRadius: radius, marginBottom: 10 }}
+    />
+  );
+}
+
 // La VRAIE lame du rideau (components/common/PageCurtainHost.js, section 5 de la planche) : elle balaie tout l'écran,
-// la page change derrière elle à mi-course. Ici deux pages factices ; dans l'app, c'est chaque changement de page.
+// la page change derrière elle à mi-course. Le téléphone ci-dessous est celui de la planche (Menu → Profil, onglets
+// Moi / Stats) ; dans l'app, c'est chaque changement de page. La lame prend la couleur de la page d'arrivée.
 function CurtainDemo() {
   const still = useStill();
   const [page, setPage] = useState('menu');
@@ -489,10 +503,31 @@ function CurtainDemo() {
   };
   return (
     <>
-      <SoftSurface level={2} radius={20} style={styles.sampleSmall}>
-        <Text style={styles.lineLabel}>{page === 'menu' ? 'Menu' : 'Profil'}</Text>
-      </SoftSurface>
-      <Button variant="glass" size="sm" label="Jouer le rideau" haptic={haptic.light} onPress={play} style={{ marginTop: SPACE.lg }} />
+      <View style={styles.phone}>
+        {page === 'menu' ? (
+          <View>
+            <Text style={styles.phoneTitle}>Menu</Text>
+            <MiniBar />
+            <MiniBar />
+            <MiniBar />
+            <MiniBar />
+          </View>
+        ) : (
+          <View>
+            <Text style={styles.phoneTitle}>Profil</Text>
+            <View style={styles.phoneTabs}>
+              <Text style={[styles.phoneTab, styles.phoneTabOn]}>Moi</Text>
+              <Text style={styles.phoneTab}>Stats</Text>
+            </View>
+            <MiniBar />
+            <MiniBar />
+            <MiniBar />
+          </View>
+        )}
+      </View>
+      <View style={styles.phoneButton}>
+        <Button variant="glass" size="sm" label="Rideau en biais ↔" haptic={haptic.light} onPress={play} />
+      </View>
     </>
   );
 }
@@ -639,8 +674,67 @@ function CardLoadDemo() {
   );
 }
 
-const secs = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
 
+// Les six blocs de la planche (section 2) : deux « larges », quatre petits.
+const CASCADE_TILES = [
+  { title: 'Niveau 7', sub: 'encore 3 séances pour le suivant', wide: true },
+  { title: 'Ta semaine', sub: '4 sur 5' },
+  { title: 'Série', sub: '12 j' },
+  { title: 'Séances', sub: '148' },
+  { title: 'Temps', sub: '96 h' },
+  { title: 'Trophées', sub: '3 nouveaux ce mois-ci', wide: true },
+];
+
+// Appui (planche section 3) : un grand bouton, une puce, un bouton rond, le bouton qui s'ouvre.
+function PressDemo() {
+  return (
+    <>
+      <View style={[styles.wrap, { gap: 12, alignItems: 'center' }]}>
+        <Button variant="accent" color="#9575FF" label="Lancer" haptic={haptic.medium} onPress={() => {}} />
+        <Chip label="Puce" onPress={() => {}} />
+        <IconButton icon="back" haptic={haptic.light} onPress={() => {}} accessibilityLabel="Retour" />
+        <MorphDialog
+          label="Recevoir"
+          title="Confirmer"
+          message="Veux-tu vraiment recevoir cette séance dans Mes mix ?"
+          confirmLabel="Recevoir"
+          cancelLabel="Annuler"
+          onConfirm={() => haptic.success()}
+        />
+      </View>
+      <Text style={[styles.lineSub, { marginTop: SPACE.lg }]}>
+        {`appui : grand ${Math.round(MOTION.press.scale * 100)} % · petit ${Math.round(MOTION.press.scaleSmall * 100)} % · rond ${Math.round(MOTION.press.scaleRound * 100)} % · ressort doux · une seule vibration de suite sur le même élément`}
+      </Text>
+      <Text style={styles.lineSub}>
+        {`bouton qui s'ouvre : la fenêtre grandit en ${secs(MOTION.morph.duration)}, PUIS son texte apparaît sur place en ${secs(MOTION.morph.textIn)} · retour : le texte s'efface en ${secs(MOTION.morph.textOut)}, PUIS la fenêtre rétrécit en ${secs(MOTION.morph.closeDuration)} · fond assombri à ${Math.round(MOTION.morph.scrim * 100)} %`}
+      </Text>
+    </>
+  );
+}
+
+function SegmentedDemo() {
+  const [v, setV] = useState('me');
+  return (
+    <>
+      <Segmented
+        options={SWAP_TABS}
+        value={v}
+        onChange={(next) => {
+          haptic.selection();
+          setV(next);
+        }}
+      />
+      <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
+        {`ressort doux · ${secs(MOTION.select.slide)} · la couleur du texte change en fondu`}
+      </Text>
+    </>
+  );
+}
+
+// Durée en secondes, sans zéro inutile : 520 → « 0,52 s », 1000 → « 1 s », 1800 → « 1,8 s ».
+const secs = (ms) => `${String(Number((ms / 1000).toFixed(2))).replace(".", ",")} s`;
+
+// PLANCHE, sections 1 à 4 — dans le même ordre, avec les mêmes éléments.
 export function MotionPage() {
   const still = useStill();
   const [run, setRun] = useState(0);
@@ -653,58 +747,81 @@ export function MotionPage() {
         <Text style={styles.lineLabel}>{still ? 'Oui : aucun effet' : 'Non : les effets jouent'}</Text>
       </Demo>
       <Demo
-        title="Changer de rubrique"
-        note="Le vrai mécanisme du Profil : l'ancien contenu s'efface, un squelette qui brille tient la place, puis il fond de la droite vers la gauche pendant que le nouveau arrive bloc après bloc. Touche Moi, Stats, Communauté."
+        title="1 · Squelette : reflet, puis fonte"
+        note="Pendant le chargement, une bande de lumière douce traverse CHAQUE bloc, sans arrêt. Quand c'est prêt, le squelette se dissout de la droite vers la gauche avec un bord très doux, et la vraie carte apparaît par le même bord : elle se découvre en même temps, dans le même sens, et les deux finissent à la même seconde. C'est le même mouvement sur le Profil, l'Accueil, les Trophées…"
       >
-        <TabSwapDemo />
+        <CardLoadDemo />
+        <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
+          {`reflet : ${secs(MOTION.shimmer.period)} par passage, sans pause · fonte : ${secs(MOTION.wipe.duration)}, bord = ${Math.round(MOTION.wipe.soft * 100)} % de la largeur, départ après ${secs(MOTION.wipe.delay)} · le squelette reste visible au moins ${secs(MOTION.skeleton.minShow)} · ralenti ×2 si le téléphone chauffe · immobile si « réduire les animations »`}
+        </Text>
       </Demo>
       <Demo
-        title="Changer de page"
-        note="Le rideau en biais de la planche (section 5, validée) : une lame balaie l'écran, la page change derrière, puis la lame repart. Sa couleur est celle de la page d'arrivée. Dans l'app, il joue à CHAQUE changement de page, sauf l'intro, le lancement, le décompte et la séance."
+        title="2 · Arrivée des blocs"
+        note="À l'ouverture d'un écran : les blocs arrivent l'un après l'autre (8 au plus), sans se presser."
       >
-        <CurtainDemo />
-      </Demo>
-      <Demo title="Un chargement" note="Le squelette brille pendant 2,6 s, puis il fond de la droite vers la gauche et le contenu arrive dessous.">
-        <LoadDemo />
-      </Demo>
-      <Demo title="Arrivée en cascade" note="Un bloc après l'autre, 8 au plus, sans se presser.">
-        <View key={run} style={{ gap: GAP_SIDE }}>
-          {['Niveau', 'Ta semaine', 'Série', 'Séances', 'Trophées', 'Bilan de saison'].map((label, i) => (
-            <Reveal key={label} index={i}>
-              <SoftSurface level={2} radius={20} style={styles.sampleSmall}>
-                <Text style={styles.lineLabel}>{label}</Text>
+        <View key={run} style={styles.tiles}>
+          {CASCADE_TILES.map((tile, i) => (
+            <Reveal key={tile.title} index={i} style={tile.wide ? styles.tileWide : styles.tile}>
+              <SoftSurface level={2} radius={20} style={styles.tileBody}>
+                <Text style={styles.lineLabel}>{tile.title}</Text>
+                <Text style={styles.lineSub}>{tile.sub}</Text>
               </SoftSurface>
             </Reveal>
           ))}
         </View>
-        <Button
-          variant="glass"
-          size="sm"
-          label="Rejouer la cascade"
-          haptic={haptic.light}
-          onPress={() => setRun((r) => r + 1)}
-          style={{ marginTop: SPACE.lg }}
-        />
+        <Button variant="glass" size="sm" label="Rejouer la cascade" haptic={haptic.light} onPress={() => setRun((r) => r + 1)} style={{ marginTop: SPACE.lg }} />
+        <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
+          {`cascade : départ ${secs(MOTION.enter.base)} · écart ${secs(MOTION.enter.step)} · durée ${secs(MOTION.enter.duration)} · monte de ${MOTION.enter.rise} · courbe calme`}
+        </Text>
       </Demo>
-      <Demo title="Appui" note="Maintiens : le bloc s'enfonce doucement, puis revient. Plus ou moins ferme selon la taille.">
-        <PressTap tapScale={0.96} onHapticIn={haptic.light} style={styles.pressBlock}>
-          <Text style={styles.lineLabel}>Maintiens-moi</Text>
-        </PressTap>
+      <Demo
+        title="2 · Défilement"
+        note="En défilant vers le bas : chaque ligne ou bloc monte et s'éclaircit en entrant par le bas de l'écran, au rythme du doigt. Fais défiler le texte dans la boîte."
+      >
+        <ScrollRevealDemo />
+        <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
+          {`monte de ${MOTION.scrollReveal.rise} · fondu · zone de ${Math.round(MOTION.scrollReveal.zone * 100)} % de la hauteur au-dessus du bord du bas · ce qui est déjà à l'écran à l'ouverture est posé d'emblée`}
+        </Text>
       </Demo>
-      <Demo title="Les vitesses du moment" note="Dis-moi si c'est encore trop vif ou trop lent : touche « Trop rapide » ou « Trop lent » en bas.">
-        <View style={{ gap: SPACE.sm }}>
-          <Text style={styles.lineSub}>{`Arrivée d'un bloc : ${secs(MOTION.enter.duration)}, un bloc toutes les ${secs(MOTION.enter.step)}`}</Text>
-          <Text style={styles.lineSub}>{`Changement de rubrique : ${secs(MOTION.swap.out)} pour effacer, puis le squelette fond en ${secs(MOTION.wipe.duration)}`}</Text>
-          <Text style={styles.lineSub}>{`Pastille qui glisse : ${secs(MOTION.select.slide)}`}</Text>
-          <Text style={styles.lineSub}>{`Reflet du squelette : un passage toutes les ${secs(MOTION.shimmer.period + MOTION.shimmer.pause)}`}</Text>
-          <Text style={styles.lineSub}>{`Compteur à rouleau : ${secs(MOTION.counter.duration)} par chiffre`}</Text>
-          <Text style={styles.lineSub}>{`Bouton qui s'ouvre : ${secs(MOTION.morph.duration)}`}</Text>
-        </View>
+      <Demo
+        title="3 · Appui"
+        note="Maintiens le doigt : l'objet s'enfonce doucement, puis revient. Le lancement d'une séance garde SA transition « FLEX » (intro et transition de lancement ne sont jamais touchées). Certains boutons peuvent s'ouvrir en fenêtre de confirmation : touche « Recevoir »."
+      >
+        <PressDemo />
+      </Demo>
+      <Demo title="4 · Pastille qui glisse" note="Le choix actif est une pastille qui glisse d'un onglet à l'autre (Profil, Historique, Sportifs).">
+        <SegmentedDemo />
       </Demo>
     </>
   );
 }
 
+// PLANCHE, section 5 — la page « Entre les écrans » : le rideau en biais pour tous les changements de page, puis le
+// changement de rubrique et le chargement d'un écran entier (les mêmes mécanismes que sur le Profil).
+export function ScreensPage() {
+  return (
+    <>
+      <Demo
+        title="5 · Transitions entre écrans"
+        note="Le rideau en biais : une lame en parallélogramme balaie l'écran pendant que la page change derrière, puis elle repart. Dans l'app il joue à CHAQUE changement de page, avec la couleur de la page d'arrivée (rubrique, mode…), sauf l'intro, la transition de lancement « FLEX », le décompte et la séance, qui restent intacts. Les glissements de la planche (entrer, revenir, rubrique) ont laissé la place au rideau : tu as validé « rideau en biais pour tous les changements de page »."
+      >
+        <CurtainDemo />
+        <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
+          {`rideau en biais ${secs(MOTION.curtain.cover + MOTION.curtain.holdMin + MOTION.curtain.exit)} (la page change à mi-course, cachée derrière la lame) · immobile : fondu de 0,12 s seulement`}
+        </Text>
+      </Demo>
+      <Demo
+        title="Changer de rubrique"
+        note="Le vrai mécanisme du Profil : l'ancien contenu s'efface, un squelette qui brille tient la place (au moins un reflet complet), puis il fond de la droite vers la gauche pendant que le nouveau se découvre par le même bord. Touche Moi, Stats, Communauté."
+      >
+        <TabSwapDemo />
+      </Demo>
+      <Demo title="Un chargement d'écran" note="Le squelette brille, puis il fond de la droite vers la gauche et le contenu arrive dessous.">
+        <LoadDemo />
+      </Demo>
+    </>
+  );
+}
 /* ───────────── Effets (tes idées du 09/12) ───────────── */
 const COUNTER_TEXT = { fontFamily: fonts.display, fontSize: 64, color: '#FFFFFF' };
 
@@ -778,38 +895,149 @@ function ScrollRevealDemo() {
   );
 }
 
+// En-tête qui se replie (planche section 6) : le grand titre rétrécit, la ligne d'explication disparaît.
+const HEADER_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+function CollapseDemo() {
+  const header = useCollapsingHeader();
+  return (
+    <View style={styles.collapseBox}>
+      <Animated.ScrollView
+        {...header.scrollProps}
+        nestedScrollEnabled
+        showsVerticalScrollIndicator={false}
+        fadingEdgeLength={SOFT_EDGE_SHEET}
+        contentContainerStyle={{ paddingTop: header.height, paddingHorizontal: 16, paddingBottom: SPACE.lg }}
+      >
+        {HEADER_ROWS.map((i) => (
+          <MiniBar key={i} height={62} radius={20} />
+        ))}
+      </Animated.ScrollView>
+      <CollapsingHeader header={header} title="Historique" subtitle="148 séances · 96 h d'effort" />
+    </View>
+  );
+}
+
+// PLANCHE, sections 6 à 8.
 export function EffectsPage() {
   return (
     <>
       <Demo
-        title="Carte qui se charge"
-        note="Le squelette brille, puis il fond de la droite vers la gauche et la vraie carte apparaît dessous (exemple Motion). C'est ce qui se passe sur les vrais écrans."
+        title="6 · En-tête qui se replie"
+        note="En faisant défiler la liste, le grand titre rétrécit et la ligne d'explication disparaît ; en remontant, tout revient. Pour l'Accueil et l'Historique (lot Menus et listes). Fais défiler la liste."
       >
-        <CardLoadDemo />
+        <CollapseDemo />
+        <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
+          {`le titre passe de 26 à ${Math.round(26 * MOTION.header.titleScale)} sur les ${MOTION.header.collapseOver} premiers pixels · suit le doigt, aucun retard · bord du bas qui s'efface`}
+        </Text>
       </Demo>
-      <Demo title="Compteur à rouleau" note="Le chiffre qui change monte et s'efface pendant que le nouveau arrive du bas, les unités d'abord. Touche « 22 → 33 ».">
+      <Demo
+        title="7 · Compteur à rouleau"
+        note="Quand un chiffre change, l'ancien monte et s'efface pendant que le nouveau arrive du bas ; seule la colonne qui change roule, les unités d'abord. Garde-fou défilement rapide : si une valeur change plus vite que son rouleau, le chiffre est posé d'emblée au lieu d'empiler des animations. Touche « 22 → 33 »."
+      >
         <CounterDemo />
+        <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
+          {`${secs(MOTION.counter.duration)} par chiffre · colonnes décalées de ${secs(MOTION.counter.step)} · parcourt ${String(MOTION.counter.travel).replace('.', ',')} ligne · immobile : le chiffre change d'emblée`}
+        </Text>
       </Demo>
-      <Demo title="Vague de cases" note="Les cases arrivent en diagonale depuis le coin, la case du jour en jaune. Touche une case : son chiffre s'écrit dedans (un seul à la fois). Pensé pour la grille d'activité du Profil.">
+      <Demo
+        title="8 · Vague de cases"
+        note="Pour la grille d'activité du Profil : les cases arrivent en diagonale depuis le coin en haut à gauche (la case du jour en jaune), chacune grossit en s'éclaircissant. Touche une case : son chiffre s'écrit dedans (un seul à la fois, jamais une bulle par-dessus les voisines) ; retouche-la pour l'éteindre."
+      >
         <WaveDemo />
-      </Demo>
-      <Demo title="Texte qui se révèle" note="Fais défiler le texte dans la boîte : chaque ligne monte et s'éclaircit en entrant par le bas, au rythme de ton doigt.">
-        <ScrollRevealDemo />
-      </Demo>
-      <Demo title="Bouton qui s'ouvre" note="Touche « Recevoir » : le bouton devient la fenêtre de confirmation, puis redevient le bouton quand tu la fermes.">
-        <MorphDialog
-          label="Recevoir"
-          title="Confirmer"
-          message="Veux-tu vraiment recevoir cette séance dans Mes mix ?"
-          confirmLabel="Recevoir"
-          cancelLabel="Annuler"
-          onConfirm={() => haptic.success()}
-        />
+        <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
+          {`écart ${MOTION.gridWave.step} ms par diagonale (réduit pour tenir dans ${secs(MOTION.gridWave.maxTotal)}) · ${secs(MOTION.gridWave.duration)} par case · grossit de ${Math.round(MOTION.gridWave.scaleFrom * 100)} % à 100 %`}
+        </Text>
       </Demo>
     </>
   );
 }
 
+// Un bloc « Niveau » (planche section 9). `reserved` : la place du décor est RÉSERVÉE (marge du bas de la hauteur du
+// calque + un souffle) ; sinon les graduations passent sur la ligne « 285 / 400 XP ».
+const NIVEAU_TICKS = Array.from({ length: 25 }, (_, i) => i);
+function LevelBlock({ reserved }) {
+  return (
+    <View style={[styles.nv, { paddingBottom: reserved ? 34 : 18 }]}>
+      <View style={styles.nvRow}>
+        <Text style={styles.nvBig}>8</Text>
+        <View style={styles.nvText}>
+          <Text style={styles.nvLine}>
+            {'Encore '}
+            <Text style={styles.nvBold}>environ 11 séances</Text>
+            {' avant le niveau 9'}
+          </Text>
+          <Text style={styles.nvXp}>285 / 400 XP</Text>
+        </View>
+      </View>
+      <View pointerEvents="none" style={[styles.nvTicks, { bottom: reserved ? 8 : 16 }]}>
+        {NIVEAU_TICKS.map((i) => (
+          <View key={i} style={[styles.nvTick, i % 5 === 0 && styles.nvTickMajor]} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// Le tableau des règles (planche section 10) : mouvement, durée, quand.
+const RULE_ROWS = [
+  ['Appui', 'ressort doux', 'chaque toucher, jamais bloquant'],
+  ['Arrivée en cascade', '0,7 s · écart 0,11 s', "à l'ouverture d'un écran, 8 blocs au plus"],
+  ['Apparition au défilement', 'suit le doigt', 'blocs et lignes qui entrent par le bas'],
+  ['Changement de choix', '0,26 s (fondu) · 0,48 s (pastille)', 'puces, onglets'],
+  ['Transition d\'écran', '0,9 s (rideau en biais)', 'chaque changement de page'],
+  ['Reflet des squelettes', '1,8 s en continu', 'seule boucle permise (avec l\'ambiance)'],
+  ['Squelette visible', 'au moins 1,8 s (1,4 s pour une rubrique)', 'avant de fondre : il joue son reflet complet'],
+  ['Fonte du squelette', '1 s, bord très doux, droite → gauche', 'quand l\'écran est prêt'],
+  ['Un effet à la fois', 'fonte → cascade → chiffres, barres, vague', 'jamais deux animations qui se chevauchent'],
+  ['Bouton qui s\'ouvre', '0,52 s (retour 0,42 s)', 'confirmations choisies, un seul effet important à la fois'],
+  ['Compteur à rouleau', '0,65 s par chiffre', 'un chiffre qui change'],
+  ['Vague de cases', '1,1 s au plus en tout', 'grille d\'activité'],
+  ['Immobile', '0', '« Réduire les animations », ou téléphone chaud / batterie faible (niveau 2)'],
+  ['Jamais touché', '—', 'intro, transition de lancement « FLEX », décompte 3-2-1, séance'],
+  ['Jamais deux éléments l\'un sur l\'autre', '—', 'tout calque ajouté dans un bloc réserve sa place'],
+];
+
+// PLANCHE, sections 9 et 10 — la règle « jamais l'un sur l'autre » et le tableau des règles.
+export function RulesPage() {
+  return (
+    <>
+      <Demo
+        title="9 · Jamais deux éléments l'un sur l'autre"
+        note="Sur le bloc « Niveau » en mode partage, les graduations violettes du décor passaient sur « 285 / 400 XP ». Règle : chaque élément a SA zone ; un calque ajouté dans un bloc RÉSERVE sa place (marge de la hauteur du calque + un souffle)."
+      >
+        <View style={{ gap: SPACE.lg }}>
+          <View>
+            <Text style={styles.nvTag}>AVANT · SE CHEVAUCHE</Text>
+            <LevelBlock reserved={false} />
+          </View>
+          <View>
+            <Text style={styles.nvTag}>APRÈS · PLACE RÉSERVÉE</Text>
+            <LevelBlock reserved />
+          </View>
+        </View>
+        <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
+          test avant livraison : texte le plus long · plus grande police du téléphone · plus petite fenêtre · 3 lignes au lieu de 2 · mode partage ouvert · avec et sans effet
+        </Text>
+      </Demo>
+      <Demo title="10 · Les règles" note="Ce qu'on retient. Les durées sont celles de lib/motionRules.js.">
+        <View style={styles.rules}>
+          <View style={styles.ruleRow}>
+            <Text style={[styles.ruleHead, styles.ruleA]}>MOUVEMENT</Text>
+            <Text style={[styles.ruleHead, styles.ruleB]}>DURÉE</Text>
+            <Text style={[styles.ruleHead, styles.ruleC]}>QUAND</Text>
+          </View>
+          {RULE_ROWS.map(([a, b, c]) => (
+            <View key={a} style={styles.ruleRow}>
+              <Text style={[styles.ruleCell, styles.ruleA, styles.ruleName]}>{a}</Text>
+              <Text style={[styles.ruleCell, styles.ruleB]}>{b}</Text>
+              <Text style={[styles.ruleCell, styles.ruleC]}>{c}</Text>
+            </View>
+          ))}
+        </View>
+      </Demo>
+    </>
+  );
+}
 const styles = StyleSheet.create({
   counterBox: { height: 96, alignItems: 'flex-start', justifyContent: 'center', marginBottom: SPACE.md },
   waveBox: { minHeight: 7 * 22 + 6 * 6, alignItems: 'flex-start' },
@@ -845,4 +1073,34 @@ const styles = StyleSheet.create({
   swapZone: { minHeight: 290, marginVertical: SPACE.md },
   swapSkeleton: { position: 'absolute', top: 0, left: 0, right: 0 },
   pressBlock: { borderRadius: 24, paddingVertical: SPACE.xxl, alignItems: 'center', backgroundColor: 'rgba(149,117,255,0.14)' },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  tile: { flexBasis: '45%', flexGrow: 1 },
+  tileWide: { width: '100%' },
+  tileBody: { paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg },
+  phone: { width: 250, height: 340, alignSelf: 'center', borderRadius: 34, overflow: 'hidden', backgroundColor: '#0A0A0A', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', paddingTop: 30, paddingHorizontal: 16 },
+  phoneTitle: { fontFamily: fonts.sansExtraBold, fontSize: 20, color: '#FFFFFF', marginBottom: 12 },
+  phoneTabs: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  phoneTab: { fontFamily: fonts.sansBold, fontSize: 12, color: 'rgba(255,255,255,0.6)', paddingVertical: 5, paddingHorizontal: 12, borderRadius: 14, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.07)' },
+  phoneTabOn: { color: '#0B0B0E', backgroundColor: '#FFFFFF' },
+  phoneButton: { alignItems: 'center', marginTop: SPACE.lg },
+  collapseBox: { height: 340, borderRadius: 28, overflow: 'hidden', backgroundColor: '#0A0A0A', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  nv: { borderRadius: 28, padding: 18, backgroundColor: 'rgba(149,117,255,0.14)', borderWidth: 1.5, borderColor: 'rgba(183,163,255,0.7)' },
+  nvRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  nvBig: { width: 56, fontFamily: fonts.display, fontSize: 64, lineHeight: 76, color: '#B7A3FF', marginRight: 14 },
+  nvText: { width: 170 },
+  nvLine: { fontFamily: fonts.sansMedium, fontSize: 14.5, lineHeight: 20, color: 'rgba(255,255,255,0.75)' },
+  nvBold: { fontFamily: fonts.sansBold, color: '#FFFFFF' },
+  nvXp: { fontFamily: fonts.monoBold, fontSize: 10.5, color: 'rgba(255,255,255,0.42)', marginTop: 6 },
+  nvTicks: { position: 'absolute', left: 18, right: 18, height: 9, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  nvTick: { width: 1.5, height: 5, backgroundColor: 'rgba(183,163,255,0.55)' },
+  nvTickMajor: { height: 9, backgroundColor: '#B7A3FF' },
+  nvTag: { fontFamily: fonts.monoBold, fontSize: 10, letterSpacing: 2, color: 'rgba(255,255,255,0.42)', marginBottom: 10 },
+  rules: { gap: 0 },
+  ruleRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.07)', gap: 10 },
+  ruleHead: { fontFamily: fonts.monoBold, fontSize: 10, letterSpacing: 1.5, color: 'rgba(255,255,255,0.42)' },
+  ruleCell: { fontFamily: fonts.sansMedium, fontSize: 12.5, lineHeight: 17, color: 'rgba(255,255,255,0.72)' },
+  ruleName: { fontFamily: fonts.sansBold, color: '#FFFFFF' },
+  ruleA: { flex: 1.1 },
+  ruleB: { flex: 1.2 },
+  ruleC: { flex: 1.4 },
 });

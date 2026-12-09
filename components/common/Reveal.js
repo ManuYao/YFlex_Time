@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -8,7 +8,7 @@ import Animated, {
 
 import useStill from '../../hooks/useStill';
 import { easeCalm } from '../../lib/animations';
-import { whenCalm } from '../../lib/calmFrames';
+import { arrivalActive, arrivalGroup, whenCalm } from '../../lib/calmFrames';
 import { MOTION, staggerDelay } from '../../lib/motionRules';
 
 /**
@@ -26,19 +26,27 @@ import { MOTION, staggerDelay } from '../../lib/motionRules';
  */
 export default function Reveal({ index = 0, style, children }) {
   const still = useStill();
-  const p = useSharedValue(still ? 1 : 0);
+  // Un écran (ou une rubrique) qui arrive AVEC un squelette est révélé par la fonte du squelette : le bloc est posé
+  // d'emblée dessous, il ne rejoue pas sa cascade par-dessus (retour du 09/12 : « les animations se chevauchent
+  // toutes »). Lu UNE fois, au montage.
+  const underWipe = useRef(arrivalActive()).current;
+  const p = useSharedValue(still || underWipe ? 1 : 0);
   useEffect(() => {
-    if (still) {
+    if (still || underWipe) {
       p.value = 1;
       return undefined;
     }
     const c = MOTION.enter;
     // Joué une seule fois, au montage, mais seulement quand le téléphone a fini de construire l'écran (images
     // calmes, lib/calmFrames.js) : sinon l'horloge de l'effet tourne pendant le montage lourd et la cascade est
-    // déjà finie quand l'écran réapparaît (retour du 09/12 : « tout est en mode speed »).
-    return whenCalm(() => {
-      p.value = withDelay(staggerDelay(index), withTiming(1, { duration: c.duration, easing: easeCalm }));
-    });
+    // déjà finie quand l'écran réapparaît (retour du 09/12 : « tout est en mode speed »). Dans la file des effets
+    // d'arrivée (ordre 1, après la fonte d'un squelette) ; les blocs montés ensemble partent ensemble, chacun avec son décalage.
+    return whenCalm(
+      () => {
+        p.value = withDelay(staggerDelay(index), withTiming(1, { duration: c.duration, easing: easeCalm }));
+      },
+      { order: 1, claim: staggerDelay(index) + c.duration, group: arrivalGroup(1) }
+    );
   }, []);
   const anim = useAnimatedStyle(() => {
     const c = MOTION.enter;

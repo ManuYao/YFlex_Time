@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 
 import Reveal from '../common/Reveal';
 import useStill from '../../hooks/useStill';
+import { arrivalGroup, whenCalm } from '../../lib/calmFrames';
 import { MOTION, staggerDelay } from '../../lib/motionRules';
 
 // Effets du Profil, style « Ta couleur » (08/12/2026, demande : « c'est important le visuel et il
@@ -61,10 +62,19 @@ export function CountUpText({ value, delay = 0, format, style, ...rest }) {
       setShown(v);
       if (k < 1) raf = requestAnimationFrame(step);
     };
-    const timer = setTimeout(() => {
-      raf = requestAnimationFrame(step);
-    }, delay);
+    // Une fois l'écran révélé (file des effets d'arrivée, ordre 2 : après la fonte du squelette et la cascade) ; les
+    // chiffres montés ensemble partent ensemble. Avant, ils défilaient derrière le squelette, déjà finis quand on les voyait.
+    let timer = null;
+    const stop = whenCalm(
+      () => {
+        timer = setTimeout(() => {
+          raf = requestAnimationFrame(step);
+        }, delay);
+      },
+      { order: 2, claim: delay + duration, group: arrivalGroup(2) }
+    );
     return () => {
+      stop();
       clearTimeout(timer);
       if (raf != null) cancelAnimationFrame(raf);
     };

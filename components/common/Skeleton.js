@@ -15,7 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useLightLevel } from '../../lib/lightMode';
-import { MOTION, resolveShimmer } from '../../lib/motionRules';
+import { MOTION, WIPE_RAMP, resolveShimmer } from '../../lib/motionRules';
 
 /**
  * Squelette de chargement : des blocs gris qui tiennent la place du contenu qui n'est pas encore là,
@@ -45,8 +45,9 @@ const WipeContext = createContext(null);
 const BASE_ALPHA = 0.075;
 const BASE = `rgba(255,255,255,${BASE_ALPHA})`;
 const GRADIENT_POSITIONS = [0, 0.3, 0.5, 0.7, 1];
-// Bord de la fonte : rampe douce (lisse comme un « smoothstep »), de plein à vide.
-const EDGE_ALPHAS = [1, 0.9, 0.5, 0.1, 0];
+// Bord de la fonte : rampe douce (lisse comme un « smoothstep »), de plein à vide. Le voile du contenu
+// (components/common/WipeReveal.js) a EXACTEMENT les mêmes arrêts : les deux sont complémentaires.
+const EDGE_ALPHAS = WIPE_RAMP;
 const EDGE_COLORS = EDGE_ALPHAS.map((a) => `rgba(255,255,255,${(BASE_ALPHA * a).toFixed(4)})`);
 // plein, plein (jusqu'au début du bord), la rampe, vide (jusqu'au bout)
 const FILL_COLORS = [EDGE_COLORS[0], ...EDGE_COLORS, EDGE_COLORS[EDGE_COLORS.length - 1]];

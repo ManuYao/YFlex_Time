@@ -11,6 +11,7 @@ import PressTap from './PressTap';
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
+import { arrivalGroup, whenCalm } from '../../lib/calmFrames';
 
 const VALUE_SPACE = 18;
 const LABEL_SPACE = 18;
@@ -108,7 +109,13 @@ function Bar({ index, targetHeight, width, color, opacity }) {
   const grow = useSharedValue(0);
 
   useEffect(() => {
-    grow.value = withDelay(index * 45, withTiming(1, { duration: 520, easing: easeImpact }));
+    // Une fois l'écran révélé (file des effets d'arrivée, ordre 2) : les barres d'un même graphique partent ensemble.
+    return whenCalm(
+      () => {
+        grow.value = withDelay(index * 45, withTiming(1, { duration: 520, easing: easeImpact }));
+      },
+      { order: 2, claim: index * 45 + 520, group: arrivalGroup(2) }
+    );
   }, []);
 
   const style = useAnimatedStyle(() => ({

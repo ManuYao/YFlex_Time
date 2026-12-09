@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { setCurtainAccent } from '../lib/pageCurtain';
 import {
   BackHandler,
   Keyboard,
@@ -520,6 +521,10 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
   const activeIndexRef = useRef(initialIndex);
 
   const active = timers[activeIndex];
+  // Le rideau entre les pages prend la couleur du mode affiché quand on revient ici (lib/pageCurtain.js).
+  useEffect(() => {
+    setCurtainAccent('/home', active.color);
+  }, [active.color]);
   const activeHeat = heatMap[active.id] || 0;
   // Mode allégé (lib/lightMode.js) : braises (décor) ralenties au niveau 1, coupées au
   // niveau 2 (téléphone chaud ou batterie à 20 % ou moins). Les flammes de série restent.

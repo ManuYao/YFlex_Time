@@ -9,7 +9,7 @@ import {
 } from 'react-native-reanimated';
 
 import { easeCalm } from '../lib/animations';
-import { whenCalm } from '../lib/calmFrames';
+import { CALM, holdArrival, whenCalm } from '../lib/calmFrames';
 import { useLightLevel } from '../lib/lightMode';
 import { resolveWipe } from '../lib/motionRules';
 
@@ -97,6 +97,31 @@ export function useScreenReady({
   }, []);
 
   const readyAtStart = useRef(ready); // prêt dès le premier rendu : jamais de squelette, donc rien à fondre ni à révéler
+  const mountedAt = useRef(Date.now());
+  const visibleAt = useRef(null); // l'instant où le squelette est vraiment à l'écran (rideau parti, images calmes)
+  const arrival = useRef(null); // « un écran arrive avec un squelette » (lib/calmFrames.js) : la cascade ne rejoue pas dessous
+
+  // Le squelette est visible quand la scène est libre (le rideau est parti) ET que les images sont calmes. C'est de là
+  // qu'on compte son temps minimum : avant, il restait quelques images derrière le rideau puis fondait aussitôt.
+  useEffect(() => {
+    if (readyAtStart.current || !cfg.animate) return undefined;
+    arrival.current = holdArrival();
+    const stop = whenCalm(() => {
+      visibleAt.current = Date.now();
+    });
+    return () => {
+      stop();
+      if (arrival.current) arrival.current();
+      arrival.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (skeletonGone && arrival.current) {
+      arrival.current();
+      arrival.current = null;
+    }
+  }, [skeletonGone]);
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -109,15 +134,28 @@ export function useScreenReady({
     // Un tout petit départ (> 0) : le calque monte ses blocs « en fonte » et le contenu se monte derrière (caché).
     wipe.value = 0.0001;
     // La fonte ne démarre qu'une fois l'écran construit (images calmes, lib/calmFrames.js) : sinon son horloge tourne
-    // pendant le montage lourd et l'effet est déjà à moitié fini quand l'écran réapparaît (« tout est speed »).
-    return whenCalm(() => {
-      wipe.value = withDelay(
-        cfg.delay,
-        withTiming(1, { duration: cfg.duration, easing: easeCalm }, (finished) => {
-          if (finished) runOnJS(setSkeletonGone)(true);
-        })
-      );
-    });
+    // pendant le montage lourd et l'effet est déjà à moitié fini quand l'écran réapparaît (« tout est speed »). Elle
+    // passe EN PREMIER dans la file des effets d'arrivée (ordre 0) et elle attend que le squelette ait joué son temps
+    // minimum (un reflet complet) depuis qu'il est à l'écran : « il n'attend pas de faire l'animation complète ».
+    return whenCalm(
+      () => {
+        wipe.value = withDelay(
+          cfg.delay,
+          withTiming(1, { duration: cfg.duration, easing: easeCalm }, (finished) => {
+            if (finished) runOnJS(setSkeletonGone)(true);
+          })
+        );
+      },
+      {
+        order: 0,
+        claim: cfg.delay + cfg.duration,
+        notBefore: () => {
+          // Garde-fou : si on n'a jamais su quand le squelette est apparu, on part du montage (jamais bloqué).
+          const seen = visibleAt.current ?? (Date.now() - mountedAt.current > CALM.hardCap + 200 ? mountedAt.current : null);
+          return seen == null ? null : seen + cfg.minShow;
+        },
+      }
+    );
   }, [ready]);
 
   return { ready, skeletonGone, wipe };

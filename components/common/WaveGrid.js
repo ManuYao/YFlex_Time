@@ -85,9 +85,13 @@ function WaveGrid({
     // Une vague au montage, puis à chaque nouvelle clé, une fois l'écran construit (lib/calmFrames.js : sinon
     // l'horloge tourne pendant le montage lourd et la vague est déjà finie quand l'écran réapparaît).
     // L'horloge va de 0 à `total` en `total` ms : 1 ms d'horloge = 1 ms réelle, chaque case lit son propre départ.
-    return whenCalm(() => {
-      clock.value = withTiming(total, { duration: total, easing: Easing.linear });
-    });
+    // File des effets d'arrivée, ordre 2 (après la fonte du squelette et la cascade) : un seul effet à la fois.
+    return whenCalm(
+      () => {
+        clock.value = withTiming(total, { duration: total, easing: Easing.linear });
+      },
+      { order: 2, claim: total }
+    );
   }, [replayKey, still, total]);
 
   // Une nouvelle vague éteint le chiffre affiché.

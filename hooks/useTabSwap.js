@@ -8,7 +8,7 @@ import {
 } from 'react-native-reanimated';
 
 import { easeCalm } from '../lib/animations';
-import { whenCalm } from '../lib/calmFrames';
+import { holdArrival, whenCalm } from '../lib/calmFrames';
 import { useLightLevel } from '../lib/lightMode';
 import { resolveSwap } from '../lib/motionRules';
 
@@ -29,6 +29,7 @@ import { resolveSwap } from '../lib/motionRules';
  * monté. Retour : { shown, swapping, wipe, show, armed, fade } ; le squelette se pose dans
  * `<SkeletonLayer wipe={wipe} show={show}>` (components/common/Skeleton.js) et le contenu dans
  * `<WipeReveal wipe={wipe} armed={armed} fade={fade}>` (components/common/WipeReveal.js).
+ * Le squelette reste au moins `minShow` ms (lib/motionRules.js, `skeleton.minShowSwap`) avant de fondre.
  * Immobile (« Réduire les animations », mode allégé coupé) : `shown` suit `tab` d'emblée, sans squelette.
  * Si on change encore de rubrique en route, on repart de la dernière demande.
  */
@@ -44,6 +45,13 @@ export default function useTabSwap(tab) {
   // 0 = la fenêtre de révélation reste ouverte (l'ancien contenu s'efface en fondu) ; 1 = elle suit la fonte.
   const armed = useSharedValue(0);
   const first = useRef(true);
+
+  // Pendant tout le changement de rubrique (squelette posé jusqu'à la fin de la fonte), les blocs du nouveau contenu ne
+  // rejouent pas leur cascade : c'est la fonte qui les révèle (un seul effet à la fois, lib/calmFrames.js).
+  useEffect(() => {
+    if (!swapping) return undefined;
+    return holdArrival();
+  }, [swapping]);
 
   useEffect(() => {
     if (first.current) {
@@ -84,15 +92,21 @@ export default function useTabSwap(tab) {
           // Petit départ (> 0) : le calque monte ses blocs « en fonte » (et le nouveau contenu se monte, caché).
           wipe.value = 0.0001;
           // La fonte ne démarre qu'une fois la rubrique construite (images calmes, lib/calmFrames.js) : sinon son
-          // horloge tourne pendant le montage lourd et l'effet est déjà à moitié fini quand l'écran réapparaît.
-          stopCalm = whenCalm(() => {
-            wipe.value = withDelay(
-              cfg.delay,
-              withTiming(1, { duration: cfg.wipe, easing: easeCalm }, (finished) => {
-                if (finished) runOnJS(setSwapping)(false);
-              })
-            );
-          });
+          // horloge tourne pendant le montage lourd et l'effet est déjà à moitié fini quand l'écran réapparaît. Elle
+          // passe en premier dans la file des effets d'arrivée (ordre 0) et laisse au squelette son temps minimum
+          // (`minShow`, depuis qu'il est posé) : il ne « passe pas à autre chose » avant d'avoir joué son reflet.
+          const paintedAt = Date.now();
+          stopCalm = whenCalm(
+            () => {
+              wipe.value = withDelay(
+                cfg.delay,
+                withTiming(1, { duration: cfg.wipe, easing: easeCalm }, (finished) => {
+                  if (finished) runOnJS(setSwapping)(false);
+                })
+              );
+            },
+            { order: 0, claim: cfg.delay + cfg.wipe, notBefore: () => paintedAt + cfg.minShow }
+          );
         });
       });
     }, cfg.out);

@@ -54,6 +54,7 @@ import ProfileGlow from '../components/screens/ProfileGlow';
 import { ProfileReveal, useProfileStill } from '../components/screens/profileMotion';
 import BioSheet from '../components/common/BioSheet';
 import { pickProfileAccent, sessionsToNextLevel, buildWeek } from '../lib/profileLookShape';
+import { setCurtainAccent } from '../lib/pageCurtain';
 import ProfilePublicCard from '../components/screens/ProfilePublicCard';
 import ShareBlock, { SHARE_RESERVE_BARE } from '../components/screens/ShareBlock';
 import ShareEditBar from '../components/screens/ShareEditBar';
@@ -315,6 +316,10 @@ function ProfileContent() {
   // Style « Ta couleur » (08/12/2026) : le Profil prend la couleur du mode le plus joué
   // (blanc sans aucune séance), et le niveau se dit en séances restantes.
   const accent = useMemo(() => pickProfileAccent(stats.formatBreakdown), [stats.formatBreakdown]);
+  // Le rideau qui revient vers le Profil prend SA couleur (lib/pageCurtain.js).
+  React.useEffect(() => {
+    setCurtainAccent('/profile', accent.color);
+  }, [accent.color]);
   const sessionsLeft = useMemo(
     () => sessionsToNextLevel(levelView.into, levelView.need, stats.rhythm?.avgSeconds),
     [levelView, stats.rhythm]
