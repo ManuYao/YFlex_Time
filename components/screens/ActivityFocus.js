@@ -6,6 +6,7 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -43,6 +44,8 @@ export default function ActivityFocus({ blurTargetRef }) {
   const closingRef = useRef(false);
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const p = useSharedValue(0);
+  // Échelle à part : ressort à l'ouverture (petit dépassement, puis se pose), courbe calme à la fermeture.
+  const s = useSharedValue(0);
 
   // Ouverture : on repère l'origine de l'écran (la carte est mesurée dans le repère de la fenêtre), puis p monte à 1.
   useEffect(() => {
@@ -53,6 +56,10 @@ export default function ActivityFocus({ blurTargetRef }) {
       rootRef.current.measureInWindow((x, y) => setOrigin((o) => (o.x === x && o.y === y ? o : { x, y })));
     }
     p.value = withTiming(1, { duration: cfg.duration, easing: easeCalm });
+    s.value = 0;
+    s.value = cfg.animate
+      ? withSpring(1, { damping: 9, stiffness: 150, mass: 0.7 })
+      : withTiming(1, { duration: cfg.duration, easing: easeCalm });
   }, [focus]);
 
   const finish = () => {
@@ -62,6 +69,7 @@ export default function ActivityFocus({ blurTargetRef }) {
   const close = () => {
     if (closingRef.current) return;
     closingRef.current = true;
+    s.value = withTiming(0, { duration: cfg.closeDuration, easing: easeCalm });
     p.value = withTiming(0, { duration: cfg.closeDuration, easing: easeCalm }, (done) => {
       if (done) runOnJS(finish)();
     });
@@ -86,7 +94,7 @@ export default function ActivityFocus({ blurTargetRef }) {
   const backdropStyle = useAnimatedStyle(() => ({ opacity: p.value }));
   const baseStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, p.value * 6) }));
   const panelStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 + (cfg.lift - 1) * p.value }],
+    transform: [{ scale: 1 + (cfg.lift - 1) * s.value }],
   }));
 
   if (!focus) return null;
