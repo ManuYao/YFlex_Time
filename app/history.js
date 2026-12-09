@@ -9,8 +9,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
-import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
-import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
 import HistoryPage from '../components/screens/HistoryPage';
 import PlanningPage from '../components/screens/PlanningPage';
@@ -101,18 +99,9 @@ export default function History() {
     }
   };
 
-  // Page « en travaux » pendant une maintenance : carte grisée à sa place dans le pager
-  // (lib/maintenanceLock.js). Chaque page a sa propre section : history / planning.
-  const historyGate = useMaintenanceLock('history');
-  const planningGate = useMaintenanceLock('planning');
-
   const renderItem = useCallback(
     ({ item }) =>
-      item === 'history' && historyGate.locked ? (
-        <MaintenanceLockedScreen section="history" onTap={historyGate.tap} embedded width={rootW} height={rootH} />
-      ) : item === 'planning' && planningGate.locked ? (
-        <MaintenanceLockedScreen section="planning" onTap={planningGate.tap} embedded width={rootW} height={rootH} />
-      ) : item === 'history' ? (
+      item === 'history' ? (
         <HistoryPage
           width={rootW}
           height={rootH}
@@ -130,7 +119,7 @@ export default function History() {
           focus={focus}
         />
       ),
-    [rootW, rootH, page, focus, historyGate.locked, historyGate.tap, planningGate.locked, planningGate.tap]
+    [rootW, rootH, page, focus]
   );
 
   return (

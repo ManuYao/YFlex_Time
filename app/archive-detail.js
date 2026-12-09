@@ -5,7 +5,6 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
-import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Reveal from '../components/common/Reveal';
 import { loadArchives, formatArchiveDate, getDay } from '../lib/planning';
@@ -268,5 +267,4 @@ const styles = StyleSheet.create({
   },
 });
 
-// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
-export default withMaintenanceLock('planning', ArchiveDetail);
+export default ArchiveDetail;

@@ -331,7 +331,6 @@ export default function Hub() {
                   title="Mon historique"
                   summary={historySummary}
                   rim={tileRim}
-                  maintenance={isLocked('history')}
                   onPress={() => go('/history')}
                 />
               </View>
@@ -343,7 +342,6 @@ export default function Hub() {
                   title="Mon planning"
                   summary={planningSummary}
                   rim={tileRim}
-                  maintenance={isLocked('planning')}
                   onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
                 />
               </View>

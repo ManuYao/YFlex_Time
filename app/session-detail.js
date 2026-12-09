@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
-import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import TickRing from '../components/common/TickRing';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
@@ -355,5 +354,4 @@ const styles = StyleSheet.create({
   },
 });
 
-// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
-export default withMaintenanceLock('history', SessionDetail);
+export default SessionDetail;

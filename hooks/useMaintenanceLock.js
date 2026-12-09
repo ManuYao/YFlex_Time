@@ -63,7 +63,7 @@ function useMaintenanceCore() {
 
 /**
  * `const isLocked = useMaintenanceLocks()` : pour griser plusieurs boutons d'un menu d'un coup.
- * `isLocked('planning')` = la section est grisée (maintenance annoncée ET section dans
+ * `isLocked('settings')` = la section est grisée (maintenance annoncée ET section dans
  * MAINTENANCE_LOCKED_SECTIONS ET pas débloquée).
  */
 export function useMaintenanceLocks() {
