@@ -67,6 +67,7 @@ import HandleSheet from '../components/common/HandleSheet';
 import { useMyHandle } from '../hooks/useMyHandle';
 import { suggestHandle } from '../lib/handleShape';
 import ProfileTabs from '../components/screens/ProfileTabs';
+import ActivityFocus from '../components/screens/ActivityFocus';
 import { STACK_GAP } from '../components/screens/profileTheme';
 import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
 import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
@@ -634,6 +635,9 @@ function ProfileContent() {
           </View>
         </GradientBackground>
       </BlurTargetView>
+
+      {/* Carte d'« Activité » agrandie (toucher son centre) : fond flouté, donc posée HORS de la BlurTargetView. */}
+      <ActivityFocus blurTargetRef={blurTargetRef} />
 
       {/* Feuilles hors SafeAreaView : elles ajoutent elles-mêmes la zone sûre du bas. */}
       {disciplineSheet && (

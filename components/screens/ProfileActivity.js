@@ -23,6 +23,7 @@ import { durationWords } from '../../lib/profileInsights';
 import { buildActivityViews, nextViewId, pickView, splitActivityViews } from '../../lib/activityViews';
 import { loadActivityMode, saveActivityMode } from '../../lib/activityMode';
 import { setActivityFloat } from '../../lib/activityFloat';
+import { setActivityFocus, tapZone } from '../../lib/activityFocus';
 import { ACTIVITY_SHARE_MAX, activityBlockKey } from '../../lib/activityShareShape';
 
 // « Activité » du Profil › Stats, version dynamique (demande du 08/12/2026) : la carte montre la vue la
@@ -84,7 +85,7 @@ function ViewBody({ view, interactive }) {
  * Une carte d'activité. `onNext` renseigné = carte dynamique (un appui change de vue, des points
  * montrent où l'on en est) ; absent = carte fixe du mode « tout afficher » (les barres se touchent).
  */
-function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
+export function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
   const still = useProfileStill();
   const dynamic = !!onNext && count > 1;
   const fade = useSharedValue(1);
@@ -113,15 +114,28 @@ function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
       if (finished) runOnJS(advance)(step);
     });
   };
-  // Moitié gauche de la carte = en arrière, moitié droite = en avant (se tromper ne force plus à tout refaire).
+  // Trois zones (lib/activityFocus.js, `tapZone`) : le bord gauche = en arrière, le bord droit = en avant (se tromper
+  // ne force plus à tout refaire), le CENTRE agrandit la carte sur un fond flouté (10/12/2026, components/screens/ActivityFocus.js).
   const box = useRef(null);
+  const cardRef = useRef(null);
+  const openFocus = () => {
+    const node = cardRef.current;
+    if (!node?.measureInWindow) return;
+    node.measureInWindow((x, y, w, h) => {
+      if (w > 0 && h > 0) setActivityFocus({ rect: { x, y, w, h }, view });
+    });
+  };
   const next = (e) => {
     const px = e?.nativeEvent?.pageX;
     if (px == null || !box.current) {
       go(1);
       return;
     }
-    box.current.measureInWindow((x, _y, w) => go(px < x + w / 2 ? -1 : 1));
+    box.current.measureInWindow((x, _y, w) => {
+      const zone = tapZone(w > 0 ? (px - x) / w : NaN);
+      if (zone === 'focus') openFocus();
+      else go(zone === 'prev' ? -1 : 1);
+    });
   };
   const bodyStyle = useAnimatedStyle(() => ({
     opacity: fade.value,
@@ -169,17 +183,19 @@ function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
     );
   }
   return (
-    <PressTap
-      onPress={next}
-      onHapticIn={haptic.light}
-      tapScale={0.98}
-      style={styles.card}
-      accessibilityRole="button"
-      accessibilityLabel={`${view.title}. Toucher à droite pour la vue suivante, à gauche pour la précédente`}
-    >
-      <SoftFill level={1} />
-      {content}
-    </PressTap>
+    <View ref={cardRef} collapsable={false}>
+      <PressTap
+        onPress={next}
+        onHapticIn={haptic.light}
+        tapScale={0.98}
+        style={styles.card}
+        accessibilityRole="button"
+        accessibilityLabel={`${view.title}. Toucher à droite pour la vue suivante, à gauche pour la précédente, au centre pour agrandir`}
+      >
+        <SoftFill level={1} />
+        {content}
+      </PressTap>
+    </View>
   );
 }
 

@@ -25,6 +25,7 @@ import Segmented from '../common/Segmented';
 import { SkeletonBlock, SkeletonGroup, SkeletonLayer } from '../common/Skeleton';
 import SoftSurface from '../common/SoftSurface';
 import Toggle from '../common/Toggle';
+import ProfileTabs from './ProfileTabs';
 import useStill from '../../hooks/useStill';
 import useTabSwap from '../../hooks/useTabSwap';
 import { playCurtainDemo } from '../../lib/pageCurtain';
@@ -709,7 +710,7 @@ function PressDemo() {
         {`appui : grand ${Math.round(MOTION.press.scale * 100)} % · petit ${Math.round(MOTION.press.scaleSmall * 100)} % · rond ${Math.round(MOTION.press.scaleRound * 100)} % · ressort doux · une seule vibration de suite sur le même élément`}
       </Text>
       <Text style={styles.lineSub}>
-        {`bouton qui s'ouvre : la fenêtre grandit en ${secs(MOTION.morph.duration)}, PUIS son texte apparaît sur place en ${secs(MOTION.morph.textIn)} · retour : le texte s'efface en ${secs(MOTION.morph.textOut)}, PUIS la fenêtre rétrécit en ${secs(MOTION.morph.closeDuration)} · fond assombri à ${Math.round(MOTION.morph.scrim * 100)} %`}
+        {`bouton qui s'ouvre : le texte du bouton VOYAGE avec la fenêtre jusqu'à la place exacte du titre (il grossit en route : rien ne se replace après coup) · la fenêtre grandit en ${secs(MOTION.morph.duration)}, PUIS le titre et le message prennent sa suite sur place en ${secs(MOTION.morph.textIn)} · retour : ils s'effacent en ${secs(MOTION.morph.textOut)}, PUIS la fenêtre rétrécit en ${secs(MOTION.morph.closeDuration)} et le texte revient au centre du bouton · fond assombri à ${Math.round(MOTION.morph.scrim * 100)} %`}
       </Text>
     </>
   );
@@ -795,8 +796,34 @@ export function MotionPage() {
       <Demo title="4 · Pastille qui glisse" note="Le choix actif est une pastille qui glisse d'un onglet à l'autre (Profil, Historique, Sportifs).">
         <SegmentedDemo />
       </Demo>
+      <Demo
+        title="4 bis · Rubriques serrées"
+        note="Page « Analyse avancée » (10/12) : quatre rubriques sur une ligne, la même pastille qui glisse en version serrée (marges et texte réduits d'un cran)."
+      >
+        <CompactTabsDemo />
+      </Demo>
+      <Demo
+        title="4 ter · Carte agrandie"
+        note="Profil › Stats › Activité (10/12) : touche le CENTRE d'une carte : elle grossit de 6 % sur un fond flouté et assombri ; on touche les barres pour lire les valeurs ; on referme en touchant le fond ou avec le retour d'Android. Les bords changent de vue (gauche : avant, droite : suivante). À essayer sur le vrai Profil."
+      >
+        <Text style={styles.lineSub}>
+          {`grossit de ${Math.round((MOTION.focus.lift - 1) * 100)} % en ${secs(MOTION.focus.duration)} · retour en ${secs(MOTION.focus.closeDuration)} · fond assombri à ${Math.round(MOTION.focus.scrim * 100)} % · flou bas (${MOTION.focus.blur}) : un flou fort fait ressortir des bandes`}
+        </Text>
+      </Demo>
     </>
   );
+}
+
+const COMPACT_TABS = [
+  { id: 'time', label: 'Temps' },
+  { id: 'formats', label: 'Formats' },
+  { id: 'rhythm', label: 'Rythme' },
+  { id: 'games', label: 'Jeux' },
+];
+
+function CompactTabsDemo() {
+  const [v, setV] = useState('time');
+  return <ProfileTabs value={v} onChange={setV} tabs={COMPACT_TABS} compact />;
 }
 
 // PLANCHE, section 5 — la page « Entre les écrans » : le rideau en biais pour tous les changements de page, puis le

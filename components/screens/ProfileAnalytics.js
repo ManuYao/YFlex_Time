@@ -10,7 +10,7 @@ import { SoftFill } from '../common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import BarChart from '../common/BarChart';
 import DonutChart from '../common/DonutChart';
-import FoldPanel, { FoldGap } from '../common/FoldPanel';
+import FoldPanel from '../common/FoldPanel';
 import { fonts } from '../../lib/fonts';
 import { GOLD } from '../../lib/buttonTokens';
 import { withAlpha } from '../../lib/phase-colors';
@@ -321,37 +321,36 @@ function RhythmCard({ stats, foldable = false, block = false }) {
   );
 }
 
-// Le contenu du grand groupe « Tes séances » (app/analysis.js) : deux petits
-// groupes qui vont ensemble, pliés au départ. Dans chacun, les rubriques voisines
-// s'affichent à la suite (sans cadre propre) : tout le temps d'un côté, la
-// régularité de l'autre. Rien ne se construit tant qu'un groupe reste fermé.
-export function AdvancedCards({ stats }) {
-  const monthlyAvg = Math.round(average(stats.monthlyCounts));
+// Les chapitres de la page « Analyse avancée » (app/analysis.js, disposition validée le 10/12/2026) : un résumé fixe en haut,
+// des puces, et UN seul chapitre à la fois, ses cartes ouvertes à la suite (plus de « cases dans des cases »). « Jeux » vient
+// de `GameStatsCards`. Rien ne se construit tant qu'un chapitre n'est pas choisi.
+export const ANALYSIS_CHAPTERS = [
+  { id: 'time', label: 'Temps' },
+  { id: 'formats', label: 'Formats' },
+  { id: 'rhythm', label: 'Rythme' },
+];
+
+export function AdvancedChapter({ stats, chapter }) {
+  if (chapter === 'time') {
+    return (
+      <View style={styles.chapter}>
+        <TensionCard stats={stats} />
+        <TimePerFormatCard stats={stats} />
+      </View>
+    );
+  }
+  if (chapter === 'formats') {
+    return (
+      <View style={styles.chapter}>
+        <FormatsCard stats={stats} />
+      </View>
+    );
+  }
   return (
-    <>
-      <FoldPanel
-        foldable
-        title="Temps et formats"
-        subtitle="Ton effort réel, mode par mode"
-        summary={{ label: 'CE MOIS', value: stats.tension.label }}
-      >
-        <TensionCard stats={stats} block />
-        <FoldGap />
-        <TimePerFormatCard stats={stats} block />
-        <FoldGap />
-        <FormatsCard stats={stats} block />
-      </FoldPanel>
-      <FoldPanel
-        foldable
-        title="Régularité"
-        subtitle="Tes mois et ta semaine type"
-        summary={{ label: 'MOY.', value: `${monthlyAvg}/mois` }}
-      >
-        <MonthlyCard stats={stats} block />
-        <FoldGap />
-        <RhythmCard stats={stats} block />
-      </FoldPanel>
-    </>
+    <View style={styles.chapter}>
+      <MonthlyCard stats={stats} />
+      <RhythmCard stats={stats} />
+    </View>
   );
 }
 
@@ -456,6 +455,8 @@ const styles = StyleSheet.create({
   root: {
     alignSelf: 'stretch',
   },
+  // Un chapitre de l'Analyse avancée : ses cartes l'une sous l'autre (échelle commune, lib/spacing.js : 12).
+  chapter: { gap: 12 },
   section: {
     marginBottom: 36,
   },

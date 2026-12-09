@@ -33,14 +33,14 @@ const LABEL_OFF = 'rgba(255,255,255,0.62)';
 const LABEL_ON = '#FFFFFF';
 
 // Libellé d'une rubrique : il s'éclaircit pendant que la pastille translucide arrive.
-function TabLabel({ label, active, still }) {
+function TabLabel({ label, active, still, compact = false }) {
   const on = useSharedValue(active ? 1 : 0);
   useEffect(() => {
     on.value = still ? (active ? 1 : 0) : withTiming(active ? 1 : 0, LABEL_FADE);
   }, [active, still]);
   const anim = useAnimatedStyle(() => ({ color: interpolateColor(on.value, [0, 1], [LABEL_OFF, LABEL_ON]) }));
   return (
-    <Animated.Text style={[styles.label, anim]} numberOfLines={1}>
+    <Animated.Text style={[styles.label, compact && styles.labelCompact, anim]} numberOfLines={1}>
       {label}
     </Animated.Text>
   );
@@ -49,7 +49,7 @@ function TabLabel({ label, active, still }) {
 // Style « Ta couleur » (08/12/2026) : des pastilles séparées en verre léger ; une pastille
 // blanche GLISSE sous la rubrique ouverte (texte noir). Position et largeur mesurées sur les
 // vraies pastilles, animées sur le fil d'interface.
-export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE_TABS }) {
+export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE_TABS, compact = false }) {
   const still = useProfileStill();
   const layouts = useRef({});
   const x = useSharedValue(0);
@@ -80,7 +80,7 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
   }));
 
   return (
-    <View style={styles.row} accessibilityRole="tablist">
+    <View style={[styles.row, compact && styles.rowCompact]} accessibilityRole="tablist">
       <Animated.View style={[styles.indicator, indicator]} pointerEvents="none" />
       {tabs.map((tab) => {
         const active = tab.id === value;
@@ -102,9 +102,9 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={tab.label}
-              style={styles.tab}
+              style={[styles.tab, compact && styles.tabCompact]}
             >
-              <TabLabel label={tab.label} active={active} still={still} />
+              <TabLabel label={tab.label} active={active} still={still} compact={compact} />
               {tab.id === 'community' && badge > 0 && <View style={styles.dot} />}
             </PressTap>
           </View>
@@ -143,5 +143,9 @@ const styles = StyleSheet.create({
   // Même graisse pour toutes les rubriques : une pastille qui changerait de largeur à
   // l'ouverture ferait sauter la pastille blanche au lieu de la faire glisser.
   label: { fontFamily: fonts.sansBold, fontSize: 14, color: LABEL_OFF },
+  // Version serrée (4 rubriques ou plus sur une ligne : la page Analyse avancée).
+  rowCompact: { gap: 6 },
+  tabCompact: { paddingHorizontal: 12 },
+  labelCompact: { fontSize: 13 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF4F64' },
 });
