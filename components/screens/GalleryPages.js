@@ -26,6 +26,8 @@ import SoftSurface from '../common/SoftSurface';
 import Toggle from '../common/Toggle';
 import useStill from '../../hooks/useStill';
 import useTabSwap from '../../hooks/useTabSwap';
+import { playCurtainDemo } from '../../lib/pageCurtain';
+import { curtainColor } from '../../lib/pageCurtainShape';
 import { haptic } from '../../hooks/useHaptic';
 import { easeCalm } from '../../lib/animations';
 import { fonts } from '../../lib/fonts';
@@ -472,6 +474,29 @@ function TabSwapDemo() {
   );
 }
 
+// La VRAIE lame du rideau (components/common/PageCurtainHost.js, section 5 de la planche) : elle balaie tout l'écran,
+// la page change derrière elle à mi-course. Ici deux pages factices ; dans l'app, c'est chaque changement de page.
+function CurtainDemo() {
+  const still = useStill();
+  const [page, setPage] = useState('menu');
+  const play = () => {
+    const next = page === 'menu' ? 'profil' : 'menu';
+    if (still) {
+      setPage(next);
+      return;
+    }
+    playCurtainDemo(curtainColor(next === 'profil' ? '/profile' : '/hub'), () => setPage(next));
+  };
+  return (
+    <>
+      <SoftSurface level={2} radius={20} style={styles.sampleSmall}>
+        <Text style={styles.lineLabel}>{page === 'menu' ? 'Menu' : 'Profil'}</Text>
+      </SoftSurface>
+      <Button variant="glass" size="sm" label="Jouer le rideau" haptic={haptic.light} onPress={play} style={{ marginTop: SPACE.lg }} />
+    </>
+  );
+}
+
 // Un cycle de chargement comme sur les vrais écrans : le squelette brille (`loading`), puis il FOND de la droite
 // vers la gauche pendant que le contenu arrive dessous (`revealing`), puis il disparaît (`idle`).
 function useLoadCycle(loadMs = 2600) {
@@ -632,6 +657,12 @@ export function MotionPage() {
         note="Le vrai mécanisme du Profil : l'ancien contenu s'efface, un squelette qui brille tient la place, puis il fond de la droite vers la gauche pendant que le nouveau arrive bloc après bloc. Touche Moi, Stats, Communauté."
       >
         <TabSwapDemo />
+      </Demo>
+      <Demo
+        title="Changer de page"
+        note="Le rideau en biais de la planche (section 5, validée) : une lame balaie l'écran, la page change derrière, puis la lame repart. Sa couleur est celle de la page d'arrivée. Dans l'app, il joue à CHAQUE changement de page, sauf l'intro, le lancement, le décompte et la séance."
+      >
+        <CurtainDemo />
       </Demo>
       <Demo title="Un chargement" note="Le squelette brille pendant 2,6 s, puis il fond de la droite vers la gauche et le contenu arrive dessous.">
         <LoadDemo />

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, router, usePathname } from 'expo-router';
 import { setHapticRoute } from '../lib/hapticRepeat';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -37,6 +37,11 @@ import MixPauseGate from '../components/common/MixPauseGate';
 import PremiumPromptGate from '../components/common/PremiumPromptGate';
 import MemoryBadge from '../components/common/MemoryBadge';
 import BatteryEcoGate from '../components/common/BatteryEcoGate';
+import PageCurtainHost from '../components/common/PageCurtainHost';
+import { installPageCurtain } from '../lib/pageCurtain';
+
+// Rideau en biais entre les pages : enveloppe les méthodes du routeur UNE fois, avant tout écran (lib/pageCurtain.js).
+installPageCurtain(router);
 
 // Hydrate le cache des catégories perso avant que le premier écran du
 // planning ne rende ses chips : getCategory() est synchrone et lit ce cache.
@@ -234,6 +239,8 @@ export default function RootLayout() {
                 <MemoryBadge />
                 {/* Économie de batterie : coupe les décors animés à 20 % (lib/batteryEco.js). */}
                 <BatteryEcoGate />
+                {/* Rideau en biais entre les pages (rien tant qu'aucune transition n'est en cours). */}
+                <PageCurtainHost />
 
                 {splashCleared && !apk.isBlockedByForcedUpdate && apk.isMaintenance && !bannerClosed && (
                   <MaintenanceBanner
