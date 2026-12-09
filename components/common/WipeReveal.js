@@ -28,7 +28,9 @@ function smooth(t) {
 export default function WipeReveal({ wipe, armed, fade, style, pointerEvents, children }) {
   const windowStyle = useAnimatedStyle(() => {
     const live = armed ? armed.value !== 0 : true;
-    const reveal = live ? smooth(wipe.value) : 1;
+    // 10/12/2026 : plus de révélation en glissement. Le contenu est monté caché derrière le squelette ; il n'est posé
+    // (opacité 1) que sur la fin de l'extinction du squelette. Les blocs `Reveal` qu'il porte sont à 0 et jouent ensuite leur cascade.
+    const reveal = live ? smooth((wipe.value - 0.6) / 0.4) : 1;
     return { opacity: (fade ? fade.value : 1) * reveal };
   });
 
