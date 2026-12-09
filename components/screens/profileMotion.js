@@ -53,7 +53,8 @@ const easeOut = (k) => 1 - Math.pow(1 - k, 3);
  * le nombre affiché change. Si la valeur change plus tard (nouvelles données), il repart de
  * l'ancienne valeur au lieu de zéro.
  */
-export function CountUpText({ value, delay = 0, duration: fixedDuration, format, style, ...rest }) {
+// `order` : 2 = petit effet (après la cascade) ; 1 = part AVEC la cascade des blocs (le chiffre du niveau, premier bloc).
+export function CountUpText({ value, delay = 0, duration: fixedDuration, order = 2, format, style, ...rest }) {
   const still = useProfileStill();
   const target = Number.isFinite(value) ? Math.round(value) : 0;
   const fromRef = useRef(still ? target : 0);
@@ -88,7 +89,7 @@ export function CountUpText({ value, delay = 0, duration: fixedDuration, format,
           raf = requestAnimationFrame(step);
         }, delay);
       },
-      { order: 2, claim: delay + duration, group: arrivalGroup(2) }
+      { order, claim: delay + duration, group: arrivalGroup(order) }
     );
     return () => {
       stop();

@@ -87,12 +87,13 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
       fill.value = 1;
       return undefined;
     }
-    // Une fois l'écran révélé (file des effets d'arrivée, ordre 2 : après la fonte du squelette et la cascade) et en
-    // même temps que le chiffre (même groupe) : la réglette ne tourne plus derrière le squelette.
+    // Une fois l'écran révélé (file des effets d'arrivée, ordre 1 : juste après la fonte du squelette, AVEC la cascade
+    // des blocs, dont le niveau est le premier) et en même temps que le chiffre (même groupe) : la réglette ne tourne
+    // plus derrière le squelette, et le chiffre n'attend plus la fin de toute la page (retour du 09/12 : « il prend du temps à commencer »).
     const stop = whenCalm(() => play(revealDelay(0) + 120), {
-      order: 2,
+      order: 1,
       claim: revealDelay(0) + 120 + FILL_MS + POP_MS,
-      group: arrivalGroup(2),
+      group: arrivalGroup(1),
     });
     return stop;
     // Joué une fois au montage (puis à chaque appui, voir `replay`).
@@ -132,6 +133,7 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
           value={level}
           delay={revealDelay(0) + 120}
           duration={FILL_MS}
+          order={1}
           style={[styles.number, { color: numberColor }]}
           numberOfLines={1}
         />
