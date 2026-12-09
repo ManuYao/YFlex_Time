@@ -12,11 +12,11 @@ import { bigNumberStyle, STACK_GAP } from './profileTheme';
 import { CountUpText, revealDelay, useProfileStill } from './profileMotion';
 
 const TICKS = 30;
-// Le chiffre et la réglette montent ENSEMBLE, en 1,2 s (retour du 09/12/2026 : « la barre est déjà à 100 % à 0 seconde,
-// elle charge à une vitesse phénoménale »). Avant, la réglette partait au montage, derrière le squelette : elle avait fini
-// quand on la voyait.
-const FILL_MS = 1200;
-const POP_MS = 800;
+// Le chiffre et la réglette montent ENSEMBLE, en 2 s (retours du 09/12/2026 : « la barre est déjà à 100 % à 0 seconde,
+// elle charge à une vitesse phénoménale », puis « la vitesse tranquille, pas rapide, on n'a pas un train à prendre »).
+// Avant, la réglette partait au montage, derrière le squelette : elle avait fini quand on la voyait.
+const FILL_MS = 2000;
+const POP_MS = 1000;
 // Étincelle de fin : quelques grains qui jaillissent du bout de la réglette (jouée une fois, transform/opacité seulement).
 const GRAINS = [
   { dx: -14, dy: -16, size: 3 },

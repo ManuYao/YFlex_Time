@@ -48,8 +48,8 @@ export default function ProfileHeader({
   const pop = useSharedValue(still ? 1 : 0.82);
   // Une fois l'écran révélé (pas derrière le squelette) : components/screens/profileMotion.js.
   useArrivalPlay(() => {
-    pop.value = withDelay(60, withSpring(1, { damping: 11, stiffness: 170, mass: 0.7 }));
-  }, 800);
+    pop.value = withDelay(120, withSpring(1, { damping: 13, stiffness: 100, mass: 0.8 }));
+  }, 1200);
   const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
 
   return (
