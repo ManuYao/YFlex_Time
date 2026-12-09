@@ -6,16 +6,16 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 import PressTap from '../common/PressTap';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
-import { easeCalm, easeImpact } from '../../lib/animations';
+import { easeImpact } from '../../lib/animations';
 import { arrivalGroup, whenCalm } from '../../lib/calmFrames';
 import { bigNumberStyle, STACK_GAP } from './profileTheme';
 import { CountUpText, revealDelay, useProfileStill } from './profileMotion';
 
 const TICKS = 30;
-// Le chiffre et la réglette montent ENSEMBLE, en 2 s (retours du 09/12/2026 : « la barre est déjà à 100 % à 0 seconde,
-// elle charge à une vitesse phénoménale », puis « la vitesse tranquille, pas rapide, on n'a pas un train à prendre »).
-// Avant, la réglette partait au montage, derrière le squelette : elle avait fini quand on la voyait.
-const FILL_MS = 2000;
+// Le chiffre et la réglette montent ENSEMBLE, en 0,9 s (vitesse d'origine ; retour du 09/12/2026 : « la barre est déjà à
+// 100 % à 0 seconde »). Avant, la réglette partait au montage, derrière le squelette : elle avait fini quand on la voyait.
+// L'étincelle de fin dure 1 s.
+const FILL_MS = 900;
 const POP_MS = 1000;
 // Étincelle de fin : quelques grains qui jaillissent du bout de la réglette (jouée une fois, transform/opacité seulement).
 const GRAINS = [
@@ -79,8 +79,8 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
   const play = (wait) => {
     fill.value = 0;
     pop.value = 0;
-    fill.value = withDelay(wait, withTiming(1, { duration: FILL_MS, easing: easeCalm }));
-    pop.value = withDelay(wait + FILL_MS - 80, withTiming(1, { duration: POP_MS, easing: easeImpact }));
+    fill.value = withDelay(wait, withTiming(1, { duration: FILL_MS, easing: easeImpact }));
+    pop.value = withDelay(wait + FILL_MS - 120, withTiming(1, { duration: POP_MS, easing: easeImpact }));
   };
   useEffect(() => {
     if (still) {

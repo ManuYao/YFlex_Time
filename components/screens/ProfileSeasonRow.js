@@ -17,7 +17,7 @@ import { fonts } from '../../lib/fonts';
 import { latestRecapRange } from '../../lib/seasonRecap';
 import { haptic } from '../../hooks/useHaptic';
 import { withAlpha } from '../../lib/profileLookShape';
-import { easeCalm } from '../../lib/animations';
+import { easeImpact } from '../../lib/animations';
 import { TILE_RADIUS, STACK_GAP } from './profileTheme';
 import { revealDelay, useArrivalPlay, useProfileStill } from './profileMotion';
 
@@ -35,12 +35,12 @@ function GhostWord({ text, delay }) {
   const breath = useSharedValue(0);
   // L'arrivée du mot ne part qu'une fois l'écran révélé (components/screens/profileMotion.js), pas derrière le squelette.
   useArrivalPlay(() => {
-    p.value = withDelay(delay, withTiming(1, { duration: 1600, easing: easeCalm }));
+    p.value = withDelay(delay, withTiming(1, { duration: 1100, easing: easeImpact }));
     breath.value = withDelay(
-      delay + 1600,
+      delay + 1100,
       withRepeat(withTiming(1, { duration: BREATH_MS, easing: Easing.inOut(Easing.sin) }), -1, true),
     );
-  }, delay + 1700);
+  }, delay + 1200);
   // La boucle de respiration s'arrête quand l'écran est quitté.
   useEffect(
     () => () => {

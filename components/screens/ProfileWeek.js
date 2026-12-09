@@ -12,7 +12,7 @@ import Animated, {
 
 import PressTap from '../common/PressTap';
 import { fonts } from '../../lib/fonts';
-import { easeCalm, easeImpact } from '../../lib/animations';
+import { easeImpact } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
 import { computeStreak, streakRemainingDays } from '../../lib/history';
 import { buildWeek, buildInsights, withAlpha } from '../../lib/profileLookShape';
@@ -30,8 +30,7 @@ const TONE_MARK = {
 };
 
 const BAR_H = 86;
-// Une barre toutes les 100 ms (était 55) et un ressort plus mou : la semaine se dessine tranquillement.
-const BAR_STEP_MS = 100;
+const BAR_STEP_MS = 55;
 const SHINE_W = 90;
 
 // Barre d'un jour : elle pousse depuis le bas avec un léger rebond (échelle, jamais la hauteur).
@@ -41,8 +40,8 @@ function GrowBar({ height, color, delay, still }) {
   const p = useSharedValue(still ? 1 : 0);
   // Une fois l'écran révélé (components/screens/profileMotion.js), pas derrière le squelette.
   useArrivalPlay(() => {
-    p.value = withDelay(delay, withSpring(1, { damping: 15, stiffness: 80, mass: 0.9 }));
-  }, delay + 1300);
+    p.value = withDelay(delay, withSpring(1, { damping: 13, stiffness: 150, mass: 0.8 }));
+  }, delay + 900);
   const anim = useAnimatedStyle(() => ({ transform: [{ scaleY: Math.max(0.001, p.value) }] }));
   return <Animated.View style={[styles.bar, styles.grow, { height, backgroundColor: color }, anim]} />;
 }
@@ -51,8 +50,8 @@ function GrowBar({ height, color, delay, still }) {
 function FadeIn({ delay, still, style }) {
   const p = useSharedValue(still ? 1 : 0);
   useArrivalPlay(() => {
-    p.value = withDelay(delay, withTiming(1, { duration: 650 }));
-  }, delay + 700);
+    p.value = withDelay(delay, withTiming(1, { duration: 380 }));
+  }, delay + 400);
   const anim = useAnimatedStyle(() => ({ opacity: p.value }));
   return <Animated.View style={[style, anim]} />;
 }
@@ -62,8 +61,8 @@ function ShineOnce({ delay, still }) {
   const width = useSharedValue(0);
   const p = useSharedValue(0);
   useArrivalPlay(() => {
-    p.value = withDelay(delay, withTiming(1, { duration: 1400, easing: easeCalm }));
-  }, delay + 1420);
+    p.value = withDelay(delay, withTiming(1, { duration: 900, easing: easeImpact }));
+  }, delay + 920);
   const anim = useAnimatedStyle(() => ({
     opacity: p.value > 0 && p.value < 1 ? 1 : 0,
     transform: [{ translateX: -SHINE_W + p.value * (width.value + SHINE_W * 2) }, { skewX: '-18deg' }],
