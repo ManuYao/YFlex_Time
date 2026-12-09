@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Polygon } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
 import { router, usePathname } from 'expo-router';
 
 import { useLightLevel } from '../../lib/lightMode';
 import { MOTION, resolveCurtain } from '../../lib/motionRules';
 import { installCurtainBackHandler, noteCurtainPath, setCurtainEnabled, subscribeCurtain } from '../../lib/pageCurtain';
-import { bladeGeometry, hrefToPath } from '../../lib/pageCurtainShape';
+import { bladeGeometry, curtainTones, hrefToPath } from '../../lib/pageCurtainShape';
 
 // La courbe de la planche validée (cubic-bezier(.45, 0, .55, 1)), pour la couverture comme pour la sortie.
 const EASE = Easing.bezier(0.45, 0, 0.55, 1);
@@ -66,6 +66,7 @@ export default function PageCurtainHost() {
     [tx]
   );
 
+  const tone = useMemo(() => curtainTones(color), [color]);
   const bladeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }] }));
 
   if (!visible) return null;
@@ -73,7 +74,22 @@ export default function PageCurtainHost() {
     <View pointerEvents="auto" style={[StyleSheet.absoluteFill, styles.root]}>
       <Animated.View pointerEvents="none" style={[styles.blade, { width: geo.svgW, height: H }, bladeStyle]}>
         <Svg width={geo.svgW} height={H}>
-          <Polygon points={geo.points} fill={color} />
+          <Defs>
+            {/* Fond de l'app : gris très sombre teinté de la couleur de la page (jamais l'aplat vif d'avant). */}
+            <LinearGradient id="cBase" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor={tone.deep} />
+              <Stop offset="0.7" stopColor={tone.mid} />
+              <Stop offset="1" stopColor={tone.edge} />
+            </LinearGradient>
+            {/* Brume : la lueur de la couleur monte du bas et du haut, comme le fond des écrans. */}
+            <LinearGradient id="cMist" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={color} stopOpacity="0.22" />
+              <Stop offset="0.45" stopColor={color} stopOpacity="0" />
+              <Stop offset="1" stopColor={color} stopOpacity="0.28" />
+            </LinearGradient>
+          </Defs>
+          <Polygon points={geo.points} fill="url(#cBase)" />
+          <Polygon points={geo.points} fill="url(#cMist)" />
         </Svg>
       </Animated.View>
     </View>
