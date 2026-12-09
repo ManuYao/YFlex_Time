@@ -30,7 +30,8 @@ import { shouldVibrate } from '../../lib/hapticRepeat';
  * - onPressStart / onPressEnd : callbacks au toucher / au relâchement (ou à
  *   la perte du geste), pour qu'un parent suive l'appui sans le recréer — par
  *   ex. la carte du Planning qui se remplit pendant qu'on maintient le doigt
- *   sur une de ses étiquettes
+ *   sur une de ses étiquettes. `onPressStart` reçoit l'événement du toucher
+ *   (position du doigt : `e.nativeEvent.locationX / locationY`, voir WaveGrid)
  * - pressRetentionOffset : marge (dp) dont le doigt peut dériver hors de la
  *   zone sans que l'appui soit annulé (défaut RN : 20)
  * - pressValue : SharedValue optionnelle, menée de 0 à 1 pendant l'appui — permet
@@ -65,13 +66,13 @@ export default function PressTap({
 
   return (
     <Pressable
-      onPressIn={() => {
+      onPressIn={(e) => {
         scale.value = withSpring(tapScale, springPress);
         if (pressValue) pressValue.value = withTiming(1, { duration: 120 });
         // Toujours enregistré (toucher un autre élément « libère » le précédent), vibre ou non.
         const buzz = shouldVibrate(token, quietRepeat);
         if (buzz && !selected) onHapticIn?.();
-        onPressStart?.();
+        onPressStart?.(e);
       }}
       onPressOut={() => {
         scale.value = withSpring(1, springPress);

@@ -8,6 +8,7 @@ import Animated, {
 
 import useStill from '../../hooks/useStill';
 import { easeCalm } from '../../lib/animations';
+import { whenCalm } from '../../lib/calmFrames';
 import { MOTION, staggerDelay } from '../../lib/motionRules';
 
 /**
@@ -29,11 +30,15 @@ export default function Reveal({ index = 0, style, children }) {
   useEffect(() => {
     if (still) {
       p.value = 1;
-      return;
+      return undefined;
     }
     const c = MOTION.enter;
-    p.value = withDelay(staggerDelay(index), withTiming(1, { duration: c.duration, easing: easeCalm }));
-    // Jouée une seule fois, au montage.
+    // Joué une seule fois, au montage, mais seulement quand le téléphone a fini de construire l'écran (images
+    // calmes, lib/calmFrames.js) : sinon l'horloge de l'effet tourne pendant le montage lourd et la cascade est
+    // déjà finie quand l'écran réapparaît (retour du 09/12 : « tout est en mode speed »).
+    return whenCalm(() => {
+      p.value = withDelay(staggerDelay(index), withTiming(1, { duration: c.duration, easing: easeCalm }));
+    });
   }, []);
   const anim = useAnimatedStyle(() => {
     const c = MOTION.enter;

@@ -6,6 +6,7 @@ import Animated, {
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -23,7 +24,8 @@ import { resolveMorph } from '../../lib/motionRules';
  *
  * On touche le bouton : il se transforme en fenêtre de confirmation, qui part exactement de sa place, de sa
  * taille et de sa couleur, grandit au centre de l'écran pendant que le texte du bouton s'efface et que celui de
- * la fenêtre arrive. On referme (Annuler, le fond, retour d'Android) : la fenêtre redevient le bouton, à sa place.
+ * la fenêtre arrive (EN DEUX TEMPS : la fenêtre grandit, puis son texte apparaît sur place ; à la fermeture le texte
+ * s'efface avant que la fenêtre ne rétrécisse : sans ça le texte « sautait »). On referme (Annuler, le fond, retour d'Android) : la fenêtre redevient le bouton, à sa place.
  * Pendant l'ouverture le vrai bouton est caché sous la fenêtre (pas de doublon).
  *
  * Une seule valeur `p` (0 → 1) pilote tout, sur le fil d'interface : position, taille, rayon des coins, couleur,
@@ -58,7 +60,8 @@ export default function MorphDialog({
   const triggerRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState({ x: 0, y: 0, w: 0, h: 0 });
-  const p = useSharedValue(0);
+  const p = useSharedValue(0); // la fenêtre : 0 = le bouton, 1 = la fenêtre ouverte
+  const c = useSharedValue(0); // son texte : arrive APRÈS la fin de l'agrandissement, part AVANT le rétrécissement
 
   const DW = Math.min(W - 48, 340);
   const DH = dialogHeight;
@@ -73,18 +76,26 @@ export default function MorphDialog({
       if (!(w > 0 && h > 0)) return;
       setRect({ x, y, w, h });
       p.value = 0;
+      c.value = 0;
       setOpen(true);
       p.value = withTiming(1, { duration: cfg.duration, easing: easeCalm });
+      // Le texte n'apparaît que quand la fenêtre a (presque) fini de grandir : rien ne bouge pendant qu'il arrive.
+      c.value = withDelay(cfg.duration * cfg.textGap, withTiming(1, { duration: Math.max(cfg.textIn, 1), easing: easeCalm }));
     });
   };
 
   const closeIt = (after) => {
-    p.value = withTiming(0, { duration: cfg.closeDuration, easing: easeCalm }, (finished) => {
-      if (finished) {
-        runOnJS(setOpen)(false);
-        if (after) runOnJS(after)();
-      }
-    });
+    // Le texte s'efface d'abord, PUIS la fenêtre rétrécit sur le bouton.
+    c.value = withTiming(0, { duration: Math.max(cfg.textOut, 1), easing: easeCalm });
+    p.value = withDelay(
+      cfg.textOut * 0.6,
+      withTiming(0, { duration: cfg.closeDuration, easing: easeCalm }, (finished) => {
+        if (finished) {
+          runOnJS(setOpen)(false);
+          if (after) runOnJS(after)();
+        }
+      })
+    );
   };
 
   // Immobile : la fenêtre est posée d'emblée à sa place finale (le fondu court vient de `duration`).
@@ -106,12 +117,9 @@ export default function MorphDialog({
     const k = cfg.animate ? p.value : 1;
     return { opacity: Math.max(0, 1 - k * 3.2) };
   });
-  const contentStyle = useAnimatedStyle(() => {
-    const k = cfg.animate ? p.value : 1;
-    const start = 1 - cfg.contentIn;
-    const x = k <= start ? 0 : (k - start) / Math.max(0.001, cfg.contentIn);
-    return { opacity: x, transform: [{ translateY: (1 - x) * 8 }] };
-  });
+  // Le texte de la fenêtre : un simple fondu sur place (aucun déplacement : c'était la « micro saccade »).
+  // Immobile : il suit la fenêtre (fondu court).
+  const contentStyle = useAnimatedStyle(() => ({ opacity: cfg.animate ? c.value : p.value }));
 
   return (
     <>

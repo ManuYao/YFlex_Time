@@ -19,6 +19,7 @@ import ProfileSkeleton from '../components/screens/ProfileSkeleton';
 import ProfileTabSkeleton from '../components/screens/ProfileTabSkeleton';
 import { SkeletonLayer } from '../components/common/Skeleton';
 import useTabSwap from '../hooks/useTabSwap';
+import WipeReveal from '../components/common/WipeReveal';
 import ProfileHeader from '../components/screens/ProfileHeader';
 import ProfileAccount from '../components/screens/ProfileAccount';
 import ProfileAnalytics from '../components/screens/ProfileAnalytics';
@@ -148,7 +149,7 @@ function ProfileContent() {
   const [storedMaxLevel, setStoredMaxLevel] = useState(1);
   // Le mécanisme (squelette → contenu en fondu, minuterie de sécurité) est celui
   // de tous les écrans : hooks/useScreenReady.js.
-  const { ready, skeletonGone, contentStyle, wipe } = useScreenReady({
+  const { ready, skeletonGone, wipe } = useScreenReady({
     dataReady: dataLoaded,
     softReady: premiumLoaded && authHydrated,
   });
@@ -414,11 +415,11 @@ function ProfileContent() {
             {/* Halo à la couleur du profil : il arrive avec le contenu (même fondu), jamais
                 avant, pour ne pas passer du blanc à la couleur sous les yeux. */}
             {ready && (
-              <Animated.View style={[StyleSheet.absoluteFill, contentStyle]} pointerEvents="none">
+              <WipeReveal wipe={wipe} style={StyleSheet.absoluteFill} pointerEvents="none">
                 <Animated.View style={[StyleSheet.absoluteFill, glowParallax]}>
                   <ProfileGlow color={accent.color} neutral={!accent.id} />
                 </Animated.View>
-              </Animated.View>
+              </WipeReveal>
             )}
             {/* Fil conducteur : le MIX reste à un tap (MixPill). */}
             <View style={styles.statusBar}>
@@ -454,7 +455,7 @@ function ProfileContent() {
               scrollEventThrottle={16}
             >
               {ready && (
-              <Animated.View style={contentStyle}>
+              <WipeReveal wipe={wipe}>
               <ProfileHeader
                 identity={identity}
                 disciplineIds={profile?.disciplineIds ?? []}
@@ -476,7 +477,7 @@ function ProfileContent() {
               {/* Changement de rubrique en douceur (hooks/useTabSwap.js) : l'ancien contenu s'efface, un
                   squelette tient la place pendant que le nouveau se monte derrière, puis il apparaît. */}
               <View>
-              <Animated.View style={swap.contentStyle}>
+              <WipeReveal wipe={swap.wipe} armed={swap.armed} fade={swap.fade}>
               {swap.shown === 'me' && (
                 <>
                   {/* Les tuiles arrivent l'une après l'autre (components/screens/profileMotion.js). */}
@@ -585,14 +586,14 @@ function ProfileContent() {
                   </ProfileReveal>
                 </>
               )}
-              </Animated.View>
+              </WipeReveal>
               {swap.swapping && (
                 <SkeletonLayer wipe={swap.wipe} show={swap.show} style={styles.tabSkeleton}>
                   <ProfileTabSkeleton tab={tab} />
                 </SkeletonLayer>
               )}
               </View>
-              </Animated.View>
+              </WipeReveal>
               )}
             </Animated.ScrollView>
 

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   runOnJS,
-  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
@@ -9,6 +8,7 @@ import {
 } from 'react-native-reanimated';
 
 import { easeCalm } from '../lib/animations';
+import { whenCalm } from '../lib/calmFrames';
 import { useLightLevel } from '../lib/lightMode';
 import { resolveSwap } from '../lib/motionRules';
 
@@ -22,12 +22,13 @@ import { resolveSwap } from '../lib/motionRules';
  *      il ne dépend pas du JavaScript) apparaît à sa place ;
  *   2. deux images plus tard (le squelette est bien peint), le NOUVEAU contenu se monte derrière lui ;
  *   3. le squelette FOND d'un bord à l'autre (1 s, de la droite vers la gauche, bord très doux : exemple
- *      Motion `react-skeleton-shimmer`) pendant que le nouveau contenu apparaît dessous, ses blocs en
- *      cascade : aucun trou ne reste là où un bloc n'est pas encore arrivé.
+ *      Motion `react-skeleton-shimmer`) pendant que le nouveau contenu est révélé par le MÊME bord, dans le
+ *      même sens, et finit au même instant (`WipeReveal`) : aucun trou, aucun clignotement.
  *
  * `tab` = la rubrique voulue (le sélecteur change tout de suite) ; `shown` = celle dont le contenu est
- * monté. Retour : { shown, swapping, contentStyle, wipe, show } ; le squelette se pose dans
- * `<SkeletonLayer wipe={wipe} show={show}>` (components/common/Skeleton.js).
+ * monté. Retour : { shown, swapping, wipe, show, armed, fade } ; le squelette se pose dans
+ * `<SkeletonLayer wipe={wipe} show={show}>` (components/common/Skeleton.js) et le contenu dans
+ * `<WipeReveal wipe={wipe} armed={armed} fade={fade}>` (components/common/WipeReveal.js).
  * Immobile (« Réduire les animations », mode allégé coupé) : `shown` suit `tab` d'emblée, sans squelette.
  * Si on change encore de rubrique en route, on repart de la dernière demande.
  */
@@ -37,9 +38,11 @@ export default function useTabSwap(tab) {
   const cfg = resolveSwap({ reduced, level });
   const [shown, setShown] = useState(tab);
   const [swapping, setSwapping] = useState(false);
-  const content = useSharedValue(1);
+  const content = useSharedValue(1); // opacité du contenu : s'efface à l'ouverture d'un changement de rubrique
   const show = useSharedValue(0);
   const wipe = useSharedValue(0);
+  // 0 = la fenêtre de révélation reste ouverte (l'ancien contenu s'efface en fondu) ; 1 = elle suit la fonte.
+  const armed = useSharedValue(0);
   const first = useRef(true);
 
   useEffect(() => {
@@ -51,6 +54,7 @@ export default function useTabSwap(tab) {
       content.value = 1;
       show.value = 0;
       wipe.value = 0;
+      armed.value = 0;
       setShown(tab);
       setSwapping(false);
       return undefined;
@@ -59,8 +63,10 @@ export default function useTabSwap(tab) {
     let alive = true;
     let raf1 = null;
     let raf2 = null;
-    // On repart de zéro : squelette entier, qui apparaît pendant que l'ancien contenu s'efface.
+    let stopCalm = null;
+    // On repart de zéro : squelette entier, qui apparaît pendant que l'ancien contenu s'efface (fenêtre ouverte).
     wipe.value = 0;
+    armed.value = 0;
     setSwapping(true);
     content.value = withTiming(0, { duration: cfg.out, easing: easeCalm });
     show.value = withTiming(1, { duration: cfg.out, easing: easeCalm });
@@ -72,15 +78,21 @@ export default function useTabSwap(tab) {
         raf2 = requestAnimationFrame(() => {
           if (!alive) return;
           setShown(tab);
-          // Petit départ (> 0) : le calque monte ses blocs « en fonte », puis la fonte démarre.
+          // La fenêtre se referme sur le contenu (il est caché), puis elle s'ouvre le long du bord de la fonte.
+          armed.value = 1;
+          content.value = 1;
+          // Petit départ (> 0) : le calque monte ses blocs « en fonte » (et le nouveau contenu se monte, caché).
           wipe.value = 0.0001;
-          wipe.value = withDelay(
-            cfg.delay,
-            withTiming(1, { duration: cfg.wipe, easing: easeCalm }, (finished) => {
-              if (finished) runOnJS(setSwapping)(false);
-            })
-          );
-          content.value = withDelay(cfg.contentDelay, withTiming(1, { duration: cfg.contentIn, easing: easeCalm }));
+          // La fonte ne démarre qu'une fois la rubrique construite (images calmes, lib/calmFrames.js) : sinon son
+          // horloge tourne pendant le montage lourd et l'effet est déjà à moitié fini quand l'écran réapparaît.
+          stopCalm = whenCalm(() => {
+            wipe.value = withDelay(
+              cfg.delay,
+              withTiming(1, { duration: cfg.wipe, easing: easeCalm }, (finished) => {
+                if (finished) runOnJS(setSwapping)(false);
+              })
+            );
+          });
         });
       });
     }, cfg.out);
@@ -88,12 +100,11 @@ export default function useTabSwap(tab) {
     return () => {
       alive = false;
       clearTimeout(timer);
+      if (stopCalm) stopCalm();
       if (raf1 != null) cancelAnimationFrame(raf1);
       if (raf2 != null) cancelAnimationFrame(raf2);
     };
   }, [tab]);
 
-  const contentStyle = useAnimatedStyle(() => ({ opacity: content.value }));
-
-  return { shown, swapping, contentStyle, wipe, show };
+  return { shown, swapping, wipe, show, armed, fade: content };
 }

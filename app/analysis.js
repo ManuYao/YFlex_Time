@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import Animated from 'react-native-reanimated';
+import WipeReveal from '../components/common/WipeReveal';
 
 import GradientBackground from '../components/common/GradientBackground';
 import withMaintenanceLock from '../components/common/withMaintenanceLock';
@@ -57,7 +57,7 @@ function Analysis() {
   const [sessions, setSessions] = useState([]);
   const [gameLists, setGameLists] = useState(null);
   const [dataLoaded, setDataLoaded] = useState(false);
-  const { ready, skeletonGone, contentStyle, wipe } = useScreenReady({
+  const { ready, skeletonGone, wipe } = useScreenReady({
     dataReady: dataLoaded,
     softReady: premiumLoaded,
   });
@@ -149,7 +149,7 @@ function Analysis() {
               scrollEnabled={ready}
             >
               {ready && (
-                <Animated.View style={[styles.fill, contentStyle]}>
+                <WipeReveal wipe={wipe} style={styles.fill}>
                   {isPremium ? (
                     <>
                       {stats.hasData || gameStats.hasData ? (
@@ -197,7 +197,7 @@ function Analysis() {
                       />
                     </View>
                   )}
-                </Animated.View>
+                </WipeReveal>
               )}
             </ScrollView>
 

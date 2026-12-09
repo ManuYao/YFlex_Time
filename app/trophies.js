@@ -3,7 +3,7 @@ import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { BlurTargetView } from 'expo-blur';
-import Animated from 'react-native-reanimated';
+import WipeReveal from '../components/common/WipeReveal';
 
 import GradientBackground from '../components/common/GradientBackground';
 import withMaintenanceLock from '../components/common/withMaintenanceLock';
@@ -73,7 +73,7 @@ function Trophies() {
     };
   }, [filter]);
 
-  const { ready, skeletonGone, contentStyle, wipe } = useScreenReady({
+  const { ready, skeletonGone, wipe } = useScreenReady({
     dataReady: !!data,
     softReady: premiumLoaded,
   });
@@ -142,7 +142,7 @@ function Trophies() {
                 scrollEnabled={ready}
               >
                 {ready && evaluation && (
-                  <Animated.View style={contentStyle}>
+                  <WipeReveal wipe={wipe}>
                     <View style={styles.hero}>
                       <TrophyRing
                         size={220}
@@ -186,7 +186,7 @@ function Trophies() {
                         <FamilySection key={family.id} family={family} states={states} onOpen={open} now={data.now} />
                       ))}
 
-                  </Animated.View>
+                  </WipeReveal>
                 )}
               </ScrollView>
 

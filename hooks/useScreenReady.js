@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { InteractionManager } from 'react-native';
 import {
   runOnJS,
-  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
@@ -10,13 +9,15 @@ import {
 } from 'react-native-reanimated';
 
 import { easeCalm } from '../lib/animations';
+import { whenCalm } from '../lib/calmFrames';
 import { useLightLevel } from '../lib/lightMode';
 import { resolveWipe } from '../lib/motionRules';
 
 /**
  * Chargement fluide d'un écran : le squelette (components/common/Skeleton.js) est
  * montré tant que l'écran n'est pas prêt, puis il FOND d'un bord à l'autre (de la droite
- * vers la gauche, bord très doux, 09/12/2026) pendant que le vrai contenu apparaît dessous.
+ * vers la gauche, bord très doux, 09/12/2026) pendant que le vrai contenu est révélé par le MÊME bord,
+ * dans le même sens, et finit au même instant (components/common/WipeReveal.js).
  *
  * Pourquoi : monter d'un coup tout l'arbre lourd d'un écran (cartes à 60 graduations
  * SVG, graphiques, listes) fige le fil JavaScript le temps du montage — un
@@ -30,18 +31,17 @@ import { resolveWipe } from '../lib/motionRules';
  * jamais bloquer l'écran sur son squelette. `softReady` = une condition annexe
  * (connexion, réglage Premium…) que cette même minuterie peut lever aussi.
  *
- *   const { ready, skeletonGone, wipe, contentStyle } =
- *     useScreenReady({ dataReady: loaded });
- *   {ready && <Animated.View style={contentStyle}>…</Animated.View>}
+ *   const { ready, skeletonGone, wipe } = useScreenReady({ dataReady: loaded });
+ *   {ready && <WipeReveal wipe={wipe}>…</WipeReveal>}
  *   {!skeletonGone && (
  *     <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
  *       <MonSquelette />
  *     </SkeletonLayer>
  *   )}
  *
- * Pas de `entering` sur le contenu : un fondu piloté à la main évite le piège
+ * Pas de `entering` sur le contenu : une révélation pilotée à la main évite le piège
  * d'une entrée figée à opacité 0 quand les enfants changent juste après le
- * montage (voir MaintenanceScreen). `contentStyle` est facultatif : un écran qui
+ * montage (voir MaintenanceScreen). `WipeReveal` est facultatif : un écran qui
  * doit s'afficher tout de suite sous le squelette (l'accueil) ne l'utilise pas.
  */
 export function useScreenReady({
@@ -64,9 +64,8 @@ export function useScreenReady({
   // de squelette du tout — le montrer une fraction de seconde puis l'effacer
   // serait un clignotement, pas un chargement.
   const [skeletonGone, setSkeletonGone] = useState(ready);
-  // `wipe` : la fonte du squelette (0 = entier, 1 = dissous, voir SkeletonLayer) ; `contentIn` : le contenu qui arrive.
+  // `wipe` : la fonte du squelette (0 = entier, 1 = dissous, voir SkeletonLayer) ; la même valeur révèle le contenu (WipeReveal).
   const wipe = useSharedValue(ready ? 1 : 0);
-  const contentIn = useSharedValue(ready ? 1 : 0);
   const reduced = useReducedMotion();
   const level = useLightLevel();
   const cfg = resolveWipe({ reduced, level });
@@ -97,27 +96,29 @@ export function useScreenReady({
     };
   }, []);
 
+  const readyAtStart = useRef(ready); // prêt dès le premier rendu : jamais de squelette, donc rien à fondre ni à révéler
+
   useEffect(() => {
-    if (!ready) return;
-    if (!cfg.animate) {
-      // Immobile : le squelette disparaît, le contenu est posé d'emblée.
+    if (!ready) return undefined;
+    if (!cfg.animate || readyAtStart.current) {
+      // Immobile (ou déjà prêt) : le squelette n'est pas là, le contenu est posé d'emblée.
       wipe.value = 1;
-      contentIn.value = 1;
       setSkeletonGone(true);
-      return;
+      return undefined;
     }
-    // Un tout petit départ (> 0) : le calque monte ses blocs « en fonte » ; la fonte démarre `delay` ms après.
+    // Un tout petit départ (> 0) : le calque monte ses blocs « en fonte » et le contenu se monte derrière (caché).
     wipe.value = 0.0001;
-    wipe.value = withDelay(
-      cfg.delay,
-      withTiming(1, { duration: cfg.duration, easing: easeCalm }, (finished) => {
-        if (finished) runOnJS(setSkeletonGone)(true);
-      })
-    );
-    contentIn.value = withDelay(cfg.contentDelay, withTiming(1, { duration: cfg.contentFade, easing: easeCalm }));
+    // La fonte ne démarre qu'une fois l'écran construit (images calmes, lib/calmFrames.js) : sinon son horloge tourne
+    // pendant le montage lourd et l'effet est déjà à moitié fini quand l'écran réapparaît (« tout est speed »).
+    return whenCalm(() => {
+      wipe.value = withDelay(
+        cfg.delay,
+        withTiming(1, { duration: cfg.duration, easing: easeCalm }, (finished) => {
+          if (finished) runOnJS(setSkeletonGone)(true);
+        })
+      );
+    });
   }, [ready]);
 
-  const contentStyle = useAnimatedStyle(() => ({ opacity: contentIn.value }));
-
-  return { ready, skeletonGone, contentStyle, wipe };
+  return { ready, skeletonGone, wipe };
 }

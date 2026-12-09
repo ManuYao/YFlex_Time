@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   runOnJS,
-  useAnimatedStyle,
   useSharedValue,
   withDelay,
   withTiming,
@@ -14,6 +13,7 @@ import MorphDialog from '../common/MorphDialog';
 import RollingNumber from '../common/RollingNumber';
 import ScrollReveal, { ScrollRevealScope, useScrollReveal } from '../common/ScrollReveal';
 import WaveGrid from '../common/WaveGrid';
+import WipeReveal from '../common/WipeReveal';
 import Chip from '../common/Chip';
 import IconButton from '../common/IconButton';
 import MaintenanceBanner from '../common/MaintenanceBanner';
@@ -459,9 +459,9 @@ function TabSwapDemo() {
         }}
       />
       <View style={styles.swapZone}>
-        <Animated.View style={swap.contentStyle}>
+        <WipeReveal wipe={swap.wipe} armed={swap.armed} fade={swap.fade}>
           <MiniBlocks kind={swap.shown} />
-        </Animated.View>
+        </WipeReveal>
         {swap.swapping ? (
           <SkeletonLayer wipe={swap.wipe} show={swap.show} style={styles.swapSkeleton}>
             <MiniSkeleton kind={tab} />
@@ -478,18 +478,15 @@ function useLoadCycle(loadMs = 2600) {
   const still = useStill();
   const [phase, setPhase] = useState('idle');
   const wipe = useSharedValue(1);
-  const content = useSharedValue(1);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
   const start = () => {
     clearTimeout(timer.current);
     wipe.value = 0;
-    content.value = 0;
     setPhase('loading');
     timer.current = setTimeout(() => {
       if (still) {
         wipe.value = 1;
-        content.value = 1;
         setPhase('idle');
         return;
       }
@@ -502,25 +499,23 @@ function useLoadCycle(loadMs = 2600) {
           if (finished) runOnJS(setPhase)('idle');
         })
       );
-      content.value = withDelay(w.contentDelay, withTiming(1, { duration: w.contentFade, easing: easeCalm }));
     }, loadMs);
   };
-  const contentStyle = useAnimatedStyle(() => ({ opacity: content.value }));
-  return { phase, start, wipe, contentStyle };
+  return { phase, start, wipe };
 }
 
 // Un chargement : le squelette brille, puis il fond pendant que le contenu arrive en cascade.
 function LoadDemo() {
-  const { phase, start, wipe, contentStyle } = useLoadCycle();
+  const { phase, start, wipe } = useLoadCycle();
   const [run, setRun] = useState(0);
   const loading = phase === 'loading';
   return (
     <>
       <View style={styles.swapZone}>
         {!loading ? (
-          <Animated.View style={contentStyle}>
+          <WipeReveal wipe={wipe}>
             <MiniBlocks key={run} kind="me" />
-          </Animated.View>
+          </WipeReveal>
         ) : null}
         {phase !== 'idle' ? (
           <SkeletonLayer wipe={wipe} style={styles.swapSkeleton}>
@@ -591,14 +586,14 @@ function ProfileCardSkeleton() {
   );
 }
 function CardLoadDemo() {
-  const { phase, start, wipe, contentStyle } = useLoadCycle(2400);
+  const { phase, start, wipe } = useLoadCycle(2400);
   return (
     <>
       <View style={styles.cardFrame}>
         {phase !== 'loading' ? (
-          <Animated.View style={contentStyle}>
+          <WipeReveal wipe={wipe}>
             <ProfileCardReal />
-          </Animated.View>
+          </WipeReveal>
         ) : null}
         {phase !== 'idle' ? (
           <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
@@ -702,12 +697,14 @@ function CounterDemo() {
 }
 
 // Vague de cases : la grille de l'activité, case du jour en jaune.
+// Le chiffre d'une case (de démonstration : un nombre de séances entre 0 et 9, toujours le même pour une même case).
+const waveValue = (r, c) => (r * 7 + c * 3 + ((r * c) % 4)) % 10;
 function WaveDemo() {
   const [run, setRun] = useState(0);
   return (
     <>
       <View style={styles.waveBox}>
-        <WaveGrid rows={7} cols={10} size={22} gap={6} highlight={{ row: 0, col: 0 }} replayKey={run} />
+        <WaveGrid rows={7} cols={10} size={24} gap={5} highlight={{ row: 0, col: 0 }} replayKey={run} values={waveValue} />
       </View>
       <Button variant="glass" size="sm" label="Rejouer la vague" haptic={haptic.light} onPress={() => setRun((r) => r + 1)} style={{ marginTop: SPACE.lg }} />
     </>
@@ -762,7 +759,7 @@ export function EffectsPage() {
       <Demo title="Compteur à rouleau" note="Le chiffre qui change monte et s'efface pendant que le nouveau arrive du bas, les unités d'abord. Touche « 22 → 33 ».">
         <CounterDemo />
       </Demo>
-      <Demo title="Vague de cases" note="Les cases arrivent en diagonale depuis le coin, la case du jour en jaune. Pensé pour la grille d'activité du Profil.">
+      <Demo title="Vague de cases" note="Les cases arrivent en diagonale depuis le coin, la case du jour en jaune. Touche une case : son chiffre s'écrit dedans (un seul à la fois). Pensé pour la grille d'activité du Profil.">
         <WaveDemo />
       </Demo>
       <Demo title="Texte qui se révèle" note="Fais défiler le texte dans la boîte : chaque ligne monte et s'éclaircit en entrant par le bas, au rythme de ton doigt.">
