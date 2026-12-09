@@ -36,7 +36,8 @@ const SHINE_W = 90;
 // Barre d'un jour : elle pousse depuis le bas avec un léger rebond (échelle, jamais la hauteur).
 const SHARE_HALF = { flex: 1 };
 
-function GrowBar({ height, color, delay, still }) {
+// Exportée : la fiche d'un autre sportif (VisitorBlocks.js) fait pousser ses barres de la même façon.
+export function GrowBar({ height, color, delay, still }) {
   const p = useSharedValue(still ? 1 : 0);
   // Une fois l'écran révélé (components/screens/profileMotion.js), pas derrière le squelette.
   useArrivalPlay(() => {

@@ -26,6 +26,7 @@ import { SkeletonBlock, SkeletonGroup, SkeletonLayer } from '../common/Skeleton'
 import SoftSurface from '../common/SoftSurface';
 import Toggle from '../common/Toggle';
 import ProfileTabs from './ProfileTabs';
+import { VisitorLevel, VisitorWeek } from './VisitorBlocks';
 import useStill from '../../hooks/useStill';
 import useTabSwap from '../../hooks/useTabSwap';
 import { playCurtainDemo } from '../../lib/pageCurtain';
@@ -849,6 +850,34 @@ export function ScreensPage() {
       <Demo title="Un chargement d'écran" note="Le squelette brille, puis il fond de la droite vers la gauche et le contenu arrive dessous.">
         <LoadDemo />
       </Demo>
+      <Demo
+        title="Fiche d'un sportif"
+        note="Ce que tu vois sur le profil d'un autre sportif (10/12) : le chiffre du niveau défile jusqu'à sa valeur, les barres de la semaine poussent l'une après l'autre. Même rythme que ton Profil. Sur la vraie fiche, tout arrive derrière un squelette sur mesure, et les rubriques changent en douceur."
+      >
+        <VisitorDemo />
+      </Demo>
+    </>
+  );
+}
+
+const VISITOR_DAYS = [60, 0, 100, 40, 0, 80, 0];
+
+function VisitorDemo() {
+  const [run, setRun] = useState(0);
+  return (
+    <>
+      <View key={run}>
+        <VisitorLevel level={12} pct={64} />
+        <VisitorWeek days={VISITOR_DAYS} target={4} />
+      </View>
+      <Button
+        variant="glass"
+        size="sm"
+        label="Rejouer"
+        haptic={haptic.light}
+        onPress={() => setRun((k) => k + 1)}
+        style={{ marginTop: SPACE.sm }}
+      />
     </>
   );
 }
