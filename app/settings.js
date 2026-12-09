@@ -318,6 +318,8 @@ function SettingsContent() {
         'flexTimer_hubTips',
         // Ancien réglage de test du verrou d'orientation (retiré le 25/11/2026) : purge d'une valeur restée.
         'flexTimer_orientationTest',
+        // Galerie des composants (app/components-preview.js, outil de test) : validations et remarques.
+        'flexTimer_componentGallery',
         // Tutoriel du MIX (lib/mixTutorial.js) : redevient à montrer.
         'flexTimer_mixTutorialSeen',
         // Tutoriel de démarrage (lib/tutorial.js) : après un reset la personne
@@ -752,6 +754,14 @@ function SettingsContent() {
               label="Mode développeur"
               sub="Activé : tu entres dans les parties en travaux. Désactivé : tu vois ce que voit un testeur"
               control={<Toggle value={devMode} onChange={(v) => { haptic.light(); setDevMode(v); }} />}
+            />
+            <LinkRow
+              label="Composants (test)"
+              sub="Touche chaque composant du nouveau look et valide-le"
+              onPress={() => {
+                haptic.light();
+                router.push('/components-preview');
+              }}
             />
             <LinkRow
               label="Mémoire"
