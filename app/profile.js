@@ -67,8 +67,6 @@ import HandleSheet from '../components/common/HandleSheet';
 import { useMyHandle } from '../hooks/useMyHandle';
 import { suggestHandle } from '../lib/handleShape';
 import ProfileTabs from '../components/screens/ProfileTabs';
-import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
-import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import { STACK_GAP } from '../components/screens/profileTheme';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
 import { usePublicProfile } from '../hooks/usePublicProfile';
@@ -755,14 +753,9 @@ function ProfileContent() {
   );
 }
 
-// Pendant une maintenance, le Profil est GRISÉ tant qu'on le retravaille (règle du 08/12/2026,
-// lib/maintenanceLock.js) : rien n'est monté dessous, 10 appuis de suite le débloquent. Hors
-// maintenance, ou une fois débloqué, c'est le Profil normal.
-export default function Profile() {
-  const gate = useMaintenanceLock('profile');
-  if (gate.locked) return <MaintenanceLockedScreen section="profile" onTap={gate.tap} />;
-  return <ProfileContent />;
-}
+// Plus de verrou « en travaux » (retiré le 09/12/2026 sur sa demande) : la maintenance passe
+// uniquement par la page et le bandeau de maintenance.
+export default ProfileContent;
 
 const styles = StyleSheet.create({
   root: {

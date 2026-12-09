@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, BackHandler, Modal, Pressable } from 'react-native';
+import { View, Text, StyleSheet, BackHandler, Modal } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-native-svg';
 import { usePathname } from 'expo-router';
@@ -73,13 +73,6 @@ export default function MaintenanceScreen({
   title = 'MAINTENANCE',
   message = '',
   onClose,
-  // Appui sur la carte du message (sections en travaux : 10 appuis de suite = débloquer).
-  onCardTap,
-  // Écran de section « en travaux » : un ÉCRAN normal, PAS une fenêtre (<Modal>). Sur /history, deux pages
-  // verrouillées + l'écran global faisaient trois fenêtres Android empilées (retour d'écran gris, 09/12).
-  inline = false,
-  // Marge du haut : fausse quand l'écran vit déjà sous la barre d'état (page d'un pager).
-  safeTop = true,
 }) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
@@ -101,13 +94,12 @@ export default function MaintenanceScreen({
   useEffect(() => {
     if (isHidden) return undefined;
     haptic.light();
-    if (inline) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       close();
       return true;
     });
     return () => sub.remove();
-  }, [isHidden, inline]);
+  }, [isHidden]);
 
   // Reflet qui fait le tour du contour. `Easing.linear` est indispensable :
   // le moindre easing le ferait accélérer puis ralentir à chaque tour.
@@ -144,8 +136,7 @@ export default function MaintenanceScreen({
   // pile le bord de la carte, sans déborder. Le reflet est un tiret du même
   // trait (strokeDasharray) qu'on fait glisser tout le long du périmètre.
   const border = useMemo(() => {
-    // Taille nulle ou minuscule (carte pas encore mesurée) : pas de contour (un rectangle de hauteur négative est invalide).
-    if (!size || size.w < 8 || size.h < 8) return null;
+    if (!size) return null;
     const rw = size.w - LINE_WIDTH;
     const rh = size.h - LINE_WIDTH;
     const r = Math.max(0, Math.min(CARD_RADIUS - LINE_WIDTH / 2, rw / 2, rh / 2));
@@ -169,7 +160,8 @@ export default function MaintenanceScreen({
 
   if (isHidden) return null;
 
-  const body = (
+  return (
+    <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
     <View style={styles.root}>
       <LinearGradient
         colors={['#3A2F05', '#141005', '#000000']}
@@ -181,7 +173,7 @@ export default function MaintenanceScreen({
         <View
           style={[
             styles.content,
-            { paddingTop: (safeTop ? insets.top : 0) + 12, paddingBottom: insets.bottom + 28 },
+            { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 28 },
           ]}
         >
           <Animated.View entering={slideInY(10, D.base, 40)} style={styles.topRow}>
@@ -217,11 +209,9 @@ export default function MaintenanceScreen({
               un frère ajouté APRÈS lui, donc dessiné par-dessus son bord.
             */}
             <View onLayout={onLayout} style={styles.cardWrap}>
-              <Pressable onPress={onCardTap} disabled={!onCardTap}>
-                <Animated.View entering={slideInY(14, D.base, 180)} style={styles.card}>
-                  <Text style={styles.message}>{message}</Text>
-                </Animated.View>
-              </Pressable>
+              <Animated.View entering={slideInY(14, D.base, 180)} style={styles.card}>
+                <Text style={styles.message}>{message}</Text>
+              </Animated.View>
 
               {border ? (
                 <Animated.View
@@ -296,11 +286,6 @@ export default function MaintenanceScreen({
         </View>
       </View>
     </View>
-  );
-  if (inline) return body;
-  return (
-    <Modal visible transparent animationType="none" onRequestClose={close} statusBarTranslucent>
-      {body}
     </Modal>
   );
 }
