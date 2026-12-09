@@ -19,7 +19,7 @@ import { buildWeek, buildInsights, withAlpha } from '../../lib/profileLookShape'
 import { SURFACE_HIGHLIGHT, tint } from '../../lib/softSurface';
 import { SoftFill } from '../common/SoftSurface';
 import { tileStyle, tileTitleStyle, tileLabelStyle, bigNumberStyle, TILE_GAP, STACK_GAP } from './profileTheme';
-import { CountUpText, ProfileReveal, revealDelay, useProfileStill } from './profileMotion';
+import { CountUpText, ProfileReveal, revealDelay, useArrivalPlay, useProfileStill } from './profileMotion';
 
 // Petit repère à côté de « Ce que je remarque » : « + » (un plus), « − » (un point à améliorer, doux :
 // orange, jamais rouge) ou « → » (une invitation). Jamais de « − » pour qui s'entraîne peu.
@@ -38,9 +38,10 @@ const SHARE_HALF = { flex: 1 };
 
 function GrowBar({ height, color, delay, still }) {
   const p = useSharedValue(still ? 1 : 0);
-  useEffect(() => {
-    if (!still) p.value = withDelay(delay, withSpring(1, { damping: 13, stiffness: 150, mass: 0.8 }));
-  }, []);
+  // Une fois l'écran révélé (components/screens/profileMotion.js), pas derrière le squelette.
+  useArrivalPlay(() => {
+    p.value = withDelay(delay, withSpring(1, { damping: 13, stiffness: 150, mass: 0.8 }));
+  }, delay + 900);
   const anim = useAnimatedStyle(() => ({ transform: [{ scaleY: Math.max(0.001, p.value) }] }));
   return <Animated.View style={[styles.bar, styles.grow, { height, backgroundColor: color }, anim]} />;
 }
@@ -48,9 +49,9 @@ function GrowBar({ height, color, delay, still }) {
 // Aujourd'hui sans séance : la place en pointillés apparaît en fondu, après les barres.
 function FadeIn({ delay, still, style }) {
   const p = useSharedValue(still ? 1 : 0);
-  useEffect(() => {
-    if (!still) p.value = withDelay(delay, withTiming(1, { duration: 380 }));
-  }, []);
+  useArrivalPlay(() => {
+    p.value = withDelay(delay, withTiming(1, { duration: 380 }));
+  }, delay + 400);
   const anim = useAnimatedStyle(() => ({ opacity: p.value }));
   return <Animated.View style={[style, anim]} />;
 }
@@ -59,9 +60,9 @@ function FadeIn({ delay, still, style }) {
 function ShineOnce({ delay, still }) {
   const width = useSharedValue(0);
   const p = useSharedValue(0);
-  useEffect(() => {
-    if (!still) p.value = withDelay(delay, withTiming(1, { duration: 900, easing: easeImpact }));
-  }, []);
+  useArrivalPlay(() => {
+    p.value = withDelay(delay, withTiming(1, { duration: 900, easing: easeImpact }));
+  }, delay + 920);
   const anim = useAnimatedStyle(() => ({
     opacity: p.value > 0 && p.value < 1 ? 1 : 0,
     transform: [{ translateX: -SHINE_W + p.value * (width.value + SHINE_W * 2) }, { skewX: '-18deg' }],

@@ -30,6 +30,22 @@ export const revealDelay = (index) => staggerDelay(index);
  */
 export const ProfileReveal = Reveal;
 
+/**
+ * Joue un petit effet d'arrivée UNE fois (barres, avatar, reflet…) quand l'écran est révélé, pas au montage : monté derrière le
+ * squelette, son horloge tournait pendant le montage lourd et l'effet était fini quand on le voyait (retour du 09/12/2026 :
+ * « tous les composants de la page ne prennent pas leur temps »). Même file que CountUpText : ordre 2, après la fonte du
+ * squelette et la cascade ; les effets montés ensemble partent ensemble (chacun garde son propre décalage `withDelay`).
+ * `claim` = durée (ms) pendant laquelle l'effet tient la scène. Rien en mode immobile (les valeurs de départ sont déjà finales).
+ */
+export function useArrivalPlay(play, claim = 1000) {
+  const still = useProfileStill();
+  useEffect(() => {
+    if (still) return undefined;
+    return whenCalm(play, { order: 2, claim, group: arrivalGroup(2) });
+    // Joué une fois au montage de l'effet.
+  }, [still]);
+}
+
 const easeOut = (k) => 1 - Math.pow(1 - k, 3);
 
 /**
