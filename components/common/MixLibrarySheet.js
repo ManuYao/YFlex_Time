@@ -31,7 +31,7 @@ import {
   pauseGroups,
 } from '../../lib/libraryLimits';
 import { DAYS, addBlockWithTags, getDay, loadPlanning } from '../../lib/planning';
-import { PLANNING_MIX_COLOR, buildBlockFromMix } from '../../lib/planningMix';
+import { PLANNING_MIX_COLOR, buildBlockFromMix, buildPlannedMix } from '../../lib/planningMix';
 import { groupOfBlockLabel } from '../../lib/exercises';
 
 const ONLINE = '#1FC777';
@@ -73,16 +73,18 @@ export default function MixLibrarySheet({
 }) {
   const haptic = useHaptic();
   const pubs = useMyPublications();
-  const { clearPublication } = useTimers();
+  const { clearPublication, saveAsLibraryEntry, saveCurrentMix, currentMix } = useTimers();
   // Message après une suppression (ex. « retiré aussi du fil public »).
   const [notice, setNotice] = useState(null);
-  // Copier un mix sauvegardé dans le Planning : `pickFor` = le mix à copier (la feuille montre
-  // alors les 7 jours à la place de la liste, jamais une feuille sur une autre), `days` = l'état du
+  // Mettre un mix dans le Planning : `pickFor` = le mix (la feuille montre alors les 7 jours à la place de la
+  // liste, jamais une feuille sur une autre), `pickMode` = 'send' (MON mix : il se LIE au bloc créé, le constructeur
+  // remet le Planning à jour) ou 'copy' (un mix sauvegardé, lecture seule : copie sans lien). `days` = l'état du
   // Planning au moment du choix (nombre de blocs, jour archivé = verrouillé).
   const [pickFor, setPickFor] = useState(null);
+  const [pickMode, setPickMode] = useState('copy');
   const [days, setDays] = useState([]);
   const copyingRef = useRef(false);
-  const openCopy = async (m) => {
+  const openCopy = async (m, mode = 'copy') => {
     const planning = await loadPlanning();
     setDays(
       DAYS.map((d) => ({
@@ -93,6 +95,7 @@ export default function MixLibrarySheet({
       }))
     );
     setNotice(null);
+    setPickMode(mode);
     setPickFor(m);
   };
   const copyTo = async (day) => {
@@ -101,24 +104,38 @@ export default function MixLibrarySheet({
       haptic.warning();
       return;
     }
-    const block = buildBlockFromMix(pickFor, { categoryOf: groupOfBlockLabel });
+    const send = pickMode === 'send';
+    // Mon mix : identifiant du bloc choisi d'avance, pour que le mix s'y lie dès l'envoi.
+    const blockId = `blk_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    const planned = send ? buildPlannedMix(pickFor, day.key, blockId, { categoryOf: groupOfBlockLabel }) : null;
+    const block = send ? planned && { name: planned.blockName, tags: planned.tags } : buildBlockFromMix(pickFor, { categoryOf: groupOfBlockLabel });
     if (!block) {
       haptic.warning();
       setPickFor(null);
-      setNotice({ ok: false, text: 'Ce mix n’a aucun exercice à copier.' });
+      setNotice({ ok: false, text: 'Ce mix n’a aucun exercice à mettre dans le planning.' });
       return;
     }
     copyingRef.current = true;
     try {
       const planning = await loadPlanning();
-      const next = await addBlockWithTags(planning, day.key, block.name, block.tags);
+      const next = await addBlockWithTags(planning, day.key, block.name, block.tags, send ? blockId : null);
       const done = next !== planning;
+      if (done && send) {
+        // Le mix se lie au bloc : il passe dans la section Plannings (ou reste dans Publiés), même entrée, même nom.
+        await saveAsLibraryEntry(planned.mix);
+        if (currentMix?.id === pickFor.id) await saveCurrentMix(planned.mix);
+      }
       if (done) haptic.success();
       else haptic.warning();
       setNotice(
         done
-          ? { ok: true, text: `Copié dans ton planning : ${day.long}.` }
-          : { ok: false, text: 'Impossible de copier dans ce jour.' }
+          ? {
+              ok: true,
+              text: send
+                ? `Envoyé dans ton planning : ${day.long}. Il est maintenant dans Plannings.`
+                : `Copié dans ton planning : ${day.long}.`,
+            }
+          : { ok: false, text: 'Impossible de mettre ce mix dans ce jour.' }
       );
       setPickFor(null);
     } finally {
@@ -175,8 +192,9 @@ export default function MixLibrarySheet({
     const planning = [];
     for (const m of liveLibrary) {
       if (isFeedMix(m, ownIds)) fromFeed.push(m);
-      else if (isPlanningMix(m)) planning.push(m);
+      // Un mix publié reste dans PUBLIÉS même lié à un jour (repère « en ligne » gardé ; le jour est sur sa ligne).
       else if (known && assigned.get(m.id)) published.push(m);
+      else if (isPlanningMix(m)) planning.push(m);
       else mine.push(m);
     }
     return { mine, published, fromFeed, planning, known };
@@ -287,8 +305,20 @@ export default function MixLibrarySheet({
                 icon="calendar"
                 size={ROUND_SIZE.sheet}
                 haptic={haptic.light}
-                onPress={() => openCopy(m)}
+                onPress={() => openCopy(m, 'copy')}
                 accessibilityLabel={`Copier ${m.name} dans le planning`}
+                style={styles.libAction}
+              />
+            )}
+            {/* MON mix (privé ou publié) pas encore lié au Planning : l'envoyer crée le bloc au jour choisi et
+                le mix s'y lie (section Plannings, le constructeur remet le Planning à jour). */}
+            {!parked && !feed && !planned && (
+              <IconButton
+                icon="calendar"
+                size={ROUND_SIZE.sheet}
+                haptic={haptic.light}
+                onPress={() => openCopy(m, 'send')}
+                accessibilityLabel={`Envoyer ${m.name} dans le planning`}
                 style={styles.libAction}
               />
             )}
@@ -320,8 +350,8 @@ export default function MixLibrarySheet({
 
   // Un volet : titre + compteur (n / limite en gratuit), phrase d'explication,
   // puis les lignes. Un volet vide n'est pas affiché.
-  const renderGroup = ({ key, items, title, limit, sub, color, icon, feed, parked = false }) => {
-    if (items.length === 0) return null;
+  const renderGroup = ({ key, items, title, limit, sub, color, icon, feed, parked = false, showEmpty = false }) => {
+    if (items.length === 0 && !showEmpty) return null;
     const tint = color ? { color } : null;
     return (
       <View style={styles.group}>
@@ -382,7 +412,7 @@ export default function MixLibrarySheet({
                     accessibilityLabel="Retour à la liste"
                   />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.kicker}>COPIER DANS LE PLANNING</Text>
+                    <Text style={styles.kicker}>{pickMode === 'send' ? 'ENVOYER DANS LE PLANNING' : 'COPIER DANS LE PLANNING'}</Text>
                     <Text style={styles.pickName} numberOfLines={1}>{pickFor.name}</Text>
                   </View>
                 </View>
@@ -406,7 +436,11 @@ export default function MixLibrarySheet({
                     </View>
                   ))}
                 </View>
-                <Text style={styles.libHint}>Le mix arrive comme un nouveau bloc, à la fin du jour. L’original ne change pas.</Text>
+                <Text style={styles.libHint}>
+                  {pickMode === 'send'
+                    ? 'Le mix arrive comme un nouveau bloc, à la fin du jour, et reste lié : modifie-le ici, le planning suit.'
+                    : 'Le mix arrive comme un nouveau bloc, à la fin du jour. L’original ne change pas.'}
+                </Text>
               </>
             ) : (
               <>
@@ -467,12 +501,15 @@ export default function MixLibrarySheet({
             {renderGroup({
               key: 'planning',
               items: groups.planning,
-              title: 'PLANNING',
+              title: 'PLANNINGS',
               limit: null,
-              sub: 'Venus de ton planning : enregistre ici, ton planning se met à jour.',
+              sub: groups.planning.length
+                ? 'Modifie un mix ici : ton planning se met à jour.'
+                : 'Vide pour l’instant. Touche le calendrier d’un de tes mix pour l’envoyer dans ton planning.',
               color: PLANNING_MIX_COLOR,
               icon: 'calendar',
               feed: false,
+              showEmpty: !launchMode,
             })}
 
             {renderGroup({
