@@ -51,7 +51,7 @@ export default function NumberKeypad({
     const digits = (t) => t.replace(/\D/g, '').slice(0, 2);
     return (
       <View style={styles.wrap}>
-        <View style={styles.row}>
+        <View style={[styles.row, compact && styles.rowCompact]}>
           <TextInput
             value={minText}
             onChangeText={(t) => {
@@ -69,7 +69,7 @@ export default function NumberKeypad({
             returnKeyType="next"
             onSubmitEditing={() => secRef.current?.focus()}
           />
-          <Text style={styles.unit}>min</Text>
+          <Text style={[styles.unit, compact && styles.unitCompact]}>min</Text>
           <TextInput
             ref={secRef}
             value={secText}
@@ -87,7 +87,7 @@ export default function NumberKeypad({
             accessibilityLabel="Secondes"
             returnKeyType="done"
           />
-          <Text style={styles.unit}>s</Text>
+          <Text style={[styles.unit, compact && styles.unitCompact]}>s</Text>
         </View>
         <Text style={[styles.limit, compact && styles.limitCompact, !valid && styles.limitInvalid]}>
           {`${fmtSeconds(total)} · de ${fmtSeconds(min)} à ${fmtSeconds(max)}`}
@@ -145,10 +145,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     includeFontPadding: false,
   },
-  // Trois colonnes côte à côte dans le constructeur MIX : une case plus petite.
-  inputCompact: { minWidth: 60, fontSize: 34, paddingHorizontal: 6, borderRadius: 12 },
+  // Trois colonnes côte à côte dans le constructeur MIX (≈ 120 dp chacune) : « min » + « s » doivent tenir en entier
+  // dans la colonne, sans déborder (retour du 10/12 : la case des minutes était rognée à gauche).
+  inputCompact: { minWidth: 40, fontSize: 28, paddingHorizontal: 4, borderRadius: 12 },
+  rowCompact: { gap: 3 },
   inputInvalid: { borderColor: '#FF5454' },
   unit: { fontFamily: fonts.sansBold, fontSize: 15, color: 'rgba(255,255,255,0.60)', marginRight: 4 },
+  unitCompact: { fontSize: 12, marginRight: 0 },
   limit: {
     marginTop: 12,
     fontFamily: fonts.sansMedium,

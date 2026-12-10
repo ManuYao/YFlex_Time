@@ -2048,17 +2048,19 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
                           }}
                         />
                       ) : (
-                        <NumberKeypad
-                          value={block.duration}
-                          min={block.type === 'emom' ? 10 : 5}
-                          max={block.type === 'rest' ? 600 : 300}
-                          unit="s"
-                          color={type.color}
-                          compact
-                          onChange={(n, valid) => {
-                            if (valid) onUpdate({ duration: n });
-                          }}
-                        />
+                        <View style={[sheetStyles.typingBox, { height: wheelItems * 52 }]}>
+                          <NumberKeypad
+                            value={block.duration}
+                            min={block.type === 'emom' ? 10 : 5}
+                            max={block.type === 'rest' ? 600 : 300}
+                            unit="s"
+                            color={type.color}
+                            compact
+                            onChange={(n, valid) => {
+                              if (valid) onUpdate({ duration: n });
+                            }}
+                          />
+                        </View>
                       )
                     ) : (
                       <WheelPicker
@@ -2077,17 +2079,19 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
                   <View style={sheetStyles.pickerCol}>
                     <FieldLabel text="REPOS" typing={typingField === 'rest'} onPress={() => toggleTyping('rest')} />
                     {typingField === 'rest' ? (
-                      <NumberKeypad
-                        value={block.rest || 0}
-                        min={5}
-                        max={block.type === 'basic' ? 600 : 300}
-                        unit="s"
-                        color={type.color}
-                        compact
-                        onChange={(n, valid) => {
-                          if (valid) onUpdate({ rest: n });
-                        }}
-                      />
+                      <View style={[sheetStyles.typingBox, { height: wheelItems * 52 }]}>
+                        <NumberKeypad
+                          value={block.rest || 0}
+                          min={5}
+                          max={block.type === 'basic' ? 600 : 300}
+                          unit="s"
+                          color={type.color}
+                          compact
+                          onChange={(n, valid) => {
+                            if (valid) onUpdate({ rest: n });
+                          }}
+                        />
+                      </View>
                     ) : (
                       <WheelPicker
                         values={ranges.rest}
@@ -2105,16 +2109,18 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
                   <View style={sheetStyles.pickerCol}>
                     <FieldLabel text="TOURS" typing={typingField === 'rounds'} onPress={() => toggleTyping('rounds')} />
                     {typingField === 'rounds' ? (
-                      <NumberKeypad
-                        value={block.rounds || 1}
-                        min={1}
-                        max={30}
-                        color={type.color}
-                        compact
-                        onChange={(n, valid) => {
-                          if (valid) onUpdate({ rounds: n });
-                        }}
-                      />
+                      <View style={[sheetStyles.typingBox, { height: wheelItems * 52 }]}>
+                        <NumberKeypad
+                          value={block.rounds || 1}
+                          min={1}
+                          max={30}
+                          color={type.color}
+                          compact
+                          onChange={(n, valid) => {
+                            if (valid) onUpdate({ rounds: n });
+                          }}
+                        />
+                      </View>
                     ) : (
                       <WheelPicker
                         values={ranges.rounds}
@@ -2855,6 +2861,13 @@ const sheetStyles = StyleSheet.create({
   pickerCol: {
     flex: 1,
     alignItems: 'center',
+  },
+  // Clavier numérique d'une colonne : même hauteur que la roue, centré dessus (la saisie tombe au niveau de la valeur
+  // choisie des autres roues, pas collée sous le titre).
+  typingBox: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   // Titre d'une roue, touchable : bascule roue ↔ clavier numérique.
   fieldLabel: {
