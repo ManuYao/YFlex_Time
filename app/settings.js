@@ -24,6 +24,10 @@ import AppIcon from '../components/common/AppIcon';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
 import Reveal from '../components/common/Reveal';
+import PressTap from '../components/common/PressTap';
+import { SoftFill } from '../components/common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import { SPACE } from '../lib/spacing';
 import Toggle from '../components/common/Toggle';
 import { useDevMode } from '../hooks/useDevMode';
 import { setDevMode } from '../lib/devMode';
@@ -456,16 +460,10 @@ function SettingsContent() {
           showsVerticalScrollIndicator={false}
         >
           <Reveal index={0}>
-          <Pressable
-            onPress={handlePremiumPress}
-            style={({ pressed }) => [
-              styles.premiumBanner,
-              premiumDenied && styles.premiumBannerDenied,
-              premiumToggled && styles.premiumBannerToggled,
-              pressed && !premiumDenied && { opacity: 0.85 },
-            ]}
-          >
-            <AppIcon name="crown" size={26} color={GOLD} />
+          <PressTap onPress={handlePremiumPress} quietRepeat={false} style={styles.premiumBanner}>
+            {/* Verre doux teinté : or au repos, rouge au refus, vert après les 10 appuis (plus de contour de couleur). */}
+            <SoftFill color={premiumDenied ? DENY_RED : premiumToggled ? OK_GREEN : GOLD} level={3} />
+            <AppIcon name="crown" size={28} color={GOLD} />
             <View style={styles.rowText}>
               <Text
                 style={[
@@ -486,7 +484,7 @@ function SettingsContent() {
                       : "Version bêta test — pas encore disponible. Pour essayer le mode Pro : 10 appuis d'affilée sur ce bandeau."}
               </Text>
             </View>
-          </Pressable>
+          </PressTap>
           </Reveal>
 
           <Section title="Audio et haptique" index={1}>
@@ -524,7 +522,6 @@ function SettingsContent() {
                 label="Personnaliser le coach"
                 sub={coachSummary(settings, maleVoiceAvailable)}
                 onPress={() => {
-                  haptic.light();
                   setCoachSheet(true);
                 }}
               />
@@ -589,7 +586,6 @@ function SettingsContent() {
                     : 'Exclu de l’optimisation batterie ✓'
                 }
                 onPress={() => {
-                  haptic.light();
                   openBatteryOptimizationSettings();
                 }}
                 isLast
@@ -664,7 +660,6 @@ function SettingsContent() {
                 </View>
               }
               onPress={() => {
-                haptic.light();
                 setAmbianceSheet(true);
               }}
               isLast
@@ -682,7 +677,6 @@ function SettingsContent() {
               label="Historique des mises à jour"
               sub="Les nouveautés, saison par saison"
               onPress={() => {
-                haptic.light();
                 router.push('/update-history');
               }}
             />
@@ -694,7 +688,6 @@ function SettingsContent() {
               sub="Revoir les tours et les astuces"
               open={tutorialsOpen}
               onPress={() => {
-                haptic.light();
                 setTutorialsOpen((v) => !v);
               }}
             />
@@ -705,7 +698,6 @@ function SettingsContent() {
                   label="Le tour de l'accueil"
                   sub="Les bases, en une minute"
                   onPress={() => {
-                    haptic.light();
                     router.push({ pathname: '/tutorial', params: { step: 'menu' } });
                   }}
                 />
@@ -714,7 +706,6 @@ function SettingsContent() {
                   label="Le constructeur MIX"
                   sub="Blocs, repos, kg et réorganisation"
                   onPress={() => {
-                    haptic.light();
                     router.push({ pathname: '/mix-builder', params: { tutorial: '1' } });
                   }}
                 />
@@ -723,7 +714,6 @@ function SettingsContent() {
                   label="Le maintien du cercle"
                   sub="Voir les trophées et les infos d'un chrono"
                   onPress={() => {
-                    haptic.light();
                     goHomeClean(router, { preview: 'hold' });
                   }}
                 />
@@ -732,7 +722,6 @@ function SettingsContent() {
                   label="Les jeux"
                   sub="La proposition pour les découvrir"
                   onPress={() => {
-                    haptic.light();
                     goHomeClean(router, { preview: 'games' });
                   }}
                 />
@@ -741,7 +730,6 @@ function SettingsContent() {
                   label="Noter l'exercice d'un score"
                   sub="Le maintien d'un score, dans les jeux"
                   onPress={() => {
-                    haptic.light();
                     router.push({ pathname: '/game-pyramid', params: { demo: '1' } });
                   }}
                 />
@@ -753,7 +741,6 @@ function SettingsContent() {
               label="Autorisations"
               sub="Ce que l'app peut te demander, et pourquoi"
               onPress={() => {
-                haptic.light();
                 router.push('/permissions');
               }}
             />
@@ -766,7 +753,6 @@ function SettingsContent() {
               label="Composants (test)"
               sub="Touche chaque composant du nouveau look et valide-le"
               onPress={() => {
-                haptic.light();
                 router.push('/components-preview');
               }}
             />
@@ -774,7 +760,6 @@ function SettingsContent() {
               label="Mémoire"
               sub="Mesurer ce que l'app garde en mémoire"
               onPress={() => {
-                haptic.light();
                 router.push('/diagnostic');
               }}
             />
@@ -875,7 +860,11 @@ function Section({ title, index = 0, children }) {
   return (
     <Reveal index={index} style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
-      <View style={styles.sectionBody}>{children}</View>
+      {/* Carte de verre doux (SoftFill) : plus de fond plat ni de contour ; les lignes y respirent. */}
+      <View style={styles.sectionBody}>
+        <SoftFill level={2} />
+        {children}
+      </View>
     </Reveal>
   );
 }
@@ -888,6 +877,7 @@ function Row({ label, sub, control, isLast, highlight }) {
         {!!sub && <Text style={styles.rowSub}>{sub}</Text>}
       </View>
       <View>{control}</View>
+      {!isLast && <RowSeparator />}
     </>
   );
   // HighlightPulse seulement pour la ligne qui en a besoin — les dizaines
@@ -895,12 +885,18 @@ function Row({ label, sub, control, isLast, highlight }) {
   // shared value Reanimated par ligne pour rien.
   if (highlight !== undefined) {
     return (
-      <HighlightPulse active={highlight} style={[styles.row, !isLast && styles.rowBorder]}>
+      <HighlightPulse active={highlight} style={styles.row}>
         {content}
       </HighlightPulse>
     );
   }
-  return <View style={[styles.row, !isLast && styles.rowBorder]}>{content}</View>;
+  return <View style={styles.row}>{content}</View>;
+}
+
+// Filet entre deux lignes : posé en bas de la ligne, RETIRÉ des bords (24 de chaque côté) : il ne coupe plus la
+// carte de part en part.
+function RowSeparator() {
+  return <View style={styles.rowSep} pointerEvents="none" />;
 }
 
 // Les quatre couleurs des modes en pastilles dessinées (plus d'emojis ronds,
@@ -934,17 +930,13 @@ function LinkRow({
   accessibilityLabel,
 }) {
   return (
-    <Pressable
+    <PressTap
       onPress={onPress}
+      onHapticIn={haptic.light}
       disabled={disabled}
+      tapScale={0.985}
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [
-        styles.row,
-        nested && styles.rowNested,
-        !isLast && styles.rowBorder,
-        disabled && { opacity: 0.4 },
-        pressed && !disabled && { opacity: 0.6 },
-      ]}
+      style={[styles.row, nested && styles.rowNested, disabled && { opacity: 0.4 }]}
     >
       {leading}
       <View style={styles.rowText}>
@@ -960,7 +952,8 @@ function LinkRow({
           ))}
       </View>
       <Text style={styles.chevron}>›</Text>
-    </Pressable>
+      {!isLast && <RowSeparator />}
+    </PressTap>
   );
 }
 
@@ -968,22 +961,21 @@ function LinkRow({
 // ouverte. Ses entrées sont posées juste dessous par l'appelant (LinkRow `nested`).
 function ExpandRow({ label, sub, open, onPress, isLast }) {
   return (
-    <Pressable
+    <PressTap
       onPress={onPress}
+      onHapticIn={haptic.light}
+      tapScale={0.985}
       accessibilityRole="button"
       accessibilityState={{ expanded: !!open }}
-      style={({ pressed }) => [
-        styles.row,
-        !isLast && styles.rowBorder,
-        pressed && { opacity: 0.6 },
-      ]}
+      style={styles.row}
     >
       <View style={styles.rowText}>
         <Text style={styles.rowLabel}>{label}</Text>
         {!!sub && <Text style={styles.rowSub}>{sub}</Text>}
       </View>
       <Text style={[styles.chevron, open && styles.chevronOpen]}>›</Text>
-    </Pressable>
+      {!isLast && <RowSeparator />}
+    </PressTap>
   );
 }
 
@@ -1014,9 +1006,13 @@ function Choice({ value, options, onChange, onSelect, color = '#FFFFFF', disable
       {options.map((opt) => {
         const active = opt.value === value;
         return (
-          <Pressable
+          <PressTap
             key={opt.value}
             disabled={disabled}
+            selected={active}
+            tapScale={0.94}
+            quietRepeat={false}
+            hitSlop={4}
             onPress={() => {
               onChange(opt.value);
               // `onSelect` est l'effet immédiat propre à CE réglage (ex.
@@ -1029,16 +1025,12 @@ function Choice({ value, options, onChange, onSelect, color = '#FFFFFF', disable
               // d'intensité (`onSelect`), où re-toucher sert justement à sentir le niveau.
               if (!active || onSelect) haptic.medium();
             }}
-            style={[
-              styles.choiceItem,
-              active && { backgroundColor: color, borderColor: color },
-            ]}
-            hitSlop={4}
+            style={[styles.choiceItem, active && { backgroundColor: color }]}
           >
             <Text style={[styles.choiceLabel, active && styles.choiceLabelActive]}>
               {opt.label}
             </Text>
-          </Pressable>
+          </PressTap>
         );
       })}
     </View>
@@ -1099,8 +1091,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.xl,
   },
   // Même largeur que le bouton retour (ROUND_SIZE.nav) : garde le titre centré.
   iconBtnGhost: { width: ROUND_SIZE.nav, height: ROUND_SIZE.nav },
@@ -1113,79 +1105,76 @@ const styles = StyleSheet.create({
 
   list: { flex: 1 },
   listContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 32,
+    paddingHorizontal: 24,
+    paddingBottom: SPACE.xxl,
   },
 
+  // Bandeau Premium (outil de test) : verre doux teinté posé dedans, plus de contour de couleur ; 32 jusqu'à la 1ʳᵉ section.
   premiumBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: 'rgba(240,201,84,0.12)',
-    borderColor: 'rgba(240,201,84,0.35)',
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 24,
-  },
-  premiumBannerDenied: {
-    backgroundColor: 'rgba(255,84,84,0.16)',
-    borderColor: 'rgba(255,84,84,0.5)',
+    gap: SPACE.lg,
+    borderRadius: 24,
+    padding: SPACE.xl,
+    marginBottom: SPACE.xxl,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   premiumTitleDenied: {
     color: DENY_RED,
-  },
-  premiumBannerToggled: {
-    backgroundColor: 'rgba(31,199,119,0.16)',
-    borderColor: 'rgba(31,199,119,0.5)',
   },
   premiumTitleToggled: {
     color: OK_GREEN,
   },
   premiumTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 14,
+    fontSize: 16,
     color: GOLD,
     letterSpacing: -0.2,
   },
   premiumSub: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.55)',
-    marginTop: 2,
+    marginTop: SPACE.xs,
   },
 
+  // Entre deux sections : 32 ; le titre de la section est à 16 de sa carte.
   section: {
-    marginBottom: 24,
+    marginBottom: SPACE.xxl,
   },
   sectionTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
     textTransform: 'uppercase',
-    marginBottom: 8,
-    paddingHorizontal: 4,
+    marginBottom: SPACE.lg,
+    paddingHorizontal: SPACE.sm,
   },
   sectionBody: {
-    backgroundColor: 'rgba(255,255,255,0.055)',
-    borderColor: 'transparent',
-    borderWidth: 1,
-    borderRadius: 18,
+    borderRadius: 24,
     overflow: 'hidden',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
 
+  // Une ligne = 24 de marge de chaque côté, 20 en haut et en bas (au moins 68 de haut), 16 entre le texte et son bouton.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 12,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.xl - 4,
+    minHeight: 68,
+    gap: SPACE.lg,
   },
-  rowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.05)',
+  rowSep: {
+    position: 'absolute',
+    left: SPACE.xl,
+    right: SPACE.xl,
+    bottom: 0,
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.05)',
   },
   rowText: {
     flex: 1,
@@ -1193,11 +1182,11 @@ const styles = StyleSheet.create({
   },
   // Icône de ligne : un peu d'air à droite, la couronne d'ambiance déborde de 13 dp.
   rowLeading: {
-    marginRight: 4,
+    marginRight: SPACE.xs,
   },
   rowLabel: {
     fontFamily: fonts.sansSemibold,
-    fontSize: 14,
+    fontSize: 15,
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },
@@ -1206,9 +1195,10 @@ const styles = StyleSheet.create({
   },
   rowSub: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 2,
+    marginTop: SPACE.xs,
   },
   rowSubError: {
     color: DANGER,
@@ -1216,8 +1206,8 @@ const styles = StyleSheet.create({
   subRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    marginTop: 3,
+    gap: SPACE.sm,
+    marginTop: SPACE.xs,
   },
   subRowText: {
     marginTop: 0,
@@ -1248,7 +1238,7 @@ const styles = StyleSheet.create({
   },
   // Entrée d'une ligne dépliante : décalée vers la droite, fond un peu plus clair.
   rowNested: {
-    paddingLeft: 30,
+    paddingLeft: 40,
     backgroundColor: 'rgba(255,255,255,0.03)',
   },
 
@@ -1279,18 +1269,19 @@ const styles = StyleSheet.create({
 
   choiceWrap: {
     flexDirection: 'row',
-    gap: 6,
+    gap: SPACE.sm,
   },
+  // Choix : puces de verre sans contour (plus de trait gris autour de chaque option) ; la choisie prend la couleur du réglage.
   choiceItem: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.sm,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   choiceLabel: {
     fontFamily: fonts.sansBold,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 0.6,
     color: 'rgba(255,255,255,0.6)',
   },
@@ -1309,8 +1300,8 @@ const styles = StyleSheet.create({
   },
   sliderTrack: {
     flex: 1,
-    height: 4,
-    borderRadius: 2,
+    height: 6,
+    borderRadius: 3,
     backgroundColor: 'rgba(255,255,255,0.10)',
     overflow: 'hidden',
   },
@@ -1327,7 +1318,8 @@ const styles = StyleSheet.create({
   },
 
   resetBtn: {
-    marginTop: 8,
+    marginTop: SPACE.sm,
+    marginBottom: SPACE.xl,
   },
   resetLabel: {
     color: DANGER,
