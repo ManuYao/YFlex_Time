@@ -4,6 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import BottomSheet from './BottomSheet';
 import IconButton from './IconButton';
+import Button from './Button';
 import AppIcon from './AppIcon';
 import PressTap from './PressTap';
 import { SoftFill } from './SoftSurface';
@@ -25,13 +26,14 @@ import {
   FREE_CREATIONS,
   FREE_DOWNLOADS,
   emitMixPauseRequest,
+  hasRoomFor,
   isPaused,
   isPlanningMix,
   limitKindOf,
   pauseGroups,
 } from '../../lib/libraryLimits';
 import { DAYS, addBlockWithTags, getDay, loadPlanning } from '../../lib/planning';
-import { PLANNING_MIX_COLOR, buildBlockFromMix, buildPlannedMix } from '../../lib/planningMix';
+import { PLANNING_MIX_COLOR, buildBlockFromMix, buildPlannedMix, unlinkFromPlanning } from '../../lib/planningMix';
 import { groupOfBlockLabel } from '../../lib/exercises';
 
 const ONLINE = '#1FC777';
@@ -76,6 +78,9 @@ export default function MixLibrarySheet({
   const { clearPublication, saveAsLibraryEntry, saveCurrentMix, currentMix } = useTimers();
   // Message après une suppression (ex. « retiré aussi du fil public »).
   const [notice, setNotice] = useState(null);
+  // Mix du Planning dont on a touché la croix : l'encadré « tout supprimer / le remettre dans mes créations »
+  // s'ouvre sous sa ligne (jamais une deuxième feuille par-dessus celle-ci).
+  const [askDeleteId, setAskDeleteId] = useState(null);
   // Mettre un mix dans le Planning : `pickFor` = le mix (la feuille montre alors les 7 jours à la place de la
   // liste, jamais une feuille sur une autre), `pickMode` = 'send' (MON mix : il se LIE au bloc créé, le constructeur
   // remet le Planning à jour) ou 'copy' (un mix sauvegardé, lecture seule : copie sans lien). `days` = l'état du
@@ -227,6 +232,36 @@ export default function MixLibrarySheet({
     }
   };
 
+  // Un mix du Planning qu'on supprime (10/12/2026) : « supprimer complètement » efface tout, y compris de ses
+  // créations ; « le remettre dans mes créations » ne fait que le sortir du Planning (le lien `planning` tombe, le mix
+  // reprend sa place : créations privées, ou publiés s'il est en ligne). Dans les deux cas le planning ne change pas.
+  const keepWithoutPlanning = async (m) => {
+    setAskDeleteId(null);
+    await saveAsLibraryEntry(unlinkFromPlanning(m));
+    // Si c'est aussi le MIX courant, il perd son lien lui aussi : sinon son prochain enregistrement le re-lierait.
+    if (currentMix && currentMix.id === m.id) await saveCurrentMix(unlinkFromPlanning(currentMix));
+    setNotice({ ok: true, text: m.publishedId ? 'Remis dans tes mix publiés.' : 'Remis dans tes créations.' });
+  };
+
+  const renderDeleteAsk = (m, published) => {
+    // La place dans la bibliothèque gratuite : un mix non publié redevient une création (3 au plus).
+    const kind = limitKindOf({ ...m, planning: undefined });
+    const canKeep = isPremium || kind == null || hasRoomFor(library, kind, isPremium);
+    return (
+      <PlanningDeleteAsk
+        keepLabel={m.publishedId ? 'Le remettre dans mes mix publiés' : 'Le remettre dans mes créations privées'}
+        canKeep={canKeep}
+        fullText={`Tes ${FREE_CREATIONS} créations gratuites sont pleines.`}
+        onKeep={() => keepWithoutPlanning(m)}
+        onDeleteAll={() => {
+          setAskDeleteId(null);
+          handleDelete(m, published);
+        }}
+        onCancel={() => setAskDeleteId(null)}
+      />
+    );
+  };
+
   const renderRow = (m, { feed, parked = false }) => {
     const total = getMixTotalDuration(m.blocks || []);
     // Mix du Planning : pastille jaune, et le jour du bloc devant le détail (« Jeudi · 3 blocs… »).
@@ -236,114 +271,123 @@ export default function MixLibrarySheet({
     const published = !feed && pubs.status === 'ok' ? assigned.get(m.id) ?? null : null;
     const author = feed ? m.fromFeed?.author : null;
     return (
-      <View key={m.id} style={[styles.libRow, parked && styles.libRowParked]}>
-        {/* Verre doux de l'app (comme les rangées du constructeur) : aucun trait, un reflet d'un pixel en haut. */}
-        <SoftFill level={2} />
-        {/* Code couleur du mix (Constructeur › maintien de « Enregistrer ») :
-            une petite barre sur le bord gauche de la carte. */}
-        {!!cleanMixColor(m.color) && (
-          <View pointerEvents="none" style={[styles.colorBar, { backgroundColor: cleanMixColor(m.color) }]} />
-        )}
-        <PressTap
-          onPress={async () => {
-            // Un mix en pause ne se charge pas : toucher ouvre le choix des mix
-            // actifs, pour l'échanger contre l'un d'eux.
-            if (parked) {
-              emitMixPauseRequest();
-              return;
-            }
-            const r = await onLoad(m.id);
-            if (r !== false) close.current?.();
-          }}
-          onHapticIn={parked ? haptic.warning : undefined}
-          tapScale={TAP_SCALE.md}
-          accessibilityLabel={m.name}
-          containerStyle={styles.libRowMainWrap}
-          style={styles.libRowMain}
-        >
-          <View
-            style={[
-              styles.libDot,
-              {
-                backgroundColor: published
-                  ? ONLINE
-                  : planned
-                    ? PLANNING_MIX_COLOR
-                    : feed
-                      ? 'rgba(149,117,255,0.75)'
-                      : 'rgba(255,255,255,0.40)',
-              },
-            ]}
-          />
-          <View style={{ flex: 1 }}>
-            <View style={styles.nameLine}>
-              <Text style={styles.libName} numberOfLines={1}>{m.name}</Text>
-            </View>
-            <Text style={styles.libMeta} numberOfLines={1}>
-              {dayLabel}{(m.blocks?.length || 0)} blocs · {hasEstimatedDuration(m.blocks) ? '~' : ''}
-              {formatMixClock(total)}
-              {author ? ` · par ${author}` : ''}
-            </Text>
-            {!!m.note && (
-              <Text style={styles.libNote} numberOfLines={1}>
-                {m.note}
-              </Text>
-            )}
-          </View>
-        </PressTap>
-        {launchMode ? (
-          <View style={[styles.libPlay, parked && styles.libPlayParked]} pointerEvents="none">
-            <AppIcon name={parked ? 'pause' : 'play'} size={14} color="#FFFFFF" />
-          </View>
-        ) : (
-          <>
-            {/* Boutons ronds de l'app (taille « feuille »), plus de carrés faits à la main. */}
-            {/* Un mix sauvegardé (créé par d'autres, lecture seule en gratuit) se COPIE dans le Planning :
-                un nouveau bloc au jour choisi, le mix d'origine ne bouge pas. */}
-            {!parked && feed && (
-              <IconButton
-                icon="calendar"
-                size={ROUND_SIZE.sheet}
-                haptic={haptic.light}
-                onPress={() => openCopy(m, 'copy')}
-                accessibilityLabel={`Copier ${m.name} dans le planning`}
-                style={styles.libAction}
-              />
-            )}
-            {/* MON mix (privé ou publié) pas encore lié au Planning : l'envoyer crée le bloc au jour choisi et
-                le mix s'y lie (section Plannings, le constructeur remet le Planning à jour). */}
-            {!parked && !feed && !planned && (
-              <IconButton
-                icon="calendar"
-                size={ROUND_SIZE.sheet}
-                haptic={haptic.light}
-                onPress={() => openCopy(m, 'send')}
-                accessibilityLabel={`Envoyer ${m.name} dans le planning`}
-                style={styles.libAction}
-              />
-            )}
-            {!parked && (
-              <IconButton
-                icon="share"
-                size={ROUND_SIZE.sheet}
-                haptic={haptic.light}
-                onPress={() => {
-                  shareAfterCloseRef.current = m;
-                  close.current?.();
-                }}
-                accessibilityLabel={`Envoyer ${m.name}`}
-                style={styles.libAction}
-              />
-            )}
-            <IconButton
-              icon={<AppIcon name="close" size={14} color="#FF5454" />}
-              size={ROUND_SIZE.sheet}
-              onPress={() => handleDelete(m, published)}
-              accessibilityLabel={`Supprimer ${m.name}`}
-              style={styles.libAction}
+      <View key={m.id}>
+        <View style={[styles.libRow, parked && styles.libRowParked]}>
+          {/* Verre doux de l'app (comme les rangées du constructeur) : aucun trait, un reflet d'un pixel en haut. */}
+          <SoftFill level={2} />
+          {/* Code couleur du mix (Constructeur › maintien de « Enregistrer ») :
+              une petite barre sur le bord gauche de la carte. */}
+          {!!cleanMixColor(m.color) && (
+            <View pointerEvents="none" style={[styles.colorBar, { backgroundColor: cleanMixColor(m.color) }]} />
+          )}
+          <PressTap
+            onPress={async () => {
+              // Un mix en pause ne se charge pas : toucher ouvre le choix des mix
+              // actifs, pour l'échanger contre l'un d'eux.
+              if (parked) {
+                emitMixPauseRequest();
+                return;
+              }
+              const r = await onLoad(m.id);
+              if (r !== false) close.current?.();
+            }}
+            onHapticIn={parked ? haptic.warning : undefined}
+            tapScale={TAP_SCALE.md}
+            accessibilityLabel={m.name}
+            containerStyle={styles.libRowMainWrap}
+            style={styles.libRowMain}
+          >
+            <View
+              style={[
+                styles.libDot,
+                {
+                  backgroundColor: published
+                    ? ONLINE
+                    : planned
+                      ? PLANNING_MIX_COLOR
+                      : feed
+                        ? 'rgba(149,117,255,0.75)'
+                        : 'rgba(255,255,255,0.40)',
+                },
+              ]}
             />
-          </>
-        )}
+            <View style={{ flex: 1 }}>
+              <View style={styles.nameLine}>
+                <Text style={styles.libName} numberOfLines={1}>{m.name}</Text>
+              </View>
+              <Text style={styles.libMeta} numberOfLines={1}>
+                {dayLabel}{(m.blocks?.length || 0)} blocs · {hasEstimatedDuration(m.blocks) ? '~' : ''}
+                {formatMixClock(total)}
+                {author ? ` · par ${author}` : ''}
+              </Text>
+              {!!m.note && (
+                <Text style={styles.libNote} numberOfLines={1}>
+                  {m.note}
+                </Text>
+              )}
+            </View>
+          </PressTap>
+          {launchMode ? (
+            <View style={[styles.libPlay, parked && styles.libPlayParked]} pointerEvents="none">
+              <AppIcon name={parked ? 'pause' : 'play'} size={14} color="#FFFFFF" />
+            </View>
+          ) : (
+            <>
+              {/* Boutons ronds de l'app (taille « feuille »), plus de carrés faits à la main. */}
+              {/* Un mix sauvegardé (créé par d'autres, lecture seule en gratuit) se COPIE dans le Planning :
+                  un nouveau bloc au jour choisi, le mix d'origine ne bouge pas. */}
+              {!parked && feed && (
+                <IconButton
+                  icon="calendar"
+                  size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
+                  onPress={() => openCopy(m, 'copy')}
+                  accessibilityLabel={`Copier ${m.name} dans le planning`}
+                  style={styles.libAction}
+                />
+              )}
+              {/* MON mix (privé ou publié) pas encore lié au Planning : l'envoyer crée le bloc au jour choisi et
+                  le mix s'y lie (section Plannings, le constructeur remet le Planning à jour). */}
+              {!parked && !feed && !planned && (
+                <IconButton
+                  icon="calendar"
+                  size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
+                  onPress={() => openCopy(m, 'send')}
+                  accessibilityLabel={`Envoyer ${m.name} dans le planning`}
+                  style={styles.libAction}
+                />
+              )}
+              {!parked && (
+                <IconButton
+                  icon="share"
+                  size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
+                  onPress={() => {
+                    shareAfterCloseRef.current = m;
+                    close.current?.();
+                  }}
+                  accessibilityLabel={`Envoyer ${m.name}`}
+                  style={styles.libAction}
+                />
+              )}
+              <IconButton
+                icon={<AppIcon name="close" size={14} color="#FF5454" />}
+                size={ROUND_SIZE.sheet}
+                onPress={() => {
+                  // Un mix du Planning : on demande d'abord (tout supprimer, ou le remettre dans mes créations).
+                  if (planned) {
+                    setNotice(null);
+                    setAskDeleteId((cur) => (cur === m.id ? null : m.id));
+                  } else handleDelete(m, published);
+                }}
+                accessibilityLabel={`Supprimer ${m.name}`}
+                style={styles.libAction}
+              />
+            </>
+          )}
+        </View>
+        {planned && askDeleteId === m.id && renderDeleteAsk(m, published)}
       </View>
     );
   };
@@ -535,6 +579,40 @@ export default function MixLibrarySheet({
         );
       }}
     </BottomSheet>
+  );
+}
+
+// L'encadré qui s'ouvre sous un mix du Planning quand on touche sa croix : trois choix, en verre doux jaune (la
+// couleur du Planning), sans trait. « Le remettre » est grisé (avec la raison) quand la bibliothèque gratuite est pleine.
+function PlanningDeleteAsk({ keepLabel, canKeep, fullText, onKeep, onDeleteAll, onCancel }) {
+  const haptic = useHaptic();
+  return (
+    <View style={styles.askBox}>
+      <SoftFill color={PLANNING_MIX_COLOR} level={2} />
+      <Text style={styles.askTitle}>Ce mix est dans ton planning.</Text>
+      <Text style={styles.askSub}>Ton planning ne change pas.</Text>
+      <Button
+        variant="glass"
+        size="sm"
+        fullWidth
+        label={keepLabel}
+        disabled={!canKeep}
+        haptic={haptic.light}
+        onPress={onKeep}
+        style={styles.askBtn}
+      />
+      {!canKeep && <Text style={styles.askNote}>{fullText}</Text>}
+      <Button
+        variant="danger"
+        size="sm"
+        fullWidth
+        label="Tout supprimer"
+        haptic={haptic.warning}
+        onPress={onDeleteAll}
+        style={styles.askBtn}
+      />
+      <Button variant="ghost" size="sm" fullWidth label="Annuler" haptic={haptic.light} onPress={onCancel} />
+    </View>
   );
 }
 
@@ -747,6 +825,34 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: 'rgba(255,255,255,0.45)',
     marginTop: 3,
+  },
+  // Encadré « tout supprimer / le remettre dans mes créations » d'un mix du Planning.
+  askBox: {
+    marginTop: SPACE.sm,
+    padding: SPACE.lg,
+    borderRadius: 20,
+    overflow: 'hidden',
+    gap: SPACE.sm,
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  askTitle: {
+    fontFamily: fonts.sansBold,
+    fontSize: 14,
+    color: '#FFFFFF',
+  },
+  askSub: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.60)',
+    marginBottom: SPACE.xs,
+  },
+  askBtn: {
+    marginTop: SPACE.xs,
+  },
+  askNote: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11.5,
+    color: 'rgba(255,255,255,0.55)',
   },
   // Les boutons d'action sont des IconButton ronds de l'app (ROUND_SIZE.sheet) ; seul l'écart est réglé ici.
   libAction: {
