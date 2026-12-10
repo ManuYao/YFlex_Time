@@ -43,7 +43,7 @@ function ChartNote({ chart, stats, accent = GOLD }) {
   return (
     <View style={styles.box}>
       <SoftFill level={3} />
-      <Text style={[styles.eyebrow, { color: accent }]}>Ce que tu vois</Text>
+      <Text style={styles.eyebrow}>Ce que tu vois</Text>
       <Text style={styles.explain}>{explain}</Text>
 
       {remark ? (
@@ -79,13 +79,14 @@ export default memo(ChartNote);
 
 const styles = StyleSheet.create({
   box: { marginTop: 18, borderRadius: 18, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 16 },
-  eyebrow: { fontFamily: fonts.sansBold, fontSize: 12, letterSpacing: 0.2 },
+  // « Ce que tu vois » reste discret (retour du 10/12) : petit, gris, sans couleur d'accent ; la vedette est le constat.
+  eyebrow: { fontFamily: fonts.sansSemibold, fontSize: 11, letterSpacing: 0.2, color: 'rgba(255,255,255,0.42)' },
   explain: {
-    marginTop: 6,
+    marginTop: 3,
     fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    lineHeight: 19,
-    color: 'rgba(255,255,255,0.72)',
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: 'rgba(255,255,255,0.5)',
   },
   divider: { height: 1, marginVertical: 14, backgroundColor: 'rgba(255,255,255,0.08)' },
   remark: { fontFamily: fonts.sansSemibold, fontSize: 17, lineHeight: 24, color: 'rgba(255,255,255,0.88)' },
