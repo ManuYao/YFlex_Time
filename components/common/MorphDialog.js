@@ -92,7 +92,11 @@ export default function MorphDialog({
   // (≈ 62 % de la hauteur), jamais collée en haut : à 12 % elle recouvrait l'en-tête de la page (« Mix et Partage »,
   // retour du 10/12/2026). Plancher = SOUS l'en-tête d'une page (zone sûre + barre du haut ≈ 100 dp : retour du 10/12, la
   // fenêtre le recouvrait encore avec un plancher fixe de 96).
-  const ty = placement === 'top' ? Math.max(insets.top + 104, (H * 0.62 - DH) / 2) : Math.max(48, (H - DH) / 2 - 24);
+  // Remontée de 16 dp (retour du 10/12 : le petit titre de la carte derrière, « TON MIX », dépassait encore au-dessus de la
+  // fenêtre) : la fenêtre le recouvre en entier, et la carte déborde un peu tout autour.
+  const TOP_LIFT = 16;
+  const ty =
+    placement === 'top' ? Math.max(insets.top + 104 - TOP_LIFT, (H * 0.62 - DH) / 2 - TOP_LIFT) : Math.max(48, (H - DH) / 2 - 24);
   const fill = danger ? DANGER : color;
 
   const openIt = () => {
