@@ -7,7 +7,6 @@ import { accordionFrame } from '../../lib/accordionShape';
 import { accordionTones } from '../../lib/pageCurtainShape';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-const EMPTY_FRAME = Object.freeze({ shell: '', strips: '' });
 
 /**
  * RIDEAU ACCORDÉON (10/12/2026, images awwwards « Accordion ») : le fond noir percé d'une fenêtre aux bords courbes, et la
@@ -18,14 +17,7 @@ const EMPTY_FRAME = Object.freeze({ shell: '', strips: '' });
  */
 export default function AccordionCurtain({ W, H, color, prog, dir, stage }) {
   const tone = useMemo(() => accordionTones(color), [color]);
-  // Garde-fou : une erreur sur le fil d'interface ferme l'app. Au pire, on ne dessine rien (la transition passe, la page change).
-  const frame = useDerivedValue(() => {
-    try {
-      return accordionFrame(W, H, prog.value, dir.value, stage.value);
-    } catch (e) {
-      return EMPTY_FRAME;
-    }
-  }, [W, H]);
+  const frame = useDerivedValue(() => accordionFrame(W, H, prog.value, dir.value, stage.value), [W, H]);
   const shellProps = useAnimatedProps(() => ({ d: frame.value.shell }));
   const stripProps = useAnimatedProps(() => ({ d: frame.value.strips }));
   return (
