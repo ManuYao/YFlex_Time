@@ -12,8 +12,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { LinearGradient } from 'expo-linear-gradient';
-
 import PressTap from '../common/PressTap';
 import AppIcon from '../common/AppIcon';
 import ProfileTabs from './ProfileTabs';
@@ -113,13 +111,9 @@ export function ProfileTitlePanel({ open, openSV, tab, onChange, badge, onClose 
     <View style={styles.layer} pointerEvents="box-none">
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fermer les rubriques" />
       <Animated.View style={[styles.panel, anim]} pointerEvents="box-none">
-        <LinearGradient
-          colors={['rgba(10,10,10,0.96)', 'rgba(10,10,10,0.82)', 'rgba(10,10,10,0)']}
-          style={styles.backdrop}
-          pointerEvents="none"
-        />
         <View style={styles.panelRow}>
           <ProfileTabs
+            solid
             value={tab}
             badge={badge}
             rowStyle={styles.noMargin}
@@ -152,9 +146,8 @@ const styles = StyleSheet.create({
   chevron: { width: 14, height: 14, marginLeft: -2 },
   layer: { ...StyleSheet.absoluteFill, zIndex: 20 },
   // Les rubriques reviennent EXACTEMENT comme dans la page (mêmes pastilles, même largeur), posées
-  // juste sous le titre ; un fondu doux (fin à 0) les détache du contenu qui défile dessous.
+  // juste sous le titre, en pastilles pleines (aucun rectangle de fond : il se voyait comme un carreau noir).
   panel: { position: 'absolute', top: 0, left: 0, right: 0 },
-  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },
   panelRow: { paddingHorizontal: 20, paddingTop: 6 },
   noMargin: { marginBottom: 0 },
 });
