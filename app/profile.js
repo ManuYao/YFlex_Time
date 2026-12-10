@@ -114,6 +114,26 @@ function ProfileContent() {
   const [tab, setTab] = useState('me');
   // Changement de rubrique doux : `swap.shown` = la rubrique dont le contenu est monté.
   const swap = useTabSwap(tab);
+  // Anti-spam des rubriques (10/12/2026) : tant qu'un changement de rubrique est en cours (squelette, montage,
+  // fonte), les appuis rapides ne relancent pas tout ; seule la DERNIÈRE rubrique demandée est jouée ensuite.
+  const pendingTab = React.useRef(null);
+  const requestTab = React.useCallback(
+    (id) => {
+      if (swap.swapping) {
+        pendingTab.current = id;
+        return;
+      }
+      pendingTab.current = null;
+      setTab(id);
+    },
+    [swap.swapping]
+  );
+  React.useEffect(() => {
+    if (swap.swapping || pendingTab.current == null) return;
+    const next = pendingTab.current;
+    pendingTab.current = null;
+    if (next !== tab) setTab(next);
+  }, [swap.swapping, tab]);
   const activityFloat = useSyncExternalStore(subscribeActivityFloat, getActivityFloat);
   // Demandes pour me suivre (pastille de « Trouver des sportifs »), relues à chaque retour.
   const [requestCount, setRequestCount] = useState(0);
@@ -480,7 +500,7 @@ function ProfileContent() {
                 handle={myHandle}
                 onEditHandle={() => setHandleSheet(true)}
               />
-              <ProfileTabs value={tab} onChange={setTab} badge={requestCount} />
+              <ProfileTabs value={tab} onChange={requestTab} badge={requestCount} />
 
               {/* Changement de rubrique en douceur (hooks/useTabSwap.js) : l'ancien contenu s'efface, un
                   squelette tient la place pendant que le nouveau se monte derrière, puis il apparaît. */}

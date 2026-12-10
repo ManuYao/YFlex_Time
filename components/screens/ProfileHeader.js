@@ -11,6 +11,8 @@ import { getDiscipline } from '../../lib/disciplines';
 import { formatHandle } from '../../lib/handleShape';
 
 const DISC_SHARE = { alignSelf: 'flex-start' };
+// Mode partage : l'étiquette « Visible » est à cheval sur le haut du bloc, on lui garde une place (jamais sur l'@identifiant).
+const DISC_SHARE_EDIT = { alignSelf: 'flex-start', marginTop: 12, marginBottom: 2 };
 const AVATAR = 72;
 const RING = 3;
 
@@ -123,7 +125,7 @@ export default function ProfileHeader({
               {labels.length ? labels.join(' & ') : 'Choisis tes disciplines'}
             </Text>
             <AppIcon name="sliders" size={13} color="rgba(255,255,255,0.45)" />
-          </PressTap>, DISC_SHARE, 14)}
+          </PressTap>, editing ? DISC_SHARE_EDIT : DISC_SHARE, 14)}
           <Text style={styles.since}>Membre depuis {identity.memberSince}</Text>
         </View>
       </View>
