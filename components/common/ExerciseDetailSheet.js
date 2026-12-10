@@ -54,12 +54,14 @@ const nearest = (list, v) =>
 // Texte d'une case : "PDC" à 0 kg, "1 min 30" plutôt que "90 s".
 const displayOf = (key, v) => {
   if (key === 'weight') return formatValue(v, 'weight');
-  if (key === 'sets') return { main: String(v), unit: '' };
+  if (key === 'sets' || key === 'reps') return { main: String(v), unit: '' };
   return formatSecondsCompact(v);
 };
 
 const FIELDS = [
   { key: 'weight', label: 'CHARGE', unit: 'kg', pickerType: 'weight', fallback: 20 },
+  // Répétitions par série : avec la charge, elles donnent la force estimée des courbes du Profil.
+  { key: 'reps', label: 'RÉPÉTITIONS', unit: '', pickerType: 'repetitions', fallback: 8 },
   { key: 'sets', label: 'SÉRIES', unit: '', pickerType: 'sets', fallback: 4 },
   { key: 'rest', label: 'REPOS', unit: 's', pickerType: 'seconds', fallback: 90 },
 ];
@@ -106,6 +108,7 @@ export default function ExerciseDetailSheet({
   const [draft, setDraft] = useState(() => ({
     label: tag.label,
     weight: tag.weight,
+    reps: tag.reps ?? null,
     sets: tag.sets,
     rest: tag.rest,
   }));
@@ -144,6 +147,7 @@ export default function ExerciseDetailSheet({
       // Kilos ENTIERS : les poids réels d'une salle (haltères, machines) vont de
       // 1 en 1. Les demi-kilos (rondelles) passent par la case « + 0,5 kg ».
       weight: range(0, 200, 1),
+      reps: range(1, 30, 1),
       sets: range(1, 20, 1),
       rest: range(0, 300, 5),
     }),
@@ -426,13 +430,13 @@ export default function ExerciseDetailSheet({
                   }
                 />
               )}
-              <View style={styles.grid}>
+              <View style={styles.fieldsGrid}>
                 {FIELDS.map((f) => (
                   // PressTap applique `style` à sa vue interne, pas au
-                  // Pressable : en ligne, sans ce wrapper, les trois cases se
-                  // réduisent à la largeur de leur texte au lieu d'occuper un
-                  // tiers chacune.
-                  <View key={f.key} style={styles.cellWrap}>
+                  // Pressable : sans ce wrapper, les cases se réduisent à la
+                  // largeur de leur texte au lieu d'occuper chacune la moitié
+                  // de la ligne (voir gridCell).
+                  <View key={f.key} style={styles.gridCell}>
                   <PressTap
                     onPress={() => {
                       haptic.selection();
@@ -642,9 +646,20 @@ const styles = StyleSheet.create({
     marginTop: 3,
   },
 
+  // Quatre cases (charge, répétitions, séries, repos) : deux par ligne, « RÉPÉTITIONS »
+  // est trop long pour une case de quart de largeur.
   grid: {
     flexDirection: 'row',
     gap: 8,
+  },
+  fieldsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  gridCell: {
+    flexBasis: '47%',
+    flexGrow: 1,
   },
   cellWrap: {
     flex: 1,
