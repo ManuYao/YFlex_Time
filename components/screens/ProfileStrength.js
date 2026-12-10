@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import Chip from '../common/Chip';
+import PremiumTag from '../common/PremiumTag';
+import PressTap from '../common/PressTap';
+import { usePremiumGate } from '../../hooks/usePremiumGate';
 import ChipRow from '../common/ChipRow';
 import LoadChart from '../common/LoadChart';
 import { SoftFill } from '../common/SoftSurface';
@@ -21,6 +24,7 @@ import {
 } from '../../lib/loadSeriesShape';
 
 const MAX_EXERCISES = 12;
+const GATE = 'stats.progression';
 
 /**
  * Section « PROGRESSION » du Profil (rubrique Stats) : la courbe de la charge d'un exercice du
@@ -48,7 +52,32 @@ export default function ProfileStrength({ entries }) {
   const summary = useMemo(() => summarizeSeries(pts), [pts]);
   const shown = useMemo(() => chartPoints(pts), [pts]);
 
-  if (!entries || entries.length === 0) return null;
+  // Réservée à Premium (porte 'stats.progression'). Un non-Premium voit la carte avec sa couronne, SANS ses données,
+  // et un appui joue le refus commun (pop-up Premium). Un Premium la voit toujours, même vide : elle dit alors
+  // comment elle se remplit (sinon la section « n'existe pas » tant qu'aucune séance n'a été lancée du Planning).
+  const { locked, deny } = usePremiumGate();
+  const closed = locked(GATE);
+  if (closed) {
+    return (
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Progression</Text>
+        <PressTap
+          onPress={() => deny(GATE)}
+          tapScale={0.99}
+          quietRepeat={false}
+          accessibilityLabel="Courbe de progression, réservée à Premium"
+          style={styles.card}
+        >
+          <SoftFill level={2} />
+          <View style={styles.lockedHead}>
+            <Text style={[styles.cardTitle, styles.lockedTitle]}>Ta charge, séance après séance</Text>
+            <PremiumTag />
+          </View>
+          <Text style={styles.cardSubtitle}>Vois ta force monter, exercice par exercice.</Text>
+        </PressTap>
+      </View>
+    );
+  }
 
   const color = getCategory(current?.category).color;
   const label = current?.label ?? '';
@@ -123,7 +152,9 @@ export default function ProfileStrength({ entries }) {
           </>
         ) : (
           <Text style={styles.hint}>
-            Une séance de plus avec une charge notée dans le Planning, et ta courbe apparaît ici.
+            {entries && entries.length > 0
+              ? 'Une séance de plus avec une charge notée dans le Planning, et ta courbe apparaît ici.'
+              : 'Note une charge sur un exercice du Planning, puis lance ce bloc en MIX : ta courbe se dessine séance après séance.'}
           </Text>
         )}
       </View>
@@ -148,6 +179,8 @@ const styles = StyleSheet.create({
     boxShadow: SURFACE_HIGHLIGHT,
   },
   cardTitle: { fontFamily: fonts.sansBold, fontSize: 14, color: '#FFFFFF' },
+  lockedHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  lockedTitle: { flexShrink: 1 },
   cardSubtitle: {
     marginTop: 2,
     fontFamily: fonts.sansMedium,
