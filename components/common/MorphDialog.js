@@ -86,8 +86,10 @@ export default function MorphDialog({
   const DW = Math.min(W - 48, 340);
   const DH = dialogHeight;
   const tx = (W - DW) / 2;
-  // `top` : un formulaire avec clavier, la fenêtre reste au-dessus du clavier (≈ 12 % de la hauteur, entre 56 et 112).
-  const ty = placement === 'top' ? Math.min(112, Math.max(56, H * 0.12)) : Math.max(48, (H - DH) / 2 - 24);
+  // `top` : un formulaire avec clavier. La fenêtre est CENTRÉE dans la partie de l'écran que le clavier laisse libre
+  // (≈ 62 % de la hauteur), jamais collée en haut : à 12 % elle recouvrait l'en-tête de la page (« Mix et Partage »,
+  // retour du 10/12/2026). Plancher 96 = sous l'en-tête et la barre d'état.
+  const ty = placement === 'top' ? Math.max(96, (H * 0.62 - DH) / 2) : Math.max(48, (H - DH) / 2 - 24);
   const fill = danger ? DANGER : color;
 
   const openIt = () => {

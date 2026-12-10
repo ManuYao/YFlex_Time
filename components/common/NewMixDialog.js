@@ -68,7 +68,7 @@ export default function NewMixDialog({ label = 'Nouveau mix', color = MIX_COLOR,
       onClosed={reset}
       color={color}
       textColor={textColor}
-      dialogHeight={264}
+      dialogHeight={244}
       placement="top"
       style={style}
     >
