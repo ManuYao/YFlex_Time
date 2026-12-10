@@ -33,9 +33,12 @@ import { MOTION, gridCellAt, waveDelay, waveTotal } from '../../lib/motionRules'
  * Props : rows, cols, size (côté d'une case, dp), gap, cellColor, highlight ({ row, col } : la case mise en
  * couleur, par exemple « aujourd'hui »), highlightColor, replayKey, values, onPick (facultatif : ({ row, col, value })
  * ou null quand on éteint).
+ * Bilan de saison (10/12/2026, additif) : `colorAt(row, col)` donne une couleur PAR case (intensités d'une saison :
+ * « transparent » pour une case hors saison) ; avec lui, la case touchée garde sa couleur et prend un contour blanc
+ * (même sans chiffre) ; `isPickable(row, col)` écarte les cases qu'on ne peut pas choisir (hors saison).
  * Pensé pour la grille d'activité du Profil (lot Fiches) ; ≤ ~120 cases (un style animé par case).
  */
-const Cell = memo(function Cell({ clock, delay, size, color, radius, label, labelColor }) {
+const Cell = memo(function Cell({ clock, delay, size, color, radius, label, labelColor, outline = false }) {
   const style = useAnimatedStyle(() => {
     const c = MOTION.gridWave;
     const raw = (clock.value - delay) / c.duration;
@@ -45,7 +48,11 @@ const Cell = memo(function Cell({ clock, delay, size, color, radius, label, labe
   });
   return (
     <Animated.View
-      style={[{ width: size, height: size, borderRadius: radius, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }, style]}
+      style={[
+        { width: size, height: size, borderRadius: radius, backgroundColor: color, alignItems: 'center', justifyContent: 'center' },
+        outline ? styles.outline : null,
+        style,
+      ]}
     >
       {label != null ? (
         <Text allowFontScaling={false} numberOfLines={1} style={[styles.label, { color: labelColor, fontSize: Math.max(9, Math.round(size * 0.5)) }]}>
@@ -70,6 +77,8 @@ function WaveGrid({
   replayKey = 0,
   values = null,
   onPick = null,
+  colorAt = null,
+  isPickable = null,
 }) {
   const still = useStill();
   const total = waveTotal(rows, cols, { reduced: still });
@@ -115,20 +124,22 @@ function WaveGrid({
           key: `${r}-${c}`,
           r,
           c,
-          color: lit ? highlightColor : on ? PICKED_COLOR : cellColor,
+          color: lit ? highlightColor : colorAt ? colorAt(r, c) : on ? PICKED_COLOR : cellColor,
           label: value == null ? null : String(value),
           labelColor: lit ? '#000000' : '#FFFFFF',
+          outline: !!colorAt && on,
         });
       }
     }
     return list;
-  }, [rows, cols, hlRow, hlCol, pickRow, pickCol, cellColor, highlightColor, values]);
+  }, [rows, cols, hlRow, hlCol, pickRow, pickCol, cellColor, highlightColor, values, colorAt]);
 
   const onPressIn = (e) => {
     if (!values) return;
     const { locationX, locationY } = e.nativeEvent;
     const hit = gridCellAt(locationX, locationY, { rows, cols, size, gap });
     if (!hit) return;
+    if (isPickable && !isPickable(hit.row, hit.col)) return;
     if (picked && picked.row === hit.row && picked.col === hit.col) {
       setPicked(null); // la même case : on éteint (silence : une seule vibration de suite sur le même élément)
       if (onPick) onPick(null);
@@ -151,6 +162,7 @@ function WaveGrid({
             radius={radius}
             label={cell.label}
             labelColor={cell.labelColor}
+            outline={cell.outline}
           />
         </View>
       ))}
@@ -177,4 +189,5 @@ export default memo(WaveGrid);
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   label: { fontFamily: fonts.monoBold, textAlign: 'center', includeFontPadding: false },
+  outline: { borderWidth: 1.6, borderColor: '#FFFFFF' },
 });
