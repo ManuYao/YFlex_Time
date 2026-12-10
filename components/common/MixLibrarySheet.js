@@ -30,8 +30,9 @@ import {
   limitKindOf,
   pauseGroups,
 } from '../../lib/libraryLimits';
-import { getDay } from '../../lib/planning';
-import { PLANNING_MIX_COLOR } from '../../lib/planningMix';
+import { DAYS, addBlockWithTags, getDay, loadPlanning } from '../../lib/planning';
+import { PLANNING_MIX_COLOR, buildBlockFromMix } from '../../lib/planningMix';
+import { groupOfBlockLabel } from '../../lib/exercises';
 
 const ONLINE = '#1FC777';
 
@@ -75,6 +76,55 @@ export default function MixLibrarySheet({
   const { clearPublication } = useTimers();
   // Message après une suppression (ex. « retiré aussi du fil public »).
   const [notice, setNotice] = useState(null);
+  // Copier un mix sauvegardé dans le Planning : `pickFor` = le mix à copier (la feuille montre
+  // alors les 7 jours à la place de la liste, jamais une feuille sur une autre), `days` = l'état du
+  // Planning au moment du choix (nombre de blocs, jour archivé = verrouillé).
+  const [pickFor, setPickFor] = useState(null);
+  const [days, setDays] = useState([]);
+  const copyingRef = useRef(false);
+  const openCopy = async (m) => {
+    const planning = await loadPlanning();
+    setDays(
+      DAYS.map((d) => ({
+        key: d.key,
+        long: d.long,
+        count: planning[d.key]?.blocks?.length ?? 0,
+        archived: !!planning[d.key]?.archivedAt,
+      }))
+    );
+    setNotice(null);
+    setPickFor(m);
+  };
+  const copyTo = async (day) => {
+    if (!pickFor || copyingRef.current) return;
+    if (day.archived) {
+      haptic.warning();
+      return;
+    }
+    const block = buildBlockFromMix(pickFor, { categoryOf: groupOfBlockLabel });
+    if (!block) {
+      haptic.warning();
+      setPickFor(null);
+      setNotice({ ok: false, text: 'Ce mix n’a aucun exercice à copier.' });
+      return;
+    }
+    copyingRef.current = true;
+    try {
+      const planning = await loadPlanning();
+      const next = await addBlockWithTags(planning, day.key, block.name, block.tags);
+      const done = next !== planning;
+      if (done) haptic.success();
+      else haptic.warning();
+      setNotice(
+        done
+          ? { ok: true, text: `Copié dans ton planning : ${day.long}.` }
+          : { ok: false, text: 'Impossible de copier dans ce jour.' }
+      );
+      setPickFor(null);
+    } finally {
+      copyingRef.current = false;
+    }
+  };
   // Partager depuis la liste : cette feuille se referme d'abord, la feuille
   // de partage monte ensuite (jamais deux feuilles l'une sur l'autre).
   const shareAfterCloseRef = useRef(null);
@@ -230,6 +280,18 @@ export default function MixLibrarySheet({
         ) : (
           <>
             {/* Boutons ronds de l'app (taille « feuille »), plus de carrés faits à la main. */}
+            {/* Un mix sauvegardé (créé par d'autres, lecture seule en gratuit) se COPIE dans le Planning :
+                un nouveau bloc au jour choisi, le mix d'origine ne bouge pas. */}
+            {!parked && feed && (
+              <IconButton
+                icon="calendar"
+                size={ROUND_SIZE.sheet}
+                haptic={haptic.light}
+                onPress={() => openCopy(m)}
+                accessibilityLabel={`Copier ${m.name} dans le planning`}
+                style={styles.libAction}
+              />
+            )}
             {!parked && (
               <IconButton
                 icon="share"
@@ -309,6 +371,45 @@ export default function MixLibrarySheet({
               />
             </View>
 
+            {pickFor ? (
+              <>
+                <View style={styles.pickHead}>
+                  <IconButton
+                    icon="back"
+                    size={ROUND_SIZE.sheet}
+                    haptic={haptic.light}
+                    onPress={() => setPickFor(null)}
+                    accessibilityLabel="Retour à la liste"
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.kicker}>COPIER DANS LE PLANNING</Text>
+                    <Text style={styles.pickName} numberOfLines={1}>{pickFor.name}</Text>
+                  </View>
+                </View>
+                <View style={styles.dayGrid}>
+                  {days.map((d) => (
+                    <View key={d.key} style={styles.dayCellWrap}>
+                      <PressTap
+                        onPress={() => copyTo(d)}
+                        onHapticIn={d.archived ? haptic.warning : haptic.light}
+                        tapScale={TAP_SCALE.md}
+                        accessibilityLabel={`${d.long}${d.archived ? ', archivé' : ''}`}
+                        style={[styles.dayCell, d.archived && styles.dayCellLocked]}
+                      >
+                        <Text style={[styles.dayCellName, d.archived && styles.dayCellNameLocked]} numberOfLines={1}>
+                          {d.long}
+                        </Text>
+                        <Text style={styles.dayCellCount}>
+                          {d.archived ? 'ARCHIVÉ' : `${d.count} ${d.count > 1 ? 'BLOCS' : 'BLOC'}`}
+                        </Text>
+                      </PressTap>
+                    </View>
+                  ))}
+                </View>
+                <Text style={styles.libHint}>Le mix arrive comme un nouveau bloc, à la fin du jour. L’original ne change pas.</Text>
+              </>
+            ) : (
+              <>
             {library.length === 0 && <Text style={styles.libEmpty}>{emptyText}</Text>}
 
             {/* Fin de Premium : trop de mix pour la bibliothèque gratuite, ou des mix en
@@ -391,6 +492,8 @@ export default function MixLibrarySheet({
             )}
 
             <Text style={styles.libHint}>{hint}</Text>
+              </>
+            )}
           </View>
         );
       }}
@@ -407,6 +510,56 @@ const Chevron = ({ open }) => (
 
 const styles = StyleSheet.create({
   groupTitleFlex: { flex: 1 },
+  // Choix du jour (copie dans le Planning) : trois jours par rangée, comme le menu d'un bloc.
+  pickHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: SPACE.lg,
+  },
+  pickName: {
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 18,
+    color: '#FFFFFF',
+    letterSpacing: -0.4,
+  },
+  dayGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 14,
+  },
+  // Wrapper obligatoire : sur PressTap, `style` va sur la vue interne, pas sur la zone d'appui.
+  dayCellWrap: {
+    flexBasis: '31%',
+    flexGrow: 1,
+  },
+  dayCell: {
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+  },
+  dayCellLocked: {
+    backgroundColor: 'rgba(255,255,255,0.02)',
+  },
+  dayCellName: {
+    fontFamily: fonts.sansBold,
+    fontSize: 13,
+    color: '#FFFFFF',
+  },
+  dayCellNameLocked: {
+    color: 'rgba(255,255,255,0.35)',
+  },
+  dayCellCount: {
+    fontFamily: fonts.monoBold,
+    fontSize: 9,
+    letterSpacing: 1,
+    color: 'rgba(255,255,255,0.40)',
+    marginTop: 5,
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
