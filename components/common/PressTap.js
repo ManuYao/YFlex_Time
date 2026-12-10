@@ -53,6 +53,8 @@ export default function PressTap({
   quietRepeat = true,
   pointerEvents,
   accessibilityLabel,
+  accessibilityRole,
+  accessibilityState,
   pressValue,
   containerStyle,
   onPressStart,
@@ -89,6 +91,8 @@ export default function PressTap({
       hitSlop={hitSlop}
       pressRetentionOffset={pressRetentionOffset}
       accessibilityLabel={accessibilityLabel}
+      accessibilityRole={accessibilityRole}
+      accessibilityState={accessibilityState}
       style={containerStyle}
     >
       <Animated.View style={[style, animStyle]} pointerEvents={pointerEvents}>

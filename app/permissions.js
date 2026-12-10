@@ -7,6 +7,9 @@ import Svg, { Path, Rect, Line } from 'react-native-svg';
 import GradientBackground from '../components/common/GradientBackground';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
+import { SoftFill } from '../components/common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import { SPACE } from '../lib/spacing';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
@@ -220,7 +223,9 @@ export default function Permissions() {
 
 function PermissionCard({ Icon, title, body, status, statusOk, actionLabel, onPress, muted = false, granted = false }) {
   return (
-    <View style={[styles.card, muted && styles.cardMuted, granted && styles.cardGranted]}>
+    <View style={[styles.card, granted && styles.cardGranted]}>
+      {/* Verre doux sans contour ; une autorisation « jamais demandée » est plus pâle (niveau 1). */}
+      <SoftFill level={muted ? 1 : 2} />
       <View style={styles.cardHead}>
         <View style={[styles.cardIconWrap, muted && styles.cardIconWrapMuted]}>
           <Icon color={muted ? 'rgba(255,255,255,0.45)' : ACCENT} />
@@ -267,8 +272,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.xl,
   },
   // Même largeur que le bouton retour (ROUND_SIZE.nav) : garde le titre centré.
   iconBtnGhost: { width: ROUND_SIZE.nav, height: ROUND_SIZE.nav },
@@ -282,7 +287,7 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   listContent: {
     paddingHorizontal: 24,
-    paddingBottom: 40,
+    paddingBottom: SPACE.xxxl,
   },
 
   intro: {
@@ -290,16 +295,16 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 20,
     color: 'rgba(255,255,255,0.60)',
-    marginBottom: 22,
+    marginBottom: SPACE.xl,
   },
 
+  // Une autorisation = une carte de verre doux, 24 dedans, 24 jusqu'à la suivante.
   card: {
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    padding: 18,
-    marginBottom: 14,
+    borderRadius: 24,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
+    padding: SPACE.xl,
+    marginBottom: SPACE.xl,
   },
   cardGranted: {
     opacity: 0.55,
@@ -312,20 +317,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardMuted: {
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderColor: 'rgba(255,255,255,0.08)',
-  },
   cardHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 10,
+    gap: SPACE.lg,
+    marginBottom: SPACE.lg,
   },
   cardIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.10)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -346,8 +347,8 @@ const styles = StyleSheet.create({
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 4,
+    gap: SPACE.sm,
+    marginTop: SPACE.xs,
   },
   statusDot: { width: 6, height: 6, borderRadius: 3 },
   statusText: {
@@ -361,9 +362,9 @@ const styles = StyleSheet.create({
   cardBody: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
-    lineHeight: 19,
+    lineHeight: 20,
     color: 'rgba(255,255,255,0.60)',
-    marginBottom: 14,
+    marginBottom: SPACE.lg,
   },
 
   cardCta: {
@@ -375,6 +376,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 16,
     color: 'rgba(255,255,255,0.35)',
-    marginTop: 8,
+    marginTop: SPACE.sm,
   },
 });
