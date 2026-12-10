@@ -499,7 +499,7 @@ function ProfileContent() {
                       sessionsLeft={sessionsLeft}
                     />, undefined, 28, { bottom: STACK_GAP }, SHARE_RESERVE_BARE)}
                   </ProfileReveal>
-                  <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
+                  <ProfileWeek sessions={sessions} stats={stats} level={levelView.level} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
                   <ProfileReveal index={4}>
                     <ProfileSeasonRow
                       sessions={sessions}
