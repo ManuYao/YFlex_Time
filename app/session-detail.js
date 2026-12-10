@@ -10,6 +10,9 @@ import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
 import MixCompositionBar from '../components/common/MixCompositionBar';
 import Reveal from '../components/common/Reveal';
+import { SoftFill } from '../components/common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import { SPACE } from '../lib/spacing';
 import { loadHistory, formatMixBreakdown } from '../lib/history';
 import { GAME_ROUTES, gameTagLabel, isGameSession } from '../lib/gameHistoryShape';
 import { sessionWorkSeconds } from '../lib/profileStats';
@@ -160,7 +163,7 @@ function SessionDetail() {
             <StatCell label="REPOS" value={restValue} color="#4A90FF" />
           </Reveal>
           {!!formatMixBreakdown(session) && (
-            <Reveal index={2} style={{ marginTop: 16, paddingHorizontal: 12 }}>
+            <Reveal index={2} style={{ marginTop: SPACE.xl, paddingHorizontal: SPACE.md }}>
               <MixCompositionBar session={session} height={8} detail />
             </Reveal>
           )}
@@ -192,6 +195,7 @@ function SessionDetail() {
 function StatCell({ label, value, color }) {
   return (
     <View style={styles.statCell}>
+      <SoftFill level={2} />
       <Text style={styles.statCellLabel}>{label}</Text>
       <Text style={[styles.statCellValue, { color }]}>{value}</Text>
     </View>
@@ -236,8 +240,8 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 16,
+    gap: SPACE.sm,
+    marginBottom: SPACE.xl,
   },
   badgeDot: {
     width: 8,
@@ -310,30 +314,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     width: '100%',
     maxWidth: 360,
-    gap: 8,
+    gap: SPACE.md,
   },
+  // Cases en verre doux, sans contour ; plus hautes, chiffre plus gros.
   statCell: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'transparent',
+    paddingVertical: SPACE.lg,
+    paddingHorizontal: SPACE.sm,
+    borderRadius: 20,
+    overflow: 'hidden',
     alignItems: 'center',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   statCellLabel: {
     fontFamily: fonts.sansBold,
-    fontSize: 9,
+    fontSize: 10,
     letterSpacing: 1.8,
     color: 'rgba(255,255,255,0.50)',
     textTransform: 'uppercase',
-    marginBottom: 4,
+    marginBottom: SPACE.sm,
   },
   statCellValue: {
     fontFamily: fonts.monoExtraBold,
-    fontSize: 14,
+    fontSize: 16,
     letterSpacing: -0.2,
   },
 

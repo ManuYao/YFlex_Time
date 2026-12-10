@@ -18,6 +18,11 @@ import Animated, {
 import PageDots from '../common/PageDots';
 import Button from '../common/Button';
 import IconButton from '../common/IconButton';
+import Chip from '../common/Chip';
+import PressTap from '../common/PressTap';
+import { SoftFill } from '../common/SoftSurface';
+import { SPACE } from '../../lib/spacing';
+import { ROUND_SIZE } from '../../lib/buttonTokens';
 import MixPill from '../common/MixPill';
 import { useCollapsingHeader } from '../common/CollapsingHeader';
 import { goBackSafe } from '../../lib/navigation';
@@ -329,30 +334,15 @@ function HistoryPage({
         activeIndex={FILTERS.indexOf(filter)}
       >
         {FILTERS.map((f) => {
-          const isActive = f === filter;
-          const color = f === 'TOUS' ? '#FFFFFF' : findColor(f);
+          // Vraie puce de l'app (verre doux, sans contour) : teintée de la couleur du mode quand elle est choisie.
           return (
-            <Pressable
+            <Chip
               key={f}
+              label={f}
+              selected={f === filter}
+              color={f === 'TOUS' ? undefined : findColor(f)}
               onPress={() => handleFilter(f)}
-              style={({ pressed }) => [
-                styles.filterChip,
-                {
-                  backgroundColor: isActive ? color : 'rgba(255,255,255,0.06)',
-                  borderColor: isActive ? color : 'rgba(255,255,255,0.12)',
-                  transform: [{ scale: pressed ? 0.94 : 1 }],
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.filterText,
-                  { color: isActive ? '#0A0A0A' : 'rgba(255,255,255,0.8)' },
-                ]}
-              >
-                {f}
-              </Text>
-            </Pressable>
+            />
           );
         })}
       </ChipRow>
@@ -572,52 +562,59 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
     return () => clearTimeout(t);
   }, [pending]);
 
+  // Actions au glissé : une pastille ronde (bouton rond de l'app) au lieu d'un grand rectangle plein à bords droits.
+  // « Garder » (vert) pour une séance en sursis, corbeille (rouge) pour la supprimer ; même geste que le constructeur de MIX.
   const renderLeftActions = () => (
-    <Pressable
-      onPress={() => {
-        swipeRef.current?.close();
-        onKeep?.();
-      }}
-      style={({ pressed }) => [
-        styles.keepAction,
-        pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-      ]}
-    >
-      <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
-        <Path
-          d="M6 3.5 3 6.5l3 3M3.5 6.5h7a4 4 0 0 1 0 8H7"
-          stroke="#0A0A0A"
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-      <Text style={styles.keepLabel}>{'Annuler la\nsuppression'}</Text>
-    </Pressable>
+    <View style={styles.keepAction}>
+      <IconButton
+        icon={
+          <Svg width={20} height={20} viewBox="0 0 18 18" fill="none">
+            <Path
+              d="M6 3.5 3 6.5l3 3M3.5 6.5h7a4 4 0 0 1 0 8H7"
+              stroke="#0A0A0A"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        }
+        size={ROUND_SIZE.nav + 4}
+        variant="accent"
+        color="#1FC777"
+        onPress={() => {
+          swipeRef.current?.close();
+          onKeep?.();
+        }}
+        accessibilityLabel="Garder la séance"
+      />
+      <Text style={styles.keepLabel}>Garder</Text>
+    </View>
   );
 
   const renderRightActions = () => (
-    <Pressable
-      onPress={() => {
-        swipeRef.current?.close();
-        onDelete?.();
-      }}
-      style={({ pressed }) => [
-        styles.deleteAction,
-        pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-      ]}
-    >
-      <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
-        <Path
-          d="M3 5h12M7 5V3h4v2M5 5l1 10h6l1-10M8 8v5M10 8v5"
-          stroke="#FFFFFF"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-      <Text style={styles.deleteLabel}>Supprimer</Text>
-    </Pressable>
+    <View style={styles.deleteAction}>
+      <IconButton
+        icon={
+          <Svg width={20} height={20} viewBox="0 0 18 18" fill="none">
+            <Path
+              d="M3 5h12M7 5V3h4v2M5 5l1 10h6l1-10M8 8v5M10 8v5"
+              stroke="#FFFFFF"
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        }
+        size={ROUND_SIZE.nav + 4}
+        variant="accent"
+        color="#FF5454"
+        onPress={() => {
+          swipeRef.current?.close();
+          onDelete?.();
+        }}
+        accessibilityLabel="Supprimer la séance"
+      />
+    </View>
   );
 
   return (
@@ -633,21 +630,10 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
       containerStyle={styles.swipeContainer}
     >
       <Animated.View>
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.row,
-          pending && styles.rowPending,
-          pressed && { opacity: 0.7, transform: [{ scale: 0.98 }] },
-        ]}
-      >
-        <View style={[styles.rowBlob, { backgroundColor: color }]} pointerEvents="none" />
-        <View
-          style={[
-            styles.rowBadge,
-            { backgroundColor: `${color}22`, borderColor: `${color}44` },
-          ]}
-        >
+      <PressTap onPress={onPress} style={[styles.row, pending && styles.rowPending]}>
+        {/* Verre doux teinté de la couleur du mode (plus de rond coloré à bord net dans le coin, plus de contour). */}
+        <SoftFill color={color} level={1} />
+        <View style={[styles.rowBadge, { backgroundColor: tint(color, 0.2) }]}>
           <Text style={[styles.rowBadgeText, { color }]}>{session.name.slice(0, 4)}</Text>
         </View>
 
@@ -684,7 +670,7 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
             strokeLinejoin="round"
           />
         </Svg>
-      </Pressable>
+      </PressTap>
       </Animated.View>
     </Swipeable>
   );
@@ -731,11 +717,11 @@ const styles = StyleSheet.create({
   heroRow: {
     flexDirection: 'row',
     paddingHorizontal: 24,
-    gap: 8,
+    gap: SPACE.md,
     // Espacement d'origine : breakdownRow n'a plus de hauteur figée, donc
     // rien à lui laisser ici en permanence — seulement pendant qu'il affiche
     // quelque chose (voir breakdownInner.paddingVertical plus bas).
-    marginBottom: 20,
+    marginBottom: SPACE.xl,
   },
   // flex sur le Pressable, pas sur la carte : sans ce relais la carte
   // enveloppée se réduirait à la largeur de son contenu.
@@ -751,8 +737,8 @@ const styles = StyleSheet.create({
     // Ici flexBasis reste `auto` : le contenu fixe la hauteur, et grow ne sert
     // qu'à égaliser les trois cartes sur la plus haute.
     flexGrow: 1,
-    paddingVertical: 18,
-    paddingHorizontal: 8,
+    paddingVertical: SPACE.xl,
+    paddingHorizontal: SPACE.sm,
     // Verre doux (piste D) : plus de bordure dure, le dégradé teinté est posé dans la carte.
     borderRadius: 26,
     boxShadow: SURFACE_HIGHLIGHT,
@@ -768,7 +754,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2.2,
     color: 'rgba(255,255,255,0.62)',
     textTransform: 'uppercase',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   heroValueRow: {
     flexDirection: 'row',
@@ -792,7 +778,7 @@ const styles = StyleSheet.create({
     fontSize: 9.5,
     letterSpacing: 0.9,
     color: 'rgba(255,255,255,0.52)',
-    marginTop: 4,
+    marginTop: SPACE.xs,
   },
   heroShine: {
     position: 'absolute',
@@ -828,12 +814,12 @@ const styles = StyleSheet.create({
     // La "respiration" demandée ne vaut que pendant l'affichage : elle vit
     // ici, sur le contenu qui apparaît/disparaît, pas sur breakdownRow qui
     // resterait sinon en permanence plus haut qu'avant.
-    paddingVertical: 8,
+    paddingVertical: SPACE.md,
   },
   breakdownBarTrack: {
     flexDirection: 'row',
     width: '100%',
-    height: 10,
+    height: 12,
     borderRadius: 6,
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.06)',
@@ -848,23 +834,11 @@ const styles = StyleSheet.create({
 
   filtersRow: {
     flexGrow: 0,
-    marginBottom: 16,
+    marginBottom: SPACE.xl,
   },
   filtersContent: {
     paddingHorizontal: 24,
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  filterText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 1.7,
-    textTransform: 'uppercase',
+    gap: SPACE.md,
   },
 
   list: {
@@ -879,35 +853,36 @@ const styles = StyleSheet.create({
   },
 
   bottom: {
-    paddingTop: 10,
-    paddingBottom: 8,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.sm,
   },
 
   empty: {
-    paddingVertical: 64,
+    paddingVertical: SPACE.xxxl,
     alignItems: 'center',
   },
   emptyTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 16,
+    fontSize: 17,
     color: 'rgba(255,255,255,0.8)',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   emptyHint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
+    fontSize: 13,
     color: 'rgba(255,255,255,0.4)',
   },
 
+  // Entre deux jours : 32 (grande section) ; le titre du jour est à 16 de ses séances.
   group: {
-    marginBottom: 24,
+    marginBottom: SPACE.xxl,
   },
 
   moreWrap: {
     alignItems: 'center',
-    gap: 8,
-    paddingTop: 4,
-    paddingBottom: 8,
+    gap: SPACE.md,
+    paddingTop: SPACE.sm,
+    paddingBottom: SPACE.md,
   },
   moreHint: {
     fontFamily: fonts.monoRegular,
@@ -917,90 +892,64 @@ const styles = StyleSheet.create({
   },
   groupLabel: {
     fontFamily: fonts.sansBold,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
     textTransform: 'uppercase',
-    marginBottom: 10,
-    paddingHorizontal: 4,
+    marginBottom: SPACE.lg,
+    paddingHorizontal: SPACE.xs,
   },
 
   swipeContainer: {
-    marginBottom: 8,
-    borderRadius: 18,
+    marginBottom: SPACE.lg,
+    borderRadius: 24,
     overflow: 'hidden',
   },
+  // Carte d'une séance : verre doux teinté (SoftFill posé dedans), sans contour, rayon 24, 16 entre deux cartes.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: 'rgba(255,255,255,0.055)',
-    borderColor: 'transparent',
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 14,
+    gap: SPACE.lg,
+    borderRadius: 24,
+    padding: SPACE.lg,
+    minHeight: 84,
     overflow: 'hidden',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
+  // Zones qui se découvrent au glissé : seulement la pastille ronde, à sa place (plus de rectangle plein).
   deleteAction: {
-    width: 96,
-    backgroundColor: '#FF5454',
-    alignItems: 'center',
+    width: 88,
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    borderTopRightRadius: 18,
-    borderBottomRightRadius: 18,
-    gap: 4,
   },
   keepAction: {
-    width: 116,
-    backgroundColor: '#1FC777',
-    alignItems: 'center',
+    width: 104,
+    alignItems: 'flex-start',
     justifyContent: 'center',
-    borderTopLeftRadius: 18,
-    borderBottomLeftRadius: 18,
-    gap: 5,
-    paddingHorizontal: 8,
+    gap: SPACE.xs,
   },
   keepLabel: {
-    color: '#0A0A0A',
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 10,
-    lineHeight: 13,
-    letterSpacing: 1.1,
+    color: 'rgba(255,255,255,0.7)',
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 1,
     textTransform: 'uppercase',
-    textAlign: 'center',
+    paddingLeft: SPACE.sm,
   },
   // Carte en sursis : estompée tant qu'on ne l'a pas gardée.
   rowPending: {
     opacity: 0.55,
   },
-  deleteLabel: {
-    color: '#FFFFFF',
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-  },
-  rowBlob: {
-    position: 'absolute',
-    top: -16,
-    left: -16,
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    opacity: 0.2,
-  },
   rowBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1.5,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rowBadgeText: {
     fontFamily: fonts.sansBold,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1.3,
   },
   rowInfo: {
@@ -1009,19 +958,19 @@ const styles = StyleSheet.create({
   },
   rowName: {
     fontFamily: fonts.sansBold,
-    fontSize: 14,
+    fontSize: 15,
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },
   rowMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
+    gap: SPACE.sm,
+    marginTop: SPACE.xs,
   },
   rowMetaText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
+    fontSize: 12,
     color: 'rgba(255,255,255,0.50)',
   },
   // Le dernier mot de la ligne (mode, ou exercices d'une partie) rétrécit au lieu de déborder.
