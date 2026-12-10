@@ -19,7 +19,7 @@ import PageDots from '../common/PageDots';
 import Button from '../common/Button';
 import IconButton from '../common/IconButton';
 import MixPill from '../common/MixPill';
-import CollapsingHeader, { useCollapsingHeader } from '../common/CollapsingHeader';
+import { useCollapsingHeader } from '../common/CollapsingHeader';
 import { goBackSafe } from '../../lib/navigation';
 import { TIMERS } from '../../lib/timers-config';
 import MixCompositionBar from '../common/MixCompositionBar';
@@ -229,7 +229,16 @@ function HistoryPage({
           liste défile. Posé DANS LE FLUX, sans fond (components/common/CollapsingHeader.js) : sur ce fond dégradé et ce décor de
           saison, un fond plein ferait une bande plus sombre. Les cartes de tête, la répartition et les filtres sont les
           premiers éléments de la liste : ils défilent avec elle et rendent la place à la liste. */}
-      <CollapsingHeader header={header} title="Mon historique" subtitle={subtitle} flow />
+      {/* Titre FIXE (10/12/2026) : l'en-tete qui se replie (CollapsingHeader) provoquait un OutOfMemoryError dans scheduleOnUI sur telephone
+          (boucle de planification des animations, vu avec ET sans gestionnaire de defilement). A reecrire et a tester avant de le remettre. */}
+      <View style={{ paddingHorizontal: 24, paddingBottom: 10 }}>
+        <Text style={{ fontFamily: fonts.sansExtraBold, fontSize: 26, lineHeight: 30, color: '#FFFFFF' }} numberOfLines={1}>
+          Mon historique
+        </Text>
+        <Text style={{ fontFamily: fonts.sansMedium, fontSize: 12, lineHeight: 18, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>
+          {subtitle}
+        </Text>
+      </View>
 
       <Animated.ScrollView
         {...header.scrollProps}
