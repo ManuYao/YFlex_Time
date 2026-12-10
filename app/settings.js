@@ -338,6 +338,8 @@ function SettingsContent() {
         'flexTimer_bodyWeight',
         // Journal des charges (lib/loadJournal.js) : local, effacé avec le reste.
         'flexTimer_loadJournal',
+        // Historique long des charges (lib/loadHistory.js) : local, effacé avec le reste.
+        'flexTimer_loadHistory',
         // Trophées (lib/trophyFacts.js, lib/badgeCelebration.js) : faits mémorisés (mix publié,
         // lien envoyé, exercices…), trophées déjà annoncés et passage à la version 2. Sans cette
         // purge, un trophée regagné après un reset ne serait jamais annoncé.
