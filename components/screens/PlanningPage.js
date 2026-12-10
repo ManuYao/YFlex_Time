@@ -62,6 +62,9 @@ import {
 } from '../../lib/planning';
 import { SOFT_EDGE } from '../../lib/softEdge';
 
+// Agrandissement de la rangée des jours quand elle est « zoomée » (voir rowZoomed).
+const ROW_ZOOM_SCALE = 1.1;
+
 // Maintien pour lancer le MIX d'un bloc : 2 s pile (demande utilisateur).
 const LAUNCH_HOLD_MS = 2000;
 // Dérive tolérée du doigt pendant le maintien : l'appui n'est annulé qu'au-delà
@@ -107,6 +110,16 @@ function PlanningContent({
   const [planning, setPlanning] = useState(emptyPlanning);
   // Faux tant que le planning n'est pas lu : sans ça « Aucun bloc » clignotait un instant avant les vrais blocs.
   const [planningLoaded, setPlanningLoaded] = useState(false);
+  // Rangée des 7 jours : zoomée à l'arrivée, rétrécie par un toucher hors de
+  // la rangée, re-zoomée par un toucher sur un jour (demande du 10/12).
+  const [rowZoomed, setRowZoomed] = useState(true);
+  const rowScale = useSharedValue(ROW_ZOOM_SCALE);
+  useEffect(() => {
+    rowScale.value = withTiming(rowZoomed ? ROW_ZOOM_SCALE : 1, { duration: 220 });
+  }, [rowZoomed, rowScale]);
+  const rowZoomStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: rowScale.value }],
+  }));
   const [dayKey, setDayKey] = useState(() =>
     focus?.dayKey && DAYS.some((d) => d.key === focus.dayKey) ? focus.dayKey : todayKey()
   );
@@ -392,6 +405,7 @@ function PlanningContent({
         />
       </View>
 
+      <Animated.View style={rowZoomStyle}>
       <ChipRow
         style={styles.daysRow}
         contentContainerStyle={styles.daysContent}
@@ -410,6 +424,7 @@ function PlanningContent({
               blockCount={dayBlocks.length}
               onPress={() => {
                 if (d.key !== dayKey) haptic.selection(); // jour déjà ouvert : pas de vibration pour rien
+                setRowZoomed(true);
                 setDayKey(d.key);
               }}
               onArchiveToggle={() => handleArchiveToggle(d.key)}
@@ -417,6 +432,7 @@ function PlanningContent({
           );
         })}
       </ChipRow>
+      </Animated.View>
 
       <ScrollView
         ref={bodyRef}
@@ -424,6 +440,7 @@ function PlanningContent({
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
         fadingEdgeLength={SOFT_EDGE}
+        onTouchStart={() => setRowZoomed(false)}
         onLayout={(e) => {
           bodyH.current = e.nativeEvent.layout.height;
         }}
