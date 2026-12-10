@@ -80,7 +80,7 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
   }));
 
   return (
-    <View style={[styles.row, compact && styles.rowCompact, rowStyle]} accessibilityRole="tablist">
+    <View style={[styles.row, compact && styles.rowCompact, rowStyle]} accessibilityRole="tablist" pointerEvents={solid ? 'box-none' : 'auto'}>
       <Animated.View style={[styles.indicator, solid && styles.indicatorSolid, indicator]} pointerEvents="none" />
       {tabs.map((tab) => {
         const active = tab.id === value;

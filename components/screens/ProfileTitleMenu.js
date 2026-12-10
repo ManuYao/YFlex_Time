@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   cancelAnimation,
   Easing,
@@ -13,7 +13,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import PressTap from '../common/PressTap';
-import AppIcon from '../common/AppIcon';
 import ProfileTabs from './ProfileTabs';
 import { fonts } from '../../lib/fonts';
 import { easeCalm } from '../../lib/animations';
@@ -62,10 +61,6 @@ export function ProfileTitleButton({ live, open, onPress, label = 'Profil' }) {
   }, [live, still]);
 
   const wrap = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value * on.value }] }));
-  const chevron = useAnimatedStyle(() => ({
-    opacity: on.value,
-    transform: [{ rotate: open.value * 180 + 'deg' }],
-  }));
 
   return (
     <Animated.View style={wrap}>
@@ -78,17 +73,27 @@ export function ProfileTitleButton({ live, open, onPress, label = 'Profil' }) {
         style={styles.titleTap}
       >
         <Animated.Text style={styles.title}>{label}</Animated.Text>
-        <Animated.View style={[styles.chevron, chevron]}>
-          <AppIcon name="down" size={14} color="rgba(255,255,255,0.7)" />
-        </Animated.View>
       </PressTap>
     </Animated.View>
   );
 }
 
 // Le panneau des rubriques : posé sous le titre, par-dessus le contenu.
-export function ProfileTitlePanel({ open, openSV, tab, onChange, badge, onClose }) {
+export function ProfileTitlePanel({ open, openSV, scrollY, tab, onChange, badge, onClose }) {
   const [mounted, setMounted] = useState(false);
+  // La page reste libre de défiler (aucune couche ne la couvre) : dès qu'on la fait bouger, le panneau se ferme.
+  const startY = useSharedValue(0);
+  const armed = useSharedValue(0);
+  useEffect(() => {
+    startY.value = scrollY.value;
+    armed.value = open ? 1 : 0;
+  }, [open]);
+  useAnimatedReaction(
+    () => armed.value === 1 && Math.abs(scrollY.value - startY.value) > 8,
+    (moved, prev) => {
+      if (moved && !prev) runOnJS(onClose)();
+    }
+  );
 
   useEffect(() => {
     if (open) {
@@ -109,9 +114,8 @@ export function ProfileTitlePanel({ open, openSV, tab, onChange, badge, onClose 
   if (!mounted) return null;
   return (
     <View style={styles.layer} pointerEvents="box-none">
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fermer les rubriques" />
       <Animated.View style={[styles.panel, anim]} pointerEvents="box-none">
-        <View style={styles.panelRow}>
+        <View style={styles.panelRow} pointerEvents="box-none">
           <ProfileTabs
             solid
             value={tab}
@@ -143,7 +147,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: -0.4,
   },
-  chevron: { width: 14, height: 14, marginLeft: -2 },
   layer: { ...StyleSheet.absoluteFill, zIndex: 20 },
   // Les rubriques reviennent EXACTEMENT comme dans la page (mêmes pastilles, même largeur), posées
   // juste sous le titre, en pastilles pleines (aucun rectangle de fond : il se voyait comme un carreau noir).

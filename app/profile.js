@@ -617,6 +617,7 @@ function ProfileContent() {
             <ProfileTitlePanel
               open={menuOpen && titleLive}
               openSV={menuSV}
+              scrollY={scrollY}
               tab={tab}
               badge={requestCount}
               onChange={setTab}
