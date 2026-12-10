@@ -12,6 +12,7 @@ import { buildChartNote } from '../../lib/analysisNotes';
 const TONE_MARK = {
   plus: { glyph: '+', color: '#4FD08A' },
   nudge: { glyph: '→', color: '#8EC5FF' },
+  minus: { glyph: '−', color: '#FFB347' }, // le « − » du Profil : un constat honnête, jamais un reproche
 };
 const TIP_COLOR = '#8EC5FF';
 
