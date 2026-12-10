@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, StyleSheet, Keyboard } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -30,7 +30,7 @@ import ShineSweep from '../common/ShineSweep';
 import MiniToast from '../common/MiniToast';
 import { goBackSafe } from '../../lib/navigation';
 import { fonts } from '../../lib/fonts';
-import { categoryChip } from '../../lib/exercises';
+import { categoryChip, getCategory } from '../../lib/exercises';
 import { SoftFill } from '../common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { SPACE } from '../../lib/spacing';
@@ -48,6 +48,21 @@ import { usePlanningMixLink } from '../../hooks/usePlanningMixLink';
 import { linkedMixOfBlock } from '../../lib/libraryLimits';
 import ChipRow from '../common/ChipRow';
 import { findProgressionAdvice } from '../../lib/progression';
+import BlockTagsSheet from '../common/BlockTagsSheet';
+import BlockEvolutionSheet from '../common/BlockEvolutionSheet';
+import MiniCurve from '../common/MiniCurve';
+import { usePremiumGate } from '../../hooks/usePremiumGate';
+import { loadLoadHistory } from '../../lib/loadHistory';
+import {
+  adviceText,
+  blockAccentCategory,
+  blockAdvice,
+  blockEvolution,
+  curveRows,
+  evolutionText,
+  indexSeries,
+  previewTags,
+} from '../../lib/blockCardShape';
 import {
   DAYS,
   addBlock,
@@ -89,6 +104,10 @@ const HOLD_RETENTION = { top: 36, left: 36, right: 36, bottom: 36 };
 
 // Aucun conseil : une seule référence, pour ne pas redessiner la page pour rien.
 const NO_ADVICE = {};
+// Historique des charges pas encore lu (ou verrouillé) : une seule référence vide, partagée.
+const NO_INDEX = new Map();
+// Porte Premium de la case « Évolution » : la même que la courbe du Profil (lib/premiumFeatures.js).
+const EVOLUTION_GATE = 'stats.progression';
 // Couleur MIX (lib/timers-config.js) : la carte d'un bloc "activable" se
 // teinte de cette couleur sans jamais perdre sa base noire (jamais remplacer
 // une couleur, voir CLAUDE.md), même geste que le reste de l'app.
@@ -176,7 +195,17 @@ function PlanningContent({
       cancelled = true;
     };
   }, [planning, isPremium]);
+  // Historique long des charges (lib/loadHistory.js), lu UNE fois par arrivée sur la page et rangé par
+  // exercice (lib/blockCardShape.js) : chaque fiche de bloc n'y fait que des recherches. Réservé à Premium
+  // comme la courbe du Profil : un non-Premium ne le lit même pas.
+  const { locked: gateLocked, deny: gateDeny } = usePremiumGate();
+  const evolutionLocked = gateLocked(EVOLUTION_GATE);
+  const [historyIndex, setHistoryIndex] = useState(NO_INDEX);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [sheet, setSheet] = useState(null);
+  // Les feuilles ne s'empilent jamais : « Étiquettes » retient ici la suite (fiche d'un exercice ou
+  // bibliothèque) et la page l'ouvre APRÈS sa fermeture (closeListSheet).
+  const afterListRef = useRef(null);
   // Incrémenté à chaque VRAIE sauvegarde de note (texte réellement changé) —
   // fait jouer SaveFlashRing autour du champ. Pas de bouton "Enregistrer" :
   // ce contour vert est la seule confirmation que la note a bien été prise.
@@ -326,10 +355,17 @@ function PlanningContent({
       loadHistory().then((sessions) => {
         if (!cancelled) setUsedDays(daysUsedThisWeek(sessions));
       });
+      if (!evolutionLocked) {
+        loadLoadHistory().then((entries) => {
+          if (cancelled) return;
+          setHistoryIndex(indexSeries(entries));
+          setHistoryLoaded(true);
+        });
+      }
       return () => {
         cancelled = true;
       };
-    }, [])
+    }, [evolutionLocked])
   );
 
   const openSheet = (next) => {
@@ -353,6 +389,14 @@ function PlanningContent({
     }
     const detail = await pending;
     if (detail) openSheet(detail);
+    else closeSheet();
+  };
+  // Fermeture de la feuille « Étiquettes » : si une étiquette ou « Ajouter » vient d'être touché, on enchaîne
+  // sur la fiche de l'exercice ou la bibliothèque, jamais deux feuilles à la fois.
+  const closeListSheet = () => {
+    const next = afterListRef.current;
+    afterListRef.current = null;
+    if (next) openSheet(next);
     else closeSheet();
   };
   const closeBlockSheet = async () => {
@@ -407,6 +451,8 @@ function PlanningContent({
   }, [dayKey]);
   const counts = countDay(planning, dayKey);
   const today = todayKey();
+  // L'aide « maintiens un bloc pour le lancer en mix » se dit UNE fois en haut de la page (avant : sous chaque bloc).
+  const launchableCount = archived ? 0 : dayState.blocks.filter((b) => !b.archivedAt && isBlockLaunchable(b)).length;
 
   const findBlock = (id) => dayState.blocks.find((b) => b.id === id);
 
@@ -537,6 +583,17 @@ function PlanningContent({
             </Text>
           )}
 
+          {launchableCount > 0 && (
+            <View style={styles.dayLaunchHint} pointerEvents="none">
+              <AppIcon name={isPremium ? 'mix' : 'crown'} size={13} color={isPremium ? MIX_COLOR : '#F0C954'} />
+              <Text style={[styles.launchHint, !isPremium && styles.launchHintLocked]}>
+                {isPremium
+                  ? `MAINTIENS UN BLOC ${LAUNCH_HOLD_MS / 1000} S POUR LE LANCER EN MIX`
+                  : 'LANCER EN MIX DEPUIS LE PLANNING : PREMIUM'}
+              </Text>
+            </View>
+          )}
+
           {archived ? (
             !!dayState.note && <Text style={styles.noteReadOnly}>{dayState.note}</Text>
           ) : (
@@ -576,13 +633,17 @@ function PlanningContent({
                 block={block}
                 dayArchived={archived}
                 onRename={() => openSheet({ type: 'block', blockId: block.id })}
-                onAddTag={() => openSheet({ type: 'library', blockId: block.id })}
                 onOpenTag={(tagId) => openSheet({ type: 'detail', blockId: block.id, tagId })}
+                onOpenTags={() => openSheet({ type: 'tags', blockId: block.id })}
+                historyIndex={historyIndex}
+                evolutionLocked={evolutionLocked}
+                onOpenEvolution={() =>
+                  evolutionLocked ? gateDeny(EVOLUTION_GATE) : openSheet({ type: 'evolution', blockId: block.id })
+                }
                 onDelete={async () => {
                   haptic.warning();
                   await requestDeleteBlock(block.id);
                 }}
-                premiumLocked={!isPremium}
                 adviceByTag={adviceByTag}
                 onLaunch={async () => {
                   // Le maintien va jusqu'au bout même sans Premium : il explique
@@ -786,6 +847,33 @@ function PlanningContent({
         />
       )}
 
+      {sheet?.type === 'tags' && screenH > 0 && !!findBlock(sheet.blockId) && (
+        <BlockTagsSheet
+          screenH={screenH}
+          blockName={findBlock(sheet.blockId).name}
+          tags={findBlock(sheet.blockId).tags}
+          adviceByTag={adviceByTag}
+          readOnly={archived || !!findBlock(sheet.blockId).archivedAt}
+          onPickTag={(tagId) => {
+            afterListRef.current = { type: 'detail', blockId: sheet.blockId, tagId };
+          }}
+          onAdd={() => {
+            afterListRef.current = { type: 'library', blockId: sheet.blockId };
+          }}
+          onClose={closeListSheet}
+        />
+      )}
+
+      {sheet?.type === 'evolution' && screenH > 0 && !!findBlock(sheet.blockId) && (
+        <BlockEvolutionSheet
+          screenH={screenH}
+          blockName={findBlock(sheet.blockId).name}
+          rows={curveRows(findBlock(sheet.blockId).tags, historyIndex)}
+          loaded={historyLoaded}
+          onClose={closeSheet}
+        />
+      )}
+
       {sheet?.type === 'detail' && screenH > 0 &&
         !!findBlock(sheet.blockId)?.tags.some((t) => t.id === sheet.tagId) && (
         <ExerciseDetailSheet
@@ -848,11 +936,13 @@ function BlockCard({
   block,
   dayArchived,
   onRename,
-  onAddTag,
   onOpenTag,
+  onOpenTags,
+  onOpenEvolution,
   onDelete,
   onLaunch,
-  premiumLocked = false,
+  historyIndex = NO_INDEX,
+  evolutionLocked = false,
   adviceByTag = NO_ADVICE,
 }) {
   const swipeRef = useRef(null);
@@ -863,6 +953,20 @@ function BlockCard({
   // "Activable" (v15.1.0) : au moins une étiquette a un type de chrono réglé,
   // voir isBlockLaunchable() dans lib/planning.js.
   const launchable = !archived && isBlockLaunchable(block);
+  // Fiche du bloc (lib/blockCardShape.js, pur) : recalculée seulement quand les étiquettes ou l'historique
+  // changent, jamais à chaque rendu de la page. Aucune animation par étiquette.
+  const { shown, extra } = useMemo(() => previewTags(block.tags), [block.tags]);
+  const accent = useMemo(() => {
+    const id = blockAccentCategory(block.tags);
+    return id ? getCategory(id) : null;
+  }, [block.tags]);
+  const evoRaw = useMemo(
+    () => (evolutionLocked ? null : blockEvolution(block.tags, historyIndex)),
+    [block.tags, historyIndex, evolutionLocked]
+  );
+  const evo = useMemo(() => evolutionText(evoRaw), [evoRaw]);
+  const proposal = useMemo(() => (archived ? null : blockAdvice(block.tags, adviceByTag)), [archived, block.tags, adviceByTag]);
+  const tileTint = accent ? `${accent.color}${archived ? '12' : '1F'}` : 'rgba(255,255,255,0.06)';
   const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
   // Appui long piloté sur le fil d'interface (hooks/useHoldProgress.js) : la
   // barre se remplit sans refaire rendre la carte, l'action part à 2 s pile.
@@ -918,70 +1022,117 @@ function BlockCard({
         )}
       </View>
 
-      <View style={styles.tagsWrap}>
-        {block.tags.map((tag) => {
-          const chip = categoryChip(tag.category, archived);
-          const suffix =
-            archived && tag.weight != null
-              ? tag.weight === 0
-                ? ' · PDC'
-                : ` · ${tag.weight}KG`
-              : '';
-          return (
-            <PressTap
-              key={tag.id}
-              onPress={() => {
-                if (archived) return;
-                // Le maintien a abouti : le relâchement du doigt ne doit pas
-                // en plus ouvrir la fiche de l'étiquette.
-                if (hold.wasFired()) return;
-                haptic.light();
-                onOpenTag(tag.id);
-              }}
-              onPressStart={launchable ? startHold : undefined}
-              onPressEnd={launchable ? endHold : undefined}
-              pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
-              disabled={archived}
-              tapScale={0.95}
-              style={[styles.tag, { backgroundColor: chip.bg }]}
-            >
-              <Text style={[styles.tagText, { color: chip.text }]}>
-                {tag.label.toUpperCase()}
-                {suffix}
-                {/* Repère discret : cet exercice peut monter (conseil de charge, Premium). */}
-                {adviceByTag[tag.id] ? '  ↑' : ''}
+      {/* Deux cases côte à côte (maquette du 11/12/2026) : à gauche l'ÉVOLUTION de la charge (un toucher ouvre la
+          liste des courbes du bloc), à droite les ÉTIQUETTES en petit (un toucher les ouvre en grand). Le
+          maintien de 2 s lance toujours le bloc en MIX depuis ces deux cases. */}
+      <View style={styles.tiles}>
+        <PressTap
+          onPress={() => {
+            // Le maintien a abouti : le relâchement du doigt ne doit pas en plus ouvrir la feuille.
+            if (hold.wasFired()) return;
+            onOpenEvolution();
+          }}
+          // Verrouillée : le refus commun (pop-up Premium) donne sa propre vibration d'alerte.
+          onHapticIn={evolutionLocked ? undefined : () => haptic.light()}
+          onPressStart={launchable ? startHold : undefined}
+          onPressEnd={launchable ? endHold : undefined}
+          pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
+          tapScale={0.97}
+          accessibilityLabel="Évolution des charges de ce bloc"
+          containerStyle={styles.evoCol}
+          style={[styles.tile, { backgroundColor: tileTint }]}
+        >
+          <View style={styles.tileKickerRow}>
+            <Text style={styles.tileKicker}>ÉVOLUTION</Text>
+            {evolutionLocked ? <AppIcon name="crown" size={12} color="#F0C954" /> : null}
+          </View>
+          {evolutionLocked ? (
+            <Text style={styles.evoLocked}>Courbe de ta charge, réservée à Premium</Text>
+          ) : (
+            <>
+              <Text style={styles.evoBig} numberOfLines={1}>
+                {evo.big}
               </Text>
-            </PressTap>
-          );
-        })}
+              <Text style={styles.evoCaption} numberOfLines={1}>
+                {evo.caption}
+              </Text>
+              {evo.curve ? (
+                <MiniCurve points={evoRaw.points} color={accent ? accent.text : '#FFFFFF'} height={30} style={styles.evoCurve} />
+              ) : null}
+              {evo.sub ? (
+                <Text style={styles.evoSub} numberOfLines={1}>
+                  {evo.sub}
+                </Text>
+              ) : null}
+            </>
+          )}
+        </PressTap>
 
-        {!archived && (
-          <PressTap
-            onPress={() => {
-              if (hold.wasFired()) return;
-              haptic.light();
-              onAddTag();
-            }}
-            onPressStart={launchable ? startHold : undefined}
-            onPressEnd={launchable ? endHold : undefined}
-            pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
-            tapScale={0.95}
-            style={styles.tagAdd}
-          >
-            <Text style={styles.tagAddText}>+ AJOUTER</Text>
-          </PressTap>
-        )}
+        <PressTap
+          onPress={() => {
+            if (hold.wasFired()) return;
+            onOpenTags();
+          }}
+          onHapticIn={() => haptic.light()}
+          onPressStart={launchable ? startHold : undefined}
+          onPressEnd={launchable ? endHold : undefined}
+          pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
+          tapScale={0.97}
+          accessibilityLabel={`Étiquettes du bloc ${block.name}, ouvrir la liste`}
+          containerStyle={styles.tagsCol}
+          style={[styles.tile, { backgroundColor: tileTint }]}
+        >
+          {shown.length === 0 ? (
+            <Text style={styles.addHint}>{archived ? 'Aucun exercice' : '+ Ajouter un exercice'}</Text>
+          ) : (
+            <View style={styles.pills}>
+              {shown.map((tag) => {
+                const chip = categoryChip(tag.category, archived);
+                return (
+                  <View key={tag.id} style={[styles.pill, { backgroundColor: chip.bg }]}>
+                    <Text style={[styles.pillText, { color: chip.text }]} numberOfLines={2}>
+                      {tag.label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+          {shown.length > 0 && (
+            <View style={styles.tagsFooter}>
+              <Text style={styles.tagsMore}>{extra > 0 ? `+${extra} autre${extra > 1 ? 's' : ''}` : ''}</Text>
+              <Text style={styles.tagsMore}>Ouvrir ›</Text>
+            </View>
+          )}
+        </PressTap>
       </View>
 
-      {launchable && (
-        <View style={styles.launchHintRow} pointerEvents="none">
-          <AppIcon name={premiumLocked ? 'crown' : 'mix'} size={13} color={premiumLocked ? '#F0C954' : MIX_COLOR} />
-          <Text style={[styles.launchHint, premiumLocked && styles.launchHintLocked]}>
-            {premiumLocked
-              ? 'LANCER EN MIX DEPUIS LE PLANNING : PREMIUM'
-              : `MAINTIENS ${LAUNCH_HOLD_MS / 1000} S POUR LANCER EN MIX`}
-          </Text>
-        </View>
+      {/* Proposition : le conseil de charge (Premium, lib/loadAdviceShape.js). Rien du tout quand il n'y en a
+          pas : une case vide ne sert à rien. Un toucher ouvre la fiche de l'exercice pour monter la charge. */}
+      {proposal && (
+        <PressTap
+          onPress={() => {
+            if (hold.wasFired()) return;
+            onOpenTag(proposal.tagId);
+          }}
+          onHapticIn={() => haptic.light()}
+          onPressStart={launchable ? startHold : undefined}
+          onPressEnd={launchable ? endHold : undefined}
+          pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
+          tapScale={0.98}
+          accessibilityLabel="Proposition de charge"
+          containerStyle={styles.proposalWrap}
+          style={styles.proposal}
+        >
+          <AppIcon name="bulb" size={18} color="#F0C954" />
+          <View style={styles.proposalText}>
+            <Text style={styles.proposalKicker}>PROPOSITION</Text>
+            <Text style={styles.proposalBody}>
+              {adviceText(proposal)}
+              {proposal.extra > 0 ? `  (+${proposal.extra} autre${proposal.extra > 1 ? 's' : ''})` : ''}
+            </Text>
+          </View>
+        </PressTap>
       )}
     </View>
   );
@@ -1328,11 +1479,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: `${MIX_COLOR}59`,
   },
-  launchHintRow: {
+  // L'aide du maintien, dite une seule fois sous le résumé du jour (comme archiveHint : remonte sous le résumé).
+  dayLaunchHint: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.sm,
-    marginTop: SPACE.lg,
+    marginTop: -SPACE.md,
+    marginBottom: SPACE.xl,
   },
   launchHint: {
     fontFamily: fonts.monoBold,
@@ -1378,37 +1531,130 @@ const styles = StyleSheet.create({
   blockMenu: {
     margin: -8,
   },
-  tagsWrap: {
+  // Fiche d'un bloc : deux cases côte à côte (12 entre elles), de même hauteur. La largeur se règle sur le
+  // conteneur de la zone d'appui (PressTap : `containerStyle`), la case remplit ce conteneur.
+  tiles: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: SPACE.md,
+  },
+  evoCol: { flex: 5 },
+  tagsCol: { flex: 7 },
+  tile: {
+    flex: 1,
+    borderRadius: 18,
+    padding: SPACE.md,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  tileKickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACE.sm,
+  },
+  tileKicker: {
+    fontFamily: fonts.monoBold,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    color: 'rgba(255,255,255,0.50)',
+  },
+  // Chiffre vedette : la police des chiffres (×1,18 pour la hauteur de ligne, piège n°15).
+  evoBig: {
+    fontFamily: fonts.display,
+    fontSize: 32,
+    lineHeight: 38,
+    color: '#FFFFFF',
+  },
+  evoCaption: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.60)',
+  },
+  evoCurve: {
+    marginTop: SPACE.sm,
+  },
+  evoSub: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11.5,
+    color: 'rgba(255,255,255,0.45)',
+    marginTop: SPACE.sm,
+  },
+  evoLocked: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.60)',
+  },
+  // Étiquettes en petit : 2 par ligne, même largeur, pas de texte coupé net (2 lignes au plus).
+  pills: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    columnGap: SPACE.md,
-    rowGap: SPACE.md,
+    justifyContent: 'space-between',
+    rowGap: SPACE.sm,
   },
-  // Puces sans contour : la teinte du groupe musculaire (fond) et son texte, un reflet d'un pixel.
-  tag: {
-    borderRadius: 999,
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.sm,
+  pill: {
+    width: '48%',
+    minHeight: 40,
+    borderRadius: 12,
+    paddingHorizontal: SPACE.sm,
+    paddingVertical: SPACE.xs,
+    alignItems: 'center',
+    justifyContent: 'center',
     boxShadow: SURFACE_HIGHLIGHT,
   },
-  tagText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 0.6,
+  pillText: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 11.5,
+    lineHeight: 14,
+    textAlign: 'center',
   },
-  // « + Ajouter » : une puce de verre (plus de pointillés).
-  tagAdd: {
-    borderRadius: 999,
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.sm,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    boxShadow: SURFACE_HIGHLIGHT,
+  tagsFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 'auto',
+    paddingTop: SPACE.md,
   },
-  tagAddText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 0.6,
+  tagsMore: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11.5,
+    color: 'rgba(255,255,255,0.50)',
+  },
+  addHint: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 13,
     color: 'rgba(255,255,255,0.55)',
+    textAlign: 'center',
+    marginVertical: SPACE.lg,
+  },
+  // Proposition (conseil de charge) : un bandeau calme sous les deux cases, 12 plus bas.
+  proposalWrap: {
+    marginTop: SPACE.md,
+  },
+  proposal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    borderRadius: 18,
+    padding: SPACE.md,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  proposalText: {
+    flex: 1,
+  },
+  proposalKicker: {
+    fontFamily: fonts.monoBold,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    color: 'rgba(255,255,255,0.50)',
+    marginBottom: 2,
+  },
+  proposalBody: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#FFFFFF',
   },
 
   empty: {
