@@ -45,9 +45,9 @@ import {
   DAYS,
   addBlock,
   addTag,
-  archiveBlock,
   archiveDay,
   countDay,
+  duplicateBlock,
   emptyPlanning,
   daysUsedThisWeek,
   formatArchiveDate,
@@ -685,9 +685,9 @@ function PlanningContent({
             setPlanning(next);
             showToast({ text: `Bloc déplacé vers ${getDay(toKey).long}`, dayKey: toKey });
           }}
-          onArchive={async () => {
-            const { planning: next } = await archiveBlock(planning, dayKey, sheet.blockId);
-            setPlanning(next);
+          onDuplicate={async (name) => {
+            setPlanning(await duplicateBlock(planningRef.current, dayKey, sheet.blockId, name));
+            showToast({ text: `Bloc « ${name} » créé`, dayKey });
           }}
           onReopen={async () => {
             setPlanning(await reopenBlock(planning, dayKey, sheet.blockId));
