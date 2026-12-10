@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -21,19 +21,19 @@ import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { SPACE } from '../../lib/spacing';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMyPublications } from '../../hooks/useMyPublications';
+import { usePlanningMixLink } from '../../hooks/usePlanningMixLink';
 import { usePremium } from '../../hooks/usePremium';
 import {
   FREE_CREATIONS,
   FREE_DOWNLOADS,
   emitMixPauseRequest,
-  hasRoomFor,
   isPaused,
   isPlanningMix,
   limitKindOf,
   pauseGroups,
 } from '../../lib/libraryLimits';
 import { DAYS, addBlockWithTags, getDay, loadPlanning } from '../../lib/planning';
-import { PLANNING_MIX_COLOR, buildBlockFromMix, buildPlannedMix, unlinkFromPlanning } from '../../lib/planningMix';
+import { PLANNING_MIX_COLOR, buildBlockFromMix, buildPlannedMix } from '../../lib/planningMix';
 import { groupOfBlockLabel } from '../../lib/exercises';
 
 const ONLINE = '#1FC777';
@@ -81,6 +81,12 @@ export default function MixLibrarySheet({
   // Mix du Planning dont on a touché la croix : l'encadré « tout supprimer / le remettre dans mes créations »
   // s'ouvre sous sa ligne (jamais une deuxième feuille par-dessus celle-ci).
   const [askDeleteId, setAskDeleteId] = useState(null);
+  // Actions communes avec la page Planning (remettre dans mes créations, tout supprimer) et réparation des mix restés
+  // liés à un bloc du Planning supprimé depuis (jamais supprimés : ils retournent dans leurs créations).
+  const planningMixLink = usePlanningMixLink();
+  useEffect(() => {
+    planningMixLink.reconcileOrphans();
+  }, []);
   // Mettre un mix dans le Planning : `pickFor` = le mix (la feuille montre alors les 7 jours à la place de la
   // liste, jamais une feuille sur une autre), `pickMode` = 'send' (MON mix : il se LIE au bloc créé, le constructeur
   // remet le Planning à jour) ou 'copy' (un mix sauvegardé, lecture seule : copie sans lien). `days` = l'état du
@@ -237,16 +243,15 @@ export default function MixLibrarySheet({
   // reprend sa place : créations privées, ou publiés s'il est en ligne). Dans les deux cas le planning ne change pas.
   const keepWithoutPlanning = async (m) => {
     setAskDeleteId(null);
-    await saveAsLibraryEntry(unlinkFromPlanning(m));
-    // Si c'est aussi le MIX courant, il perd son lien lui aussi : sinon son prochain enregistrement le re-lierait.
-    if (currentMix && currentMix.id === m.id) await saveCurrentMix(unlinkFromPlanning(currentMix));
+    // Si c'est aussi le MIX courant, il perd son lien lui aussi (fait dans le hook) : sinon son prochain
+    // enregistrement le re-lierait.
+    await planningMixLink.keepWithoutPlanning(m);
     setNotice({ ok: true, text: m.publishedId ? 'Remis dans tes mix publiés.' : 'Remis dans tes créations.' });
   };
 
   const renderDeleteAsk = (m, published) => {
     // La place dans la bibliothèque gratuite : un mix non publié redevient une création (3 au plus).
-    const kind = limitKindOf({ ...m, planning: undefined });
-    const canKeep = isPremium || kind == null || hasRoomFor(library, kind, isPremium);
+    const canKeep = planningMixLink.canKeep(m);
     return (
       <PlanningDeleteAsk
         keepLabel={m.publishedId ? 'Le remettre dans mes mix publiés' : 'Le remettre dans mes créations privées'}

@@ -14,6 +14,7 @@ import AppIcon from '../common/AppIcon';
 import MixPill from '../common/MixPill';
 import IconButton from '../common/IconButton';
 import BlockSheet from '../common/BlockSheet';
+import PlanningLinkedMixSheet from '../common/PlanningLinkedMixSheet';
 import ExerciseLibrarySheet from '../common/ExerciseLibrarySheet';
 import ExerciseDetailSheet from '../common/ExerciseDetailSheet';
 import MixLibrarySheet from '../common/MixLibrarySheet';
@@ -34,6 +35,8 @@ import { haptic } from '../../hooks/useHaptic';
 import { useKeyboardHeight, scrollToFocusedInput } from '../../hooks/useKeyboardHeight';
 import { useTimers } from '../../contexts/TimersContext';
 import { useMixLauncher } from '../../hooks/useMixLauncher';
+import { usePlanningMixLink } from '../../hooks/usePlanningMixLink';
+import { linkedMixOfBlock } from '../../lib/libraryLimits';
 import ChipRow from '../common/ChipRow';
 import { findProgressionAdvice } from '../../lib/progression';
 import {
@@ -102,6 +105,7 @@ function PlanningContent({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { saveCurrentMix, library } = useTimers();
+  const planningMixLink = usePlanningMixLink();
   const launchMix = useMixLauncher();
   const [planning, setPlanning] = useState(emptyPlanning);
   // Faux tant que le planning n'est pas lu : sans ça « Aucun bloc » clignotait un instant avant les vrais blocs.
@@ -148,6 +152,9 @@ function PlanningContent({
   // (sur le premier muscle touché). Rien d'imposé : on la ferme si on veut.
   // Promesse de l'id du bloc créé (null = rien à ouvrir).
   const pendingLibraryRef = useRef(null);
+  // Suppression d'un bloc qui a son mix dans « Mes mix » depuis la feuille du bloc : la question (le remettre dans
+  // mes créations / tout supprimer) s'ouvre APRÈS la fermeture de cette feuille, jamais par-dessus.
+  const pendingLinkedRef = useRef(null);
 
   // Dernière version du planning, lisible depuis une minuterie ou une feuille
   // sans tomber sur une copie périmée (la sauvegarde auto d'une note peut
@@ -303,6 +310,12 @@ function PlanningContent({
     else closeSheet();
   };
   const closeBlockSheet = async () => {
+    const asked = pendingLinkedRef.current;
+    if (asked) {
+      pendingLinkedRef.current = null;
+      openSheet(asked);
+      return;
+    }
     const pending = pendingLibraryRef.current;
     pendingLibraryRef.current = null;
     if (!pending) {
@@ -312,6 +325,23 @@ function PlanningContent({
     const blockId = await pending;
     if (blockId && mountedRef.current) openSheet({ type: 'library', blockId });
     else closeSheet();
+  };
+
+  // Supprimer un bloc : s'il a son mix dans « Mes mix », on demande quoi en faire (le remettre dans mes créations,
+  // ou tout supprimer) au lieu de le laisser accroché à un bloc qui n'existe plus (retour du 10/12/2026).
+  // Depuis la feuille du bloc, la question s'ouvre après sa fermeture (closeBlockSheet) : jamais deux feuilles empilées.
+  const deleteBlockNow = async (key, blockId) => {
+    setPlanning(await removeBlock(planningRef.current, key, blockId));
+  };
+  const requestDeleteBlock = async (blockId, { fromSheet = false } = {}) => {
+    const mix = linkedMixOfBlock(library, blockId);
+    if (!mix) {
+      await deleteBlockNow(dayKey, blockId);
+      return;
+    }
+    const ask = { type: 'linkedMix', blockId, dayKey, mixId: mix.id };
+    if (fromSheet) pendingLinkedRef.current = ask;
+    else openSheet(ask);
   };
 
   const day = getDay(dayKey);
@@ -500,7 +530,7 @@ function PlanningContent({
                 onOpenTag={(tagId) => openSheet({ type: 'detail', blockId: block.id, tagId })}
                 onDelete={async () => {
                   haptic.warning();
-                  setPlanning(await removeBlock(planning, dayKey, block.id));
+                  await requestDeleteBlock(block.id);
                 }}
                 premiumLocked={!isPremium}
                 adviceByTag={adviceByTag}
@@ -641,8 +671,31 @@ function PlanningContent({
             setPlanning(await reopenBlock(planning, dayKey, sheet.blockId));
           }}
           onDelete={async () => {
-            setPlanning(await removeBlock(planning, dayKey, sheet.blockId));
+            await requestDeleteBlock(sheet.blockId, { fromSheet: true });
           }}
+        />
+      )}
+
+      {sheet?.type === 'linkedMix' && screenH > 0 && (
+        <PlanningLinkedMixSheet
+          screenH={screenH}
+          blockName={findBlock(sheet.blockId)?.name}
+          mix={library.find((m) => m.id === sheet.mixId)}
+          canKeep={(() => {
+            const mix = library.find((m) => m.id === sheet.mixId);
+            return mix ? planningMixLink.canKeep(mix) : true;
+          })()}
+          onKeep={async () => {
+            const mix = library.find((m) => m.id === sheet.mixId);
+            if (mix) await planningMixLink.keepWithoutPlanning(mix);
+            await deleteBlockNow(sheet.dayKey, sheet.blockId);
+          }}
+          onDeleteAll={async () => {
+            const mix = library.find((m) => m.id === sheet.mixId);
+            if (mix) await planningMixLink.deleteCompletely(mix);
+            await deleteBlockNow(sheet.dayKey, sheet.blockId);
+          }}
+          onClose={closeSheet}
         />
       )}
 
