@@ -44,12 +44,11 @@ function ChartNote({ chart, stats, accent = GOLD }) {
   return (
     <View style={styles.box}>
       <SoftFill level={3} />
-      <Text style={styles.eyebrow}>Ce que tu vois</Text>
-      <Text style={styles.explain}>{explain}</Text>
+      {/* « Ce que tu vois » retiré (retour du 10/12) : seuls les tout débutants, sans constat, lisent l'explication. */}
+      {!remark ? <Text style={styles.explain}>{explain}</Text> : null}
 
       {remark ? (
         <>
-          <View style={styles.divider} />
           <Parts parts={remark.parts} style={styles.remark} strongStyle={styles.remarkStrong} />
           <View style={styles.foot}>
             <Text style={styles.footLabel}>Ce que je remarque</Text>
