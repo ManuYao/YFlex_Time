@@ -962,7 +962,9 @@ function DayChip({
   onPress,
   onArchiveToggle,
 }) {
-  const archivable = isArchived || blockCount > 0;
+  // Le maintien sur un jour ne l'archive plus (décision du 10/12) : il sert
+  // seulement à rouvrir un jour déjà archivé.
+  const archivable = isArchived;
   const { isPressing, progress, start, cancel } = useLongPress(onArchiveToggle, ARCHIVE_HOLD_MS);
 
   const w = isSelected ? 54 : 44;
