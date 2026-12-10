@@ -39,6 +39,20 @@ import MemoryBadge from '../components/common/MemoryBadge';
 import BatteryEcoGate from '../components/common/BatteryEcoGate';
 import PageCurtainHost from '../components/common/PageCurtainHost';
 import { installPageCurtain } from '../lib/pageCurtain';
+import CrashReportGate, { CrashReport } from '../components/common/CrashReportGate';
+import { describeError, installCrashLog, saveCrash } from '../lib/crashLog';
+
+// Journal de plantage (outil de maintenance, 10/12/2026) : garde TOUJOURS la derniere erreur ; le rapport copiable ne
+// s'affiche au demarrage suivant que PENDANT UNE MAINTENANCE (CrashReportGate).
+installCrashLog();
+
+// Erreur au rendu d'un ecran : on la MONTRE (message + pile + bouton Copier) au lieu d'un ecran gris ou d'un plantage.
+export function ErrorBoundary({ error, retry }) {
+  useEffect(() => {
+    saveCrash(error, 'ecran');
+  }, [error]);
+  return <CrashReport crash={describeError(error, 'ecran')} onClose={retry} />;
+}
 
 // Rideau en biais entre les pages : enveloppe les méthodes du routeur UNE fois, avant tout écran (lib/pageCurtain.js).
 installPageCurtain(router);
@@ -241,6 +255,8 @@ export default function RootLayout() {
                 <BatteryEcoGate />
                 {/* Rideau en biais entre les pages (rien tant qu'aucune transition n'est en cours). */}
                 <PageCurtainHost />
+                {/* Rapport de plantage copiable : seulement pendant une maintenance (lib/crashLog.js). */}
+                <CrashReportGate enabled={apk.isMaintenance} />
 
                 {splashCleared && !apk.isBlockedByForcedUpdate && apk.isMaintenance && !bannerClosed && (
                   <MaintenanceBanner
