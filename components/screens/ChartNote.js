@@ -37,15 +37,15 @@ function Parts({ parts, style, strongStyle }) {
  */
 function ChartNote({ chart, stats, accent = GOLD }) {
   const note = useMemo(() => buildChartNote(chart, stats, new Date()), [chart, stats]);
-  if (!note) return null;
-  const { explain, remark, tip } = note;
+  // « Ce que tu vois » retiré pour tout le monde (retour du 10/12 : pas besoin de l'écrire pour comprendre) :
+  // sans constat ni conseil (tout débutant), il n'y a simplement pas de note.
+  if (!note || (!note.remark && !note.tip)) return null;
+  const { remark, tip } = note;
   const mark = remark ? TONE_MARK[remark.tone] || TONE_MARK.plus : null;
 
   return (
     <View style={styles.box}>
       <SoftFill level={3} />
-      {/* « Ce que tu vois » retiré (retour du 10/12) : seuls les tout débutants, sans constat, lisent l'explication. */}
-      {!remark ? <Text style={styles.explain}>{explain}</Text> : null}
 
       {remark ? (
         <>
