@@ -615,7 +615,7 @@ function MixBuilder() {
     }
     // Un mix pas encore dans la liste : on dit comment l'y mettre (le maintien).
     if (inLibrary) flashSaved('saved', source.planning ? 'Enregistré · Planning mis à jour' : 'Enregistré · Mes mix mis à jour');
-    else flashSaved('saved', "Ton mix est enregistré, mais pas dans ta liste de mix. Maintiens le bouton pour l'y ajouter.", 5000);
+    else flashSaved('saved', source.planning ? 'Planning mis à jour' : 'Enregistré · maintiens pour l\'ajouter à Mes mix', 3500);
   };
 
   // Maintien 2 s : archiver dans « Mes mix », sous un nom qui n'y existe pas
