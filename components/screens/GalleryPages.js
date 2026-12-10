@@ -11,6 +11,8 @@ import Animated, {
 import Button from '../common/Button';
 import CollapsingHeader, { useCollapsingHeader } from '../common/CollapsingHeader';
 import MorphDialog from '../common/MorphDialog';
+import { NewMixForm } from '../common/NewMixDialog';
+import { DEFAULT_NEW_MIX_PLACE } from '../../lib/newMixShape';
 import RollingNumber from '../common/RollingNumber';
 import ScrollReveal, { ScrollRevealScope, useScrollReveal } from '../common/ScrollReveal';
 import WaveGrid from '../common/WaveGrid';
@@ -25,6 +27,8 @@ import Segmented from '../common/Segmented';
 import { SkeletonBlock, SkeletonGroup, SkeletonLayer } from '../common/Skeleton';
 import SoftSurface from '../common/SoftSurface';
 import Toggle from '../common/Toggle';
+import ProfileTabs from './ProfileTabs';
+import { VisitorLevel, VisitorWeek } from './VisitorBlocks';
 import useStill from '../../hooks/useStill';
 import useTabSwap from '../../hooks/useTabSwap';
 import { playCurtainDemo } from '../../lib/pageCurtain';
@@ -688,6 +692,31 @@ const CASCADE_TILES = [
   { title: 'Trophées', sub: '3 nouveaux ce mois-ci', wide: true },
 ];
 
+// Le bouton « Nouveau mix » qui s'ouvre en formulaire (planche section 11, effet E12) : le vrai formulaire de
+// `NewMixDialog`, mais « Créer » ne crée rien ici (simple vibration de réussite).
+function NewMixDemo() {
+  const [name, setName] = useState('');
+  const [place, setPlace] = useState(DEFAULT_NEW_MIX_PLACE);
+  return (
+    <MorphDialog
+      label="Nouveau mix"
+      title="Nouveau mix"
+      confirmLabel="Créer"
+      cancelLabel="Annuler"
+      onConfirm={() => haptic.success()}
+      onClosed={() => {
+        setName('');
+        setPlace(DEFAULT_NEW_MIX_PLACE);
+      }}
+      color="rgba(255,255,255,0.12)"
+      dialogHeight={264}
+      placement="top"
+    >
+      <NewMixForm name={name} onName={setName} place={place} onPlace={setPlace} />
+    </MorphDialog>
+  );
+}
+
 // Appui (planche section 3) : un grand bouton, une puce, un bouton rond, le bouton qui s'ouvre.
 function PressDemo() {
   return (
@@ -704,12 +733,13 @@ function PressDemo() {
           cancelLabel="Annuler"
           onConfirm={() => haptic.success()}
         />
+        <NewMixDemo />
       </View>
       <Text style={[styles.lineSub, { marginTop: SPACE.lg }]}>
         {`appui : grand ${Math.round(MOTION.press.scale * 100)} % · petit ${Math.round(MOTION.press.scaleSmall * 100)} % · rond ${Math.round(MOTION.press.scaleRound * 100)} % · ressort doux · une seule vibration de suite sur le même élément`}
       </Text>
       <Text style={styles.lineSub}>
-        {`bouton qui s'ouvre : la fenêtre grandit en ${secs(MOTION.morph.duration)}, PUIS son texte apparaît sur place en ${secs(MOTION.morph.textIn)} · retour : le texte s'efface en ${secs(MOTION.morph.textOut)}, PUIS la fenêtre rétrécit en ${secs(MOTION.morph.closeDuration)} · fond assombri à ${Math.round(MOTION.morph.scrim * 100)} %`}
+        {`bouton qui s'ouvre : le texte du bouton VOYAGE avec la fenêtre jusqu'à la place exacte du titre (il grossit en route : rien ne se replace après coup) · la fenêtre grandit en ${secs(MOTION.morph.duration)}, PUIS le titre et le message (ou le formulaire « Nouveau mix », avec son champ et ses lieux) prennent sa suite sur place en ${secs(MOTION.morph.textIn)} · retour : ils s'effacent en ${secs(MOTION.morph.textOut)}, PUIS la fenêtre rétrécit en ${secs(MOTION.morph.closeDuration)} et le texte revient au centre du bouton · fond assombri à ${Math.round(MOTION.morph.scrim * 100)} %`}
       </Text>
     </>
   );
@@ -795,8 +825,34 @@ export function MotionPage() {
       <Demo title="4 · Pastille qui glisse" note="Le choix actif est une pastille qui glisse d'un onglet à l'autre (Profil, Historique, Sportifs).">
         <SegmentedDemo />
       </Demo>
+      <Demo
+        title="4 bis · Rubriques serrées"
+        note="Page « Analyse avancée » (10/12) : quatre rubriques sur une ligne, la même pastille qui glisse en version serrée (marges et texte réduits d'un cran)."
+      >
+        <CompactTabsDemo />
+      </Demo>
+      <Demo
+        title="4 ter · Carte agrandie"
+        note="Profil › Stats › Activité (10/12) : touche le CENTRE d'une carte : elle grossit de 6 % sur un fond flouté et assombri ; on touche les barres pour lire les valeurs ; on referme en touchant le fond ou avec le retour d'Android. Les bords changent de vue (gauche : avant, droite : suivante). À essayer sur le vrai Profil."
+      >
+        <Text style={styles.lineSub}>
+          {`grossit de ${Math.round((MOTION.focus.lift - 1) * 100)} % en ${secs(MOTION.focus.duration)} · retour en ${secs(MOTION.focus.closeDuration)} · fond assombri à ${Math.round(MOTION.focus.scrim * 100)} % · flou bas (${MOTION.focus.blur}) : un flou fort fait ressortir des bandes`}
+        </Text>
+      </Demo>
     </>
   );
+}
+
+const COMPACT_TABS = [
+  { id: 'time', label: 'Temps' },
+  { id: 'formats', label: 'Formats' },
+  { id: 'rhythm', label: 'Rythme' },
+  { id: 'games', label: 'Jeux' },
+];
+
+function CompactTabsDemo() {
+  const [v, setV] = useState('time');
+  return <ProfileTabs value={v} onChange={setV} tabs={COMPACT_TABS} compact />;
 }
 
 // PLANCHE, section 5 — la page « Entre les écrans » : le rideau en biais pour tous les changements de page, puis le
@@ -822,6 +878,34 @@ export function ScreensPage() {
       <Demo title="Un chargement d'écran" note="Le squelette brille, puis il fond de la droite vers la gauche et le contenu arrive dessous.">
         <LoadDemo />
       </Demo>
+      <Demo
+        title="Fiche d'un sportif"
+        note="Ce que tu vois sur le profil d'un autre sportif (10/12) : le chiffre du niveau défile jusqu'à sa valeur, les barres de la semaine poussent l'une après l'autre. Même rythme que ton Profil. Sur la vraie fiche, tout arrive derrière un squelette sur mesure, et les rubriques changent en douceur."
+      >
+        <VisitorDemo />
+      </Demo>
+    </>
+  );
+}
+
+const VISITOR_DAYS = [60, 0, 100, 40, 0, 80, 0];
+
+function VisitorDemo() {
+  const [run, setRun] = useState(0);
+  return (
+    <>
+      <View key={run}>
+        <VisitorLevel level={12} pct={64} />
+        <VisitorWeek days={VISITOR_DAYS} target={4} />
+      </View>
+      <Button
+        variant="glass"
+        size="sm"
+        label="Rejouer"
+        haptic={haptic.light}
+        onPress={() => setRun((k) => k + 1)}
+        style={{ marginTop: SPACE.sm }}
+      />
     </>
   );
 }

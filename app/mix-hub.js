@@ -7,6 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
+import NewMixDialog from '../components/common/NewMixDialog';
 import PressTap from '../components/common/PressTap';
 import AppIcon from '../components/common/AppIcon';
 import MixLibrarySheet from '../components/common/MixLibrarySheet';
@@ -28,6 +29,7 @@ import { formatMixClock } from '../lib/formatters';
 import { shouldStashMix } from '../lib/mixes';
 import { findLibraryMatch } from '../lib/mixIdentity';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { SPACE } from '../lib/spacing';
 
 const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
 
@@ -144,10 +146,6 @@ export default function MixHub() {
   return (
     <GradientBackground colors={[MIX_COLOR, '#0A0A0A', '#000000']} ambient textMode="light">
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <View style={styles.statusBar}>
-          <Text style={styles.statusText}>MIX ET PARTAGE</Text>
-        </View>
-
         <View style={styles.topBar}>
           <IconButton
             icon="back"
@@ -193,7 +191,7 @@ export default function MixHub() {
                 ? `${blocks.length} bloc${blocks.length > 1 ? 's' : ''} · ${
                     hasEstimatedDuration(blocks) ? '~' : ''
                   }${formatMixClock(totalSec)}`
-                : 'Compose ta séance bloc par bloc : AMRAP, EMOM, TABATA, repos…'}
+                : 'Compose ta séance bloc par bloc.'}
             </Text>
 
             {hasMix && (
@@ -217,44 +215,41 @@ export default function MixHub() {
             )}
 
             {hasMix ? (
-              <View style={styles.currentActions}>
-                {notOwned ? (
-                  <Button variant="glass" icon="plus" label={saveLabel} onPress={handleSaveCurrent} />
-                ) : (
+              <>
+                <View style={styles.currentActions}>
+                  {notOwned ? (
+                    <Button variant="glass" icon="plus" label={saveLabel} onPress={handleSaveCurrent} />
+                  ) : (
+                    <Button
+                      variant="glass"
+                      label="Modifier"
+                      haptic={haptic.light}
+                      onPress={() => router.push('/mix-builder')}
+                    />
+                  )}
                   <Button
-                    variant="glass"
-                    label="Modifier"
-                    haptic={haptic.light}
-                    onPress={() => router.push('/mix-builder')}
+                    variant={locked ? 'glass' : 'accent'}
+                    color={MIX_COLOR}
+                    icon={locked ? 'crown' : 'play'}
+                    label={locked ? 'Illimité avec Premium' : 'Lancer'}
+                    onPress={handleLaunch}
+                    accessibilityLabel={locked ? 'Débloquer avec Premium' : 'Lancer ce mix'}
+                    style={styles.launchSlot}
                   />
-                )}
-                <Button
-                  variant={locked ? 'glass' : 'accent'}
-                  color={MIX_COLOR}
-                  icon={locked ? 'crown' : 'play'}
-                  label={locked ? 'Illimité avec Premium' : 'Lancer'}
-                  onPress={handleLaunch}
-                  accessibilityLabel={locked ? 'Débloquer avec Premium' : 'Lancer ce mix'}
-                  style={styles.launchSlot}
-                />
-              </View>
+                </View>
+                {/* Un autre mix en plus de celui-ci : le bouton s'ouvre en formulaire (E12). Discret, pour ne pas faire
+                    concurrence à « Lancer ». */}
+                <NewMixDialog label="Nouveau mix" color="rgba(255,255,255,0.12)" style={styles.newMixSlot} />
+              </>
             ) : (
-              <Button
-                variant="solid"
-                icon="plus"
-                label="Créer mon premier mix"
-                haptic={haptic.light}
-                onPress={() => router.push('/mix-builder')}
-                fullWidth
-                style={styles.createCta}
-              />
+              <NewMixDialog label="Créer mon premier mix" style={styles.createCta} />
             )}
 
             {status?.limited && (
               <Text style={styles.quota}>
                 {locked
-                  ? 'Quota MIX atteint · il revient lundi, ou passe en Premium.'
-                  : `${status.remaining} lancement${status.remaining > 1 ? 's' : ''} MIX gratuit${
+                  ? 'Quota atteint · retour lundi, ou Premium.'
+                  : `${status.remaining} lancement${status.remaining > 1 ? 's' : ''} gratuit${
                       status.remaining > 1 ? 's' : ''
                     } cette semaine`}
               </Text>
@@ -275,23 +270,21 @@ export default function MixHub() {
               index={2}
               icon="globe"
               title="Fil public"
-              summary="Teste ou enregistre les mix des autres sportifs"
+              summary="Teste ceux des autres"
               onPress={() => setSheet('feed')}
             />
             <Tile
               index={3}
               icon="link"
               title="Recevoir un mix"
-              summary="Colle un lien reçu d'un ami ou d'un coach"
+              summary="Colle un lien reçu"
               onPress={() => openShare('receive', currentMix)}
             />
             <Tile
               index={4}
               icon="share"
               title="Envoyer mon mix"
-              summary={
-                notOwned ? "Enregistre d'abord ce mix : il sera à toi" : 'Un lien à coller à un ami, sans compte'
-              }
+              summary={notOwned ? "Enregistre-le d'abord" : 'Un lien pour un ami'}
               muted={notOwned}
               onPress={() => openShare('send', currentMix)}
             />
@@ -301,9 +294,7 @@ export default function MixHub() {
               index={5}
               icon="globe"
               title="Publier mon mix"
-              summary={
-                notOwned ? "Enregistre d'abord ce mix : il sera à toi" : 'Mets-le dans le fil public pour la communauté'
-              }
+              summary={notOwned ? "Enregistre-le d'abord" : 'Dans le fil public'}
               muted={notOwned}
               onPress={() => openShare('send', currentMix, 'publish')}
             />
@@ -313,7 +304,7 @@ export default function MixHub() {
               index={6}
               icon="user"
               title="Mes publications"
-              summary="Modifier, tester ou retirer tes mix publiés"
+              summary="Tes mix en ligne"
               onPress={() => setSheet('mine')}
             />
           </View>
@@ -335,9 +326,7 @@ export default function MixHub() {
               <View style={styles.planningText}>
                 <Text style={styles.planningTitle}>Depuis ton planning</Text>
                 <Text style={styles.planningSub}>
-                  {isPremium
-                    ? 'Maintiens un bloc 2 s : il devient un MIX prêt à lancer.'
-                    : 'Organise ta semaine. Lancer un bloc en MIX d\'un maintien : Premium.'}
+                  {isPremium ? 'Maintiens un bloc 2 s pour le lancer.' : 'Organise ta semaine.'}
                 </Text>
               </View>
               {!isPremium && <AppIcon name="crown" size={14} color="#F0C954" />}
@@ -364,8 +353,8 @@ export default function MixHub() {
             await removeFromLibrary(id);
           }}
           onShare={(m) => setSheet({ type: 'share', tab: 'send', mix: m })}
-          hint="Tap = en faire ton MIX · croix = supprimer"
-          emptyText="Aucun mix enregistré. Dans le constructeur, maintiens « Enregistrer » 3 s pour en ajouter un à Mes mix."
+          hint="Touche un mix pour en faire ton MIX."
+          emptyText="Aucun mix enregistré. Maintiens « Enregistrer » 3 s dans le constructeur."
         />
       )}
 
@@ -435,24 +424,13 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   // Tuile pas disponible pour l'instant (mix qui n'est pas encore à moi).
   tileMuted: { opacity: 0.45 },
-  statusBar: {
-    paddingHorizontal: 24,
-    paddingTop: 4,
-    alignItems: 'center',
-  },
-  statusText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 4,
-    color: 'rgba(255,255,255,0.55)',
-  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.xl,
   },
   topTitle: {
     fontFamily: fonts.sansExtraBold,
@@ -461,23 +439,24 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   list: { flex: 1 },
+  // Échelle d'espacements (lib/spacing.js) : côté 24, blocs côte à côte 12, grandes sections 32.
   listContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 32,
+    paddingHorizontal: SPACE.xl,
+    paddingBottom: SPACE.xxl,
   },
 
   // « Ton MIX » : overflow hidden pour découper le dégradé aux coins.
   current: {
     borderRadius: 28,
     overflow: 'hidden',
-    padding: 22,
+    padding: SPACE.xl,
   },
   currentKicker: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.78)',
-    marginBottom: 8,
+    marginBottom: SPACE.md,
   },
   currentName: {
     fontFamily: fonts.sansExtraBold,
@@ -492,7 +471,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     letterSpacing: 0.3,
     color: 'rgba(255,255,255,0.85)',
-    marginTop: 6,
+    marginTop: SPACE.sm,
   },
   timeline: {
     flexDirection: 'row',
@@ -500,7 +479,7 @@ const styles = StyleSheet.create({
     gap: 2,
     borderRadius: 3,
     overflow: 'hidden',
-    marginTop: 16,
+    marginTop: SPACE.xl,
   },
   timelineSeg: {
     height: 6,
@@ -508,22 +487,25 @@ const styles = StyleSheet.create({
   },
   currentActions: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 18,
+    gap: SPACE.md,
+    marginTop: SPACE.xl,
   },
   launchSlot: {
     flex: 1,
   },
   createCta: {
-    marginTop: 18,
+    marginTop: SPACE.xl,
+  },
+  newMixSlot: {
+    marginTop: SPACE.lg,
   },
   quota: {
     fontFamily: fonts.sansSemibold,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.72)',
     textAlign: 'center',
-    marginTop: 12,
+    marginTop: SPACE.lg,
   },
 
   sectionTitle: {
@@ -531,13 +513,13 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 26,
-    marginBottom: 12,
+    marginTop: SPACE.xxl,
+    marginBottom: SPACE.lg,
   },
   tiles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: SPACE.lg,
   },
   tileWrap: {
     flexGrow: 1,
@@ -549,8 +531,8 @@ const styles = StyleSheet.create({
   },
   tile: {
     flex: 1,
-    minHeight: 132,
-    padding: 16,
+    minHeight: 148,
+    padding: SPACE.xl,
     borderRadius: 24,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
@@ -562,28 +544,28 @@ const styles = StyleSheet.create({
     backgroundColor: tint(MIX_COLOR, 0.2),
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: SPACE.lg,
   },
   tileTitle: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 15,
+    fontSize: 16,
     letterSpacing: -0.2,
     color: '#FFFFFF',
   },
   tileSummary: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.55)',
-    marginTop: 4,
+    marginTop: SPACE.sm,
   },
 
   planningRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    marginTop: 14,
-    padding: 16,
+    gap: SPACE.lg,
+    marginTop: SPACE.lg,
+    padding: SPACE.xl,
     borderRadius: 24,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,

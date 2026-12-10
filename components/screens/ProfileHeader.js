@@ -1,9 +1,8 @@
-import { useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 
 import AppIcon from '../common/AppIcon';
-import { useProfileStill } from './profileMotion';
+import { useArrivalPlay, useProfileStill } from './profileMotion';
 import PressTap from '../common/PressTap';
 import { SoftFill } from '../common/SoftSurface';
 import { fonts } from '../../lib/fonts';
@@ -12,6 +11,8 @@ import { getDiscipline } from '../../lib/disciplines';
 import { formatHandle } from '../../lib/handleShape';
 
 const DISC_SHARE = { alignSelf: 'flex-start' };
+// Mode partage : l'étiquette « Visible » est à cheval sur le haut du bloc, on lui garde une place (jamais sur l'@identifiant).
+const DISC_SHARE_EDIT = { alignSelf: 'flex-start', marginTop: 12, marginBottom: 2 };
 const AVATAR = 72;
 const RING = 3;
 
@@ -47,9 +48,10 @@ export default function ProfileHeader({
   // L'avatar arrive avec un petit rebond à l'ouverture du Profil (une fois).
   const still = useProfileStill();
   const pop = useSharedValue(still ? 1 : 0.82);
-  useEffect(() => {
-    if (!still) pop.value = withDelay(60, withSpring(1, { damping: 11, stiffness: 170, mass: 0.7 }));
-  }, []);
+  // Une fois l'écran révélé (pas derrière le squelette) : components/screens/profileMotion.js.
+  useArrivalPlay(() => {
+    pop.value = withDelay(60, withSpring(1, { damping: 11, stiffness: 170, mass: 0.7 }));
+  }, 800);
   const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
 
   return (
@@ -123,7 +125,7 @@ export default function ProfileHeader({
               {labels.length ? labels.join(' & ') : 'Choisis tes disciplines'}
             </Text>
             <AppIcon name="sliders" size={13} color="rgba(255,255,255,0.45)" />
-          </PressTap>, DISC_SHARE, 14)}
+          </PressTap>, editing ? DISC_SHARE_EDIT : DISC_SHARE, 14)}
           <Text style={styles.since}>Membre depuis {identity.memberSince}</Text>
         </View>
       </View>

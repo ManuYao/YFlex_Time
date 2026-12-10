@@ -54,12 +54,16 @@ export function useCollapsingHeader({ background = '#0A0A0A', paddingTop = PAD_T
 export default function CollapsingHeader({ header, title, subtitle, flow = false }) {
   const bg = header.background;
   const { paddingTop, paddingHorizontal } = header;
+  // On ne capture dans les calculs animes que la valeur partagee et le booleen : header en entier porte aussi le gestionnaire
+  // de defilement (WorkletEventHandler), que Reanimated ne sait pas copier -> « Cannot copy value of type WorkletEventHandlerNative »
+  // et un plantage de l'Historique ET du Planning (meme pager), vu sur telephone le 10/12/2026.
+  const { y: scrollY, still } = header;
   const titleStyle = useAnimatedStyle(() => {
-    const c = header.still ? headerCollapse(0) : headerCollapse(header.y.value);
+    const c = still ? headerCollapse(0) : headerCollapse(scrollY.value);
     return { transform: [{ scale: c.scale }] };
   });
   const subStyle = useAnimatedStyle(() => {
-    const c = header.still ? headerCollapse(0) : headerCollapse(header.y.value);
+    const c = still ? headerCollapse(0) : headerCollapse(scrollY.value);
     return { opacity: c.subOpacity, maxHeight: c.subHeight };
   });
   return (

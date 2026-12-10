@@ -19,7 +19,7 @@ import { haptic } from '../../hooks/useHaptic';
 import { withAlpha } from '../../lib/profileLookShape';
 import { easeImpact } from '../../lib/animations';
 import { TILE_RADIUS, STACK_GAP } from './profileTheme';
-import { revealDelay, useProfileStill } from './profileMotion';
+import { revealDelay, useArrivalPlay, useProfileStill } from './profileMotion';
 
 // Le nom de la saison, en fond, glisse doucement à sa place quand la tuile arrive, puis « respire » :
 // un zoom / dézoom très lent et très léger (+6 % sur 7 s, aller-retour) pour que la page ne soit pas
@@ -33,18 +33,22 @@ function GhostWord({ text, delay }) {
   const still = useProfileStill();
   const p = useSharedValue(still ? 1 : 0);
   const breath = useSharedValue(0);
-  useEffect(() => {
-    if (still) return undefined;
+  // L'arrivée du mot ne part qu'une fois l'écran révélé (components/screens/profileMotion.js), pas derrière le squelette.
+  useArrivalPlay(() => {
     p.value = withDelay(delay, withTiming(1, { duration: 1100, easing: easeImpact }));
     breath.value = withDelay(
       delay + 1100,
       withRepeat(withTiming(1, { duration: BREATH_MS, easing: Easing.inOut(Easing.sin) }), -1, true),
     );
-    return () => {
+  }, delay + 1200);
+  // La boucle de respiration s'arrête quand l'écran est quitté.
+  useEffect(
+    () => () => {
       cancelAnimation(p);
       cancelAnimation(breath);
-    };
-  }, [still]);
+    },
+    []
+  );
   const anim = useAnimatedStyle(() => ({
     opacity: p.value,
     transform: [

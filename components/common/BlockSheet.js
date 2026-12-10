@@ -9,10 +9,11 @@ import AppIcon from './AppIcon';
 import TouchShield from './TouchShield';
 import MusclePicker from './MusclePicker';
 import { fonts } from '../../lib/fonts';
-import { categoryChip } from '../../lib/exercises';
 import { haptic } from '../../hooks/useHaptic';
 import { useSubmitGuard } from '../../hooks/useSubmitGuard';
 import { DANGER, ROUND_SIZE } from '../../lib/buttonTokens';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { BLOCK_NAME_MAX, blockNameFromGroups, toggleGroup } from '../../lib/bodyMap';
 import { getCategory, getCustomCategories, loadCustomCategories } from '../../lib/exercises';
 
@@ -27,7 +28,9 @@ const bodyHeightFor = (screenH) => Math.round(Math.min(300, Math.max(190, screen
  *    pas tapé soi-même, puis « Ajouter le bloc ». `onSubmit(nom, groupes)` ;
  *  - menu d'un bloc existant (le ⋮ de sa carte) : Modifier le nom, Déplacer,
  *    Dupliquer (sous un autre nom), Supprimer. « Modifier le nom » et « Déplacer » ouvrent une vue
- *    dans la même feuille (jamais une feuille empilée sur une autre) ;
+ *    dans la même feuille (jamais une feuille empilée sur une autre). Plus d'« Ordre des
+ *    exercices » ici : l'ordre se règle dans le constructeur de MIX, dont l'enregistrement
+ *    remet le bloc à jour (lib/planningLink.js) ;
  *  - bloc archivé : lecture seule, on peut seulement le rouvrir ou le supprimer.
  *
  * `moveTargets` : les autres jours, `{ key, long, count, archived }` — un jour
@@ -38,18 +41,16 @@ export default function BlockSheet({
   initialName = '',
   archived = false,
   moveTargets = [],
-  tags = [],
   onClose,
   onSubmit,
   onMove,
-  onMoveTag,
   onDuplicate,
   onReopen,
   onDelete,
 }) {
   const [name, setName] = useState(initialName);
   const isEdit = !!initialName;
-  // 'menu' | 'name' | 'move' | 'order' — seule la création démarre directement sur le
+  // 'menu' | 'name' | 'move' — seule la création démarre directement sur le
   // champ du nom.
   const [view, setView] = useState(isEdit && !archived ? 'menu' : 'name');
   const [movingTo, setMovingTo] = useState(null);
@@ -162,20 +163,6 @@ export default function BlockSheet({
                     setView('name');
                   }}
                 />
-
-                {tags.length > 1 && (
-                  <Button
-                    variant="glass"
-                    fullWidth
-                    icon="list"
-                    label="Ordre des exercices"
-                    onPress={() => {
-                      haptic.light();
-                      setView('order');
-                    }}
-                    style={styles.orderBtn}
-                  />
-                )}
 
                 <View style={styles.pairRow}>
                   <Button
@@ -322,64 +309,6 @@ export default function BlockSheet({
               </>
             )}
 
-            {/* ───────── Ordre des exercices du bloc ───────── */}
-            {!archived && isEdit && view === 'order' && (
-              <>
-                <View style={styles.subHeader}>
-                  <IconButton
-                    icon="back"
-                    size={ROUND_SIZE.sheet}
-                    onPress={backToMenu}
-                    accessibilityLabel="Retour"
-                  />
-                  <Text style={styles.subHeaderLabel}>ORDRE DES EXERCICES</Text>
-                </View>
-
-                {tags.map((tag, i) => {
-                  const chip = categoryChip(tag.category);
-                  const first = i === 0;
-                  const last = i === tags.length - 1;
-                  return (
-                    <View key={tag.id} style={styles.orderRow}>
-                      <Text style={styles.orderIndex}>{i + 1}</Text>
-                      <View
-                        style={[styles.orderLabel, { backgroundColor: chip.bg, borderColor: chip.border }]}
-                      >
-                        <Text style={[styles.orderLabelText, { color: chip.text }]} numberOfLines={1}>
-                          {tag.label.toUpperCase()}
-                        </Text>
-                      </View>
-                      <IconButton
-                        icon="up"
-                        size={ROUND_SIZE.sheet}
-                        disabled={first}
-                        onPress={() => {
-                          haptic.selection();
-                          onMoveTag?.(tag.id, -1);
-                        }}
-                        accessibilityLabel={`Monter ${tag.label}`}
-                        style={first && styles.orderBtnOff}
-                      />
-                      <IconButton
-                        icon="down"
-                        size={ROUND_SIZE.sheet}
-                        disabled={last}
-                        onPress={() => {
-                          haptic.selection();
-                          onMoveTag?.(tag.id, 1);
-                        }}
-                        accessibilityLabel={`Descendre ${tag.label}`}
-                        style={last && styles.orderBtnOff}
-                      />
-                    </View>
-                  );
-                })}
-                <Text style={styles.ghostHint}>
-                  Le premier de la liste est celui que tu fais en premier.
-                </Text>
-              </>
-            )}
-
             {isEdit && (archived || view === 'menu') && (
               <Button
                 variant="ghost"
@@ -410,29 +339,29 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansBold,
     fontSize: 17,
     color: '#FFFFFF',
-    marginBottom: 14,
+    marginBottom: SPACE.lg,
   },
   subtitle: {
     fontFamily: fonts.monoRegular,
     fontSize: 10.5,
     letterSpacing: 1.2,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: -10,
-    marginBottom: 18,
+    marginTop: -SPACE.md,
+    marginBottom: SPACE.xl,
   },
   ghostHint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    lineHeight: 16,
-    color: 'rgba(255,255,255,0.38)',
+    fontSize: 12,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.42)',
     textAlign: 'center',
-    marginTop: 8,
+    marginTop: SPACE.lg,
   },
   subHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 14,
+    gap: SPACE.md,
+    marginBottom: SPACE.xl,
   },
   subHeaderLabel: {
     fontFamily: fonts.sansBold,
@@ -440,66 +369,35 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     color: 'rgba(255,255,255,0.55)',
   },
+  // Champ de nom : fond doux sans contour (même champ que « Nouveau mix » et la note d'un bloc).
   input: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    borderRadius: 16,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.lg,
     fontFamily: fonts.sansSemibold,
     fontSize: 15,
     color: '#FFFFFF',
   },
   picker: {
-    marginBottom: 18,
+    marginBottom: SPACE.xl,
   },
   cta: {
-    marginTop: 20,
+    marginTop: SPACE.xl,
   },
   // Déplacer et Archiver côte à côte : même hauteur, chacun la moitié de la
   // rangée (flex dans `style` = sur la zone d'appui, voir Button).
   pairRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 12,
+    gap: SPACE.md,
+    marginTop: SPACE.lg,
   },
   pairBtn: {
     flex: 1,
   },
   deleteLink: {
-    marginTop: 4,
-  },
-  orderBtn: {
-    marginTop: 12,
-  },
-  orderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 8,
-  },
-  orderIndex: {
-    width: 18,
-    textAlign: 'center',
-    fontFamily: fonts.monoBold,
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.40)',
-  },
-  orderLabel: {
-    flex: 1,
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  orderLabelText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 12,
-    letterSpacing: 0.6,
-  },
-  orderBtnOff: {
-    opacity: 0.3,
+    marginTop: SPACE.md,
   },
   deleteText: {
     color: DANGER,
@@ -508,36 +406,33 @@ const styles = StyleSheet.create({
   dayGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: SPACE.md,
   },
   // Trois par rangée. Wrapper obligatoire : sur PressTap, `style` va sur la
   // vue interne, pas sur la zone d'appui (voir ExerciseDetailSheet).
   dayCellWrap: {
-    flexBasis: '31%',
+    flexBasis: '30%',
     flexGrow: 1,
   },
+  // Jours : verre doux sans contour ; jour archivé = plus pâle, jour choisi = disque blanc.
   dayCell: {
-    paddingVertical: 14,
-    paddingHorizontal: 8,
+    paddingVertical: SPACE.lg,
+    paddingHorizontal: SPACE.sm,
     alignItems: 'center',
-    borderRadius: 14,
+    borderRadius: 20,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   dayCellLocked: {
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.025)',
   },
   dayCellPicked: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
   },
   dayCellTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: SPACE.xs,
   },
   dayCellName: {
     flexShrink: 1,
@@ -556,7 +451,7 @@ const styles = StyleSheet.create({
     fontSize: 9,
     letterSpacing: 1,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: 5,
+    marginTop: SPACE.sm,
   },
   dayCellCountPicked: {
     color: 'rgba(10,10,10,0.6)',

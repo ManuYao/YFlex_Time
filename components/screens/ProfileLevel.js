@@ -7,12 +7,25 @@ import PressTap from '../common/PressTap';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
+import { arrivalGroup, whenCalm } from '../../lib/calmFrames';
 import { bigNumberStyle, STACK_GAP } from './profileTheme';
 import { CountUpText, revealDelay, useProfileStill } from './profileMotion';
 
 const TICKS = 30;
+// Le chiffre et la réglette montent ENSEMBLE, en 0,9 s (vitesse d'origine ; retour du 09/12/2026 : « la barre est déjà à
+// 100 % à 0 seconde »). Avant, la réglette partait au montage, derrière le squelette : elle avait fini quand on la voyait.
+// L'étincelle de fin dure 1 s.
 const FILL_MS = 900;
-const POP_MS = 700;
+const POP_MS = 1000;
+// Étincelle de fin : quelques grains qui jaillissent du bout de la réglette (jouée une fois, transform/opacité seulement).
+const GRAINS = [
+  { dx: -14, dy: -16, size: 3 },
+  { dx: 6, dy: -22, size: 4 },
+  { dx: 18, dy: -12, size: 3 },
+  { dx: 22, dy: 6, size: 3 },
+  { dx: 10, dy: 18, size: 4 },
+  { dx: -12, dy: 14, size: 3 },
+];
 
 // Le niveau a SA couleur : UN seul dégradé doux, du blanc au violet du MIX (demande du 09/12/2026 : le
 // spectre des cinq modes faisait « cirque »). Il ne dépend pas de la couleur du profil (souvent grise).
@@ -72,9 +85,17 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
   useEffect(() => {
     if (still) {
       fill.value = 1;
-      return;
+      return undefined;
     }
-    play(revealDelay(0) + 180);
+    // Une fois l'écran révélé (file des effets d'arrivée, ordre 1 : juste après la fonte du squelette, AVEC la cascade
+    // des blocs, dont le niveau est le premier) et en même temps que le chiffre (même groupe) : la réglette ne tourne
+    // plus derrière le squelette, et le chiffre n'attend plus la fin de toute la page (retour du 09/12 : « il prend du temps à commencer »).
+    const stop = whenCalm(() => play(revealDelay(0) + 120), {
+      order: 1,
+      claim: revealDelay(0) + 120 + FILL_MS + POP_MS,
+      group: arrivalGroup(1),
+    });
+    return stop;
     // Joué une fois au montage (puis à chaque appui, voir `replay`).
   }, []);
   // Un appui rejoue le remplissage (le chiffre garde sa valeur) : la carte répond au doigt.
@@ -91,6 +112,11 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
     opacity: Math.sin(Math.PI * pop.value),
     transform: [{ scale: 0.6 + 1.6 * pop.value }],
   }));
+  // Les grains partent du bout de la réglette (même abscisse que l'étincelle) et s'éteignent en route.
+  const grainsStyle = useAnimatedStyle(() => ({
+    opacity: pop.value > 0 && pop.value < 1 ? Math.sin(Math.PI * Math.min(1, pop.value * 1.15)) : 0,
+    transform: [{ scale: 0.4 + 0.9 * pop.value }],
+  }));
   // Le bout de la réglette (même abscisse que la dernière graduation allumée).
   const sparkLeft = `${(((3 + Math.max(0, lit - 1) * (194 / (TICKS - 1))) / 200) * 100).toFixed(2)}%`;
 
@@ -106,6 +132,8 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
         <CountUpText
           value={level}
           delay={revealDelay(0) + 120}
+          duration={FILL_MS}
+          order={1}
           style={[styles.number, { color: numberColor }]}
           numberOfLines={1}
         />
@@ -145,6 +173,24 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
               pointerEvents="none"
               style={[styles.spark, { left: sparkLeft, backgroundColor: numberColor, boxShadow: `0 0 10px ${numberColor}` }, sparkStyle]}
             />
+          ) : null}
+          {lit > 0 && !still ? (
+            <Animated.View pointerEvents="none" style={[styles.grains, { left: sparkLeft }, grainsStyle]}>
+              {GRAINS.map((g, i) => (
+                <View
+                  key={i}
+                  style={{
+                    position: 'absolute',
+                    left: g.dx - g.size / 2,
+                    top: g.dy - g.size / 2,
+                    width: g.size,
+                    height: g.size,
+                    borderRadius: g.size / 2,
+                    backgroundColor: i % 2 ? '#FFFFFF' : numberColor,
+                  }}
+                />
+              ))}
+            </Animated.View>
           ) : null}
         </View>
         {sessionsLeft > 0 ? (
@@ -187,6 +233,8 @@ const styles = StyleSheet.create({
   window: { overflow: 'hidden', transformOrigin: 'left' },
   // Étincelle du bout de la réglette : un point qui s'allume une fois, grossit et s'éteint.
   spark: { position: 'absolute', top: 11, width: 8, height: 8, marginLeft: -4, borderRadius: 4, opacity: 0 },
+  // Point de départ des grains (centre de la réglette, au bout) : une boîte vide, les grains s'y posent en décalage.
+  grains: { position: 'absolute', top: 15, width: 0, height: 0, opacity: 0 },
   windowContent: { transformOrigin: 'left' },
   line: {
     fontFamily: fonts.sansMedium,

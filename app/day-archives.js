@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -8,6 +8,10 @@ import Svg, { Path } from 'react-native-svg';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Reveal from '../components/common/Reveal';
+import PressTap from '../components/common/PressTap';
+import { SoftFill } from '../components/common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import { SPACE } from '../lib/spacing';
 import {
   loadArchives,
   archivesForDay,
@@ -92,8 +96,8 @@ function DayArchives() {
               <Reveal key={entry.id} index={i}>
               <ArchiveRow
                 entry={entry}
+                haptic={haptic}
                 onPress={() => {
-                  haptic.light();
                   router.push({
                     pathname: '/archive-detail',
                     params: { id: entry.id },
@@ -110,33 +114,36 @@ function DayArchives() {
   );
 }
 
-function ArchiveRow({ entry, onPress, onDelete }) {
+function ArchiveRow({ entry, onPress, onDelete, haptic }) {
   const swipeRef = useRef(null);
   const counts = countArchive(entry);
   const summary = `${plural(counts.blocks, 'bloc')} · ${plural(counts.tags, 'exercice')}`;
 
+  // Pastille ronde rouge au glissé (comme le Planning, l'Historique et le constructeur de MIX).
   const renderRightActions = () => (
-    <Pressable
-      onPress={() => {
-        swipeRef.current?.close();
-        onDelete?.();
-      }}
-      style={({ pressed }) => [
-        styles.deleteAction,
-        pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-      ]}
-    >
-      <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
-        <Path
-          d="M3 5h12M7 5V3h4v2M5 5l1 10h6l1-10M8 8v5M10 8v5"
-          stroke="#FFFFFF"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-      <Text style={styles.deleteLabel}>Supprimer</Text>
-    </Pressable>
+    <View style={styles.deleteAction}>
+      <IconButton
+        icon={
+          <Svg width={20} height={20} viewBox="0 0 18 18" fill="none">
+            <Path
+              d="M3 5h12M7 5V3h4v2M5 5l1 10h6l1-10M8 8v5M10 8v5"
+              stroke="#FFFFFF"
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        }
+        size={ROUND_SIZE.nav + 4}
+        variant="accent"
+        color="#FF5454"
+        onPress={() => {
+          swipeRef.current?.close();
+          onDelete?.();
+        }}
+        accessibilityLabel="Supprimer cette archive"
+      />
+    </View>
   );
 
   return (
@@ -146,11 +153,10 @@ function ArchiveRow({ entry, onPress, onDelete }) {
       overshootRight={false}
       friction={2}
       rightThreshold={40}
+      containerStyle={styles.swipeContainer}
     >
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [styles.row, pressed && { opacity: 0.7 }]}
-      >
+      <PressTap onPress={onPress} onHapticIn={haptic.light} style={styles.row}>
+        <SoftFill level={2} />
         <View style={styles.rowInfo}>
           <Text style={styles.rowDate}>{formatArchiveDate(entry.date)}</Text>
           <Text style={styles.rowSummary}>{summary}</Text>
@@ -165,7 +171,7 @@ function ArchiveRow({ entry, onPress, onDelete }) {
             strokeLinejoin="round"
           />
         </Svg>
-      </Pressable>
+      </PressTap>
     </Swipeable>
   );
 }
@@ -190,8 +196,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.xl,
   },
   // Même largeur que le bouton retour (ROUND_SIZE.nav) : garde le titre centré.
   iconBtnGhost: {
@@ -218,32 +224,37 @@ const styles = StyleSheet.create({
   },
 
   empty: {
-    paddingVertical: 64,
+    paddingVertical: SPACE.xxxl,
     alignItems: 'center',
   },
   emptyTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 16,
+    fontSize: 17,
     color: 'rgba(255,255,255,0.8)',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   emptyHint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
+    fontSize: 13,
     color: 'rgba(255,255,255,0.4)',
     textAlign: 'center',
   },
 
+  // Une archive = une carte de verre doux (plus de ligne à filet et de fond noir plein), 16 entre deux cartes.
+  swipeContainer: {
+    marginBottom: SPACE.lg,
+    borderRadius: 24,
+    overflow: 'hidden',
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 13,
-    paddingHorizontal: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(255,255,255,0.06)',
-    backgroundColor: '#0A0A0A',
+    gap: SPACE.lg,
+    padding: SPACE.xl,
+    borderRadius: 24,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   rowInfo: {
     flex: 1,
@@ -251,29 +262,20 @@ const styles = StyleSheet.create({
   },
   rowDate: {
     fontFamily: fonts.monoBold,
-    fontSize: 13,
+    fontSize: 14,
     color: '#FFFFFF',
   },
   rowSummary: {
     fontFamily: fonts.monoRegular,
-    fontSize: 10.5,
+    fontSize: 11,
     color: 'rgba(255,255,255,0.4)',
-    marginTop: 2,
+    marginTop: SPACE.xs,
   },
 
   deleteAction: {
-    width: 96,
-    backgroundColor: '#FF5454',
-    alignItems: 'center',
+    width: 88,
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    gap: 4,
-  },
-  deleteLabel: {
-    color: '#FFFFFF',
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
   },
 });
 

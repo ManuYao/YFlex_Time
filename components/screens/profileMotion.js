@@ -30,6 +30,22 @@ export const revealDelay = (index) => staggerDelay(index);
  */
 export const ProfileReveal = Reveal;
 
+/**
+ * Joue un petit effet d'arrivée UNE fois (barres, avatar, reflet…) quand l'écran est révélé, pas au montage : monté derrière le
+ * squelette, son horloge tournait pendant le montage lourd et l'effet était fini quand on le voyait (retour du 09/12/2026 :
+ * « tous les composants de la page ne prennent pas leur temps »). Même file que CountUpText : ordre 2, après la fonte du
+ * squelette et la cascade ; les effets montés ensemble partent ensemble (chacun garde son propre décalage `withDelay`).
+ * `claim` = durée (ms) pendant laquelle l'effet tient la scène. Rien en mode immobile (les valeurs de départ sont déjà finales).
+ */
+export function useArrivalPlay(play, claim = 1000) {
+  const still = useProfileStill();
+  useEffect(() => {
+    if (still) return undefined;
+    return whenCalm(play, { order: 2, claim, group: arrivalGroup(2) });
+    // Joué une fois au montage de l'effet.
+  }, [still]);
+}
+
 const easeOut = (k) => 1 - Math.pow(1 - k, 3);
 
 /**
@@ -37,7 +53,8 @@ const easeOut = (k) => 1 - Math.pow(1 - k, 3);
  * le nombre affiché change. Si la valeur change plus tard (nouvelles données), il repart de
  * l'ancienne valeur au lieu de zéro.
  */
-export function CountUpText({ value, delay = 0, format, style, ...rest }) {
+// `order` : 2 = petit effet (après la cascade) ; 1 = part AVEC la cascade des blocs (le chiffre du niveau, premier bloc).
+export function CountUpText({ value, delay = 0, duration: fixedDuration, order = 2, format, style, ...rest }) {
   const still = useProfileStill();
   const target = Number.isFinite(value) ? Math.round(value) : 0;
   const fromRef = useRef(still ? target : 0);
@@ -51,7 +68,8 @@ export function CountUpText({ value, delay = 0, format, style, ...rest }) {
       return undefined;
     }
     // Petit écart = défilement court ; jamais plus d'une seconde.
-    const duration = Math.min(1000, 420 + Math.abs(target - from) * 30);
+    // `duration` (facultatif) : imposée par l'appelant, pour que le chiffre finisse avec l'effet qui l'accompagne.
+    const duration = fixedDuration ?? Math.min(1000, 420 + Math.abs(target - from) * 30);
     let raf = null;
     let start = null;
     const step = (t) => {
@@ -71,7 +89,7 @@ export function CountUpText({ value, delay = 0, format, style, ...rest }) {
           raf = requestAnimationFrame(step);
         }, delay);
       },
-      { order: 2, claim: delay + duration, group: arrivalGroup(2) }
+      { order, claim: delay + duration, group: arrivalGroup(order) }
     );
     return () => {
       stop();

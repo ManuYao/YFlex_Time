@@ -8,8 +8,11 @@ import IconButton from '../components/common/IconButton';
 import AppIcon from '../components/common/AppIcon';
 import { STAR_ON } from '../components/common/StarRating';
 import Button from '../components/common/Button';
-import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
+import { SkeletonLayer } from '../components/common/Skeleton';
+import Reveal from '../components/common/Reveal';
+import WipeReveal from '../components/common/WipeReveal';
 import ProfileTabs from '../components/screens/ProfileTabs';
+import VisitorSkeleton, { VisitorTabSkeleton } from '../components/screens/VisitorSkeleton';
 import ProfileLeaderboard, { LEADERBOARD_SHOWN_VISIT } from '../components/screens/ProfileLeaderboard';
 import ProfileSharedMixes from '../components/screens/ProfileSharedMixes';
 import MixPublicSheet from '../components/common/MixPublicSheet';
@@ -34,9 +37,12 @@ import { getDiscipline } from '../lib/disciplines';
 import { initialsOf, loadProfile } from '../lib/profile';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
+import { useScreenReady } from '../hooks/useScreenReady';
+import useTabSwap from '../hooks/useTabSwap';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { GAP_STACK } from '../lib/spacing';
 
 // Onglets de la fiche : le premier porte le pseudo de la personne.
 const visitorTabs = (pseudo) => [
@@ -65,8 +71,13 @@ function UserProfile() {
   const [followError, setFollowError] = useState(null);
   const isMe = !!user && user.id === userId;
   const [tab, setTab] = useState('me');
+  // Changement de rubrique doux (hooks/useTabSwap.js) : `swap.shown` = la rubrique dont le contenu est monté.
+  const swap = useTabSwap(tab);
   const [mixesSheet, setMixesSheet] = useState(false);
   const { height: screenH } = useWindowDimensions();
+  // Squelette de toute la fiche tant que la personne n'est pas lue, puis il fond d'un bord à l'autre pendant que le vrai
+  // contenu est révélé (hooks/useScreenReady.js, le même mécanisme que le Profil).
+  const { ready, skeletonGone, wipe } = useScreenReady({ dataReady: state !== 'loading' });
   // Repère « Auteur apprécié » : seulement sur un profil PUBLIC (un profil privé ne montre que le pseudo).
   const [trusted, setTrusted] = useState(false);
 
@@ -177,201 +188,233 @@ function UserProfile() {
           <View style={styles.ghost} />
         </View>
 
-        <ScrollView
-          fadingEdgeLength={SOFT_EDGE}
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-        >
-          {state === 'loading' && (
-            <SkeletonGroup style={styles.skeleton}>
-              <SkeletonBlock width={88} height={88} radius={44} />
-              <SkeletonBlock width={160} height={22} radius={11} style={styles.skGap} />
-              <SkeletonBlock width={100} height={14} radius={7} style={styles.skGap} />
-              <SkeletonBlock width="100%" height={72} radius={18} style={styles.skGapBig} />
-            </SkeletonGroup>
-          )}
-
-          {state === 'signedOut' && (
-            <View style={styles.center}>
-              <Text style={styles.message}>Connecte-toi pour voir les profils.</Text>
-              <Button variant="solid" label="Se connecter" haptic={haptic.medium} onPress={() => router.push('/login')} />
-            </View>
-          )}
-          {state === 'missing' && (
-            <Text style={styles.message}>Ce sportif n’a pas de profil public.</Text>
-          )}
-          {state === 'unavailable' && (
-            <Text style={styles.message}>Les profils ne sont pas encore disponibles. Ils arrivent bientôt.</Text>
-          )}
-          {state === 'error' && (
-            <Text style={styles.message}>Impossible de charger ce profil. Vérifie ta connexion.</Text>
-          )}
-
-          {state === 'ready' && card && (
-            <View>
-              <View style={styles.head}>
-                <View style={styles.avatar}>
-                  <Text style={styles.initials} numberOfLines={1}>{initialsOf(card.pseudo)}</Text>
-                </View>
-                <Text style={styles.pseudo} numberOfLines={1}>{card.pseudo}</Text>
-                {!!card.handle && <Text style={styles.sub}>{formatHandle(card.handle)}</Text>}
-                {card.isPrivate ? (
-                  <Text style={styles.sub}>PROFIL PRIVÉ</Text>
-                ) : card.level != null ? (
-                  <Text style={styles.sub}>{`NIVEAU ${card.level}`}</Text>
-                ) : null}
-                {trusted && (
-                  <View style={styles.trustedBadge} accessibilityLabel="Auteur apprécié">
-                    <AppIcon name="medal" size={14} color={STAR_ON} />
-                    <Text style={styles.trustedBadgeText}>AUTEUR APPRÉCIÉ</Text>
+        <View style={styles.body}>
+          <ScrollView
+            fadingEdgeLength={SOFT_EDGE}
+            style={styles.list}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            scrollEnabled={ready}
+          >
+            {ready && (
+              <WipeReveal wipe={wipe}>
+                {state === 'signedOut' && (
+                  <View style={styles.center}>
+                    <Text style={styles.message}>Connecte-toi pour voir les profils.</Text>
+                    <Button variant="solid" label="Se connecter" haptic={haptic.medium} onPress={() => router.push('/login')} />
                   </View>
                 )}
-              </View>
+                {state === 'missing' && (
+                  <Text style={styles.message}>Ce sportif n’a pas de profil public.</Text>
+                )}
+                {state === 'unavailable' && (
+                  <Text style={styles.message}>Les profils ne sont pas encore disponibles. Ils arrivent bientôt.</Text>
+                )}
+                {state === 'error' && (
+                  <Text style={styles.message}>Impossible de charger ce profil. Vérifie ta connexion.</Text>
+                )}
 
-              {isMe && (
-                <Text style={styles.message}>Voici ton profil tel que les autres le voient.</Text>
-              )}
-
-              {card.isPrivate && (
-                <Text style={styles.message}>
-                  {isMe
-                    ? 'Ton profil est privé : seul ton pseudo se voit. Touche le crayon sur ton Profil pour montrer des blocs.'
-                    : 'Ce sportif garde le reste de son profil pour lui.'}
-                </Text>
-              )}
-
-              {!card.isPrivate && (
-                <ProfileTabs tabs={visitorTabs(card.pseudo)} value={tab} onChange={setTab} />
-              )}
-
-              {!card.isPrivate && tab === 'me' && (
-                <>
-                  {card.level != null && <VisitorLevel level={card.level} pct={card.progressPct} />}
-                  {card.week && <VisitorWeek days={card.week.days} target={card.week.target} />}
-                  {card.disciplines.length > 0 && (
-                    <View style={styles.section}>
-                      <Text style={styles.sectionTitle}>Disciplines</Text>
-                      <View style={styles.chips}>
-                        {card.disciplines.map((did, i) => (
-                          <View key={did} style={styles.chip}>
-                            <Text style={styles.chipText} numberOfLines={1}>
-                              {`${getDiscipline(did).label}${i === 0 ? ' · principale' : ''}`}
-                            </Text>
-                          </View>
-                        ))}
+                {state === 'ready' && card && (
+                  <View>
+                    <View style={styles.head}>
+                      <View style={styles.avatar}>
+                        <Text style={styles.initials} numberOfLines={1}>{initialsOf(card.pseudo)}</Text>
                       </View>
+                      <Text style={styles.pseudo} numberOfLines={1}>{card.pseudo}</Text>
+                      {!!card.handle && <Text style={styles.sub}>{formatHandle(card.handle)}</Text>}
+                      {card.isPrivate ? (
+                        <Text style={styles.sub}>PROFIL PRIVÉ</Text>
+                      ) : card.level != null ? (
+                        <Text style={styles.sub}>{`NIVEAU ${card.level}`}</Text>
+                      ) : null}
+                      {trusted && (
+                        <View style={styles.trustedBadge} accessibilityLabel="Auteur apprécié">
+                          <AppIcon name="medal" size={14} color={STAR_ON} />
+                          <Text style={styles.trustedBadgeText}>AUTEUR APPRÉCIÉ</Text>
+                        </View>
+                      )}
                     </View>
-                  )}
-                  {card.showcase.length > 0 && (
-                    <View style={styles.section}>
-                      <Text style={styles.sectionTitle}>Vitrine</Text>
-                      <View style={styles.chips}>
-                        {card.showcase.map((tid) => (
-                          <View key={tid} style={styles.chip}>
-                            <Text style={styles.chipText} numberOfLines={1}>{getTrophy(tid)?.name || tid}</Text>
-                          </View>
-                        ))}
-                      </View>
+
+                    {isMe && (
+                      <Text style={styles.message}>Voici ton profil tel que les autres le voient.</Text>
+                    )}
+
+                    {card.isPrivate && (
+                      <Text style={styles.message}>
+                        {isMe
+                          ? 'Ton profil est privé : seul ton pseudo se voit. Touche le crayon sur ton Profil pour montrer des blocs.'
+                          : 'Ce sportif garde le reste de son profil pour lui.'}
+                      </Text>
+                    )}
+
+                    {!card.isPrivate && (
+                      <ProfileTabs tabs={visitorTabs(card.pseudo)} value={tab} onChange={setTab} />
+                    )}
+
+                    {/* Changement de rubrique en douceur (hooks/useTabSwap.js) : l'ancien contenu s'efface, un squelette
+                        tient la place pendant que le nouveau se monte derrière, puis il apparaît. */}
+                    <View>
+                      <WipeReveal wipe={swap.wipe} armed={swap.armed} fade={swap.fade}>
+                        {!card.isPrivate && swap.shown === 'me' && (
+                          <>
+                            {card.level != null && (
+                              <Reveal index={0}>
+                                <VisitorLevel level={card.level} pct={card.progressPct} />
+                              </Reveal>
+                            )}
+                            {card.week && (
+                              <Reveal index={1}>
+                                <VisitorWeek days={card.week.days} target={card.week.target} />
+                              </Reveal>
+                            )}
+                            {card.disciplines.length > 0 && (
+                              <Reveal index={2} style={styles.section}>
+                                <Text style={styles.sectionTitle}>Disciplines</Text>
+                                <View style={styles.chips}>
+                                  {card.disciplines.map((did, i) => (
+                                    <View key={did} style={styles.chip}>
+                                      <Text style={styles.chipText} numberOfLines={1}>
+                                        {`${getDiscipline(did).label}${i === 0 ? ' · principale' : ''}`}
+                                      </Text>
+                                    </View>
+                                  ))}
+                                </View>
+                              </Reveal>
+                            )}
+                            {card.showcase.length > 0 && (
+                              <Reveal index={3} style={styles.section}>
+                                <Text style={styles.sectionTitle}>Vitrine</Text>
+                                <View style={styles.chips}>
+                                  {card.showcase.map((tid) => (
+                                    <View key={tid} style={styles.chip}>
+                                      <Text style={styles.chipText} numberOfLines={1}>{getTrophy(tid)?.name || tid}</Text>
+                                    </View>
+                                  ))}
+                                </View>
+                              </Reveal>
+                            )}
+                            {card.level == null && !card.week && !card.disciplines.length && !card.showcase.length && (
+                              <Text style={styles.empty}>Rien à montrer ici.</Text>
+                            )}
+                          </>
+                        )}
+
+                        {!card.isPrivate && swap.shown === 'stats' && (
+                          <>
+                            <Reveal index={0}>
+                              <VisitorTiles stats={card.stats.filter((s) => s.key !== 'progress')} />
+                            </Reveal>
+                            {card.activities.map((a, i) => (
+                              <Reveal key={a.id} index={i + 1}>
+                                <VisitorActivity activity={a} />
+                              </Reveal>
+                            ))}
+                            {!card.stats.some((s) => s.key !== 'progress') && card.activities.length === 0 && (
+                              <Text style={styles.empty}>Rien à montrer ici.</Text>
+                            )}
+                          </>
+                        )}
+
+                        {/* Communauté de la personne : le classement (5 premiers), ses mix partagés, puis de quoi
+                            continuer à chercher d'autres sportifs sans quitter ce menu. */}
+                        {!card.isPrivate && swap.shown === 'community' && (
+                          <>
+                            <Reveal index={0}>
+                              <ProfileLeaderboard
+                                meId={user?.id}
+                                sharesMyLevel={false}
+                                showHints={false}
+                                shown={LEADERBOARD_SHOWN_VISIT}
+                                onOpenPerson={(c) => router.push({ pathname: '/user-profile', params: { id: c.userId } })}
+                              />
+                            </Reveal>
+                            <Reveal index={2}>
+                              <ProfileSharedMixes
+                                ownerId={userId}
+                                title={isMe ? 'Mes mix partagés' : `Mix partagés par ${card.pseudo}`}
+                                onOpen={() => setMixesSheet(true)}
+                              />
+                            </Reveal>
+                          </>
+                        )}
+
+                        {(card.isPrivate || swap.shown === 'community') && followReady && !isMe && (
+                          <Reveal index={card.isPrivate ? 0 : 4} style={styles.followBox}>
+                            {follow.followsMe && <Text style={styles.followsMe}>TE SUIT</Text>}
+                            {follow.state === 'incoming' ? (
+                              <>
+                                <Text style={styles.message}>{`${card.pseudo} veut te suivre.`}</Text>
+                                <View style={styles.followPair}>
+                                  <Button
+                                    variant="glass"
+                                    label="Refuser"
+                                    haptic={haptic.light}
+                                    loading={followBusy}
+                                    onPress={() => runFollow(removeFollower, { state: 'none', followsMe: false })}
+                                  />
+                                  <Button
+                                    variant="solid"
+                                    label="Accepter"
+                                    haptic={haptic.medium}
+                                    loading={followBusy}
+                                    style={styles.followMain}
+                                    onPress={() => runFollow(acceptFollower, { state: 'none', followsMe: true })}
+                                  />
+                                </View>
+                              </>
+                            ) : (
+                              <Button
+                                variant={follow.state === 'none' ? 'solid' : 'glass'}
+                                label={followButtonLabel(follow.state)}
+                                haptic={follow.state === 'none' ? haptic.medium : haptic.light}
+                                loading={followBusy}
+                                onPress={() =>
+                                  follow.state === 'none'
+                                    ? runFollow(requestFollow, { state: 'requested' })
+                                    : runFollow(cancelFollow, { state: 'none' })
+                                }
+                              />
+                            )}
+                            {!!followError && <Text style={styles.followError}>{followError}</Text>}
+                          </Reveal>
+                        )}
+                        {!card.isPrivate && swap.shown === 'community' && (isMe || !followReady) && (
+                          <Text style={styles.empty}>{isMe ? 'Les autres peuvent te suivre depuis ta fiche.' : 'Suivre n’est pas disponible pour le moment.'}</Text>
+                        )}
+
+                        {/* Petit bouton pour rester dans ce menu et chercher d'autres profils. */}
+                        {(card.isPrivate || swap.shown === 'community') && (
+                          <Reveal index={card.isPrivate ? 1 : 5} style={styles.findBox}>
+                            <Button
+                              variant="glass"
+                              size="md"
+                              icon="user"
+                              label="Trouver des sportifs"
+                              haptic={haptic.light}
+                              onPress={() => router.push('/people')}
+                            />
+                          </Reveal>
+                        )}
+                      </WipeReveal>
+                      {swap.swapping && (
+                        <SkeletonLayer wipe={swap.wipe} show={swap.show} style={styles.tabSkeleton}>
+                          <VisitorTabSkeleton />
+                        </SkeletonLayer>
+                      )}
                     </View>
-                  )}
-                  {card.level == null && !card.week && !card.disciplines.length && !card.showcase.length && (
-                    <Text style={styles.empty}>Rien à montrer ici.</Text>
-                  )}
-                </>
-              )}
+                  </View>
+                )}
+              </WipeReveal>
+            )}
+          </ScrollView>
 
-              {!card.isPrivate && tab === 'stats' && (
-                <>
-                  <VisitorTiles stats={card.stats.filter((s) => s.key !== 'progress')} />
-                  {card.activities.map((a) => (
-                    <VisitorActivity key={a.id} activity={a} />
-                  ))}
-                  {!card.stats.some((s) => s.key !== 'progress') && card.activities.length === 0 && (
-                    <Text style={styles.empty}>Rien à montrer ici.</Text>
-                  )}
-                </>
-              )}
-
-              {/* Communauté de la personne : le classement (5 premiers), ses mix partagés, puis de quoi
-                  continuer à chercher d'autres sportifs sans quitter ce menu. */}
-              {!card.isPrivate && tab === 'community' && (
-                <>
-                  <ProfileLeaderboard
-                    meId={user?.id}
-                    sharesMyLevel={false}
-                    showHints={false}
-                    shown={LEADERBOARD_SHOWN_VISIT}
-                    onOpenPerson={(c) => router.push({ pathname: '/user-profile', params: { id: c.userId } })}
-                  />
-                  <ProfileSharedMixes
-                    ownerId={userId}
-                    title={isMe ? 'Mes mix partagés' : `Mix partagés par ${card.pseudo}`}
-                    onOpen={() => setMixesSheet(true)}
-                  />
-                </>
-              )}
-
-              {(card.isPrivate || tab === 'community') && followReady && !isMe && (
-                <View style={styles.followBox}>
-                  {follow.followsMe && <Text style={styles.followsMe}>TE SUIT</Text>}
-                  {follow.state === 'incoming' ? (
-                    <>
-                      <Text style={styles.message}>{`${card.pseudo} veut te suivre.`}</Text>
-                      <View style={styles.followPair}>
-                        <Button
-                          variant="glass"
-                          label="Refuser"
-                          haptic={haptic.light}
-                          loading={followBusy}
-                          onPress={() => runFollow(removeFollower, { state: 'none', followsMe: false })}
-                        />
-                        <Button
-                          variant="solid"
-                          label="Accepter"
-                          haptic={haptic.medium}
-                          loading={followBusy}
-                          style={styles.followMain}
-                          onPress={() => runFollow(acceptFollower, { state: 'none', followsMe: true })}
-                        />
-                      </View>
-                    </>
-                  ) : (
-                    <Button
-                      variant={follow.state === 'none' ? 'solid' : 'glass'}
-                      label={followButtonLabel(follow.state)}
-                      haptic={follow.state === 'none' ? haptic.medium : haptic.light}
-                      loading={followBusy}
-                      onPress={() =>
-                        follow.state === 'none'
-                          ? runFollow(requestFollow, { state: 'requested' })
-                          : runFollow(cancelFollow, { state: 'none' })
-                      }
-                    />
-                  )}
-                  {!!followError && <Text style={styles.followError}>{followError}</Text>}
-                </View>
-              )}
-              {!card.isPrivate && tab === 'community' && (isMe || !followReady) && (
-                <Text style={styles.empty}>{isMe ? 'Les autres peuvent te suivre depuis ta fiche.' : 'Suivre n’est pas disponible pour le moment.'}</Text>
-              )}
-
-              {/* Petit bouton pour rester dans ce menu et chercher d'autres profils. */}
-              {(card.isPrivate || tab === 'community') && (
-                <View style={styles.findBox}>
-                  <Button
-                    variant="glass"
-                    size="md"
-                    icon="user"
-                    label="Trouver des sportifs"
-                    haptic={haptic.light}
-                    onPress={() => router.push('/people')}
-                  />
-                </View>
-              )}
-            </View>
+          {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
+          {!skeletonGone && (
+            <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
+              <VisitorSkeleton />
+            </SkeletonLayer>
           )}
-        </ScrollView>
+        </View>
       </SafeAreaView>
       {/* Ses mix partagés : la feuille du fil, limitée à ses séances (tester, enregistrer, noter, commenter). */}
       {mixesSheet && !!card && (
@@ -401,9 +444,10 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   listContent: { paddingHorizontal: 20, paddingBottom: 40 },
   center: { alignItems: 'center', gap: 16, paddingTop: 40 },
-  skeleton: { alignItems: 'center', paddingTop: 12 },
-  skGap: { marginTop: 14 },
-  skGapBig: { marginTop: 28 },
+  body: { flex: 1 },
+  // Squelettes (hooks/useScreenReady.js, hooks/useTabSwap.js) : posés par-dessus le contenu qui se monte derrière.
+  skeletonLayer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  tabSkeleton: { position: 'absolute', top: 0, left: 0, right: 0 },
   message: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
@@ -433,7 +477,7 @@ const styles = StyleSheet.create({
   followPair: { flexDirection: 'row', gap: 10, alignSelf: 'stretch' },
   followMain: { flex: 1 },
   followError: { fontFamily: fonts.sansMedium, fontSize: 12, color: '#FF7A7A', textAlign: 'center' },
-  section: { marginBottom: 22 },
+  section: { marginBottom: GAP_STACK },
   sectionTitle: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
@@ -453,17 +497,6 @@ const styles = StyleSheet.create({
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   chipText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#FFFFFF' },
-  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  stat: {
-    minWidth: '47%',
-    flexGrow: 1,
-    padding: 14,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.045)',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-  },
-  statValue: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: '#FFFFFF' },
-  statLabel: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 2, color: 'rgba(255,255,255,0.55)', textTransform: 'uppercase', marginTop: 2 },
 });
 
 export default UserProfile;

@@ -1,7 +1,9 @@
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { bigNumberStyle, tileLabelStyle, tileStyle, tileTitleStyle, TILE_GAP } from './profileTheme';
+import { bigNumberStyle, tileLabelStyle, tileStyle, tileTitleStyle, STACK_GAP, TILE_GAP } from './profileTheme';
+import { CountUpText, useProfileStill } from './profileMotion';
+import { GrowBar } from './ProfileWeek';
 import BarChart from '../common/BarChart';
 import HeatmapGrid from '../common/HeatmapGrid';
 import { fonts } from '../../lib/fonts';
@@ -21,7 +23,14 @@ export const VisitorLevel = memo(function VisitorLevel({ level, pct }) {
   const lit = Math.round((TICKS * Math.max(0, Math.min(100, pct ?? 0))) / 100);
   return (
     <View style={styles.levelRow}>
-      <Text style={[styles.levelNumber, { color: ACCENT }]} numberOfLines={1}>{level}</Text>
+      {/* Le chiffre défile jusqu'au niveau, comme sur le Profil. Un chiffre invisible réserve la largeur finale : la
+          réglette à côté ne bouge pas quand on passe de 9 à 10 pendant le défilement. */}
+      <View>
+        <Text style={[styles.levelNumber, styles.levelSizer]} numberOfLines={1}>{level}</Text>
+        <View style={StyleSheet.absoluteFill}>
+          <CountUpText value={level} order={1} duration={900} style={[styles.levelNumber, { color: ACCENT }]} numberOfLines={1} />
+        </View>
+      </View>
       <View style={styles.levelSide}>
         <Text style={styles.kicker}>NIVEAU</Text>
         <View style={styles.ticks}>
@@ -37,6 +46,7 @@ export const VisitorLevel = memo(function VisitorLevel({ level, pct }) {
 
 export const VisitorWeek = memo(function VisitorWeek({ days, target }) {
   const done = days.filter((d) => d > 0).length;
+  const still = useProfileStill();
   return (
     <View style={[tileStyle, styles.tileGap]}>
       <SoftFill color={ACCENT} level={1} />
@@ -48,7 +58,13 @@ export const VisitorWeek = memo(function VisitorWeek({ days, target }) {
         {days.map((d, i) => (
           <View key={i} style={styles.barCol}>
             {d > 0 ? (
-              <View style={[styles.bar, { height: Math.max(14, Math.round((BAR_H * d) / 100)), backgroundColor: ACCENT }]} />
+              // Les barres poussent l'une après l'autre quand l'écran est révélé (même geste que « Ta semaine »).
+              <GrowBar
+                height={Math.max(14, Math.round((BAR_H * d) / 100))}
+                color={ACCENT}
+                delay={160 + i * 55}
+                still={still}
+              />
             ) : (
               <View style={styles.stub} />
             )}
@@ -147,8 +163,9 @@ export const VisitorTiles = memo(function VisitorTiles({ stats }) {
 });
 
 const styles = StyleSheet.create({
-  levelRow: { flexDirection: 'row', alignItems: 'center', gap: 18, marginBottom: 14 },
+  levelRow: { flexDirection: 'row', alignItems: 'center', gap: 18, marginBottom: STACK_GAP },
   levelNumber: { ...bigNumberStyle(116), minWidth: 56, textAlign: 'center' },
+  levelSizer: { opacity: 0 },
   levelSide: { flex: 1, minWidth: 0 },
   kicker: { fontFamily: fonts.sansBold, fontSize: 11, letterSpacing: 3, color: 'rgba(255,255,255,0.6)' },
   ticks: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: 30, marginTop: 10 },
@@ -156,12 +173,12 @@ const styles = StyleSheet.create({
   tickLong: { height: 30 },
   tickOn: { backgroundColor: ACCENT },
   levelNote: { fontFamily: fonts.sansMedium, fontSize: 13, color: 'rgba(255,255,255,0.65)', marginTop: 10 },
-  tileGap: { marginBottom: TILE_GAP },
+  // Blocs empilés : 24 (lib/spacing.js, lot 1) ; côte à côte : 12.
+  tileGap: { marginBottom: STACK_GAP },
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
   headNote: { fontFamily: fonts.sansSemibold, fontSize: 13, color: 'rgba(255,255,255,0.6)' },
   bars: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', height: BAR_H, marginTop: 16 },
   barCol: { width: 28, alignItems: 'center', justifyContent: 'flex-end' },
-  bar: { width: 28, borderRadius: 14 },
   stub: { width: 28, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.14)' },
   letters: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
   letter: { width: 28, textAlign: 'center', fontFamily: fonts.sansBold, fontSize: 12, color: 'rgba(255,255,255,0.5)' },
@@ -175,7 +192,7 @@ const styles = StyleSheet.create({
   rowPct: { width: 40, textAlign: 'right', fontFamily: fonts.monoRegular, fontSize: 11, color: 'rgba(255,255,255,0.55)' },
   track: { height: 6, borderRadius: 3, marginTop: 6, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.08)' },
   fill: { height: '100%', borderRadius: 3 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: TILE_GAP, marginBottom: TILE_GAP },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', columnGap: TILE_GAP, rowGap: STACK_GAP, marginBottom: STACK_GAP },
   tile: { flexGrow: 1, flexBasis: '45%', minWidth: 0 },
   tileValue: { marginTop: 6 },
 });

@@ -19,6 +19,7 @@ import AppIcon from '../common/AppIcon';
 import MixPill from '../common/MixPill';
 import IconButton from '../common/IconButton';
 import BlockSheet from '../common/BlockSheet';
+import PlanningLinkedMixSheet from '../common/PlanningLinkedMixSheet';
 import ExerciseLibrarySheet from '../common/ExerciseLibrarySheet';
 import ExerciseDetailSheet from '../common/ExerciseDetailSheet';
 import MixLibrarySheet from '../common/MixLibrarySheet';
@@ -30,8 +31,12 @@ import MiniToast from '../common/MiniToast';
 import { goBackSafe } from '../../lib/navigation';
 import { fonts } from '../../lib/fonts';
 import { categoryChip } from '../../lib/exercises';
+import { SoftFill } from '../common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
+import { ROUND_SIZE } from '../../lib/buttonTokens';
 import { loadHistory } from '../../lib/history';
-import { buildMixFromBlock } from '../../lib/planningMix';
+import { buildMixFromBlock, linkToLibraryEntry } from '../../lib/planningMix';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useHoldProgress } from '../../hooks/useHoldProgress';
 import { springEnergetic } from '../../lib/animations';
@@ -39,6 +44,8 @@ import { haptic } from '../../hooks/useHaptic';
 import { useKeyboardHeight, scrollToFocusedInput } from '../../hooks/useKeyboardHeight';
 import { useTimers } from '../../contexts/TimersContext';
 import { useMixLauncher } from '../../hooks/useMixLauncher';
+import { usePlanningMixLink } from '../../hooks/usePlanningMixLink';
+import { linkedMixOfBlock } from '../../lib/libraryLimits';
 import ChipRow from '../common/ChipRow';
 import { findProgressionAdvice } from '../../lib/progression';
 import {
@@ -55,7 +62,6 @@ import {
   isBlockLaunchable,
   loadPlanning,
   moveBlock,
-  moveTag,
   removeBlock,
   removeTag,
   renameBlock,
@@ -116,6 +122,7 @@ function PlanningContent({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { saveCurrentMix, library } = useTimers();
+  const planningMixLink = usePlanningMixLink();
   const launchMix = useMixLauncher();
   const [planning, setPlanning] = useState(emptyPlanning);
   // Faux tant que le planning n'est pas lu : sans ça « Aucun bloc » clignotait un instant avant les vrais blocs.
@@ -191,6 +198,9 @@ function PlanningContent({
   // (sur le premier muscle touché). Rien d'imposé : on la ferme si on veut.
   // Promesse de l'id du bloc créé (null = rien à ouvrir).
   const pendingLibraryRef = useRef(null);
+  // Suppression d'un bloc qui a son mix dans « Mes mix » depuis la feuille du bloc : la question (le remettre dans
+  // mes créations / tout supprimer) s'ouvre APRÈS la fermeture de cette feuille, jamais par-dessus.
+  const pendingLinkedRef = useRef(null);
 
   // Dernière version du planning, lisible depuis une minuterie ou une feuille
   // sans tomber sur une copie périmée (la sauvegarde auto d'une note peut
@@ -346,6 +356,12 @@ function PlanningContent({
     else closeSheet();
   };
   const closeBlockSheet = async () => {
+    const asked = pendingLinkedRef.current;
+    if (asked) {
+      pendingLinkedRef.current = null;
+      openSheet(asked);
+      return;
+    }
     const pending = pendingLibraryRef.current;
     pendingLibraryRef.current = null;
     if (!pending) {
@@ -355,6 +371,23 @@ function PlanningContent({
     const blockId = await pending;
     if (blockId && mountedRef.current) openSheet({ type: 'library', blockId });
     else closeSheet();
+  };
+
+  // Supprimer un bloc : s'il a son mix dans « Mes mix », on demande quoi en faire (le remettre dans mes créations,
+  // ou tout supprimer) au lieu de le laisser accroché à un bloc qui n'existe plus (retour du 10/12/2026).
+  // Depuis la feuille du bloc, la question s'ouvre après sa fermeture (closeBlockSheet) : jamais deux feuilles empilées.
+  const deleteBlockNow = async (key, blockId) => {
+    setPlanning(await removeBlock(planningRef.current, key, blockId));
+  };
+  const requestDeleteBlock = async (blockId, { fromSheet = false } = {}) => {
+    const mix = linkedMixOfBlock(library, blockId);
+    if (!mix) {
+      await deleteBlockNow(dayKey, blockId);
+      return;
+    }
+    const ask = { type: 'linkedMix', blockId, dayKey, mixId: mix.id };
+    if (fromSheet) pendingLinkedRef.current = ask;
+    else openSheet(ask);
   };
 
   const day = getDay(dayKey);
@@ -547,7 +580,7 @@ function PlanningContent({
                 onOpenTag={(tagId) => openSheet({ type: 'detail', blockId: block.id, tagId })}
                 onDelete={async () => {
                   haptic.warning();
-                  setPlanning(await removeBlock(planning, dayKey, block.id));
+                  await requestDeleteBlock(block.id);
                 }}
                 premiumLocked={!isPremium}
                 adviceByTag={adviceByTag}
@@ -563,8 +596,11 @@ function PlanningContent({
                   if (!mix) return;
                   // `fromPlanning` : mix de passage. Il se lance et s'ouvre dans le constructeur,
                   // mais n'est JAMAIS rangé dans « Mes mix » sans le maintien sur « Enregistrer »
-                  // (lib/mixes.js, isTemporaryMix).
-                  await saveCurrentMix({ ...mix, fromPlanning: true });
+                  // (lib/mixes.js, isTemporaryMix). Sauf si ce bloc a déjà son mix dans la section
+                  // « Planning » de Mes mix : c'est alors cette entrée (même nom, même couleur) qui
+                  // s'ouvre avec les exercices frais du Planning, et l'enregistrer la met à jour.
+                  const entry = library.find((m) => m.planning?.blockId === block.id);
+                  await saveCurrentMix(linkToLibraryEntry(mix, entry));
                   router.push('/mix-builder');
                 }}
               />
@@ -655,14 +691,6 @@ function PlanningContent({
               archived: !!target.archivedAt,
             };
           })}
-          tags={sheet.blockId ? findBlock(sheet.blockId)?.tags ?? [] : []}
-          onMoveTag={async (tagId, delta) => {
-            const next = await moveTag(planningRef.current, dayKey, sheet.blockId, tagId, delta);
-            // Mise à jour immédiate de la référence : deux appuis rapprochés
-            // partent chacun de la dernière liste, pas d'une copie périmée.
-            planningRef.current = next;
-            setPlanning(next);
-          }}
           onClose={closeBlockSheet}
           onSubmit={async (name, groups) => {
             if (sheet.blockId) {
@@ -693,8 +721,31 @@ function PlanningContent({
             setPlanning(await reopenBlock(planning, dayKey, sheet.blockId));
           }}
           onDelete={async () => {
-            setPlanning(await removeBlock(planning, dayKey, sheet.blockId));
+            await requestDeleteBlock(sheet.blockId, { fromSheet: true });
           }}
+        />
+      )}
+
+      {sheet?.type === 'linkedMix' && screenH > 0 && (
+        <PlanningLinkedMixSheet
+          screenH={screenH}
+          blockName={findBlock(sheet.blockId)?.name}
+          mix={library.find((m) => m.id === sheet.mixId)}
+          canKeep={(() => {
+            const mix = library.find((m) => m.id === sheet.mixId);
+            return mix ? planningMixLink.canKeep(mix) : true;
+          })()}
+          onKeep={async () => {
+            const mix = library.find((m) => m.id === sheet.mixId);
+            if (mix) await planningMixLink.keepWithoutPlanning(mix);
+            await deleteBlockNow(sheet.dayKey, sheet.blockId);
+          }}
+          onDeleteAll={async () => {
+            const mix = library.find((m) => m.id === sheet.mixId);
+            if (mix) await planningMixLink.deleteCompletely(mix);
+            await deleteBlockNow(sheet.dayKey, sheet.blockId);
+          }}
+          onClose={closeSheet}
         />
       )}
 
@@ -831,13 +882,10 @@ function BlockCard({
   }, [hold.cancel]);
 
   const card = (
-    <View
-      style={[
-        styles.card,
-        blockArchived && styles.cardArchived,
-        launchable && styles.cardLaunchable,
-      ]}
-    >
+    <View style={[styles.card, blockArchived && styles.cardArchived]}>
+      {/* Verre doux de l'app (plus de fond plat ni de contour) : teinté du violet MIX quand un maintien lance
+          le bloc en MIX, plus discret quand le bloc est archivé. */}
+      <SoftFill color={launchable ? MIX_COLOR : undefined} level={blockArchived ? 1 : launchable ? 3 : 2} />
       <View style={styles.cardHeader}>
         <View style={styles.cardTitleRow}>
           <Text style={styles.cardTitle} numberOfLines={1}>{block.name}</Text>
@@ -895,7 +943,7 @@ function BlockCard({
               pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
               disabled={archived}
               tapScale={0.95}
-              style={[styles.tag, { backgroundColor: chip.bg, borderColor: chip.border }]}
+              style={[styles.tag, { backgroundColor: chip.bg }]}
             >
               <Text style={[styles.tagText, { color: chip.text }]}>
                 {tag.label.toUpperCase()}
@@ -966,27 +1014,31 @@ function BlockCard({
     <Swipeable
       ref={swipeRef}
       renderRightActions={() => (
-        <Pressable
-          onPress={() => {
-            swipeRef.current?.close();
-            onDelete();
-          }}
-          style={({ pressed }) => [
-            styles.deleteAction,
-            pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-          ]}
-        >
-          <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
-            <Path
-              d="M3 5h12M7 5V3h4v2M5 5l1 10h6l1-10M8 8v5M10 8v5"
-              stroke="#FFFFFF"
-              strokeWidth={1.6}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </Svg>
-          <Text style={styles.deleteLabel}>Supprimer</Text>
-        </Pressable>
+        // Une pastille ronde rouge (bouton rond de l'app), sans le mot « Supprimer » : plus de rectangle plein à
+        // bords droits ni de bouton nu, comme dans le constructeur de MIX.
+        <View style={styles.deleteAction}>
+          <IconButton
+            icon={
+              <Svg width={20} height={20} viewBox="0 0 18 18" fill="none">
+                <Path
+                  d="M3 5h12M7 5V3h4v2M5 5l1 10h6l1-10M8 8v5M10 8v5"
+                  stroke="#FFFFFF"
+                  strokeWidth={1.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            }
+            size={ROUND_SIZE.nav + 4}
+            variant="accent"
+            color="#FF5454"
+            onPress={() => {
+              swipeRef.current?.close();
+              onDelete();
+            }}
+            accessibilityLabel="Supprimer ce bloc"
+          />
+        </View>
       )}
       overshootRight={false}
       friction={2}
@@ -1187,17 +1239,17 @@ const styles = StyleSheet.create({
   body: { flex: 1 },
   bodyContent: {
     paddingHorizontal: 24,
-    paddingBottom: 20,
+    paddingBottom: SPACE.xl,
   },
 
   dayTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: SPACE.sm,
   },
   dayTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 19,
+    fontSize: 22,
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },
@@ -1206,28 +1258,25 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: 3,
-    marginBottom: 18,
+    marginTop: SPACE.xs,
+    marginBottom: SPACE.xl,
   },
   archiveHint: {
     fontFamily: fonts.sansMedium,
     fontSize: 12,
     lineHeight: 17,
     color: 'rgba(255,255,255,0.35)',
-    marginTop: -10,
-    marginBottom: 18,
+    marginTop: -SPACE.md,
+    marginBottom: SPACE.xl,
   },
-  // Même recette que le champ de BlockSheet.js / ExerciseLibrarySheet.js —
-  // dupliquée ici comme partout ailleurs dans le projet, pas de composant
-  // Input partagé.
+  // Champ de note : fond doux sans contour (même champ que « Nouveau mix », la note d'un bloc et le nom d'un bloc).
   noteInput: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: 44,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    borderRadius: 16,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.lg,
+    minHeight: 56,
     fontFamily: fonts.sansSemibold,
     fontSize: 14,
     color: '#FFFFFF',
@@ -1236,40 +1285,40 @@ const styles = StyleSheet.create({
   // son enfant direct par onLayout, une marge externe sur le TextInput lui-
   // même fausserait la boîte mesurée.
   noteWrap: {
-    marginBottom: 18,
+    marginBottom: SPACE.xl,
   },
   noteReadOnly: {
     fontFamily: fonts.sansMedium,
     fontSize: 14,
     lineHeight: 20,
     color: 'rgba(255,255,255,0.55)',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 18,
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    borderRadius: 16,
+    padding: SPACE.lg,
+    marginBottom: SPACE.xl,
   },
 
+  // Carte d'un bloc : verre doux (SoftFill posé dedans), sans contour, 24 de marge, 16 entre deux cartes.
   card: {
-    backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 16,
-    padding: 14,
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    borderRadius: 24,
+    padding: SPACE.xl,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   cardSpacing: {
-    marginBottom: 10,
+    marginBottom: SPACE.lg,
   },
   swipeContainer: {
-    marginBottom: 10,
-    borderRadius: 16,
+    marginBottom: SPACE.lg,
+    borderRadius: 24,
     overflow: 'hidden',
   },
   // Carte "activable" (v15.1.0) : même radius/marge que swipeContainer, pour
   // que ShineSweep découpe son reflet à la bonne forme.
   launchWrap: {
-    marginBottom: 10,
-    borderRadius: 16,
+    marginBottom: SPACE.lg,
+    borderRadius: 24,
     overflow: 'hidden',
   },
   launchFill: {
@@ -1282,8 +1331,8 @@ const styles = StyleSheet.create({
   launchHintRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
+    gap: SPACE.sm,
+    marginTop: SPACE.lg,
   },
   launchHint: {
     fontFamily: fonts.monoBold,
@@ -1294,47 +1343,32 @@ const styles = StyleSheet.create({
   launchHintLocked: {
     color: '#F0C954CC',
   },
+  // Zone qui se découvre au glissé : seulement la pastille ronde, centrée sur la carte (plus de rectangle rouge).
   deleteAction: {
-    width: 96,
-    backgroundColor: '#FF5454',
-    alignItems: 'center',
+    width: 76,
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    gap: 4,
-  },
-  deleteLabel: {
-    color: '#FFFFFF',
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
   },
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: SPACE.lg,
   },
   cardArchived: {
-    backgroundColor: 'rgba(255,255,255,0.02)',
-    borderColor: 'rgba(255,255,255,0.06)',
-  },
-  // Teinte MIX sans jamais remplacer le noir de base (CLAUDE.md) : signale
-  // qu'un appui long sur la carte lance un MIX généré depuis ses étiquettes.
-  cardLaunchable: {
-    backgroundColor: `${MIX_COLOR}14`,
-    borderColor: `${MIX_COLOR}4D`,
+    opacity: 0.7,
   },
   cardTitleRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginRight: 10,
+    gap: SPACE.sm,
+    marginRight: SPACE.md,
   },
   cardTitle: {
     flexShrink: 1,
     fontFamily: fonts.sansBold,
-    fontSize: 14,
+    fontSize: 16,
     color: '#FFFFFF',
   },
   // Menu ⋮ : bouton rond de 32 dp, mais qui n'occupe dans la mise en page
@@ -1347,47 +1381,49 @@ const styles = StyleSheet.create({
   tagsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    columnGap: SPACE.md,
+    rowGap: SPACE.md,
   },
+  // Puces sans contour : la teinte du groupe musculaire (fond) et son texte, un reflet d'un pixel.
   tag: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    borderRadius: 999,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   tagText: {
     fontFamily: fonts.sansBold,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 0.6,
   },
+  // « + Ajouter » : une puce de verre (plus de pointillés).
   tagAdd: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(255,255,255,0.22)',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    borderRadius: 999,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   tagAddText: {
     fontFamily: fonts.sansBold,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 0.6,
-    color: 'rgba(255,255,255,0.40)',
+    color: 'rgba(255,255,255,0.55)',
   },
 
   empty: {
-    paddingVertical: 48,
+    paddingVertical: SPACE.xxxl,
     alignItems: 'center',
   },
   emptyTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 16,
+    fontSize: 17,
     color: 'rgba(255,255,255,0.8)',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   emptyHint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
+    fontSize: 13,
     color: 'rgba(255,255,255,0.4)',
   },
 
@@ -1396,13 +1432,13 @@ const styles = StyleSheet.create({
   // 10 dp entre le bouton et la rangée de points.
   bottom: {
     paddingHorizontal: 24,
-    paddingTop: 12,
+    paddingTop: SPACE.md,
     paddingBottom: 8,
-    gap: 10,
+    gap: SPACE.md,
   },
   bottomRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: SPACE.md,
   },
   newBlockBtn: {
     flex: 1,

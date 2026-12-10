@@ -102,8 +102,14 @@ function solidTileBg(accent) {
 // que de la police) : les cartes qu'on replie puis rouvre n'attendent plus la mesure.
 let measuredDigitMid = null;
 
+// Le résumé FIXE en haut de la page « Analyse avancée » (10/12/2026) : la même grande carte, sans le chevron (rien à
+// ouvrir) et à sa hauteur naturelle (elle ne se partage plus la page avec des voisines).
+export function SummaryHero(props) {
+  return <Hero {...props} plain />;
+}
+
 // La grande carte pliée.
-function Hero({ icon, title, subtitle, accent, hero }) {
+function Hero({ icon, title, subtitle, accent, hero, plain = false }) {
   const { value, label, ring = 0, bars = [], tiles = [], dots = [] } = hero;
   const [digitMid, setDigitMid] = useState(measuredDigitMid);
   const tileBg = solidTileBg(accent);
@@ -126,7 +132,13 @@ function Hero({ icon, title, subtitle, accent, hero }) {
     setDigitMid((prev) => (prev !== null && Math.abs(prev - mid) < 0.5 ? prev : mid));
   };
   return (
-    <View style={[styles.hero, { borderColor: withAlpha(accent, 0.34), backgroundColor: withAlpha(accent, 0.07) }]}>
+    <View
+      style={[
+        styles.hero,
+        plain && styles.heroPlain,
+        { borderColor: withAlpha(accent, 0.34), backgroundColor: withAlpha(accent, 0.07) },
+      ]}
+    >
       {/* Anneau de graduations en filigrane, rogné dans le coin. */}
       <View style={styles.ring} pointerEvents="none">
         <TickRing progress={ringLit} size={RING_SIZE} colorActive={withAlpha(accent, 0.5)} colorInactive="rgba(255,255,255,0.07)" />
@@ -146,9 +158,11 @@ function Hero({ icon, title, subtitle, accent, hero }) {
             </Text>
           ) : null}
         </View>
-        <View style={[styles.openChip, { backgroundColor: withAlpha(accent, 0.18) }]}>
-          <Text style={[styles.openChevron, { color: accent }]}>›</Text>
-        </View>
+        {plain ? null : (
+          <View style={[styles.openChip, { backgroundColor: withAlpha(accent, 0.18) }]}>
+            <Text style={[styles.openChevron, { color: accent }]}>›</Text>
+          </View>
+        )}
       </View>
 
       <View>
@@ -206,6 +220,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     overflow: 'hidden',
   },
+  // Résumé fixe : hauteur naturelle, des espaces réguliers entre l'en-tête, le chiffre et les repères.
+  heroPlain: { flexGrow: 0, gap: 16 },
   // L'anneau tient dans la zone entre l'en-tête et les trois repères (derrière le
   // graphique) et n'est rogné que par le bord droit de la carte ; les repères, opaques
   // et dessinés après lui, le recouvrent si une carte basse le fait déborder.

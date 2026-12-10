@@ -248,6 +248,8 @@ export default function Settings() {
         'flexTimer_historyDeleted',
         // Plus haut niveau atteint (lib/levelShape.js) : repart de 1 avec l'historique.
         'flexTimer_maxLevel',
+        // Remarques en plus demandées cette semaine (lib/extraRemarksShape.js).
+        'flexTimer_extraRemarks',
         // Restes de l'ancien verrou « en travaux » et du mode développeur (retirés le 09/12/2026).
         'flexTimer_maintenanceUnlock',
         'flexTimer_devMode',
@@ -323,6 +325,8 @@ export default function Settings() {
         'flexTimer_bodyWeight',
         // Journal des charges (lib/loadJournal.js) : local, effacé avec le reste.
         'flexTimer_loadJournal',
+        // Historique long des charges (lib/loadHistory.js) : local, effacé avec le reste.
+        'flexTimer_loadHistory',
         // Trophées (lib/trophyFacts.js, lib/badgeCelebration.js) : faits mémorisés (mix publié,
         // lien envoyé, exercices…), trophées déjà annoncés et passage à la version 2. Sans cette
         // purge, un trophée regagné après un reset ne serait jamais annoncé.

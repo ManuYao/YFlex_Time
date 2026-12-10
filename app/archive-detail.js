@@ -7,6 +7,9 @@ import Svg, { Path } from 'react-native-svg';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Reveal from '../components/common/Reveal';
+import { SoftFill } from '../components/common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import { SPACE } from '../lib/spacing';
 import { loadArchives, formatArchiveDate, getDay } from '../lib/planning';
 import { categoryChip } from '../lib/exercises';
 import { goBackSafe } from '../lib/navigation';
@@ -102,6 +105,7 @@ function ArchiveDetail() {
 function BlockCard({ block }) {
   return (
     <View style={styles.card}>
+      <SoftFill level={1} />
       <Text style={styles.blockName}>{block.name}</Text>
       {block.tags.length > 0 && (
         <View style={styles.chips}>
@@ -120,7 +124,7 @@ function ExerciseChip({ tag }) {
 
   return (
     <View
-      style={[styles.chip, { backgroundColor: chip.bg, borderColor: chip.border }]}
+      style={[styles.chip, { backgroundColor: chip.bg }]}
     >
       <Text style={[styles.chipText, { color: chip.text }]}>
         {String(tag.label).toUpperCase()}
@@ -173,8 +177,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.xl,
   },
   // Même largeur que le bouton retour (ROUND_SIZE.nav) : garde le titre centré.
   iconBtnGhost: {
@@ -188,7 +192,7 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: SPACE.sm,
   },
   topTitle: {
     fontFamily: fonts.sansExtraBold,
@@ -201,7 +205,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1,
     color: 'rgba(255,255,255,0.4)',
-    marginTop: 3,
+    marginTop: SPACE.xs,
   },
 
   list: {
@@ -213,56 +217,56 @@ const styles = StyleSheet.create({
   },
 
   empty: {
-    paddingVertical: 64,
+    paddingVertical: SPACE.xxxl,
     alignItems: 'center',
   },
   emptyTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 16,
+    fontSize: 17,
     color: 'rgba(255,255,255,0.8)',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   emptyHint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
+    fontSize: 13,
     color: 'rgba(255,255,255,0.4)',
     textAlign: 'center',
   },
 
+  // Même carte que le Planning : verre doux sans contour, 24 dedans, 16 entre deux cartes.
   card: {
-    backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    borderRadius: 24,
+    padding: SPACE.xl,
+    marginBottom: SPACE.lg,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   blockName: {
     fontFamily: fonts.sansBold,
-    fontSize: 14,
+    fontSize: 16,
     color: 'rgba(255,255,255,0.85)',
-    marginBottom: 10,
+    marginBottom: SPACE.lg,
   },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    columnGap: SPACE.md,
+    rowGap: SPACE.md,
   },
   chip: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    borderRadius: 999,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   chipText: {
     fontFamily: fonts.sansBold,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 0.4,
   },
   chipWeight: {
     fontFamily: fonts.monoBold,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 0.4,
   },
 });

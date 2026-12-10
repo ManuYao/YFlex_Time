@@ -7,6 +7,8 @@ import Button from './Button';
 import IconButton from './IconButton';
 import MiniToast from './MiniToast';
 import PressTap from './PressTap';
+import Chip from './Chip';
+import { SoftFill } from './SoftSurface';
 import AppIcon from './AppIcon';
 import MixCommentsView from './MixCommentsView';
 import MixColorBar from './MixColorBar';
@@ -20,6 +22,8 @@ import { setPreviewMix } from '../../lib/previewMix';
 import { useTimers } from '../../contexts/TimersContext';
 import { fonts } from '../../lib/fonts';
 import { ROUND_SIZE } from '../../lib/buttonTokens';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { TIMERS } from '../../lib/timers-config';
 import { DISCIPLINES, getDiscipline } from '../../lib/disciplines';
 import { shouldStashMix } from '../../lib/mixes';
@@ -117,8 +121,10 @@ function FeedCard({
 
   return (
     <View style={styles.card}>
+      {/* Verre doux de l'app (comme les rangées du constructeur) : ni fond plein ni contour. */}
+      <SoftFill level={2} />
       <View style={styles.cardHead}>
-        <View style={[styles.avatar, { backgroundColor: `${tint}24`, borderColor: `${tint}55` }]}>
+        <View style={[styles.avatar, { backgroundColor: `${tint}24` }]}>
           <Text style={[styles.avatarText, { color: tint }]}>{initialsOf(item.author || '?')}</Text>
         </View>
         <View style={styles.cardTitleWrap}>
@@ -221,7 +227,7 @@ function FeedCard({
             <View style={styles.reportBox}>
               <Text style={styles.reportTitle}>Retirer « {item.name} » du fil ?</Text>
               <Text style={styles.removeNote}>
-                Il disparaît du fil public, avec ses notes. Il reste enregistré sur ton téléphone si tu l'y as gardé.
+                Il disparaît du fil public, avec ses notes. Ta copie sur ton téléphone reste.
               </Text>
               <View style={styles.cardActions}>
                 <Button variant="glass" size="sm" label="Annuler" onPress={onCancelRemove} style={styles.actionBtn} />
@@ -279,8 +285,7 @@ function FeedCard({
             <View style={styles.reportBox}>
               <Text style={styles.reportTitle}>Bloquer {item.author || 'cet auteur'} ?</Text>
               <Text style={styles.removeNote}>
-                Tu ne verras plus ses mix ni ses commentaires. Il ne le saura pas, et tu peux le débloquer dans les
-                Paramètres.
+                Tu ne verras plus ses mix ni ses commentaires. Il ne le saura pas ; débloque-le dans les Paramètres.
               </Text>
               <View style={styles.cardActions}>
                 <Button variant="glass" size="sm" label="Annuler" onPress={onCancelBlock} style={styles.actionBtn} />
@@ -292,15 +297,7 @@ function FeedCard({
               <Text style={styles.reportTitle}>Pourquoi signaler ce mix ?</Text>
               <View style={styles.reportChips}>
                 {REPORT_REASONS.map((r) => (
-                  <PressTap
-                    key={r.id}
-                    tapScale={0.94}
-                    onHapticIn={haptic.selection}
-                    onPress={() => onReport(r.id)}
-                    style={styles.reportChip}
-                  >
-                    <Text style={styles.reportChipText}>{r.label}</Text>
-                  </PressTap>
+                  <Chip key={r.id} label={r.label} size="sm" onPress={() => onReport(r.id)} />
                 ))}
               </View>
               <PressTap tapScale={0.96} hitSlop={8} onPress={onCancelReport} containerStyle={styles.reportCancel}>
@@ -720,7 +717,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
         <View style={styles.notice}>
           <AppIcon name="lock" size={14} color="rgba(255,255,255,0.60)" />
           <Text style={styles.noticeText}>
-            Tu peux voir et tester. Pour enregistrer, noter ou signaler un mix, il faut un compte.
+            Enregistrer, noter ou signaler demande un compte.
           </Text>
           <Button variant="glass" size="sm" label="Connexion" onPress={goLogin} />
         </View>
@@ -735,23 +732,17 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
           style={styles.chipsScroll}
           contentContainerStyle={styles.chips}
         >
-          {[null, ...DISCIPLINES.map((d) => d.id)].map((id) => {
-            const active = id === category;
-            return (
-              <PressTap
-                key={id ?? 'all'}
-                tapScale={0.94}
-                onHapticIn={haptic.selection}
-                selected={active}
-                onPress={() => setCategory(id)}
-                style={[styles.chip, active && styles.chipActive]}
-              >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {id === null ? 'TOUS' : getDiscipline(id).short}
-                </Text>
-              </PressTap>
-            );
-          })}
+          {/* La vraie puce de l'app (verre doux, choix teinté), plus de capsules faites à la main. */}
+          {[null, ...DISCIPLINES.map((d) => d.id)].map((id) => (
+            <Chip
+              key={id ?? 'all'}
+              label={id === null ? 'Tous' : getDiscipline(id).short}
+              size="sm"
+              color={MIX_COLOR}
+              selected={id === category}
+              onPress={() => setCategory(id)}
+            />
+          ))}
         </ScrollView>
       )}
 
@@ -827,7 +818,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
             <Text style={styles.stateTitle}>{mine ? "Tu n'as rien publié" : "Rien ici pour l'instant"}</Text>
             <Text style={styles.stateText}>
               {mine
-                ? "Dans le constructeur, ouvre Partager puis Publier : ton mix apparaîtra ici, modifiable à tout moment."
+                ? 'Publie un mix depuis le constructeur : il apparaîtra ici.'
                 : category
                   ? 'Aucun mix dans cette catégorie.'
                   : 'Sois le premier à publier un mix !'}
@@ -939,18 +930,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: SPACE.xl,
   },
   headerText: {
     flex: 1,
-    paddingRight: 12,
+    paddingRight: SPACE.md,
   },
   kicker: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   title: {
     fontFamily: fonts.sansExtraBold,
@@ -961,16 +952,14 @@ const styles = StyleSheet.create({
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingLeft: 12,
-    paddingRight: 8,
-    paddingVertical: 8,
-    borderRadius: 14,
+    gap: SPACE.md,
+    paddingLeft: SPACE.lg,
+    paddingRight: SPACE.sm,
+    paddingVertical: SPACE.md,
+    borderRadius: 24,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    marginBottom: 14,
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    marginBottom: SPACE.xl,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   noticeText: {
     flex: 1,
@@ -983,39 +972,17 @@ const styles = StyleSheet.create({
   chipsScroll: {
     flexGrow: 0,
     marginHorizontal: -20,
-    marginBottom: 12,
+    marginBottom: SPACE.xl,
   },
   chips: {
     paddingHorizontal: 20,
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-  },
-  chipActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
-  },
-  chipText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10.5,
-    letterSpacing: 1.5,
-    color: 'rgba(255,255,255,0.75)',
-  },
-  chipTextActive: {
-    color: '#0A0A0A',
+    gap: SPACE.md,
   },
   sortRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 10,
+    marginBottom: SPACE.lg,
     paddingHorizontal: 2,
   },
   countText: {
@@ -1026,7 +993,7 @@ const styles = StyleSheet.create({
   },
   sorts: {
     flexDirection: 'row',
-    gap: 14,
+    gap: SPACE.lg,
   },
   sortText: {
     fontFamily: fonts.sansBold,
@@ -1038,13 +1005,13 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   list: {
-    gap: 10,
-    paddingBottom: 4,
+    gap: SPACE.xl,
+    paddingBottom: SPACE.sm,
   },
   stateBox: {
     alignItems: 'center',
-    paddingVertical: 32,
-    paddingHorizontal: 20,
+    paddingVertical: SPACE.xxl,
+    paddingHorizontal: SPACE.xl,
     gap: 6,
   },
   stateTitle: {
@@ -1061,24 +1028,22 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.55)',
     textAlign: 'center',
   },
+  // Carte : verre doux (SoftFill posé dedans), sans bordure.
   card: {
-    backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 18,
-    padding: 14,
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    borderRadius: 24,
+    padding: SPACE.xl,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   cardHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: SPACE.lg,
   },
   avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 1,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1103,7 +1068,7 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 15,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 4,
+    marginTop: SPACE.sm,
   },
   cardAuthorRow: {
     flexDirection: 'row',
@@ -1146,14 +1111,14 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.70)',
   },
   cardStrip: {
-    marginTop: 14,
+    marginTop: SPACE.xl,
   },
   meta: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 5,
-    marginTop: 12,
+    marginTop: SPACE.lg,
   },
   metaText: {
     fontFamily: fonts.monoRegular,
@@ -1164,7 +1129,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    marginTop: 6,
+    marginTop: SPACE.sm,
   },
   metaDot: {
     fontFamily: fonts.monoRegular,
@@ -1172,13 +1137,13 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.30)',
   },
   cardAction: {
-    marginTop: 12,
+    marginTop: SPACE.lg,
     alignSelf: 'stretch',
   },
   cardActions: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 12,
+    gap: SPACE.md,
+    marginTop: SPACE.lg,
   },
   actionBtn: {
     flex: 1,
@@ -1187,10 +1152,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    // Plus de filet au-dessus : l'écart (24) sépare la note du reste.
+    marginTop: SPACE.xl,
   },
   rateLabel: {
     fontFamily: fonts.sansBold,
@@ -1203,14 +1166,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-end',
     gap: 6,
-    marginTop: 10,
+    marginTop: SPACE.lg,
   },
   // Bloquer / Signaler : côte à côte, à droite de la carte.
   modRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',
-    gap: 18,
+    gap: SPACE.lg,
   },
   reportLink: {
     fontFamily: fonts.sansBold,
@@ -1224,46 +1187,29 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.45)',
   },
   reportBox: {
-    marginTop: 12,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    marginTop: SPACE.xl,
   },
   reportTitle: {
     fontFamily: fonts.sansBold,
     fontSize: 12,
     color: '#FFFFFF',
-    marginBottom: 10,
+    marginBottom: SPACE.lg,
   },
   reportChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-  },
-  reportChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-  },
-  reportChipText: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 11.5,
-    color: 'rgba(255,255,255,0.85)',
+    gap: SPACE.md,
   },
   reportCancel: {
     alignSelf: 'flex-end',
-    marginTop: 10,
+    marginTop: SPACE.lg,
   },
   commentsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 6,
-    marginTop: 10,
+    marginTop: SPACE.lg,
     paddingVertical: 2,
   },
   commentsText: {
@@ -1290,10 +1236,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 6,
-    marginTop: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+    marginTop: SPACE.lg,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.sm,
+    borderRadius: 10,
     backgroundColor: 'rgba(255,255,255,0.06)',
   },
   ownText: {

@@ -4,11 +4,15 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from
 import Button from './Button';
 import IconButton from './IconButton';
 import PressTap from './PressTap';
+import Chip from './Chip';
+import { SoftFill } from './SoftSurface';
 import AppIcon from './AppIcon';
 import { haptic } from '../../hooks/useHaptic';
 import { useAuth } from '../../contexts/AuthContext';
 import { fonts } from '../../lib/fonts';
 import { ROUND_SIZE } from '../../lib/buttonTokens';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { loadProfile } from '../../lib/profile';
 import {
   addComment,
@@ -397,7 +401,7 @@ export default function MixCommentsView({ item, screenH, onBack, goLogin }) {
       ? `Réponse à ${mode.to}`
       : mode.type === 'edit'
         ? 'Modifier ton commentaire'
-        : 'Nouveau fil de discussion';
+        : 'Nouveau fil';
 
   return (
     <View>
@@ -420,7 +424,7 @@ export default function MixCommentsView({ item, screenH, onBack, goLogin }) {
         <Text style={styles.rule}>
           {quota.unlimited
             ? "Tu es l'auteur de ce mix : tu commentes sans limite."
-            : `Fils ouverts : ${quota.used}/${MAX_ROOT_COMMENTS} · répondre dans un fil est illimité.`}
+            : `Fils ouverts : ${quota.used}/${MAX_ROOT_COMMENTS} · réponses illimitées.`}
         </Text>
       )}
 
@@ -484,7 +488,7 @@ export default function MixCommentsView({ item, screenH, onBack, goLogin }) {
       {status === 'ok' && !userId && (
         <View style={styles.loginBox}>
           <AppIcon name="lock" size={14} color="rgba(255,255,255,0.60)" />
-          <Text style={styles.loginText}>Tu peux lire. Pour commenter, il faut un compte.</Text>
+          <Text style={styles.loginText}>Commenter demande un compte.</Text>
           <Button variant="glass" size="sm" label="Connexion" onPress={goLogin} haptic={haptic.light} />
         </View>
       )}
@@ -601,7 +605,7 @@ function Bubble({
   // forme, les réponses des autres restent à leur place) et un lien pour débloquer.
   if (blockedAuthor) {
     return (
-      <View style={[styles.bubble, styles.bubbleBlocked, isReply && styles.bubbleReply]}>
+      <View style={[styles.bubble, styles.bubbleBlocked]}>
         <Text style={styles.blockedText}>Commentaire d'un auteur bloqué</Text>
         <PressTap tapScale={0.95} hitSlop={8} onPress={onUnblock} accessibilityLabel="Débloquer cet auteur">
           <Text style={styles.action}>Débloquer</Text>
@@ -611,7 +615,9 @@ function Bubble({
   }
 
   return (
-    <View style={[styles.bubble, isReply && styles.bubbleReply, mine && styles.bubbleMine]}>
+    <View style={styles.bubble}>
+      {/* Verre doux de l'app : teinté du violet MIX pour MES commentaires (plus de trait violet). */}
+      <SoftFill color={mine ? ACCENT : undefined} level={2} />
       <View style={styles.bubbleHead}>
         <Text style={styles.author} numberOfLines={1}>{comment.author}</Text>
         {isAuthorOfMix && (
@@ -645,9 +651,7 @@ function Bubble({
       {deleting ? (
         <View style={styles.confirmBox}>
           <Text style={styles.confirmText}>
-            {willSoftDelete
-              ? 'Supprimer ce commentaire ? Son texte disparaît, les réponses des autres restent.'
-              : 'Supprimer ce commentaire ?'}
+            {willSoftDelete ? 'Supprimer ? Les réponses des autres restent.' : 'Supprimer ce commentaire ?'}
           </Text>
           <View style={styles.confirmActions}>
             <Button variant="glass" size="sm" label="Annuler" onPress={onCancelDelete} style={styles.confirmBtn} />
@@ -659,15 +663,7 @@ function Bubble({
           <Text style={styles.reportTitle}>Pourquoi signaler ce commentaire ?</Text>
           <View style={styles.reportChips}>
             {REPORT_REASONS.map((r) => (
-              <PressTap
-                key={r.id}
-                tapScale={0.94}
-                onHapticIn={haptic.selection}
-                onPress={() => onReport(r.id)}
-                style={styles.reportChip}
-              >
-                <Text style={styles.reportChipText}>{r.label}</Text>
-              </PressTap>
+              <Chip key={r.id} label={r.label} size="sm" onPress={() => onReport(r.id)} />
             ))}
           </View>
           <PressTap tapScale={0.96} hitSlop={8} onPress={onCancelReport} containerStyle={styles.reportCancel}>
@@ -677,8 +673,7 @@ function Bubble({
       ) : ownerRemoving ? (
         <View style={styles.confirmBox}>
           <Text style={styles.confirmText}>
-            Retirer ce commentaire de ton mix ? Son texte disparaît et l'écran affichera « Retiré par l'auteur du mix » :
-            tout le monde voit qu'il a été retiré. Les réponses restent.
+            Retirer ce commentaire ? Tout le monde verra « Retiré par l'auteur du mix ». Les réponses restent.
           </Text>
           <View style={styles.confirmActions}>
             <Button variant="glass" size="sm" label="Annuler" onPress={onCancelRemove} style={styles.confirmBtn} />
@@ -688,8 +683,8 @@ function Bubble({
       ) : blocking ? (
         <View style={styles.confirmBox}>
           <Text style={styles.confirmText}>
-            Bloquer {comment.author} ? Tu ne verras plus ses mix ni ses commentaires. Il ne le saura pas, et tu peux le
-            débloquer dans les Paramètres.
+            Bloquer {comment.author} ? Tu ne verras plus ses mix ni ses commentaires (tu peux le débloquer dans les
+            Paramètres).
           </Text>
           <View style={styles.confirmActions}>
             <Button variant="glass" size="sm" label="Annuler" onPress={onCancelBlock} style={styles.confirmBtn} />
@@ -786,8 +781,8 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 12,
+    gap: SPACE.md,
+    marginBottom: SPACE.xl,
   },
   headerText: {
     flex: 1,
@@ -798,7 +793,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
-    marginBottom: 4,
+    marginBottom: SPACE.xs,
   },
   title: {
     fontFamily: fonts.sansExtraBold,
@@ -808,20 +803,20 @@ const styles = StyleSheet.create({
   },
   rule: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
     color: 'rgba(255,255,255,0.55)',
-    marginBottom: 10,
+    marginBottom: SPACE.xl,
   },
   list: {
-    paddingBottom: 6,
-    gap: 10,
+    paddingBottom: SPACE.sm,
+    gap: SPACE.xl,
   },
   stateBox: {
     alignItems: 'center',
-    paddingVertical: 28,
-    paddingHorizontal: 20,
-    gap: 6,
+    paddingVertical: SPACE.xxl,
+    paddingHorizontal: SPACE.xl,
+    gap: SPACE.sm,
   },
   stateTitle: {
     fontFamily: fonts.sansBold,
@@ -839,53 +834,43 @@ const styles = StyleSheet.create({
   },
 
   thread: {
-    gap: 6,
+    gap: SPACE.md,
   },
+  // Les réponses sont seulement décalées : plus de trait violet vertical.
   replies: {
-    marginLeft: 14,
-    paddingLeft: 10,
-    borderLeftWidth: 2,
-    borderLeftColor: 'rgba(149,117,255,0.35)',
-    gap: 6,
+    marginLeft: SPACE.xl,
+    gap: SPACE.md,
   },
+  // Bulle : verre doux (SoftFill posé dedans), sans bordure.
   bubble: {
-    backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-  },
-  bubbleReply: {
-    backgroundColor: 'rgba(255,255,255,0.03)',
-  },
-  bubbleMine: {
-    borderColor: 'rgba(149,117,255,0.40)',
+    borderRadius: 24,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.lg,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   bubbleHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
+    gap: SPACE.sm,
+    marginBottom: SPACE.sm,
   },
   author: {
     flexShrink: 1,
     fontFamily: fonts.sansBold,
-    fontSize: 12.5,
+    fontSize: 13,
     color: '#FFFFFF',
   },
+  // Étiquettes AUTEUR / APPROUVÉ : un fond teinté seulement (plus de trait violet ni vert), un peu plus grandes.
   creatorChip: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(149,117,255,0.22)',
-    borderWidth: 1,
-    borderColor: 'rgba(149,117,255,0.50)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: 'rgba(149,117,255,0.26)',
   },
   creatorText: {
     fontFamily: fonts.monoBold,
-    fontSize: 8.5,
+    fontSize: 9.5,
     letterSpacing: 1,
     color: ACCENT,
   },
@@ -893,19 +878,19 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     marginLeft: 'auto',
     fontFamily: fonts.sansMedium,
-    fontSize: 10.5,
+    fontSize: 11,
     color: 'rgba(255,255,255,0.40)',
   },
   replyTo: {
     fontFamily: fonts.sansMedium,
-    fontSize: 10.5,
+    fontSize: 11,
     color: 'rgba(255,255,255,0.45)',
     marginBottom: 2,
   },
   body: {
     fontFamily: fonts.sansMedium,
-    fontSize: 13.5,
-    lineHeight: 19,
+    fontSize: 14,
+    lineHeight: 20,
     color: 'rgba(255,255,255,0.90)',
   },
   deletedText: {
@@ -914,39 +899,38 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     color: 'rgba(255,255,255,0.35)',
   },
+  // Actions du commentaire : un peu plus grandes (12) pour se lire et se toucher à l'aise.
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    columnGap: 16,
-    rowGap: 8,
-    marginTop: 8,
+    columnGap: SPACE.xl,
+    rowGap: SPACE.md,
+    marginTop: SPACE.lg,
   },
   action: {
     fontFamily: fonts.sansBold,
-    fontSize: 10.5,
-    letterSpacing: 0.8,
-    color: 'rgba(255,255,255,0.55)',
+    fontSize: 12,
+    letterSpacing: 0.4,
+    color: 'rgba(255,255,255,0.60)',
   },
   actionDanger: {
     color: 'rgba(255,84,84,0.85)',
   },
+  // Plus de filet au-dessus d'une confirmation : l'écart (12) suffit.
   confirmBox: {
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    marginTop: SPACE.lg,
   },
   confirmText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.70)',
-    marginBottom: 8,
+    marginBottom: SPACE.lg,
   },
   confirmActions: {
     flexDirection: 'row',
-    gap: 10,
+    gap: SPACE.md,
   },
   confirmBtn: {
     flex: 1,
@@ -955,28 +939,26 @@ const styles = StyleSheet.create({
   likeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    minWidth: 28,
+    gap: 6,
+    minWidth: 32,
   },
   likeCount: {
     fontFamily: fonts.monoBold,
-    fontSize: 11,
+    fontSize: 12,
     color: 'rgba(255,255,255,0.55)',
   },
   likeCountOn: {
     color: ERROR_RED,
   },
   approvedChip: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    backgroundColor: 'rgba(31,199,119,0.18)',
-    borderWidth: 1,
-    borderColor: 'rgba(31,199,119,0.50)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: 'rgba(31,199,119,0.22)',
   },
   approvedText: {
     fontFamily: fonts.monoBold,
-    fontSize: 8.5,
+    fontSize: 9.5,
     letterSpacing: 1,
     color: OK_GREEN,
   },
@@ -984,25 +966,25 @@ const styles = StyleSheet.create({
   moreActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: SPACE.lg,
     marginLeft: 'auto',
   },
   reportAsk: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   reportDoneRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   bubbleBlocked: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: 'rgba(255,255,255,0.02)',
+    gap: SPACE.md,
+    backgroundColor: 'rgba(255,255,255,0.03)',
   },
   blockedText: {
     flex: 1,
@@ -1013,71 +995,53 @@ const styles = StyleSheet.create({
   },
   reportDone: {
     fontFamily: fonts.sansMedium,
-    fontSize: 10.5,
+    fontSize: 11,
     color: 'rgba(255,255,255,0.45)',
   },
   reportTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 12,
+    fontSize: 12.5,
     color: '#FFFFFF',
-    marginBottom: 10,
+    marginBottom: SPACE.lg,
   },
   reportChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-  },
-  reportChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-  },
-  reportChipText: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 11.5,
-    color: 'rgba(255,255,255,0.85)',
+    gap: SPACE.md,
   },
   reportCancel: {
     alignSelf: 'flex-end',
-    marginTop: 10,
+    marginTop: SPACE.lg,
   },
 
   loginBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingLeft: 12,
-    paddingRight: 8,
-    paddingVertical: 8,
-    borderRadius: 14,
+    gap: SPACE.md,
+    paddingLeft: SPACE.lg,
+    paddingRight: SPACE.sm,
+    paddingVertical: SPACE.md,
+    borderRadius: 24,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    marginTop: 10,
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    marginTop: SPACE.xl,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   loginText: {
     flex: 1,
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
+    fontSize: 12,
     lineHeight: 16,
     color: 'rgba(255,255,255,0.65)',
   },
+  // Le champ d'écriture n'a plus de filet au-dessus : de l'espace (16) seulement.
   composer: {
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    marginTop: SPACE.xl,
   },
   composerHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 8,
+    marginBottom: SPACE.md,
   },
   composerLabel: {
     fontFamily: fonts.sansBold,
@@ -1087,8 +1051,8 @@ const styles = StyleSheet.create({
   },
   composerCancel: {
     fontFamily: fonts.sansBold,
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.55)',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.60)',
   },
   blocked: {
     fontFamily: fonts.sansMedium,
@@ -1096,17 +1060,17 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: 'rgba(255,255,255,0.65)',
     backgroundColor: 'rgba(255,255,255,0.04)',
-    borderRadius: 12,
-    padding: 12,
+    borderRadius: 16,
+    padding: SPACE.md,
   },
+  // Champ de saisie : fond doux sans contour (même champ que « Nouveau mix » et la note d'un bloc).
   input: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    minHeight: 44,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    borderRadius: 16,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.lg,
+    minHeight: 56,
     maxHeight: 110,
     fontFamily: fonts.sansSemibold,
     fontSize: 14,
@@ -1116,7 +1080,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 8,
+    marginTop: SPACE.lg,
   },
   counter: {
     fontFamily: fonts.monoRegular,
@@ -1127,6 +1091,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansSemibold,
     fontSize: 12,
     lineHeight: 17,
-    marginTop: 8,
+    marginTop: SPACE.lg,
   },
 });

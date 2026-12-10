@@ -24,6 +24,7 @@ import ProfileHeader from '../components/screens/ProfileHeader';
 import ProfileAccount from '../components/screens/ProfileAccount';
 import ProfileAnalytics from '../components/screens/ProfileAnalytics';
 import ProfileWeight from '../components/screens/ProfileWeight';
+import ProfileStrength from '../components/screens/ProfileStrength';
 import ProfileMixShare from '../components/screens/ProfileMixShare';
 import ProfileGamification from '../components/screens/ProfileGamification';
 import ProfileSeasonRow from '../components/screens/ProfileSeasonRow';
@@ -67,6 +68,7 @@ import HandleSheet from '../components/common/HandleSheet';
 import { useMyHandle } from '../hooks/useMyHandle';
 import { suggestHandle } from '../lib/handleShape';
 import ProfileTabs from '../components/screens/ProfileTabs';
+import ActivityFocus from '../components/screens/ActivityFocus';
 import { STACK_GAP } from '../components/screens/profileTheme';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
 import { usePublicProfile } from '../hooks/usePublicProfile';
@@ -76,6 +78,7 @@ import { buildActivityViews } from '../lib/activityViews';
 import { canAddActivity, activityBlockKey, activityIdOfBlock, packActivityViews, packExtraShares, sanitizeActivityIds } from '../lib/activityShareShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
+import { loadLoadHistory } from '../lib/loadHistory';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
 import { SOFT_EDGE } from '../lib/softEdge';
 
@@ -111,6 +114,26 @@ function ProfileContent() {
   const [tab, setTab] = useState('me');
   // Changement de rubrique doux : `swap.shown` = la rubrique dont le contenu est monté.
   const swap = useTabSwap(tab);
+  // Anti-spam des rubriques (10/12/2026) : tant qu'un changement de rubrique est en cours (squelette, montage,
+  // fonte), les appuis rapides ne relancent pas tout ; seule la DERNIÈRE rubrique demandée est jouée ensuite.
+  const pendingTab = React.useRef(null);
+  const requestTab = React.useCallback(
+    (id) => {
+      if (swap.swapping) {
+        pendingTab.current = id;
+        return;
+      }
+      pendingTab.current = null;
+      setTab(id);
+    },
+    [swap.swapping]
+  );
+  React.useEffect(() => {
+    if (swap.swapping || pendingTab.current == null) return;
+    const next = pendingTab.current;
+    pendingTab.current = null;
+    if (next !== tab) setTab(next);
+  }, [swap.swapping, tab]);
   const activityFloat = useSyncExternalStore(subscribeActivityFloat, getActivityFloat);
   // Demandes pour me suivre (pastille de « Trouver des sportifs »), relues à chaque retour.
   const [requestCount, setRequestCount] = useState(0);
@@ -124,6 +147,8 @@ function ProfileContent() {
   // Suivi du poids (local) : lu avec le reste, pour que la hauteur de la page
   // soit connue avant de montrer le contenu (voir ProfileSkeleton).
   const [weights, setWeights] = useState([]);
+  // Historique long des charges (local, lib/loadHistory.js) : courbe « Progression » de la rubrique Stats.
+  const [loadRows, setLoadRows] = useState([]);
   const [weightSheet, setWeightSheet] = useState(false);
   const nameSyncedForRef = useRef(null);
 
@@ -150,7 +175,9 @@ function ProfileContent() {
   // de tous les écrans : hooks/useScreenReady.js.
   const { ready, skeletonGone, wipe } = useScreenReady({
     dataReady: dataLoaded,
-    softReady: premiumLoaded && authHydrated,
+    // La ligne « @identifiant » de l'en-tête arrive avec le compte : on attend qu'elle soit connue pour que la page n'ait
+    // plus à grandir de ~24 dp après l'apparition du contenu (la minuterie de sécurité lève l'attente si elle traîne).
+    softReady: premiumLoaded && authHydrated && myHandle.status !== 'loading',
   });
   // Le halo de couleur remonte moins vite que la page (léger effet de profondeur) et s'estompe
   // un peu quand on descend. Calculé sur le fil d'interface, rien ne se redessine côté JS.
@@ -170,18 +197,20 @@ function ProfileContent() {
     React.useCallback(() => {
       let cancelled = false;
       (async () => {
-        const [prof, hist, kgs, trophies, maxRaw] = await Promise.all([
+        const [prof, hist, kgs, trophies, maxRaw, loads] = await Promise.all([
           loadProfile(),
           loadHistory(),
           loadBodyWeights(),
           loadTrophyEvaluation(),
           AsyncStorage.getItem(LEVEL_MAX_KEY).catch(() => null),
+          loadLoadHistory(),
         ]);
         if (cancelled) return;
         setProfile(prof);
         setSessions(hist);
         setStoredMaxLevel(Math.max(1, Number(maxRaw) || 1));
         setWeights(kgs);
+        setLoadRows(loads);
         setTrophyEval(trophies);
         setDataLoaded(true);
       })();
@@ -475,7 +504,7 @@ function ProfileContent() {
                 handle={myHandle}
                 onEditHandle={() => setHandleSheet(true)}
               />
-              <ProfileTabs value={tab} onChange={setTab} badge={requestCount} />
+              <ProfileTabs value={tab} onChange={requestTab} badge={requestCount} />
 
               {/* Changement de rubrique en douceur (hooks/useTabSwap.js) : l'ancien contenu s'efface, un
                   squelette tient la place pendant que le nouveau se monte derrière, puis il apparaît. */}
@@ -494,7 +523,7 @@ function ProfileContent() {
                       sessionsLeft={sessionsLeft}
                     />, undefined, 28, { bottom: STACK_GAP }, SHARE_RESERVE_BARE)}
                   </ProfileReveal>
-                  <ProfileWeek sessions={sessions} stats={stats} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
+                  <ProfileWeek sessions={sessions} stats={stats} level={levelView.level} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
                   <ProfileReveal index={4}>
                     <ProfileSeasonRow
                       sessions={sessions}
@@ -518,6 +547,7 @@ function ProfileContent() {
                   shareWrap={shareWrap}
                   shareEdit={editMode}
                   shareCount={sanitizeActivityIds(shareSettings.activities).length}
+                  shareIds={shareSettings.activities}
                   stats={stats}
                   isPremium={isPremium}
                   onGoPremium={() => router.push('/premium')}
@@ -533,7 +563,15 @@ function ProfileContent() {
                     );
                     // Le poids se montre aux autres seulement si on veut (éteint par défaut) et s'il y a
                     // au moins deux pesées à tracer ; sinon rien à choisir.
-                    return weights.length >= 2 ? shareWrap(activityBlockKey('weight'), weightNode, undefined, 28) : weightNode;
+                    const weightBlock =
+                      weights.length >= 2 ? shareWrap(activityBlockKey('weight'), weightNode, undefined, 28) : weightNode;
+                    // « Progression » (courbe des charges) : locale, jamais partagée ; se cache toute seule sans donnée.
+                    return (
+                      <>
+                        <ProfileStrength entries={loadRows} />
+                        {weightBlock}
+                      </>
+                    );
                   })()}
                 />
                 </ProfileReveal>
@@ -623,13 +661,16 @@ function ProfileContent() {
             {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
             {!skeletonGone && (
               <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
-                <ProfileSkeleton showAccount={!user} weightCount={weights.length} />
+                <ProfileSkeleton showAccount={!user} showHandle={!!user && myHandle.status !== 'unavailable'} />
               </SkeletonLayer>
             )}
             </View>
           </View>
         </GradientBackground>
       </BlurTargetView>
+
+      {/* Carte d'« Activité » agrandie (toucher son centre) : fond flouté, donc posée HORS de la BlurTargetView. */}
+      <ActivityFocus blurTargetRef={blurTargetRef} />
 
       {/* Feuilles hors SafeAreaView : elles ajoutent elles-mêmes la zone sûre du bas. */}
       {disciplineSheet && (
@@ -802,5 +843,5 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   // Mode partage : de la place sous le dernier bloc pour la barre du bas (rien ne bouge en haut).
-  listContentEditing: { paddingBottom: 220 },
+  listContentEditing: { paddingBottom: 120 },
 });

@@ -92,7 +92,10 @@ export default function Reveal({ index = 0, style, children }) {
           () => {
             p.value = withDelay(staggerDelay(index), withTiming(1, { duration: c.duration, easing: easeCalm }));
           },
-          { order: 1, claim: staggerDelay(index) + c.duration }
+          // MÊME groupe pour tous les blocs de la page (les écouteurs « focus » partent dans le même instant) : ils rejouent
+          // ENSEMBLE, chacun avec son décalage. Sans groupe commun chaque bloc faisait la queue seul, l'un derrière l'autre :
+          // le bas de la page n'arrivait que plusieurs secondes plus tard (retour du 09/12 : « le bas attend d'arriver »).
+          { order: 1, claim: staggerDelay(index) + c.duration, group: arrivalGroup(1) }
         );
       });
     } catch {
