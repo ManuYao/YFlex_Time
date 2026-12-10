@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import BottomSheet from './BottomSheet';
 import IconButton from './IconButton';
 import AppIcon from './AppIcon';
+import PressTap from './PressTap';
+import { SoftFill } from './SoftSurface';
 import { getMixTotalDuration, hasEstimatedDuration } from '../../lib/mix-blocks';
 import { isFeedMix } from '../../lib/mixes';
 import { assignPublications, FREE_PUBLISHED_MIXES } from '../../lib/publicMixShape';
@@ -13,7 +15,9 @@ import { formatMixClock } from '../../lib/formatters';
 import { unpublishMix } from '../../lib/publicMixes';
 import { useTimers } from '../../contexts/TimersContext';
 import { fonts } from '../../lib/fonts';
-import { ROUND_SIZE } from '../../lib/buttonTokens';
+import { ROUND_SIZE, TAP_SCALE } from '../../lib/buttonTokens';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { useHaptic } from '../../hooks/useHaptic';
 import { useMyPublications } from '../../hooks/useMyPublications';
 import { usePremium } from '../../hooks/usePremium';
@@ -57,10 +61,11 @@ export default function MixLibrarySheet({
   // Mode « lancement » (Planning) : toucher un mix le LANCE ; ni partage ni
   // suppression ici, on ne fait que choisir quoi lancer.
   launchMode = false,
-  hint = launchMode ? 'Tap = lancer ce mix' : 'Tap = charger · 3s sur Enregistrer = couleur et note',
+  // Une courte phrase (plus de « Tap = … » en majuscules) ; l'écran d'où on ouvre la feuille peut la remplacer.
+  hint = launchMode ? 'Touche un mix pour le lancer.' : 'Touche un mix pour le charger.',
   emptyText = launchMode
-    ? 'Aucun mix enregistré pour l’instant. Crée-en un dans le constructeur.'
-    : 'Aucun mix sauvegardé. Maintiens "Enregistrer" 3s dans le constructeur pour en ajouter un.',
+    ? 'Aucun mix enregistré. Crée-en un dans le constructeur.'
+    : 'Aucun mix enregistré. Maintiens « Enregistrer » 3 s dans le constructeur.',
 }) {
   const haptic = useHaptic();
   const pubs = useMyPublications();
@@ -121,8 +126,8 @@ export default function MixLibrarySheet({
   }, [liveLibrary, ownIds, assigned, pubs.status]);
   // Privés et publiés ouverts au départ, le reste fermé : moins de lignes à afficher.
   const [open, setOpen] = useState({ mine: true, published: true, fromFeed: false, paused: true });
+  // La vibration vient de l'élément touché (onHapticIn du PressTap), jamais d'ici : sinon la règle « une seule vibration de suite » ne la voit pas.
   const toggle = (key) => {
-    haptic.light();
     setOpen((o) => ({ ...o, [key]: !o[key] }));
   };
 
@@ -154,24 +159,29 @@ export default function MixLibrarySheet({
     const author = feed ? m.fromFeed?.author : null;
     return (
       <View key={m.id} style={[styles.libRow, parked && styles.libRowParked]}>
+        {/* Verre doux de l'app (comme les rangées du constructeur) : aucun trait, un reflet d'un pixel en haut. */}
+        <SoftFill level={2} />
         {/* Code couleur du mix (Constructeur › maintien de « Enregistrer ») :
             une petite barre sur le bord gauche de la carte. */}
         {!!cleanMixColor(m.color) && (
           <View pointerEvents="none" style={[styles.colorBar, { backgroundColor: cleanMixColor(m.color) }]} />
         )}
-        <Pressable
+        <PressTap
           onPress={async () => {
             // Un mix en pause ne se charge pas : toucher ouvre le choix des mix
             // actifs, pour l'échanger contre l'un d'eux.
             if (parked) {
-              haptic.warning();
               emitMixPauseRequest();
               return;
             }
             const r = await onLoad(m.id);
             if (r !== false) close.current?.();
           }}
-          style={({ pressed }) => [styles.libRowMain, pressed && { opacity: 0.7 }]}
+          onHapticIn={parked ? haptic.warning : undefined}
+          tapScale={TAP_SCALE.md}
+          accessibilityLabel={m.name}
+          containerStyle={styles.libRowMainWrap}
+          style={styles.libRowMain}
         >
           <View
             style={[
@@ -194,35 +204,34 @@ export default function MixLibrarySheet({
               </Text>
             )}
           </View>
-        </Pressable>
+        </PressTap>
         {launchMode ? (
           <View style={[styles.libPlay, parked && styles.libPlayParked]} pointerEvents="none">
             <AppIcon name={parked ? 'pause' : 'play'} size={14} color="#FFFFFF" />
           </View>
         ) : (
           <>
+            {/* Boutons ronds de l'app (taille « feuille »), plus de carrés faits à la main. */}
             {!parked && (
-              <Pressable
+              <IconButton
+                icon="share"
+                size={ROUND_SIZE.sheet}
+                haptic={haptic.light}
                 onPress={() => {
-                  haptic.light();
                   shareAfterCloseRef.current = m;
                   close.current?.();
                 }}
-                style={({ pressed }) => [styles.libShare, pressed && { opacity: 0.7 }]}
-                hitSlop={10}
-              >
-                <AppIcon name="share" size={14} color="rgba(255,255,255,0.55)" />
-              </Pressable>
+                accessibilityLabel={`Envoyer ${m.name}`}
+                style={styles.libAction}
+              />
             )}
-            <Pressable
+            <IconButton
+              icon={<AppIcon name="close" size={14} color="#FF5454" />}
+              size={ROUND_SIZE.sheet}
               onPress={() => handleDelete(m, published)}
-              style={({ pressed }) => [styles.libDelete, pressed && { opacity: 0.7 }]}
-              hitSlop={10}
-            >
-              <Svg width={14} height={14} viewBox="0 0 14 14" fill="none">
-                <Path d="M3 3l8 8M11 3l-8 8" stroke="#FF5454" strokeWidth={2} strokeLinecap="round" />
-              </Svg>
-            </Pressable>
+              accessibilityLabel={`Supprimer ${m.name}`}
+              style={styles.libAction}
+            />
           </>
         )}
       </View>
@@ -236,13 +245,20 @@ export default function MixLibrarySheet({
     const tint = color ? { color } : null;
     return (
       <View style={styles.group}>
-        <Pressable onPress={() => toggle(key)} style={styles.groupHead} hitSlop={6}>
+        <PressTap
+          onPress={() => toggle(key)}
+          onHapticIn={haptic.light}
+          tapScale={TAP_SCALE.sm}
+          hitSlop={6}
+          accessibilityLabel={`${title}, ${open[key] ? 'replier' : 'déplier'}`}
+          style={styles.groupHead}
+        >
           {!!icon && <AppIcon name={icon} size={11} color={color} />}
           <Text style={[styles.groupTitle, styles.groupTitleFlex, tint]}>
             {title} · {isPremium || limit == null ? items.length : `${items.length} / ${limit}`}
           </Text>
           <Chevron open={open[key]} />
-        </Pressable>
+        </PressTap>
         {open[key] && (
           <>
             {!!sub && <Text style={styles.groupSub}>{sub}</Text>}
@@ -280,13 +296,15 @@ export default function MixLibrarySheet({
             {/* Fin de Premium : trop de mix pour la bibliothèque gratuite, ou des mix en
                 pause à échanger. Jamais affiché à un Premium. */}
             {canChoose && (
-              <Pressable
-                onPress={() => {
-                  haptic.light();
-                  emitMixPauseRequest();
-                }}
-                style={({ pressed }) => [styles.pauseBanner, pressed && { opacity: 0.75 }]}
+              <PressTap
+                onPress={() => emitMixPauseRequest()}
+                onHapticIn={haptic.light}
+                tapScale={TAP_SCALE.md}
+                accessibilityLabel="Choisir mes mix actifs"
+                style={styles.pauseBanner}
               >
+                {/* Verre doux teinté d'or : plus de contour doré dur. */}
+                <SoftFill color="#F0C954" level={2} />
                 <AppIcon name="pause" size={14} color="#F0C954" />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.pauseBannerTitle}>
@@ -297,7 +315,7 @@ export default function MixLibrarySheet({
                   <Text style={styles.pauseBannerSub}>Choisir mes mix actifs · rien n'est supprimé</Text>
                 </View>
                 <Text style={styles.pauseBannerChevron}>›</Text>
-              </Pressable>
+              </PressTap>
             )}
 
             {renderGroup({
@@ -305,7 +323,6 @@ export default function MixLibrarySheet({
               items: groups.mine,
               title: groups.known ? 'MES CRÉATIONS PRIVÉES' : 'MES CRÉATIONS',
               limit: FREE_CREATIONS,
-              sub: groups.known ? 'Que toi : personne ne les voit.' : null,
               feed: false,
             })}
 
@@ -314,7 +331,6 @@ export default function MixLibrarySheet({
               items: groups.published,
               title: 'MES MIX PUBLIÉS',
               limit: FREE_PUBLISHED_MIXES,
-              sub: 'En ligne dans le fil public : tout le monde peut les voir.',
               color: ONLINE,
               icon: 'globe',
               feed: false,
@@ -325,7 +341,6 @@ export default function MixLibrarySheet({
               items: groups.fromFeed,
               title: 'SAUVEGARDÉS',
               limit: FREE_DOWNLOADS,
-              sub: 'Créés par d’autres (fil public ou ami) : tu peux les modifier.',
               color: 'rgba(149,117,255,0.9)',
               feed: true,
             })}
@@ -335,7 +350,7 @@ export default function MixLibrarySheet({
               items: pausedList,
               title: 'EN PAUSE',
               limit: null,
-              sub: 'Gardés sur ton téléphone, de retour avec Pro. Touche-en un pour l’échanger avec un mix actif.',
+              sub: 'Touche-en un pour l’échanger avec un mix actif.',
               icon: 'pause',
               color: '#F0C954',
               feed: false,
@@ -367,7 +382,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    marginBottom: SPACE.lg,
   },
   kicker: {
     fontFamily: fonts.sansBold,
@@ -382,21 +397,21 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: -0.5,
   },
+  // Groupes empilés : 24 entre eux (échelle de lib/spacing.js).
   group: {
-    marginBottom: 14,
+    marginBottom: SPACE.xl,
   },
   groupHead: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 8,
+    marginBottom: SPACE.sm,
   },
   groupTitle: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
     letterSpacing: 2.4,
     color: 'rgba(255,255,255,0.55)',
-    marginBottom: 8,
   },
   groupNote: {
     fontFamily: fonts.sansMedium,
@@ -407,7 +422,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   libList: {
-    gap: 8,
+    gap: SPACE.md,
   },
   libEmpty: {
     fontFamily: fonts.sansMedium,
@@ -416,15 +431,14 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     paddingVertical: 24,
   },
+  // Verre doux (SoftFill posé dedans) : ni fond plein ni contour ; le rayon découpe le dégradé.
   libRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.055)',
-    borderColor: 'transparent',
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingRight: 8,
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    borderRadius: 20,
+    overflow: 'hidden',
+    paddingRight: SPACE.sm,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   libRowParked: {
     opacity: 0.55,
@@ -432,17 +446,17 @@ const styles = StyleSheet.create({
   libPlayParked: {
     backgroundColor: 'rgba(255,255,255,0.10)',
   },
+  // Bandeau sans contour : le verre teinté d'or (SoftFill) remplace le trait doré dur et le fond plein.
   pauseBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginBottom: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(240,201,84,0.35)',
-    backgroundColor: 'rgba(240,201,84,0.08)',
+    gap: SPACE.md,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
+    marginBottom: SPACE.xl,
+    borderRadius: 20,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   pauseBannerTitle: {
     fontFamily: fonts.sansBold,
@@ -459,13 +473,15 @@ const styles = StyleSheet.create({
     fontSize: 20,
     color: 'rgba(255,255,255,0.5)',
   },
-  libRowMain: {
+  libRowMainWrap: {
     flex: 1,
+  },
+  libRowMain: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    gap: SPACE.md,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
   },
   libDot: {
     width: 8,
@@ -490,7 +506,7 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     color: 'rgba(255,255,255,0.40)',
     marginTop: -4,
-    marginBottom: 10,
+    marginBottom: SPACE.md,
     paddingHorizontal: 2,
   },
   libMeta: {
@@ -513,28 +529,15 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.45)',
     marginTop: 3,
   },
-  libShare: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 6,
+  // Les boutons d'action sont des IconButton ronds de l'app (ROUND_SIZE.sheet) ; seul l'écart est réglé ici.
+  libAction: {
+    marginRight: SPACE.sm,
   },
   libPlay: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: ROUND_SIZE.sheet,
+    height: ROUND_SIZE.sheet,
+    borderRadius: ROUND_SIZE.sheet / 2,
     backgroundColor: 'rgba(149,117,255,0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  libDelete: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,84,84,0.10)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -543,14 +546,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     textAlign: 'center',
-    marginBottom: 10,
+    marginBottom: SPACE.md,
   },
   libHint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 10,
-    letterSpacing: 1.5,
-    color: 'rgba(255,255,255,0.40)',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.45)',
     textAlign: 'center',
-    textTransform: 'uppercase',
   },
 });
