@@ -543,6 +543,7 @@ function ProfileContent() {
                   shareWrap={shareWrap}
                   shareEdit={editMode}
                   shareCount={sanitizeActivityIds(shareSettings.activities).length}
+                  shareIds={shareSettings.activities}
                   stats={stats}
                   isPremium={isPremium}
                   onGoPremium={() => router.push('/premium')}
@@ -835,5 +836,5 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
   },
   // Mode partage : de la place sous le dernier bloc pour la barre du bas (rien ne bouge en haut).
-  listContentEditing: { paddingBottom: 220 },
+  listContentEditing: { paddingBottom: 120 },
 });

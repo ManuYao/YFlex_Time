@@ -39,7 +39,7 @@ const average = (list) => (list.length ? list.reduce((s, v) => s + v, 0) / list.
 // l'analyse avancée », lui, mène à la page Premium (`onGoPremium`).
 const TILE_SHARE = { flexGrow: 1, flexBasis: 0, minWidth: 0 };
 
-export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null, shareWrap = null, shareEdit = false, shareCount = 0 }) {
+export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null, shareWrap = null, shareEdit = false, shareCount = 0, shareIds = null }) {
   const wrap = shareWrap || ((key, node) => node);
   const locked = !isPremium;
 
@@ -64,6 +64,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
         shareWrap={shareWrap}
         shareEdit={shareEdit}
         shareCount={shareCount}
+        shareIds={shareIds}
       />
 
       {weightSlot}
