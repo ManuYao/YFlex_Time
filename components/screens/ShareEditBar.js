@@ -73,7 +73,9 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     borderRadius: 22,
-    backgroundColor: 'rgba(18,18,20,0.94)',
+    // Barre posée PAR-DESSUS le contenu qui défile : elle reste opaque (une surface translucide
+    // laisserait voir le contenu derrière).
+    backgroundColor: '#121214',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.12)',
   },
