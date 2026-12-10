@@ -8,12 +8,9 @@ import { useLightLevel } from '../../lib/lightMode';
 import { MOTION, resolveCurtain } from '../../lib/motionRules';
 import { installCurtainBackHandler, noteCurtainPath, setCurtainEnabled, subscribeCurtain } from '../../lib/pageCurtain';
 import { bladeGeometry, curtainTones, hrefToPath } from '../../lib/pageCurtainShape';
-import AccordionCurtain from './AccordionCurtain';
 
 // La courbe de la planche validée (cubic-bezier(.45, 0, .55, 1)), pour la couverture comme pour la sortie.
 const EASE = Easing.bezier(0.45, 0, 0.55, 1);
-// Accordéon : la fermeture garde cette courbe, l'ouverture finit plus doucement (les bandes se posent au lieu de claquer).
-const EASE_OUT = Easing.bezier(0.3, 0, 0.15, 1);
 
 /**
  * RIDEAU EN BIAIS entre les pages (lot 5, 09/12/2026) : la lame qui couvre l'écran pendant que la page change derrière.
@@ -49,12 +46,7 @@ export default function PageCurtainHost() {
 
   const [visible, setVisible] = useState(false);
   const [color, setColor] = useState('#E6E6E6');
-  const [kind, setKind] = useState('blade'); // 'blade' (lame en biais) | 'accordion' (bandes : components/common/AccordionCurtain.js)
   const tx = useSharedValue(-5000);
-  // Accordéon : progression 0 fermé → 1 ouvert, sens (+1 droite / -1 gauche), étape (0 fermeture, 1 ouverture).
-  const prog = useSharedValue(1);
-  const dirSv = useSharedValue(1);
-  const stageSv = useSharedValue(0);
 
   useEffect(
     () =>
@@ -62,42 +54,22 @@ export default function PageCurtainHost() {
         const g = geoRef.current;
         if (e.type === 'cover') {
           setColor(e.color);
-          if (e.kind === 'accordion') {
-            dirSv.value = e.dir < 0 ? -1 : 1;
-            stageSv.value = 0;
-            prog.value = 1;
-            prog.value = withTiming(0, { duration: e.ms, easing: EASE });
-          } else {
-            tx.value = g.txIn;
-            tx.value = withTiming(g.txFull, { duration: e.ms, easing: EASE });
-          }
-          setKind(e.kind === 'accordion' ? 'accordion' : 'blade');
+          tx.value = g.txIn;
+          tx.value = withTiming(g.txFull, { duration: e.ms, easing: EASE });
           setVisible(true);
         } else if (e.type === 'exit') {
-          if (e.kind === 'accordion') {
-            stageSv.value = 1;
-            prog.value = withTiming(1, { duration: e.ms, easing: EASE_OUT });
-          } else {
-            tx.value = withTiming(g.txOut, { duration: e.ms, easing: EASE });
-          }
+          tx.value = withTiming(g.txOut, { duration: e.ms, easing: EASE });
         } else if (e.type === 'idle') {
           setVisible(false);
         }
       }),
-    [tx, prog, dirSv, stageSv]
+    [tx]
   );
 
   const tone = useMemo(() => curtainTones(color), [color]);
   const bladeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tx.value }] }));
 
   if (!visible) return null;
-  if (kind === 'accordion') {
-    return (
-      <View pointerEvents="auto" style={[StyleSheet.absoluteFill, styles.root]}>
-        <AccordionCurtain W={W} H={H} color={color} prog={prog} dir={dirSv} stage={stageSv} />
-      </View>
-    );
-  }
   return (
     <View pointerEvents="auto" style={[StyleSheet.absoluteFill, styles.root]}>
       <Animated.View pointerEvents="none" style={[styles.blade, { width: geo.svgW, height: H }, bladeStyle]}>

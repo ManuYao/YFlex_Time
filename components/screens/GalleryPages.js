@@ -497,18 +497,13 @@ function MiniBar({ height = 54, radius = 18 }) {
 function CurtainDemo() {
   const still = useStill();
   const [page, setPage] = useState('menu');
-  // `kind` : 'accordion' (bandes, 10/12/2026) ou 'blade' (lame en biais). L'accordéon va vers la DROITE quand on arrive sur le
-  // Profil et vers la GAUCHE quand on arrive sur le Menu, comme dans l'app (lib/pageCurtainShape.js, `curtainDirection`).
-  const play = (kind) => {
+  const play = () => {
     const next = page === 'menu' ? 'profil' : 'menu';
     if (still) {
       setPage(next);
       return;
     }
-    playCurtainDemo(curtainColor(next === 'profil' ? '/profile' : '/hub'), () => setPage(next), {
-      kind,
-      dir: next === 'profil' ? 1 : -1,
-    });
+    playCurtainDemo(curtainColor(next === 'profil' ? '/profile' : '/hub'), () => setPage(next));
   };
   return (
     <>
@@ -535,10 +530,7 @@ function CurtainDemo() {
         )}
       </View>
       <View style={styles.phoneButton}>
-        <Button variant="glass" size="sm" label="Accordéon ↔" haptic={haptic.light} onPress={() => play('accordion')} />
-      </View>
-      <View style={styles.phoneButton}>
-        <Button variant="glass" size="sm" label="Rideau en biais ↔" haptic={haptic.light} onPress={() => play('blade')} />
+        <Button variant="glass" size="sm" label="Rideau en biais ↔" haptic={haptic.light} onPress={play} />
       </View>
     </>
   );
@@ -870,11 +862,11 @@ export function ScreensPage() {
     <>
       <Demo
         title="5 · Transitions entre écrans"
-        note="L'ACCORDÉON (images awwwards, 10/12) : l'écran devient noir, une rangée de bandes claires s'écarte et la nouvelle page apparaît dans une fenêtre aux bords courbes qui grandit, pendant que la page change cachée derrière. Il change de côté : vers la DROITE quand on va au Profil, vers la GAUCHE quand on va au Menu (et à Mix et partage). Dans l'app il joue vers le Menu, le Profil et Mix et partage. Touche « Accordéon » : Menu → Profil va à droite, Profil → Menu va à gauche. Le rideau en biais (la lame de la planche) reste là pour comparer. Jamais l'intro, la transition de lancement « FLEX », le décompte ni la séance."
+        note="Le rideau en biais : une lame en parallélogramme balaie l'écran pendant que la page change derrière, puis elle repart. Dans l'app il joue à CHAQUE changement de page, avec la couleur de la page d'arrivée (rubrique, mode…), sauf l'intro, la transition de lancement « FLEX », le décompte et la séance, qui restent intacts. Les glissements de la planche (entrer, revenir, rubrique) ont laissé la place au rideau : tu as validé « rideau en biais pour tous les changements de page »."
       >
         <CurtainDemo />
         <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
-          {`accordéon ${secs(MOTION.accordion.cover + MOTION.accordion.holdMin + MOTION.accordion.exit)} · rideau en biais ${secs(MOTION.curtain.cover + MOTION.curtain.holdMin + MOTION.curtain.exit)} (la page change à mi-course, cachée derrière) · immobile : fondu de 0,12 s seulement`}
+          {`rideau en biais ${secs(MOTION.curtain.cover + MOTION.curtain.holdMin + MOTION.curtain.exit)} (la page change à mi-course, cachée derrière la lame) · immobile : fondu de 0,12 s seulement`}
         </Text>
       </Demo>
       <Demo
@@ -1079,7 +1071,7 @@ const RULE_ROWS = [
   ['Arrivée en cascade', '0,7 s · écart 0,11 s', "à l'ouverture d'un écran, 8 blocs au plus"],
   ['Apparition au défilement', 'suit le doigt', 'blocs et lignes qui entrent par le bas'],
   ['Changement de choix', '0,26 s (fondu) · 0,48 s (pastille)', 'puces, onglets'],
-  ['Transition d\'écran', '1,3 s (accordéon, droite ou gauche)', 'vers le Menu, le Profil et Mix et partage'],
+  ['Transition d\'écran', '0,9 s (rideau en biais)', 'chaque changement de page'],
   ['Reflet des squelettes', '1,8 s en continu', 'seule boucle permise (avec l\'ambiance)'],
   ['Squelette visible', 'au moins 1,8 s (1,4 s pour une rubrique)', 'avant de fondre : il joue son reflet complet'],
   ['Fonte du squelette', '1 s, bord très doux, droite → gauche', 'quand l\'écran est prêt'],
