@@ -16,6 +16,7 @@ import { GOLD } from '../../lib/buttonTokens';
 import { withAlpha } from '../../lib/phase-colors';
 import { haptic } from '../../hooks/useHaptic';
 import ProfileActivity from './ProfileActivity';
+import ChartNote from './ChartNote';
 import { activityBlockKey } from '../../lib/activityShareShape';
 
 // Fondu de l'aperçu verrouillé : net en haut, couleur du fond de la page en bas (#0A0A0A, pas un noir
@@ -232,6 +233,8 @@ function MonthlyCard({ stats, foldable = false, block = false }) {
         dimOpacity={0.3}
         interactive
       />
+      {/* Ce que le graphique montre + un constat de la semaine (lib/analysisNotes.js). */}
+      <ChartNote chart="monthly" stats={stats} />
     </FoldPanel>
   );
 }
@@ -317,6 +320,7 @@ function RhythmCard({ stats, foldable = false, block = false }) {
         interactive
         showValue
       />
+      <ChartNote chart="rhythm" stats={stats} />
     </FoldPanel>
   );
 }

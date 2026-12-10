@@ -27,7 +27,7 @@ const HERO_SKELETON_HEIGHT = 292;
 const BODY_SKELETON = {
   time: [184, 236],
   formats: [262],
-  rhythm: [226, 268],
+  rhythm: [470, 520], // chaque graphique porte sa note « Ce que tu vois / Ce que je remarque » (ChartNote.js)
   games: [150, 76, 76],
 };
 
