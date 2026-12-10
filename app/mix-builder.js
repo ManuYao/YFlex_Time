@@ -546,12 +546,14 @@ function MixBuilder() {
     // (il devient alors le mien) — plus besoin de maintenir.
     if (preview) return handleSavePreview();
     if (lockedMix) return denyEdit();
-    // Un mix du Planning suit la même règle que ceux de Mes mix : jamais deux mix au même nom,
-    // même avant d'être rangé dans la liste (on ne l'écrase pas, on change son nom).
-    if ((inLibrary || !!draft.planning) && nameTaken()) return refuseTakenName();
+    // Un mix déjà rangé dans Mes mix ne peut pas prendre le nom d'un autre.
+    if (inLibrary && nameTaken()) return refuseTakenName();
     // Mix neuf (pas encore dans Mes mix) qui porte le nom d'un mix existant :
-    // jamais d'écrasement silencieux, on demande d'abord.
-    if (!inLibrary && !overwriteConfirmed) {
+    // jamais d'écrasement silencieux, on demande d'abord. SAUF un mix venu du Planning : un simple
+    // appui ne l'écrit pas dans Mes mix (il met seulement le bloc du Planning à jour), donc son nom
+    // (celui du bloc, ex. « Jambes ») n'a pas à être unique : le nom ne compte qu'au maintien de 3 s,
+    // quand il entre vraiment dans la liste (retour du 10/12/2026).
+    if (!inLibrary && !draft.planning && !overwriteConfirmed) {
       const clash = findNameClash();
       if (clash) return askOverwrite(clash, meta);
     }
