@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
-import useFingerTrail from '../components/common/FingerTrail';
 import withMaintenanceLock from '../components/common/withMaintenanceLock';
 
 import TutorialFrame from '../components/screens/TutorialFrame';
@@ -24,6 +23,7 @@ import {
 } from '../components/screens/SeasonRecapCards';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
+import useFingerTrail from '../components/common/FingerTrail';
 import { AMBIANCES } from '../lib/ambiance';
 import { loadHistory } from '../lib/history';
 import { loadArchives } from '../lib/planning';
