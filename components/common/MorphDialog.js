@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   interpolate,
   interpolateColor,
@@ -38,6 +38,9 @@ import { resolveMorph } from '../../lib/motionRules';
  *
  * Props : label (texte du bouton), title, message, confirmLabel, cancelLabel, onConfirm, color (couleur du
  * bouton), textColor, dialogHeight, danger (confirmation en rouge), style (style du bouton).
+ * FORMULAIRE (effet E12, « Nouveau mix », validé le 10/12/2026) : `children` prend la place du message (champs, puces…) ;
+ * `placement="top"` pose la fenêtre dans le haut de l'écran pour que le clavier ne la cache pas ; `onClosed` est appelé
+ * une fois la fenêtre refermée (remettre le formulaire à zéro). Le clavier se ferme avec la fenêtre.
  * ⚠️ La position du bouton est lue à l'ouverture (`measureInWindow`) ; la fenêtre est dessinée dans une `Modal`
  * plein écran (jamais sous un parent qui découpe).
  */
@@ -64,6 +67,9 @@ export default function MorphDialog({
   textColor = '#FFFFFF',
   dialogHeight = 196,
   danger = false,
+  children,
+  placement = 'center',
+  onClosed,
   style,
 }) {
   const still = useStill();
@@ -80,7 +86,8 @@ export default function MorphDialog({
   const DW = Math.min(W - 48, 340);
   const DH = dialogHeight;
   const tx = (W - DW) / 2;
-  const ty = Math.max(48, (H - DH) / 2 - 24);
+  // `top` : un formulaire avec clavier, la fenêtre reste au-dessus du clavier (≈ 12 % de la hauteur, entre 56 et 112).
+  const ty = placement === 'top' ? Math.min(112, Math.max(56, H * 0.12)) : Math.max(48, (H - DH) / 2 - 24);
   const fill = danger ? DANGER : color;
 
   const openIt = () => {
@@ -99,6 +106,7 @@ export default function MorphDialog({
   };
 
   const closeIt = (after) => {
+    Keyboard.dismiss();
     // Le texte s'efface d'abord, PUIS la fenêtre rétrécit sur le bouton.
     c.value = withTiming(0, { duration: Math.max(cfg.textOut, 1), easing: easeCalm });
     p.value = withDelay(
@@ -107,6 +115,7 @@ export default function MorphDialog({
         if (finished) {
           runOnJS(setOpen)(false);
           if (after) runOnJS(after)();
+          if (onClosed) runOnJS(onClosed)();
         }
       })
     );
@@ -186,7 +195,7 @@ export default function MorphDialog({
             <Animated.View style={[styles.content, { width: DW, height: DH }, contentStyle]}>
               <View>
                 <Text style={styles.title}>{title}</Text>
-                <Text style={styles.message}>{message}</Text>
+                {children ?? <Text style={styles.message}>{message}</Text>}
               </View>
               <View style={styles.actions}>
                 <Button variant="ghost" size="md" label={cancelLabel} haptic={haptic.light} onPress={() => closeIt()} style={styles.action} />

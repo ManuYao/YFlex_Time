@@ -9,6 +9,7 @@ import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScree
 import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
+import NewMixDialog from '../components/common/NewMixDialog';
 import PressTap from '../components/common/PressTap';
 import AppIcon from '../components/common/AppIcon';
 import MixLibrarySheet from '../components/common/MixLibrarySheet';
@@ -226,37 +227,34 @@ function MixHubContent() {
             )}
 
             {hasMix ? (
-              <View style={styles.currentActions}>
-                {notOwned ? (
-                  <Button variant="glass" icon="plus" label={saveLabel} onPress={handleSaveCurrent} />
-                ) : (
+              <>
+                <View style={styles.currentActions}>
+                  {notOwned ? (
+                    <Button variant="glass" icon="plus" label={saveLabel} onPress={handleSaveCurrent} />
+                  ) : (
+                    <Button
+                      variant="glass"
+                      label="Modifier"
+                      haptic={haptic.light}
+                      onPress={() => router.push('/mix-builder')}
+                    />
+                  )}
                   <Button
-                    variant="glass"
-                    label="Modifier"
-                    haptic={haptic.light}
-                    onPress={() => router.push('/mix-builder')}
+                    variant={locked ? 'glass' : 'accent'}
+                    color={MIX_COLOR}
+                    icon={locked ? 'crown' : 'play'}
+                    label={locked ? 'Illimité avec Premium' : 'Lancer'}
+                    onPress={handleLaunch}
+                    accessibilityLabel={locked ? 'Débloquer avec Premium' : 'Lancer ce mix'}
+                    style={styles.launchSlot}
                   />
-                )}
-                <Button
-                  variant={locked ? 'glass' : 'accent'}
-                  color={MIX_COLOR}
-                  icon={locked ? 'crown' : 'play'}
-                  label={locked ? 'Illimité avec Premium' : 'Lancer'}
-                  onPress={handleLaunch}
-                  accessibilityLabel={locked ? 'Débloquer avec Premium' : 'Lancer ce mix'}
-                  style={styles.launchSlot}
-                />
-              </View>
+                </View>
+                {/* Un autre mix en plus de celui-ci : le bouton s'ouvre en formulaire (E12). Discret, pour ne pas faire
+                    concurrence à « Lancer ». */}
+                <NewMixDialog label="Nouveau mix" color="rgba(255,255,255,0.12)" style={styles.newMixSlot} />
+              </>
             ) : (
-              <Button
-                variant="solid"
-                icon="plus"
-                label="Créer mon premier mix"
-                haptic={haptic.light}
-                onPress={() => router.push('/mix-builder')}
-                fullWidth
-                style={styles.createCta}
-              />
+              <NewMixDialog label="Créer mon premier mix" style={styles.createCta} />
             )}
 
             {status?.limited && (
@@ -525,6 +523,9 @@ const styles = StyleSheet.create({
   },
   createCta: {
     marginTop: 18,
+  },
+  newMixSlot: {
+    marginTop: 10,
   },
   quota: {
     fontFamily: fonts.sansSemibold,

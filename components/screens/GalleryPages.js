@@ -11,6 +11,8 @@ import Animated, {
 import Button from '../common/Button';
 import CollapsingHeader, { useCollapsingHeader } from '../common/CollapsingHeader';
 import MorphDialog from '../common/MorphDialog';
+import { NewMixForm } from '../common/NewMixDialog';
+import { DEFAULT_NEW_MIX_PLACE } from '../../lib/newMixShape';
 import RollingNumber from '../common/RollingNumber';
 import ScrollReveal, { ScrollRevealScope, useScrollReveal } from '../common/ScrollReveal';
 import WaveGrid from '../common/WaveGrid';
@@ -690,6 +692,31 @@ const CASCADE_TILES = [
   { title: 'Trophées', sub: '3 nouveaux ce mois-ci', wide: true },
 ];
 
+// Le bouton « Nouveau mix » qui s'ouvre en formulaire (planche section 11, effet E12) : le vrai formulaire de
+// `NewMixDialog`, mais « Créer » ne crée rien ici (simple vibration de réussite).
+function NewMixDemo() {
+  const [name, setName] = useState('');
+  const [place, setPlace] = useState(DEFAULT_NEW_MIX_PLACE);
+  return (
+    <MorphDialog
+      label="Nouveau mix"
+      title="Nouveau mix"
+      confirmLabel="Créer"
+      cancelLabel="Annuler"
+      onConfirm={() => haptic.success()}
+      onClosed={() => {
+        setName('');
+        setPlace(DEFAULT_NEW_MIX_PLACE);
+      }}
+      color="rgba(255,255,255,0.12)"
+      dialogHeight={264}
+      placement="top"
+    >
+      <NewMixForm name={name} onName={setName} place={place} onPlace={setPlace} />
+    </MorphDialog>
+  );
+}
+
 // Appui (planche section 3) : un grand bouton, une puce, un bouton rond, le bouton qui s'ouvre.
 function PressDemo() {
   return (
@@ -706,12 +733,13 @@ function PressDemo() {
           cancelLabel="Annuler"
           onConfirm={() => haptic.success()}
         />
+        <NewMixDemo />
       </View>
       <Text style={[styles.lineSub, { marginTop: SPACE.lg }]}>
         {`appui : grand ${Math.round(MOTION.press.scale * 100)} % · petit ${Math.round(MOTION.press.scaleSmall * 100)} % · rond ${Math.round(MOTION.press.scaleRound * 100)} % · ressort doux · une seule vibration de suite sur le même élément`}
       </Text>
       <Text style={styles.lineSub}>
-        {`bouton qui s'ouvre : le texte du bouton VOYAGE avec la fenêtre jusqu'à la place exacte du titre (il grossit en route : rien ne se replace après coup) · la fenêtre grandit en ${secs(MOTION.morph.duration)}, PUIS le titre et le message prennent sa suite sur place en ${secs(MOTION.morph.textIn)} · retour : ils s'effacent en ${secs(MOTION.morph.textOut)}, PUIS la fenêtre rétrécit en ${secs(MOTION.morph.closeDuration)} et le texte revient au centre du bouton · fond assombri à ${Math.round(MOTION.morph.scrim * 100)} %`}
+        {`bouton qui s'ouvre : le texte du bouton VOYAGE avec la fenêtre jusqu'à la place exacte du titre (il grossit en route : rien ne se replace après coup) · la fenêtre grandit en ${secs(MOTION.morph.duration)}, PUIS le titre et le message (ou le formulaire « Nouveau mix », avec son champ et ses lieux) prennent sa suite sur place en ${secs(MOTION.morph.textIn)} · retour : ils s'effacent en ${secs(MOTION.morph.textOut)}, PUIS la fenêtre rétrécit en ${secs(MOTION.morph.closeDuration)} et le texte revient au centre du bouton · fond assombri à ${Math.round(MOTION.morph.scrim * 100)} %`}
       </Text>
     </>
   );
