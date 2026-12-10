@@ -12,6 +12,7 @@ import BarChart from '../common/BarChart';
 import Button from '../common/Button';
 import HeatmapGrid from '../common/HeatmapGrid';
 import PressTap from '../common/PressTap';
+import Reveal from '../common/Reveal';
 import { SoftFill } from '../common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { fonts } from '../../lib/fonts';
@@ -24,7 +25,16 @@ import { buildActivityViews, nextViewId, pickView, splitActivityViews } from '..
 import { loadActivityMode, saveActivityMode } from '../../lib/activityMode';
 import { setActivityFloat } from '../../lib/activityFloat';
 import { setActivityFocus, tapZone } from '../../lib/activityFocus';
-import { ACTIVITY_SHARE_MAX, activityBlockKey } from '../../lib/activityShareShape';
+import {
+  ACTIVITY_SHARE_MAX,
+  SHARE_FILTERS,
+  SHARE_PAGE_FIRST,
+  activityBlockKey,
+  filterShareViews,
+  nextShareLimit,
+  sanitizeActivityIds,
+  shareMoreCount,
+} from '../../lib/activityShareShape';
 
 // « Activité » du Profil › Stats, version dynamique (demande du 08/12/2026) : la carte montre la vue la
 // plus pertinente du moment, un appui passe à la suivante (comme « Ce que je remarque »), « Voir plus »
@@ -225,19 +235,78 @@ export function ModeToggle({ mode, onChange, floating = false }) {
   );
 }
 
+const SHARE_FILTER_LABELS = { all: 'Tout', on: 'Montrées', off: 'Cachées' };
+const SHARE_EMPTY_NOTES = {
+  on: 'Aucune carte montrée pour l’instant. Touche une carte dans « Cachées » pour la montrer.',
+  off: 'Toutes les cartes sont montrées.',
+  all: 'Rien à choisir pour l’instant.',
+};
+
+/** Filtre rapide de l'éditeur de visibilité (même petite pastille que « Une vue / Tout afficher »). */
+function ShareFilter({ value, onChange }) {
+  return (
+    <View style={[styles.segWrap, styles.segCompactWrap]}>
+      {SHARE_FILTERS.map((f) => (
+        <PressTap
+          key={f}
+          onPress={() => {
+            if (value !== f) {
+              haptic.selection();
+              onChange(f);
+            }
+          }}
+          tapScale={0.96}
+          style={[styles.seg, styles.segCompact, value === f && styles.segOn]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: value === f }}
+          accessibilityLabel={`Voir : ${SHARE_FILTER_LABELS[f]}`}
+        >
+          <Text style={[styles.segText, styles.segTextCompact, value === f && styles.segTextOn]}>{SHARE_FILTER_LABELS[f]}</Text>
+        </PressTap>
+      ))}
+    </View>
+  );
+}
+
 /**
  * `shareWrap(clé, nœud, style, rayon)` = enveloppe du mode partage (app/profile.js) : une carte d'activité
  * peut être montrée aux autres (violet), jusqu'à ACTIVITY_SHARE_MAX cartes. `shareEdit` = le mode partage
- * est ouvert : toutes les cartes s'affichent d'un coup pour qu'on puisse les choisir. `shareCount` = nombre
- * de cartes déjà montrées.
+ * est ouvert : un filtre rapide (Tout / Montrées / Cachées) et 3 cartes d'abord, « Plus » en ajoute 2 à la fois
+ * (jamais toutes d'un coup, 10/12/2026). `shareIds` = les cartes déjà montrées (`shareCount` = leur nombre).
  */
-function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false, shareCount = 0 }) {
+function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false, shareCount = 0, shareIds = null }) {
   const wrap = (id, node) => (shareWrap ? shareWrap(activityBlockKey(id), node, undefined, 28) : node);
   // null tant que le réglage n'est pas lu : l'espace est réservé, rien ne saute.
   const [mode, setMode] = useState(null);
   const [more, setMore] = useState(false);
   const [slotA, setSlotA] = useState(null);
   const [slotB, setSlotB] = useState(null);
+  // Éditeur de visibilité : filtre, cartes montrées au moment du choix du filtre, nombre de cartes listées,
+  // et rang de départ de la dernière fournée (pour que seules les nouvelles cartes jouent leur arrivée).
+  const [filter, setFilter] = useState('all');
+  const [frozen, setFrozen] = useState([]);
+  const [limit, setLimit] = useState(SHARE_PAGE_FIRST);
+  const [from, setFrom] = useState(0);
+  const idsRef = useRef([]);
+  const onIds = useMemo(() => sanitizeActivityIds(shareIds), [shareIds]);
+  idsRef.current = onIds;
+  const onCount = Array.isArray(shareIds) ? onIds.length : shareCount;
+
+  // Le mode partage se ferme : la prochaine ouverture repart de « Tout », avec 3 cartes.
+  useEffect(() => {
+    if (shareEdit) return;
+    setFilter('all');
+    setFrozen([]);
+    setLimit(SHARE_PAGE_FIRST);
+    setFrom(0);
+  }, [shareEdit]);
+
+  const pickFilter = (f) => {
+    setFrozen(idsRef.current.slice());
+    setFilter(f);
+    setLimit(SHARE_PAGE_FIRST);
+    setFrom(0);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -260,6 +329,8 @@ function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false
   const { main, more: extra } = useMemo(() => splitActivityViews(views), [views]);
   const first = pickView(main, slotA);
   const second = pickView(extra, slotB);
+  const shown = useMemo(() => filterShareViews(views, filter, frozen), [views, filter, frozen]);
+  const moreCount = shareMoreCount(limit, shown.length);
 
   const changeMode = (m) => {
     setMode(m);
@@ -281,8 +352,11 @@ function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false
       <View style={styles.sectionHead}>
         <Text style={styles.sectionTitle}>Activité</Text>
         {shareEdit ? (
-          <View style={styles.shareCount}>
-            <Text style={styles.shareCountText}>{`${shareCount} / ${ACTIVITY_SHARE_MAX} montrées`}</Text>
+          <View style={styles.shareTools}>
+            {first && <ShareFilter value={filter} onChange={pickFilter} />}
+            <View style={styles.shareCount}>
+              <Text style={styles.shareCountText}>{`${onCount}/${ACTIVITY_SHARE_MAX}`}</Text>
+            </View>
           </View>
         ) : (
           mode !== null && views.length > 1 && <ModeToggle mode={mode} onChange={changeMode} />
@@ -302,7 +376,35 @@ function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false
           <Text style={styles.title}>Ton activité</Text>
           <Text style={styles.emptyNote}>Dès ta première séance, ton volume, ton calendrier et tes habitudes se dessinent ici.</Text>
         </View>
-      ) : mode === 'all' || shareEdit ? (
+      ) : shareEdit ? (
+        <View style={styles.stack}>
+          {shown.length === 0 ? (
+            <Text style={styles.emptyNote}>{SHARE_EMPTY_NOTES[filter]}</Text>
+          ) : (
+            // Clé = filtre + carte : un changement de filtre rejoue l'arrivée (cascade courte) ; « Plus » ne
+            // fait arriver que les nouvelles cartes (rang compté depuis le début de la fournée).
+            shown.slice(0, Math.max(limit, SHARE_PAGE_FIRST)).map((v, i) => (
+              <Reveal key={`${filter}-${v.id}`} index={Math.max(0, i - from)}>
+                {wrap(v.id, <ActivityCard view={v} />)}
+              </Reveal>
+            ))
+          )}
+          {moreCount > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="plus"
+              label={`Plus (+${moreCount})`}
+              haptic={haptic.light}
+              onPress={() => {
+                setFrom(Math.max(limit, SHARE_PAGE_FIRST));
+                setLimit(nextShareLimit(limit, shown.length));
+              }}
+              style={styles.moreBtn}
+            />
+          )}
+        </View>
+      ) : mode === 'all' ? (
         <View style={styles.stack}>
           {views.map((v) => (
             <Fragment key={v.id}>{wrap(v.id, <ActivityCard view={v} />)}</Fragment>
@@ -357,14 +459,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    rowGap: 8,
     marginBottom: 14,
     paddingHorizontal: 4,
     minHeight: 34,
   },
   sectionTitle: { fontFamily: fonts.sansExtraBold, fontSize: 17, color: '#FFFFFF' },
   placeholder: { height: 260 },
+  // Éditeur de visibilité : filtre rapide + compteur, sur la même ligne que le titre (passent dessous si trop étroit).
+  shareTools: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
+  segCompactWrap: { flexShrink: 1 },
+  segCompact: { paddingHorizontal: 9, paddingVertical: 6 },
+  segTextCompact: { fontSize: 11.5 },
   shareCount: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 14,
     backgroundColor: 'rgba(149,117,255,0.22)',
