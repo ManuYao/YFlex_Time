@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Keyboard, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   interpolate,
   interpolateColor,
@@ -75,6 +76,7 @@ export default function MorphDialog({
   const still = useStill();
   const cfg = resolveMorph({ reduced: still });
   const { width: W, height: H } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const triggerRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState({ x: 0, y: 0, w: 0, h: 0 });
@@ -88,8 +90,9 @@ export default function MorphDialog({
   const tx = (W - DW) / 2;
   // `top` : un formulaire avec clavier. La fenêtre est CENTRÉE dans la partie de l'écran que le clavier laisse libre
   // (≈ 62 % de la hauteur), jamais collée en haut : à 12 % elle recouvrait l'en-tête de la page (« Mix et Partage »,
-  // retour du 10/12/2026). Plancher 96 = sous l'en-tête et la barre d'état.
-  const ty = placement === 'top' ? Math.max(96, (H * 0.62 - DH) / 2) : Math.max(48, (H - DH) / 2 - 24);
+  // retour du 10/12/2026). Plancher = SOUS l'en-tête d'une page (zone sûre + barre du haut ≈ 100 dp : retour du 10/12, la
+  // fenêtre le recouvrait encore avec un plancher fixe de 96).
+  const ty = placement === 'top' ? Math.max(insets.top + 104, (H * 0.62 - DH) / 2) : Math.max(48, (H - DH) / 2 - 24);
   const fill = danger ? DANGER : color;
 
   const openIt = () => {
