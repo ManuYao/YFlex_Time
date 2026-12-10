@@ -131,8 +131,8 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 4,
-    marginBottom: SPACE.lg,
+    marginTop: SPACE.sm,
+    marginBottom: SPACE.xl,
   },
   label: {
     fontFamily: fonts.sansBold,
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2.4,
     color: 'rgba(255,255,255,0.55)',
   },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.md, marginTop: SPACE.md, marginBottom: SPACE.xl },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.lg, marginTop: SPACE.lg, marginBottom: SPACE.xxl },
   swatch: {
     width: SWATCH,
     height: SWATCH,
@@ -157,18 +157,18 @@ const styles = StyleSheet.create({
   counter: { fontFamily: fonts.monoRegular, fontSize: 10, color: 'rgba(255,255,255,0.40)' },
   // Champ de note : fond doux sans contour (même champ que « Nouveau mix » et la note d'un bloc).
   input: {
-    marginTop: SPACE.sm,
-    minHeight: 76,
+    marginTop: SPACE.md,
+    minHeight: 96,
     textAlignVertical: 'top',
     backgroundColor: 'rgba(255,255,255,0.07)',
     boxShadow: SURFACE_HIGHLIGHT,
     borderRadius: 16,
     paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md,
+    paddingVertical: SPACE.lg,
     fontFamily: fonts.sansSemibold,
     fontSize: 14,
     color: '#FFFFFF',
   },
   cta: { marginTop: SPACE.xl },
-  second: { marginTop: 4 },
+  second: { marginTop: SPACE.sm },
 });

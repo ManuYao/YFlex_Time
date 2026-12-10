@@ -5,7 +5,10 @@ import BottomSheet from './BottomSheet';
 import PressTap from './PressTap';
 import AppIcon from './AppIcon';
 import Button from './Button';
+import { SoftFill } from './SoftSurface';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { useHaptic } from '../../hooks/useHaptic';
 
 /**
@@ -46,7 +49,7 @@ function MixSessionSheetBase({ screenH, rows, canReorder, restText, color = '#FF
           <Text style={styles.sub}>
             {canReorder
               ? `Repos ${restText} · touche un exercice à venir`
-              : 'Pour changer l’ordre : maintiens le cercle 2 s pendant un repos.'}
+              : 'Change l’ordre pendant un repos : maintiens le cercle 2 s.'}
           </Text>
 
           <View style={styles.list}>
@@ -58,14 +61,10 @@ function MixSessionSheetBase({ screenH, rows, canReorder, restText, color = '#FF
               const open = editable && openId === r.id;
               const highlighted = current || r.isNext;
               return (
-                <View
-                  key={r.id}
-                  style={[
-                    styles.row,
-                    highlighted && { borderColor: color, backgroundColor: `${color}1F` },
-                    done && styles.rowDone,
-                  ]}
-                >
+                <View key={r.id} style={[styles.row, done && styles.rowDone]}>
+                  {/* Verre doux de l'app : teinté de la couleur du mode pour l'exercice en cours et le prochain
+                      (plus de trait de couleur autour). */}
+                  <SoftFill color={highlighted ? color : undefined} level={highlighted ? 3 : 2} />
                   <PressTap
                     disabled={!editable}
                     tapScale={0.98}
@@ -184,18 +183,15 @@ export default memo(
 const styles = StyleSheet.create({
   kicker: { fontFamily: fonts.sansBold, fontSize: 11, letterSpacing: 2, color: 'rgba(255,255,255,0.5)', textAlign: 'center' },
   title: { fontFamily: fonts.sansExtraBold, fontSize: 20, color: '#FFFFFF', textAlign: 'center', marginTop: 4 },
-  sub: { fontFamily: fonts.sansMedium, fontSize: 13, color: 'rgba(255,255,255,0.55)', textAlign: 'center', marginTop: 4, marginBottom: 14 },
-  list: { gap: 8 },
+  sub: { fontFamily: fonts.sansMedium, fontSize: 13, color: 'rgba(255,255,255,0.55)', textAlign: 'center', marginTop: 4, marginBottom: SPACE.lg },
+  list: { gap: SPACE.md },
   row: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    backgroundColor: 'rgba(255,255,255,0.055)',
+    borderRadius: 20,
     overflow: 'hidden',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   rowDone: { opacity: 0.55 },
-  rowMain: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 11 },
+  rowMain: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md },
   rowText: { flex: 1 },
   badge: {
     width: 28,
@@ -213,7 +209,7 @@ const styles = StyleSheet.create({
   meta: { fontFamily: fonts.sansMedium, fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 1, letterSpacing: 0.5 },
   metaDone: { color: 'rgba(255,255,255,0.4)' },
   tag: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 1.5, color: 'rgba(255,255,255,0.45)' },
-  actions: { gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
-  pair: { flexDirection: 'row', gap: 8 },
+  actions: { gap: SPACE.sm, paddingHorizontal: SPACE.lg, paddingBottom: SPACE.lg },
+  pair: { flexDirection: 'row', gap: SPACE.sm },
   pairItem: { flex: 1 },
 });

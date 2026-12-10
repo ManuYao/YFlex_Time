@@ -930,18 +930,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: SPACE.lg,
+    marginBottom: SPACE.xl,
   },
   headerText: {
     flex: 1,
-    paddingRight: 12,
+    paddingRight: SPACE.md,
   },
   kicker: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   title: {
     fontFamily: fonts.sansExtraBold,
@@ -955,10 +955,10 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
     paddingLeft: SPACE.lg,
     paddingRight: SPACE.sm,
-    paddingVertical: SPACE.sm,
-    borderRadius: 20,
+    paddingVertical: SPACE.md,
+    borderRadius: 24,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    marginBottom: SPACE.lg,
+    marginBottom: SPACE.xl,
     boxShadow: SURFACE_HIGHLIGHT,
   },
   noticeText: {
@@ -972,17 +972,17 @@ const styles = StyleSheet.create({
   chipsScroll: {
     flexGrow: 0,
     marginHorizontal: -20,
-    marginBottom: 12,
+    marginBottom: SPACE.xl,
   },
   chips: {
     paddingHorizontal: 20,
-    gap: 8,
+    gap: SPACE.md,
   },
   sortRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: SPACE.md,
+    marginBottom: SPACE.lg,
     paddingHorizontal: 2,
   },
   countText: {
@@ -993,7 +993,7 @@ const styles = StyleSheet.create({
   },
   sorts: {
     flexDirection: 'row',
-    gap: 14,
+    gap: SPACE.lg,
   },
   sortText: {
     fontFamily: fonts.sansBold,
@@ -1005,8 +1005,8 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   list: {
-    gap: SPACE.md,
-    paddingBottom: 4,
+    gap: SPACE.xl,
+    paddingBottom: SPACE.sm,
   },
   stateBox: {
     alignItems: 'center',
@@ -1030,20 +1030,20 @@ const styles = StyleSheet.create({
   },
   // Carte : verre doux (SoftFill posé dedans), sans bordure.
   card: {
-    borderRadius: 20,
-    padding: SPACE.lg,
+    borderRadius: 24,
+    padding: SPACE.xl,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
   },
   cardHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.md,
+    gap: SPACE.lg,
   },
   avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1068,7 +1068,7 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 15,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 4,
+    marginTop: SPACE.sm,
   },
   cardAuthorRow: {
     flexDirection: 'row',
@@ -1111,14 +1111,14 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.70)',
   },
   cardStrip: {
-    marginTop: SPACE.lg,
+    marginTop: SPACE.xl,
   },
   meta: {
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
     gap: 5,
-    marginTop: 12,
+    marginTop: SPACE.lg,
   },
   metaText: {
     fontFamily: fonts.monoRegular,
@@ -1129,7 +1129,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    marginTop: 6,
+    marginTop: SPACE.sm,
   },
   metaDot: {
     fontFamily: fonts.monoRegular,
@@ -1137,13 +1137,13 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.30)',
   },
   cardAction: {
-    marginTop: 12,
+    marginTop: SPACE.lg,
     alignSelf: 'stretch',
   },
   cardActions: {
     flexDirection: 'row',
     gap: SPACE.md,
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
   actionBtn: {
     flex: 1,
@@ -1152,8 +1152,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    // Plus de filet au-dessus : l'écart (16) sépare la note du reste.
-    marginTop: SPACE.lg,
+    // Plus de filet au-dessus : l'écart (24) sépare la note du reste.
+    marginTop: SPACE.xl,
   },
   rateLabel: {
     fontFamily: fonts.sansBold,
@@ -1166,7 +1166,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-end',
     gap: 6,
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
   // Bloquer / Signaler : côte à côte, à droite de la carte.
   modRow: {
@@ -1187,29 +1187,29 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.45)',
   },
   reportBox: {
-    marginTop: SPACE.lg,
+    marginTop: SPACE.xl,
   },
   reportTitle: {
     fontFamily: fonts.sansBold,
     fontSize: 12,
     color: '#FFFFFF',
-    marginBottom: SPACE.md,
+    marginBottom: SPACE.lg,
   },
   reportChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: SPACE.md,
   },
   reportCancel: {
     alignSelf: 'flex-end',
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
   commentsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 6,
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
     paddingVertical: 2,
   },
   commentsText: {
@@ -1236,10 +1236,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     alignSelf: 'flex-start',
     gap: 6,
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
     paddingHorizontal: SPACE.md,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingVertical: SPACE.sm,
+    borderRadius: 10,
     backgroundColor: 'rgba(255,255,255,0.06)',
   },
   ownText: {

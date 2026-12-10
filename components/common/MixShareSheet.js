@@ -12,7 +12,6 @@ import Segmented from './Segmented';
 import { SoftFill } from './SoftSurface';
 import AppIcon from './AppIcon';
 import ShareTipCard from './ShareTipCard';
-import MixColorBar from './MixColorBar';
 import { BlockStrip } from './MixPublicSheet';
 import { haptic } from '../../hooks/useHaptic';
 import { useAuth } from '../../contexts/AuthContext';
@@ -351,52 +350,33 @@ function PublishCard({ mix, goLogin, publishedLink, onPublishedChange }) {
 
   return (
     <OptionCard icon="globe" title="Publier dans le fil public" sub={sub}>
-      {/* Ce qui va partir en ligne, et la possibilité d'en choisir un autre. */}
-      <View style={styles.target}>
-        {/* Verre doux teinté du violet du mode MIX (plus de cadre au trait violet). */}
-        <SoftFill color={ACCENT} level={2} />
-        <Text style={styles.fieldLabel}>CE MIX SERA PUBLIÉ</Text>
-        <View style={styles.targetRow}>
-          <View style={{ flex: 1 }}>
-            <View style={styles.targetNameRow}>
-              <MixColorBar color={mix?.color} height={16} style={styles.targetBar} />
-              <Text style={[styles.targetName, { flexShrink: 1 }]} numberOfLines={1}>{mix?.name || 'Sans nom'}</Text>
-            </View>
-            <Text style={styles.targetMeta}>
-              {mix?.blocks?.length || 0} bloc{(mix?.blocks?.length || 0) > 1 ? 's' : ''} ·{' '}
-              {formatFeedDuration(getMixTotalDuration(mix?.blocks || []), hasEstimatedDuration(mix?.blocks || []))}
-            </Text>
-          </View>
-          <View
-            style={[
-              styles.statusChip,
-              clash || taken || publishedChanged
-                ? styles.statusWarn
-                : published
-                  ? styles.statusOk
-                  : null,
-            ]}
-          >
-            <Text style={styles.statusChipText}>
-              {clash || taken
-                ? 'NOM DÉJÀ PRIS'
-                : published
-                  ? publishedChanged
-                    ? 'MODIFIÉ'
-                    : 'EN LIGNE'
-                  : 'NOUVEAU'}
-            </Text>
-          </View>
+      {/* Une seule ligne d'état (le nom et la durée du mix sont déjà dans le titre et le résumé du dessus) :
+          la pastille, et la note si le mix est déjà en ligne. */}
+      <View style={styles.statusRow}>
+        <View
+          style={[
+            styles.statusChip,
+            clash || taken || publishedChanged
+              ? styles.statusWarn
+              : published
+                ? styles.statusOk
+                : null,
+          ]}
+        >
+          <Text style={styles.statusChipText}>
+            {clash || taken
+              ? 'NOM DÉJÀ PRIS'
+              : published
+                ? publishedChanged
+                  ? 'MODIFIÉ'
+                  : 'EN LIGNE'
+                : 'NOUVEAU'}
+          </Text>
         </View>
-      </View>
-
-      {!!published && (
-        <View style={styles.publishedRow}>
-          <View style={styles.publishedDot} />
-          <Text style={styles.publishedText}>PUBLIÉ</Text>
+        {!!published && (
           <Text style={styles.publishedRating}>{formatRating(published.ratingAvg, published.ratingCount)}</Text>
-        </View>
-      )}
+        )}
+      </View>
 
       <Text style={styles.fieldLabel}>CATÉGORIE</Text>
       <View style={styles.chips}>
@@ -676,10 +656,8 @@ function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, o
                 accessibilityLabel="Choisir le mix à partager"
                 style={styles.pickerHead}
               >
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.fieldLabel}>MIX CHOISI</Text>
-                  <Text style={styles.pickerName} numberOfLines={1}>{mix?.name || 'Sans nom'}</Text>
-                </View>
+                {/* Le nom du mix est déjà dans le titre : ici on ne dit que ce qu'on peut faire. */}
+                <Text style={styles.pickerName} numberOfLines={1}>Partager un autre mix</Text>
                 <Text style={styles.pickerAction}>{pickerOpen ? 'Fermer' : 'Changer'}</Text>
               </PressTap>
               {pickerOpen &&
@@ -759,7 +737,7 @@ function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, o
                   style={styles.cardAction}
                 />
                 {showTip && (
-                  <View style={{ marginTop: 12 }}>
+                  <View style={{ marginTop: SPACE.lg }}>
                     <ShareTipCard onDismiss={() => setShowTip(false)} />
                   </View>
                 )}
@@ -787,7 +765,7 @@ function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, o
 
       {tab === 'receive' && (
         <>
-          <Text style={styles.fieldLabel}>COLLE LE LIEN REÇU</Text>
+          <Text style={[styles.fieldLabel, { marginTop: 0 }]}>COLLE LE LIEN REÇU</Text>
           <TextInput
             value={pasted}
             onChangeText={(v) => {
@@ -808,7 +786,7 @@ function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, o
             label="Prévisualiser"
             onPress={handlePreview}
             disabled={!pasted.trim()}
-            style={{ marginTop: SPACE.md }}
+            style={{ marginTop: SPACE.lg }}
           />
 
           {error && (
@@ -849,7 +827,7 @@ function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, o
                 }
                 disabled={previewMatch?.status === 'same'}
                 onPress={handleImport}
-                style={{ marginTop: SPACE.md }}
+                style={{ marginTop: SPACE.lg }}
               />
             </View>
           )}
@@ -932,11 +910,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: SPACE.lg,
+    marginBottom: SPACE.xl,
   },
   headerText: {
     flex: 1,
-    paddingRight: 12,
+    paddingRight: SPACE.md,
   },
   kicker: {
     fontFamily: fonts.sansBold,
@@ -954,15 +932,16 @@ const styles = StyleSheet.create({
 
   // Les onglets sont le `Segmented` de l'app : seul l'écart du dessous est réglé ici.
   segment: {
-    marginBottom: SPACE.lg,
+    marginBottom: SPACE.xl,
   },
 
+  // Règle de l'écran (comme le Profil) : 24 entre deux blocs empilés, 24 de marge dans une carte.
   // Plus de trait autour des blocs : fond de verre uni + reflet d'un pixel (et SoftFill dans les cartes).
   summary: {
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderRadius: 20,
-    padding: SPACE.lg,
-    marginBottom: SPACE.md,
+    borderRadius: 24,
+    padding: SPACE.xl,
+    marginBottom: SPACE.xl,
     boxShadow: SURFACE_HIGHLIGHT,
   },
   summaryFoot: {
@@ -970,7 +949,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACE.md,
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
   summaryMeta: {
     flex: 1,
@@ -1000,26 +979,26 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
     color: 'rgba(255,255,255,0.55)',
-    marginBottom: SPACE.lg,
+    marginBottom: SPACE.xl,
   },
 
-  // Carte : verre doux (SoftFill posé dedans), sans bordure.
+  // Carte : verre doux (SoftFill posé dedans), sans bordure. 24 de marge dedans, 24 entre deux cartes.
   card: {
-    borderRadius: 20,
-    padding: SPACE.lg,
-    marginBottom: SPACE.md,
+    borderRadius: 24,
+    padding: SPACE.xl,
+    marginBottom: SPACE.xl,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
   },
   cardHead: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: SPACE.md,
+    alignItems: 'center',
+    gap: SPACE.lg,
   },
   iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.08)',
@@ -1030,57 +1009,38 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 15,
+    fontSize: 17,
     color: '#FFFFFF',
   },
   cardSub: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
     color: 'rgba(255,255,255,0.55)',
-    marginTop: 2,
+    marginTop: SPACE.xs,
   },
   cardAction: {
-    marginTop: SPACE.lg,
+    marginTop: SPACE.xl,
   },
   lockText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 19,
     color: 'rgba(255,255,255,0.65)',
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
 
-  // « Ce mix sera publié » : verre teinté du violet MIX (SoftFill), plus de cadre violet.
-  target: {
-    marginTop: 4,
-    marginBottom: SPACE.sm,
-    padding: SPACE.md,
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  targetRow: {
+  // Ligne d'état de la publication : la pastille, et la note si le mix est déjà en ligne.
+  statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
-  },
-  targetNameRow: { flexDirection: 'row', alignItems: 'center' },
-  targetBar: { marginRight: 8 },
-  targetName: {
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 15,
-    color: '#FFFFFF',
-  },
-  targetMeta: {
-    fontFamily: fonts.monoRegular,
-    fontSize: 10.5,
-    color: 'rgba(255,255,255,0.60)',
-    marginTop: 2,
+    marginTop: SPACE.xl,
   },
   // Pastille d'état : un fond teinté seulement (plus de trait vert ni rouge).
   statusChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: SPACE.xs,
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.10)',
     boxShadow: SURFACE_HIGHLIGHT,
@@ -1098,9 +1058,9 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   picker: {
-    marginBottom: SPACE.md,
-    padding: SPACE.md,
-    borderRadius: 16,
+    marginBottom: SPACE.xl,
+    padding: SPACE.xl,
+    borderRadius: 24,
     overflow: 'hidden',
   },
   pickerHead: {
@@ -1109,44 +1069,44 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
   },
   pickerName: {
-    fontFamily: fonts.sansExtraBold,
+    flex: 1,
+    fontFamily: fonts.sansBold,
     fontSize: 15,
     color: '#FFFFFF',
-    marginTop: 2,
   },
   pickerAction: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 13,
+    fontSize: 14,
     color: ACCENT,
   },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: SPACE.sm,
-    paddingHorizontal: SPACE.md,
-    paddingVertical: SPACE.md,
-    borderRadius: 14,
+    marginTop: SPACE.md,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.lg,
+    borderRadius: 16,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
   },
   optionName: {
     flex: 1,
     fontFamily: fonts.sansBold,
-    fontSize: 13,
+    fontSize: 14,
     color: '#FFFFFF',
   },
   optionMeta: {
     fontFamily: fonts.monoRegular,
-    fontSize: 10,
+    fontSize: 11,
     color: 'rgba(255,255,255,0.55)',
-    marginLeft: 8,
+    marginLeft: SPACE.md,
   },
   infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: SPACE.md,
+    marginTop: SPACE.xl,
   },
   infoCount: {
     fontFamily: fonts.monoBold,
@@ -1162,44 +1122,26 @@ const styles = StyleSheet.create({
   },
   // Nom déjà pris : verre teinté de rouge (SoftFill), plus de cadre rouge.
   clashBox: {
-    marginTop: SPACE.md,
-    padding: SPACE.md,
-    borderRadius: 16,
+    marginTop: SPACE.xl,
+    padding: SPACE.lg,
+    borderRadius: 20,
     overflow: 'hidden',
   },
   clashTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 12.5,
+    fontSize: 14,
     color: ERROR_RED,
-    marginBottom: 4,
+    marginBottom: SPACE.xs,
   },
   clashText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 19,
     color: 'rgba(255,255,255,0.70)',
-  },
-  publishedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-    marginTop: SPACE.md,
-  },
-  publishedDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: OK_GREEN,
-  },
-  publishedText: {
-    fontFamily: fonts.monoBold,
-    fontSize: 10.5,
-    letterSpacing: 1.2,
-    color: OK_GREEN,
   },
   publishedRating: {
     fontFamily: fonts.monoRegular,
-    fontSize: 11,
+    fontSize: 12,
     color: 'rgba(255,255,255,0.60)',
   },
   fieldLabel: {
@@ -1207,38 +1149,38 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 2,
     color: 'rgba(255,255,255,0.45)',
-    marginTop: SPACE.lg,
-    marginBottom: SPACE.sm,
+    marginTop: SPACE.xl,
+    marginBottom: SPACE.md,
   },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACE.sm,
+    gap: SPACE.md,
   },
   hint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    lineHeight: 15,
-    color: 'rgba(255,255,255,0.40)',
-    marginTop: 4,
+    fontSize: 12,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.45)',
+    marginTop: SPACE.sm,
   },
   feedback: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    marginTop: SPACE.md,
+    fontSize: 13,
+    marginTop: SPACE.lg,
   },
 
   rows: {
-    gap: SPACE.sm,
-    marginTop: SPACE.md,
+    gap: SPACE.md,
+    marginTop: SPACE.lg,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderRadius: 14,
-    padding: SPACE.md,
+    borderRadius: 16,
+    padding: SPACE.lg,
     boxShadow: SURFACE_HIGHLIGHT,
   },
   rowIconBox: {
