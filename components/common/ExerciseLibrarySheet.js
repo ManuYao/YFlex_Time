@@ -9,6 +9,8 @@ import Button from './Button';
 import Chip from './Chip';
 import { fonts } from '../../lib/fonts';
 import { DANGER, PAIR_GAP } from '../../lib/buttonTokens';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import {
   CATEGORY_PALETTE,
   addCustomCategory,
@@ -276,13 +278,7 @@ export default function ExerciseLibrarySheet({
                         setDraft((d) => ({ ...d, color: p.color, text: p.text }));
                       }}
                       tapScale={0.9}
-                      style={[
-                        styles.swatch,
-                        {
-                          backgroundColor: p.color,
-                          borderColor: isActive ? '#FFFFFF' : 'transparent',
-                        },
-                      ]}
+                      style={[styles.swatch, { backgroundColor: p.color }]}
                     >
                       {isActive && (
                         <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
@@ -379,12 +375,7 @@ export default function ExerciseLibrarySheet({
                               ? c.color
                               : softChip
                                 ? softChip.bg
-                                : 'rgba(255,255,255,0.05)',
-                            borderColor: isActive
-                              ? c.color
-                              : softChip
-                                ? c.color
-                                : 'rgba(255,255,255,0.12)',
+                                : 'rgba(255,255,255,0.08)',
                           },
                         ]}
                       >
@@ -513,7 +504,7 @@ export default function ExerciseLibrarySheet({
                       tapScale={0.95}
                       style={[
                         styles.exerciseChip,
-                        { backgroundColor: chip.bg, borderColor: chip.border },
+                        { backgroundColor: chip.bg },
                       ]}
                     >
                       <Text style={[styles.exerciseText, { color: chip.text }]}>
@@ -567,8 +558,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 6,
+    gap: SPACE.md,
+    marginBottom: SPACE.sm,
   },
   filterText: {
     flexShrink: 1,
@@ -592,98 +583,100 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     letterSpacing: 1.4,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: 3,
+    marginTop: SPACE.xs,
   },
 
   catRow: {
     flexGrow: 0,
-    marginTop: 16,
+    marginTop: SPACE.xl,
     marginHorizontal: -20,
   },
   catContent: {
     paddingHorizontal: 20,
-    gap: 6,
+    gap: SPACE.md,
   },
+  // Puces sans contour : fond teinté du groupe (choisi = plein), texte à sa couleur.
   catChip: {
-    borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   catText: {
     fontFamily: fonts.sansBold,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1.3,
   },
   catHint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    lineHeight: 15,
-    color: 'rgba(255,255,255,0.35)',
-    marginTop: 10,
+    fontSize: 12,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.40)',
+    marginTop: SPACE.md,
   },
 
   list: {
-    marginTop: 16,
-    maxHeight: 260,
+    marginTop: SPACE.xl,
+    maxHeight: 280,
   },
   listContent: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    paddingBottom: 4,
+    columnGap: SPACE.md,
+    rowGap: SPACE.md,
+    paddingBottom: SPACE.sm,
   },
   exerciseChip: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderRadius: 999,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   exerciseText: {
     fontFamily: fonts.sansBold,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 0.6,
   },
 
   createBox: {
-    marginTop: 16,
+    marginTop: SPACE.xl,
   },
+  // Champ : fond doux sans contour (même champ que « Nouveau mix » et le nom d'un bloc).
   input: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    borderRadius: 16,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.lg,
     fontFamily: fonts.sansSemibold,
     fontSize: 15,
     color: '#FFFFFF',
   },
   createHint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: 10,
+    marginTop: SPACE.md,
   },
   swatchLabel: {
     fontFamily: fonts.sansBold,
     fontSize: 9,
     letterSpacing: 2.2,
     color: 'rgba(255,255,255,0.45)',
-    marginTop: 18,
-    marginBottom: 10,
+    marginTop: SPACE.xl,
+    marginBottom: SPACE.md,
   },
   swatchRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: SPACE.lg,
   },
+  // Rond de couleur sans contour : le choisi porte la coche (plus de cercle blanc).
   swatch: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 2,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -691,7 +684,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: PAIR_GAP,
-    marginTop: 18,
+    marginTop: SPACE.xl,
   },
   // Placement seulement : le rendu des boutons vient de Button
   // (lib/buttonTokens.js). `style` de Button est posé sur la zone d'appui,
@@ -700,7 +693,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   deleteLink: {
-    marginTop: 10,
+    marginTop: SPACE.md,
   },
   deleteText: {
     color: DANGER,
