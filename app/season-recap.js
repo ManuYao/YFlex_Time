@@ -4,6 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
+import useFingerTrail from '../components/common/FingerTrail';
 import withMaintenanceLock from '../components/common/withMaintenanceLock';
 
 import TutorialFrame from '../components/screens/TutorialFrame';
@@ -236,6 +237,14 @@ function SeasonRecap() {
     return () => sub.remove();
   }, [index, prev, leave]);
 
+  // Traînée du doigt (E29) + balayage : vers la gauche = carte suivante, vers la droite = précédente. Les taches sont un
+  // décor DERRIÈRE le contenu (dans le fond de l'écran) ; les écouteurs ne prennent pas le geste, les boutons restent touchables.
+  const trailSeason = data?.recap ? AMBIANCES[data.recap.seasonId] : null;
+  const trail = useFingerTrail({
+    colors: trailSeason ? [trailSeason.accent, trailSeason.accent2, trailSeason.accent, '#FFFFFF'] : [],
+    onSwipe: (dir) => (dir === 'next' ? next() : prev()),
+  });
+
   if (!cards.length) return <View style={styles.blank} />;
 
   const card = cards[Math.min(index, last)];
@@ -245,60 +254,73 @@ function SeasonRecap() {
   const locked = card.premium && !isPremium;
 
   return (
-    <TutorialFrame
-      colors={card.colors}
-      textMode={card.textMode}
-      backdrop={
-        <SeasonBackdrop
-          seasonId={data.recap.seasonId}
-          progress={last > 0 ? (index / last) * 0.9 : 0}
-        />
-      }
-      eyebrow={`BILAN · ${data.recap.label} ${data.recap.yearLabel}`}
-      index={index}
-      total={cards.length}
-      onQuit={leave}
-      quitLabel="Fermer"
-      footer={
-        <View style={styles.footerRow}>
-          {index > 0 ? (
-            <IconButton icon="back" size={56} tone={card.textMode} onPress={prev} accessibilityLabel="Précédent" />
-          ) : null}
-          {isLast ? (
-            <Button
-              variant="solid"
-              size="lg"
-              tone={card.textMode}
-              label="Terminer"
-              onPress={leave}
-              style={styles.grow}
+    <View style={styles.root} collapsable={false} {...trail.touchProps}>
+      <TutorialFrame
+        colors={card.colors}
+        textMode={card.textMode}
+        backdrop={
+          <>
+            <SeasonBackdrop
+              seasonId={data.recap.seasonId}
+              progress={last > 0 ? (index / last) * 0.9 : 0}
             />
+            {trail.layer}
+          </>
+        }
+        eyebrow={`BILAN · ${data.recap.label} ${data.recap.yearLabel}`}
+        index={index}
+        total={cards.length}
+        onQuit={leave}
+        quitLabel="Fermer"
+        footer={
+          <View style={styles.footerRow}>
+            {index > 0 ? (
+              <IconButton icon="back" size={56} tone={card.textMode} onPress={prev} accessibilityLabel="Précédent" />
+            ) : null}
+            {isLast ? (
+              <Button
+                variant="solid"
+                size="lg"
+                tone={card.textMode}
+                label="Terminer"
+                onPress={leave}
+                style={styles.grow}
+              />
+            ) : (
+              <Button
+                variant="solid"
+                size="lg"
+                tone={card.textMode}
+                label="Suivant"
+                onPress={next}
+                haptic={null}
+                style={styles.grow}
+              />
+            )}
+          </View>
+        }
+      >
+        <View key={card.id} style={styles.cardWrap}>
+          {locked ? (
+            <LockedCard title={card.title} teaser={card.teaser} ink={ink} onPremium={goPremium} />
           ) : (
-            <Button
-              variant="solid"
-              size="lg"
-              tone={card.textMode}
-              label="Suivant"
-              onPress={next}
-              haptic={null}
-              style={styles.grow}
+            <card.Card
+              recap={data.recap}
+              ink={ink}
+              season={season}
+              isPremium={isPremium}
+              onPremium={goPremium}
+              pseudo={data.pseudo}
             />
           )}
         </View>
-      }
-    >
-      <View key={card.id} style={styles.cardWrap}>
-        {locked ? (
-          <LockedCard title={card.title} teaser={card.teaser} ink={ink} onPremium={goPremium} />
-        ) : (
-          <card.Card recap={data.recap} ink={ink} season={season} isPremium={isPremium} onPremium={goPremium} />
-        )}
-      </View>
-    </TutorialFrame>
+      </TutorialFrame>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   blank: { flex: 1, backgroundColor: '#000000' },
   cardWrap: { flex: 1 },
   footerRow: { flexDirection: 'row', gap: 10 },
