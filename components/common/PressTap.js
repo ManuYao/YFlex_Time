@@ -34,6 +34,8 @@ import { shouldVibrate } from '../../lib/hapticRepeat';
  *   (position du doigt : `e.nativeEvent.locationX / locationY`, voir WaveGrid)
  * - pressRetentionOffset : marge (dp) dont le doigt peut dériver hors de la
  *   zone sans que l'appui soit annulé (défaut RN : 20)
+ * - delayLongPress : délai (ms) avant `onLongPress` (défaut RN : 500) ; le glissement des blocs du
+ *   constructeur MIX démarre à 250 ms
  * - pressValue : SharedValue optionnelle, menée de 0 à 1 pendant l'appui — permet
  *   au parent d'animer d'autres couches (voile, lueur) sur le même geste, sans
  *   seconde mécanique d'appui (voir components/common/Button.js)
@@ -56,6 +58,7 @@ export default function PressTap({
   onPressStart,
   onPressEnd,
   pressRetentionOffset,
+  delayLongPress,
 }) {
   const scale = useSharedValue(1);
   const token = useRef({}).current; // identité de CET élément (règle « une seule vibration de suite »)
@@ -81,6 +84,7 @@ export default function PressTap({
       }}
       onPress={onPress}
       onLongPress={onLongPress}
+      delayLongPress={delayLongPress}
       disabled={disabled}
       hitSlop={hitSlop}
       pressRetentionOffset={pressRetentionOffset}
