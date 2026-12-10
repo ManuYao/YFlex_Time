@@ -1,12 +1,41 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { View, Text, TextInput, StyleSheet } from 'react-native';
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import AppIcon from './AppIcon';
+import PressTap from './PressTap';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
+import { TAP_SCALE } from '../../lib/buttonTokens';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { MAX_MIX_NOTE, MIX_COLORS, cleanMixColor, cleanMixNote } from '../../lib/mixMeta';
+
+// Une pastille de couleur : un rond à l'appui doux de l'app. Celle qui est choisie porte une coche et une lueur
+// douce de sa couleur (plus de trait blanc de 2 px) ; une pastille déjà choisie ne revibre pas (règle du 08/12).
+function Swatch({ color, selected, none = false, label, onPress }) {
+  return (
+    <PressTap
+      onPress={onPress}
+      onHapticIn={haptic.selection}
+      selected={selected}
+      tapScale={TAP_SCALE.nav}
+      accessibilityLabel={label}
+      style={[
+        styles.swatch,
+        none ? styles.swatchNone : { backgroundColor: color },
+        selected && { boxShadow: `0 8px 18px -6px ${none ? 'rgba(255,255,255,0.55)' : color}` },
+      ]}
+    >
+      {selected ? (
+        <AppIcon name="check" size={16} color={none ? '#FFFFFF' : '#0A0A0A'} />
+      ) : none ? (
+        <AppIcon name="close" size={14} color="rgba(255,255,255,0.55)" />
+      ) : null}
+    </PressTap>
+  );
+}
 
 /**
  * Feuille « Couleur et note » d'un MIX (Constructeur : maintien de 1,5 s sur
@@ -36,40 +65,20 @@ export default function MixMetaSheet({ screenH, color = null, note = '', primary
       {({ close }) => (
         <View>
           <Text style={styles.title}>Couleur et note</Text>
-          <Text style={styles.hint}>
-            Pour retrouver ce mix d’un coup d’œil : une petite barre de couleur sur sa carte, et ta note, qui suivent le mix quand tu le partages.
-          </Text>
+          <Text style={styles.hint}>Pour retrouver ce mix d’un coup d’œil.</Text>
 
           <Text style={styles.label}>COULEUR</Text>
           <View style={styles.swatches}>
-            <Pressable
-              onPress={() => {
-                haptic.selection();
-                setPickedColor(null);
-              }}
-              accessibilityLabel="Aucune couleur"
-              accessibilityState={{ selected: !pickedColor }}
-              style={[styles.swatch, styles.swatchNone, !pickedColor && styles.swatchSelected]}
-            >
-              <AppIcon name="close" size={14} color="rgba(255,255,255,0.55)" />
-            </Pressable>
-            {MIX_COLORS.map((c) => {
-              const selected = pickedColor === c.color;
-              return (
-                <Pressable
-                  key={c.color}
-                  onPress={() => {
-                    haptic.selection();
-                    setPickedColor(c.color);
-                  }}
-                  accessibilityLabel={c.label}
-                  accessibilityState={{ selected }}
-                  style={[styles.swatch, { backgroundColor: c.color }, selected && styles.swatchSelected]}
-                >
-                  {selected ? <AppIcon name="check" size={16} color="#0A0A0A" /> : null}
-                </Pressable>
-              );
-            })}
+            <Swatch none label="Aucune couleur" selected={!pickedColor} onPress={() => setPickedColor(null)} />
+            {MIX_COLORS.map((c) => (
+              <Swatch
+                key={c.color}
+                color={c.color}
+                label={c.label}
+                selected={pickedColor === c.color}
+                onPress={() => setPickedColor(c.color)}
+              />
+            ))}
           </View>
 
           <View style={styles.noteHead}>
@@ -123,7 +132,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: 'rgba(255,255,255,0.50)',
     marginTop: 4,
-    marginBottom: 16,
+    marginBottom: SPACE.lg,
   },
   label: {
     fontFamily: fonts.sansBold,
@@ -131,37 +140,35 @@ const styles = StyleSheet.create({
     letterSpacing: 2.4,
     color: 'rgba(255,255,255,0.55)',
   },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 10, marginBottom: 18 },
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: SPACE.md, marginTop: SPACE.md, marginBottom: SPACE.xl },
   swatch: {
     width: SWATCH,
     height: SWATCH,
     borderRadius: SWATCH / 2,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: 'transparent',
   },
+  // « Aucune couleur » : un rond de verre, sans contour.
   swatchNone: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
-  swatchSelected: { borderColor: '#FFFFFF' },
   noteHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   counter: { fontFamily: fonts.monoRegular, fontSize: 10, color: 'rgba(255,255,255,0.40)' },
+  // Champ de note : fond doux sans contour (même champ que « Nouveau mix » et la note d'un bloc).
   input: {
-    marginTop: 8,
+    marginTop: SPACE.sm,
     minHeight: 76,
     textAlignVertical: 'top',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    borderRadius: 16,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
     fontFamily: fonts.sansSemibold,
     fontSize: 14,
     color: '#FFFFFF',
   },
-  cta: { marginTop: 20 },
+  cta: { marginTop: SPACE.xl },
   second: { marginTop: 4 },
 });
