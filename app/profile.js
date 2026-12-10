@@ -24,6 +24,7 @@ import ProfileHeader from '../components/screens/ProfileHeader';
 import ProfileAccount from '../components/screens/ProfileAccount';
 import ProfileAnalytics from '../components/screens/ProfileAnalytics';
 import ProfileWeight from '../components/screens/ProfileWeight';
+import ProfileStrength from '../components/screens/ProfileStrength';
 import ProfileMixShare from '../components/screens/ProfileMixShare';
 import ProfileGamification from '../components/screens/ProfileGamification';
 import ProfileSeasonRow from '../components/screens/ProfileSeasonRow';
@@ -79,6 +80,7 @@ import { buildActivityViews } from '../lib/activityViews';
 import { canAddActivity, activityBlockKey, activityIdOfBlock, packActivityViews, packExtraShares, sanitizeActivityIds } from '../lib/activityShareShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
+import { loadLoadHistory } from '../lib/loadHistory';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
 import { SOFT_EDGE } from '../lib/softEdge';
 
@@ -147,6 +149,8 @@ function ProfileContent() {
   // Suivi du poids (local) : lu avec le reste, pour que la hauteur de la page
   // soit connue avant de montrer le contenu (voir ProfileSkeleton).
   const [weights, setWeights] = useState([]);
+  // Historique long des charges (local, lib/loadHistory.js) : courbe « Progression » de la rubrique Stats.
+  const [loadRows, setLoadRows] = useState([]);
   const [weightSheet, setWeightSheet] = useState(false);
   const nameSyncedForRef = useRef(null);
 
@@ -195,18 +199,20 @@ function ProfileContent() {
     React.useCallback(() => {
       let cancelled = false;
       (async () => {
-        const [prof, hist, kgs, trophies, maxRaw] = await Promise.all([
+        const [prof, hist, kgs, trophies, maxRaw, loads] = await Promise.all([
           loadProfile(),
           loadHistory(),
           loadBodyWeights(),
           loadTrophyEvaluation(),
           AsyncStorage.getItem(LEVEL_MAX_KEY).catch(() => null),
+          loadLoadHistory(),
         ]);
         if (cancelled) return;
         setProfile(prof);
         setSessions(hist);
         setStoredMaxLevel(Math.max(1, Number(maxRaw) || 1));
         setWeights(kgs);
+        setLoadRows(loads);
         setTrophyEval(trophies);
         setDataLoaded(true);
       })();
@@ -559,7 +565,15 @@ function ProfileContent() {
                     );
                     // Le poids se montre aux autres seulement si on veut (éteint par défaut) et s'il y a
                     // au moins deux pesées à tracer ; sinon rien à choisir.
-                    return weights.length >= 2 ? shareWrap(activityBlockKey('weight'), weightNode, undefined, 28) : weightNode;
+                    const weightBlock =
+                      weights.length >= 2 ? shareWrap(activityBlockKey('weight'), weightNode, undefined, 28) : weightNode;
+                    // « Progression » (courbe des charges) : locale, jamais partagée ; se cache toute seule sans donnée.
+                    return (
+                      <>
+                        <ProfileStrength entries={loadRows} />
+                        {weightBlock}
+                      </>
+                    );
                   })()}
                 />
                 </ProfileReveal>
