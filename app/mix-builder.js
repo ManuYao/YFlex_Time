@@ -99,6 +99,7 @@ import { loadMixTutorialSeen, markMixTutorialSeen, shouldShowMixTutorial } from 
 import { usePremium } from '../hooks/usePremium';
 import { usePremiumGate } from '../hooks/usePremiumGate';
 import { isDownloaded } from '../lib/libraryLimits';
+import { syncMixToPlanning } from '../lib/planningLink';
 import { MIX_EDIT_GATE } from '../lib/premiumFeatures';
 import { useAuth } from '../contexts/AuthContext';
 import { SOFT_EDGE } from '../lib/softEdge';
@@ -502,8 +503,29 @@ function MixBuilder() {
   // entrée est mise à jour au passage (sinon la version enregistrée là-bas
   // restait l'ancienne).
   // Rend `false` si le téléphone n'a pas pu écrire le MIX courant.
+  // Mix venu du Planning (`planning`) : à chaque enregistrement le bloc du Planning est remis à
+  // jour d'après les exercices du mix (ajoutés, retirés, réordonnés, réglés : lib/planningLink.js).
+  // Rend le mix dont les blocs portent leur lien (`planRef`) vers les étiquettes du Planning ; le
+  // brouillon reçoit les mêmes liens, sinon le prochain enregistrement créerait des doublons.
+  const syncPlanning = async (source) => {
+    if (!source?.planning) return source;
+    const res = await syncMixToPlanning(source);
+    if (!res) return source;
+    const refs = new Map(res.blocks.map((b) => [b.id, b.planRef]));
+    setDraft((d) => ({
+      ...d,
+      planning: res.planning,
+      blocks: d.blocks.map((b) => {
+        const r = refs.get(b.id);
+        return r && (b.planRef?.tagId !== r.tagId || b.planRef?.dayKey !== r.dayKey) ? { ...b, planRef: r } : b;
+      }),
+    }));
+    return { ...source, blocks: res.blocks, planning: res.planning };
+  };
+
   const persistDraft = async (source = draft) => {
-    const mix = keepTemp(withLatestPublishedId(cloneMix(source)), source);
+    const synced = await syncPlanning(source);
+    const mix = keepTemp(withLatestPublishedId(cloneMix(synced)), source);
     const written = await saveCurrentMix(mix);
     if (inLibrary) {
       await saveAsLibraryEntry({ ...mix, name: mix.name?.trim() ? mix.name : 'Sans nom' });
@@ -522,7 +544,9 @@ function MixBuilder() {
     // (il devient alors le mien) — plus besoin de maintenir.
     if (preview) return handleSavePreview();
     if (lockedMix) return denyEdit();
-    if (inLibrary && nameTaken()) return refuseTakenName();
+    // Un mix du Planning suit la même règle que ceux de Mes mix : jamais deux mix au même nom,
+    // même avant d'être rangé dans la liste (on ne l'écrase pas, on change son nom).
+    if ((inLibrary || !!draft.planning) && nameTaken()) return refuseTakenName();
     // Mix neuf (pas encore dans Mes mix) qui porte le nom d'un mix existant :
     // jamais d'écrasement silencieux, on demande d'abord.
     if (!inLibrary && !overwriteConfirmed) {
@@ -586,7 +610,7 @@ function MixBuilder() {
       return;
     }
     // Un mix pas encore dans la liste : on dit comment l'y mettre (le maintien).
-    if (inLibrary) flashSaved('saved', 'Enregistré · Mes mix mis à jour');
+    if (inLibrary) flashSaved('saved', source.planning ? 'Enregistré · Planning mis à jour' : 'Enregistré · Mes mix mis à jour');
     else flashSaved('saved', "Ton mix est enregistré, mais pas dans ta liste de mix. Maintiens le bouton pour l'y ajouter.", 5000);
   };
 
@@ -659,16 +683,20 @@ function MixBuilder() {
     if (library.some((m) => (m.name || '').trim().toLowerCase() === baseName.toLowerCase())) {
       // Copie d'un mix de Mes mix : le nom doit changer. Mix neuf : on propose
       // d'écraser celui qui porte ce nom (jamais en silence).
-      if (inLibrary) return refuseTakenName();
+      if (inLibrary || draft.planning) return refuseTakenName();
       const clash = findNameClash();
       return clash ? askOverwrite(clash, meta) : refuseTakenName();
     }
     haptic.success();
     // Couleur et note choisies dans la feuille : elles vont sur l'entrée créée
     // (la copie, ou le mix qui entre dans Mes mix).
-    const base = withLatestPublishedId(cloneMix(meta ? { ...draft, ...meta } : draft));
+    const base0 = withLatestPublishedId(cloneMix(meta ? { ...draft, ...meta } : draft));
+    // Un mix du Planning qui entre dans Mes mix remet d'abord son bloc à jour. Une COPIE, elle,
+    // n'est plus liée au Planning (un seul mix par bloc).
+    const base = inLibrary ? base0 : await syncPlanning(base0);
     const entry = { ...base, id: `mix_${Date.now()}`, name: baseName.slice(0, 28) };
     if (inLibrary) {
+      delete entry.planning;
       // La copie est à moi, et n'est pas publiée. C'est un AUTRE mix : clé unique
       // neuve, sinon elle serait prise pour l'original (anti-doublon).
       delete entry.publishedId;
@@ -758,7 +786,7 @@ function MixBuilder() {
       });
       return;
     }
-    const mix = withLatestPublishedId(cloneMix(draft));
+    const mix = withLatestPublishedId(cloneMix(await syncPlanning(draft)));
     const name = mix.name?.trim() ? mix.name : 'Sans nom';
     await saveAsLibraryEntry(inLibrary ? { ...mix, name } : { ...mix, id: `mix_${Date.now()}`, name });
     await pending.action();

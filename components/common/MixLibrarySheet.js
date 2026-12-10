@@ -26,9 +26,12 @@ import {
   FREE_DOWNLOADS,
   emitMixPauseRequest,
   isPaused,
+  isPlanningMix,
   limitKindOf,
   pauseGroups,
 } from '../../lib/libraryLimits';
+import { getDay } from '../../lib/planning';
+import { PLANNING_MIX_COLOR } from '../../lib/planningMix';
 
 const ONLINE = '#1FC777';
 
@@ -113,19 +116,23 @@ export default function MixLibrarySheet({
     // Trois volets lisibles d'un coup d'œil : PRIVÉS (que moi), PUBLIÉS (en
     // ligne dans le fil), SAUVEGARDÉS (créés par d'autres). Sans réseau ou sans
     // compte on ne sait pas ce qui est publié : tout reste dans les privés.
+    // Un quatrième volet, PLANNING : les mix liés à un bloc du Planning (jaune). Ils sortent des
+    // créations : le planning est gratuit et ils ne comptent dans aucune limite.
     const known = pubs.status === 'ok';
     const mine = [];
     const published = [];
     const fromFeed = [];
+    const planning = [];
     for (const m of liveLibrary) {
       if (isFeedMix(m, ownIds)) fromFeed.push(m);
+      else if (isPlanningMix(m)) planning.push(m);
       else if (known && assigned.get(m.id)) published.push(m);
       else mine.push(m);
     }
-    return { mine, published, fromFeed, known };
+    return { mine, published, fromFeed, planning, known };
   }, [liveLibrary, ownIds, assigned, pubs.status]);
   // Privés et publiés ouverts au départ, le reste fermé : moins de lignes à afficher.
-  const [open, setOpen] = useState({ mine: true, published: true, fromFeed: false, paused: true });
+  const [open, setOpen] = useState({ mine: true, published: true, fromFeed: false, planning: true, paused: true });
   // La vibration vient de l'élément touché (onHapticIn du PressTap), jamais d'ici : sinon la règle « une seule vibration de suite » ne la voit pas.
   const toggle = (key) => {
     setOpen((o) => ({ ...o, [key]: !o[key] }));
@@ -154,6 +161,9 @@ export default function MixLibrarySheet({
 
   const renderRow = (m, { feed, parked = false }) => {
     const total = getMixTotalDuration(m.blocks || []);
+    // Mix du Planning : pastille jaune, et le jour du bloc devant le détail (« Jeudi · 3 blocs… »).
+    const planned = !feed && isPlanningMix(m);
+    const dayLabel = planned && m.planning.dayKey ? `${getDay(m.planning.dayKey).long} · ` : '';
     // La publication à retirer avec le mix (seulement pour MES créations).
     const published = !feed && pubs.status === 'ok' ? assigned.get(m.id) ?? null : null;
     const author = feed ? m.fromFeed?.author : null;
@@ -186,7 +196,15 @@ export default function MixLibrarySheet({
           <View
             style={[
               styles.libDot,
-              { backgroundColor: published ? ONLINE : feed ? 'rgba(149,117,255,0.75)' : 'rgba(255,255,255,0.40)' },
+              {
+                backgroundColor: published
+                  ? ONLINE
+                  : planned
+                    ? PLANNING_MIX_COLOR
+                    : feed
+                      ? 'rgba(149,117,255,0.75)'
+                      : 'rgba(255,255,255,0.40)',
+              },
             ]}
           />
           <View style={{ flex: 1 }}>
@@ -194,7 +212,7 @@ export default function MixLibrarySheet({
               <Text style={styles.libName} numberOfLines={1}>{m.name}</Text>
             </View>
             <Text style={styles.libMeta} numberOfLines={1}>
-              {(m.blocks?.length || 0)} blocs · {hasEstimatedDuration(m.blocks) ? '~' : ''}
+              {dayLabel}{(m.blocks?.length || 0)} blocs · {hasEstimatedDuration(m.blocks) ? '~' : ''}
               {formatMixClock(total)}
               {author ? ` · par ${author}` : ''}
             </Text>
@@ -343,6 +361,17 @@ export default function MixLibrarySheet({
               limit: FREE_DOWNLOADS,
               color: 'rgba(149,117,255,0.9)',
               feed: true,
+            })}
+
+            {renderGroup({
+              key: 'planning',
+              items: groups.planning,
+              title: 'PLANNING',
+              limit: null,
+              sub: 'Venus de ton planning : enregistre ici, ton planning se met à jour.',
+              color: PLANNING_MIX_COLOR,
+              icon: 'calendar',
+              feed: false,
             })}
 
             {renderGroup({

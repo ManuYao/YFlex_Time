@@ -26,7 +26,7 @@ import { goBackSafe } from '../../lib/navigation';
 import { fonts } from '../../lib/fonts';
 import { categoryChip } from '../../lib/exercises';
 import { loadHistory } from '../../lib/history';
-import { buildMixFromBlock } from '../../lib/planningMix';
+import { buildMixFromBlock, linkToLibraryEntry } from '../../lib/planningMix';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useHoldProgress } from '../../hooks/useHoldProgress';
 import { springEnergetic } from '../../lib/animations';
@@ -50,7 +50,6 @@ import {
   isBlockLaunchable,
   loadPlanning,
   moveBlock,
-  moveTag,
   removeBlock,
   removeTag,
   renameBlock,
@@ -517,8 +516,11 @@ function PlanningContent({
                   if (!mix) return;
                   // `fromPlanning` : mix de passage. Il se lance et s'ouvre dans le constructeur,
                   // mais n'est JAMAIS rangé dans « Mes mix » sans le maintien sur « Enregistrer »
-                  // (lib/mixes.js, isTemporaryMix).
-                  await saveCurrentMix({ ...mix, fromPlanning: true });
+                  // (lib/mixes.js, isTemporaryMix). Sauf si ce bloc a déjà son mix dans la section
+                  // « Planning » de Mes mix : c'est alors cette entrée (même nom, même couleur) qui
+                  // s'ouvre avec les exercices frais du Planning, et l'enregistrer la met à jour.
+                  const entry = library.find((m) => m.planning?.blockId === block.id);
+                  await saveCurrentMix(linkToLibraryEntry(mix, entry));
                   router.push('/mix-builder');
                 }}
               />
@@ -609,14 +611,6 @@ function PlanningContent({
               archived: !!target.archivedAt,
             };
           })}
-          tags={sheet.blockId ? findBlock(sheet.blockId)?.tags ?? [] : []}
-          onMoveTag={async (tagId, delta) => {
-            const next = await moveTag(planningRef.current, dayKey, sheet.blockId, tagId, delta);
-            // Mise à jour immédiate de la référence : deux appuis rapprochés
-            // partent chacun de la dernière liste, pas d'une copie périmée.
-            planningRef.current = next;
-            setPlanning(next);
-          }}
           onClose={closeBlockSheet}
           onSubmit={async (name, groups) => {
             if (sheet.blockId) {
