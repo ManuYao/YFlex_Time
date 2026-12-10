@@ -2315,25 +2315,25 @@ const styles = StyleSheet.create({
   },
   // Entrées « Publier » / « Parcourir le fil » au bas de la liste des blocs.
   feedLinks: {
-    gap: SPACE.md,
-    marginTop: SPACE.md,
+    gap: SPACE.lg,
+    marginTop: SPACE.xl,
   },
 
   // Bandeau « MIX PUBLIÉ / APERÇU / LECTURE SEULE » : verre doux teinté du violet du mode MIX (SoftFill posé
   // dedans), aucune couleur nouvelle et plus de trait dur.
   pubBanner: {
-    marginTop: 4,
-    marginBottom: SPACE.md,
-    padding: SPACE.lg,
-    borderRadius: 20,
+    marginTop: SPACE.sm,
+    marginBottom: SPACE.xl,
+    padding: SPACE.xl,
+    borderRadius: 24,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
   },
   pubBannerHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
+    gap: SPACE.sm,
+    marginBottom: SPACE.sm,
   },
   pubBannerKicker: {
     fontFamily: fonts.sansBold,
@@ -2343,48 +2343,48 @@ const styles = StyleSheet.create({
   },
   pubBannerText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 19,
     color: 'rgba(255,255,255,0.72)',
   },
   pubBannerBtn: {
     alignSelf: 'flex-start',
-    marginTop: 12,
+    marginTop: SPACE.lg,
   },
   pubBannerLabel: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
     letterSpacing: 2.6,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 12,
-    marginBottom: 8,
+    marginTop: SPACE.xl,
+    marginBottom: SPACE.md,
   },
   pubBannerChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: SPACE.md,
   },
   pubBannerFeedback: {
     fontFamily: fonts.sansSemibold,
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 10,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: SPACE.md,
   },
 
   hero: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     paddingHorizontal: 4,
-    paddingTop: 8,
-    paddingBottom: SPACE.lg,
+    paddingTop: SPACE.sm,
+    paddingBottom: SPACE.xl,
     gap: SPACE.md,
   },
   heroLeft: { flex: 1, minWidth: 0 },
   heroKickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
+    gap: SPACE.sm,
+    marginBottom: SPACE.sm,
   },
   heroKicker: {
     fontFamily: fonts.sansBold,
@@ -2472,7 +2472,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: SPACE.md,
-    marginBottom: SPACE.md,
+    marginBottom: SPACE.lg,
     paddingHorizontal: 4,
   },
   sectionHeadText: {
@@ -2495,13 +2495,13 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: SPACE.lg,
     // Verre doux : le fond est le dégradé posé dans la ligne, sans bordure.
     borderRadius: 24,
     boxShadow: SURFACE_HIGHLIGHT,
     padding: SPACE.lg,
     overflow: 'hidden',
-    minHeight: 76,
+    minHeight: 84,
   },
   // Bloc qu'on est en train de déplacer : un fond violet plus marqué et une lueur douce (plus de trait violet dur).
   rowActive: {
@@ -2610,12 +2610,12 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   rowGap: {
-    paddingBottom: SPACE.md,
+    paddingBottom: SPACE.lg,
   },
   // Zone qui se découvre quand on glisse un bloc vers la gauche : la pastille ronde est centrée sur la rangée
   // (marginBottom = l'écart sous la rangée), sans fond plein ni coins droits.
   swipeDelete: {
-    marginBottom: SPACE.md,
+    marginBottom: SPACE.lg,
     width: 72,
     alignItems: 'flex-end',
     justifyContent: 'center',
@@ -2633,7 +2633,7 @@ const styles = StyleSheet.create({
   bottomActions: {
     flexDirection: 'row',
     gap: SPACE.md,
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
   saveSlot: {
     flex: 1,
@@ -2709,14 +2709,14 @@ const sheetStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: SPACE.lg,
+    marginBottom: SPACE.xl,
   },
   kicker: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   title: {
     fontFamily: fonts.sansExtraBold,
@@ -2735,33 +2735,34 @@ const sheetStyles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACE.md,
+    columnGap: SPACE.md,
+    rowGap: SPACE.lg,
   },
   gridCellWrap: {
     width: '48%',
   },
   // Verre doux teinté du type de bloc (SoftFill posé dedans) : plus de fond plein, de bordure ni de cercle dans le coin.
   gridCell: {
-    minHeight: 110,
+    minHeight: 124,
     padding: SPACE.lg,
-    borderRadius: 20,
+    borderRadius: 24,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
   },
   gridIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: SPACE.md,
+    marginBottom: SPACE.lg,
   },
   gridName: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 15,
+    fontSize: 16,
     color: '#FFFFFF',
     letterSpacing: -0.3,
-    marginBottom: 4,
+    marginBottom: SPACE.xs,
   },
   gridHint: {
     fontFamily: fonts.sansBold,
@@ -2772,15 +2773,15 @@ const sheetStyles = StyleSheet.create({
 
   // Onglets Réglages / Rôle / Note : un seul groupe visible à la fois, sur une hauteur fixe.
   tabsWrap: {
-    marginBottom: SPACE.lg,
+    marginBottom: SPACE.xl,
   },
   tabBody: {
-    marginBottom: SPACE.lg,
+    marginBottom: SPACE.xl,
   },
   roleWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACE.sm,
+    gap: SPACE.md,
   },
   roleScroll: {
     flexGrow: 0,
@@ -2833,7 +2834,7 @@ const sheetStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   pickerLabelInline: {
     fontFamily: fonts.sansBold,
@@ -2842,7 +2843,7 @@ const sheetStyles = StyleSheet.create({
     color: 'rgba(255,255,255,0.45)',
   },
   doneCta: {
-    marginTop: 4,
+    marginTop: SPACE.sm,
   },
 
   // Champ de la note : fond doux sans contour (même champ que « Nouveau mix »), assez haut pour écrire.
@@ -2860,34 +2861,34 @@ const sheetStyles = StyleSheet.create({
   },
   noteImportBtn: {
     alignSelf: 'flex-start',
-    marginTop: SPACE.sm,
+    marginTop: SPACE.md,
   },
   importEmpty: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
+    fontSize: 13,
     color: 'rgba(255,255,255,0.45)',
-    paddingVertical: 12,
+    paddingVertical: SPACE.lg,
   },
   importPicker: {
-    borderRadius: 20,
+    borderRadius: 24,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    padding: SPACE.md,
+    padding: SPACE.lg,
     boxShadow: SURFACE_HIGHLIGHT,
   },
   importDayRow: {
-    gap: SPACE.sm,
-    paddingBottom: SPACE.md,
+    gap: SPACE.md,
+    paddingBottom: SPACE.lg,
   },
   importBlockList: {
-    gap: SPACE.sm,
+    gap: SPACE.md,
   },
   importBlockRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: SPACE.md,
-    paddingVertical: SPACE.md,
-    borderRadius: 14,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.lg,
+    borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.05)',
   },
   importBlockName: {

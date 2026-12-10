@@ -782,7 +782,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
-    marginBottom: SPACE.md,
+    marginBottom: SPACE.xl,
   },
   headerText: {
     flex: 1,
@@ -793,7 +793,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
-    marginBottom: 4,
+    marginBottom: SPACE.xs,
   },
   title: {
     fontFamily: fonts.sansExtraBold,
@@ -803,20 +803,20 @@ const styles = StyleSheet.create({
   },
   rule: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 13,
+    lineHeight: 18,
     color: 'rgba(255,255,255,0.55)',
-    marginBottom: SPACE.md,
+    marginBottom: SPACE.xl,
   },
   list: {
-    paddingBottom: 6,
-    gap: SPACE.md,
+    paddingBottom: SPACE.sm,
+    gap: SPACE.xl,
   },
   stateBox: {
     alignItems: 'center',
-    paddingVertical: 28,
-    paddingHorizontal: 20,
-    gap: 6,
+    paddingVertical: SPACE.xxl,
+    paddingHorizontal: SPACE.xl,
+    gap: SPACE.sm,
   },
   stateTitle: {
     fontFamily: fonts.sansBold,
@@ -834,18 +834,18 @@ const styles = StyleSheet.create({
   },
 
   thread: {
-    gap: SPACE.sm,
+    gap: SPACE.md,
   },
   // Les réponses sont seulement décalées : plus de trait violet vertical.
   replies: {
-    marginLeft: SPACE.lg,
-    gap: SPACE.sm,
+    marginLeft: SPACE.xl,
+    gap: SPACE.md,
   },
   // Bulle : verre doux (SoftFill posé dedans), sans bordure.
   bubble: {
-    borderRadius: 20,
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md,
+    borderRadius: 24,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.lg,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
   },
@@ -853,7 +853,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.sm,
-    marginBottom: 4,
+    marginBottom: SPACE.sm,
   },
   author: {
     flexShrink: 1,
@@ -904,9 +904,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    columnGap: SPACE.lg,
-    rowGap: SPACE.sm,
-    marginTop: SPACE.md,
+    columnGap: SPACE.xl,
+    rowGap: SPACE.md,
+    marginTop: SPACE.lg,
   },
   action: {
     fontFamily: fonts.sansBold,
@@ -919,14 +919,14 @@ const styles = StyleSheet.create({
   },
   // Plus de filet au-dessus d'une confirmation : l'écart (12) suffit.
   confirmBox: {
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
   confirmText: {
     fontFamily: fonts.sansMedium,
     fontSize: 12,
     lineHeight: 17,
     color: 'rgba(255,255,255,0.70)',
-    marginBottom: SPACE.md,
+    marginBottom: SPACE.lg,
   },
   confirmActions: {
     flexDirection: 'row',
@@ -1002,16 +1002,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansBold,
     fontSize: 12.5,
     color: '#FFFFFF',
-    marginBottom: SPACE.md,
+    marginBottom: SPACE.lg,
   },
   reportChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACE.sm,
+    gap: SPACE.md,
   },
   reportCancel: {
     alignSelf: 'flex-end',
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
 
   loginBox: {
@@ -1020,10 +1020,10 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
     paddingLeft: SPACE.lg,
     paddingRight: SPACE.sm,
-    paddingVertical: SPACE.sm,
-    borderRadius: 20,
+    paddingVertical: SPACE.md,
+    borderRadius: 24,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    marginTop: SPACE.md,
+    marginTop: SPACE.xl,
     boxShadow: SURFACE_HIGHLIGHT,
   },
   loginText: {
@@ -1035,13 +1035,13 @@ const styles = StyleSheet.create({
   },
   // Le champ d'écriture n'a plus de filet au-dessus : de l'espace (16) seulement.
   composer: {
-    marginTop: SPACE.lg,
+    marginTop: SPACE.xl,
   },
   composerHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: SPACE.sm,
+    marginBottom: SPACE.md,
   },
   composerLabel: {
     fontFamily: fonts.sansBold,
@@ -1069,8 +1069,8 @@ const styles = StyleSheet.create({
     boxShadow: SURFACE_HIGHLIGHT,
     borderRadius: 16,
     paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.md,
-    minHeight: 48,
+    paddingVertical: SPACE.lg,
+    minHeight: 56,
     maxHeight: 110,
     fontFamily: fonts.sansSemibold,
     fontSize: 14,
@@ -1080,7 +1080,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
   counter: {
     fontFamily: fonts.monoRegular,
@@ -1091,6 +1091,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansSemibold,
     fontSize: 12,
     lineHeight: 17,
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
 });

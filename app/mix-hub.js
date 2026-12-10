@@ -437,9 +437,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.xl,
   },
   topTitle: {
     fontFamily: fonts.sansExtraBold,
@@ -465,7 +465,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.78)',
-    marginBottom: 8,
+    marginBottom: SPACE.md,
   },
   currentName: {
     fontFamily: fonts.sansExtraBold,
@@ -480,7 +480,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     letterSpacing: 0.3,
     color: 'rgba(255,255,255,0.85)',
-    marginTop: 6,
+    marginTop: SPACE.sm,
   },
   timeline: {
     flexDirection: 'row',
@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
     gap: 2,
     borderRadius: 3,
     overflow: 'hidden',
-    marginTop: 16,
+    marginTop: SPACE.xl,
   },
   timelineSeg: {
     height: 6,
@@ -497,24 +497,24 @@ const styles = StyleSheet.create({
   currentActions: {
     flexDirection: 'row',
     gap: SPACE.md,
-    marginTop: SPACE.lg,
+    marginTop: SPACE.xl,
   },
   launchSlot: {
     flex: 1,
   },
   createCta: {
-    marginTop: SPACE.lg,
+    marginTop: SPACE.xl,
   },
   newMixSlot: {
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
   quota: {
     fontFamily: fonts.sansSemibold,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.72)',
     textAlign: 'center',
-    marginTop: 12,
+    marginTop: SPACE.lg,
   },
 
   sectionTitle: {
@@ -523,12 +523,12 @@ const styles = StyleSheet.create({
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
     marginTop: SPACE.xxl,
-    marginBottom: SPACE.md,
+    marginBottom: SPACE.lg,
   },
   tiles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: SPACE.md,
+    gap: SPACE.lg,
   },
   tileWrap: {
     flexGrow: 1,
@@ -540,8 +540,8 @@ const styles = StyleSheet.create({
   },
   tile: {
     flex: 1,
-    minHeight: 132,
-    padding: 16,
+    minHeight: 148,
+    padding: SPACE.xl,
     borderRadius: 24,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
@@ -553,28 +553,28 @@ const styles = StyleSheet.create({
     backgroundColor: tint(MIX_COLOR, 0.2),
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: SPACE.lg,
   },
   tileTitle: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 15,
+    fontSize: 16,
     letterSpacing: -0.2,
     color: '#FFFFFF',
   },
   tileSummary: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.55)',
-    marginTop: 4,
+    marginTop: SPACE.sm,
   },
 
   planningRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.md,
-    marginTop: SPACE.md,
-    padding: SPACE.lg,
+    gap: SPACE.lg,
+    marginTop: SPACE.lg,
+    padding: SPACE.xl,
     borderRadius: 24,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
