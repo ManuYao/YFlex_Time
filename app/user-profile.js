@@ -399,7 +399,7 @@ function UserProfile() {
                       </WipeReveal>
                       {swap.swapping && (
                         <SkeletonLayer wipe={swap.wipe} show={swap.show} style={styles.tabSkeleton}>
-                          <VisitorTabSkeleton tab={tab} />
+                          <VisitorTabSkeleton />
                         </SkeletonLayer>
                       )}
                     </View>
