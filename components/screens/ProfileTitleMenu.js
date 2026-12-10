@@ -12,6 +12,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { LinearGradient } from 'expo-linear-gradient';
+
 import PressTap from '../common/PressTap';
 import AppIcon from '../common/AppIcon';
 import ProfileTabs from './ProfileTabs';
@@ -19,7 +21,6 @@ import { fonts } from '../../lib/fonts';
 import { easeCalm } from '../../lib/animations';
 import { MOTION } from '../../lib/motionRules';
 import { haptic } from '../../hooks/useHaptic';
-import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { useProfileStill } from './profileMotion';
 
 // Titre « Profil » vivant (demande du 10/12/2026) : tant que les rubriques (Moi, Stats,
@@ -63,7 +64,6 @@ export function ProfileTitleButton({ live, open, onPress, label = 'Profil' }) {
   }, [live, still]);
 
   const wrap = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value * on.value }] }));
-  const pill = useAnimatedStyle(() => ({ opacity: on.value }));
   const chevron = useAnimatedStyle(() => ({
     opacity: on.value,
     transform: [{ rotate: open.value * 180 + 'deg' }],
@@ -79,10 +79,9 @@ export function ProfileTitleButton({ live, open, onPress, label = 'Profil' }) {
         accessibilityLabel={live ? label + ', afficher les rubriques' : label}
         style={styles.titleTap}
       >
-        <Animated.View style={[styles.titlePill, pill]} pointerEvents="none" />
         <Animated.Text style={styles.title}>{label}</Animated.Text>
         <Animated.View style={[styles.chevron, chevron]}>
-          <AppIcon name="down" size={14} color="rgba(255,255,255,0.8)" />
+          <AppIcon name="down" size={14} color="rgba(255,255,255,0.7)" />
         </Animated.View>
       </PressTap>
     </Animated.View>
@@ -113,17 +112,23 @@ export function ProfileTitlePanel({ open, openSV, tab, onChange, badge, onClose 
   return (
     <View style={styles.layer} pointerEvents="box-none">
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Fermer les rubriques" />
-      <Animated.View style={[styles.panel, anim]}>
-        <ProfileTabs
-          value={tab}
-          badge={badge}
-          compact
-          rowStyle={styles.panelRow}
-          onChange={(id) => {
-            onChange(id);
-            onClose();
-          }}
+      <Animated.View style={[styles.panel, anim]} pointerEvents="box-none">
+        <LinearGradient
+          colors={['rgba(10,10,10,0.96)', 'rgba(10,10,10,0.82)', 'rgba(10,10,10,0)']}
+          style={styles.backdrop}
+          pointerEvents="none"
         />
+        <View style={styles.panelRow}>
+          <ProfileTabs
+            value={tab}
+            badge={badge}
+            rowStyle={styles.noMargin}
+            onChange={(id) => {
+              onChange(id);
+              onClose();
+            }}
+          />
+        </View>
       </Animated.View>
     </View>
   );
@@ -138,12 +143,6 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
   },
-  titlePill: {
-    ...StyleSheet.absoluteFill,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    boxShadow: SURFACE_HIGHLIGHT,
-  },
   title: {
     fontFamily: fonts.sansExtraBold,
     fontSize: 20,
@@ -151,13 +150,11 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   chevron: { width: 14, height: 14, marginLeft: -2 },
-  layer: { ...StyleSheet.absoluteFill, zIndex: 20, alignItems: 'center' },
-  panel: {
-    marginTop: 4,
-    padding: 8,
-    borderRadius: 28,
-    backgroundColor: 'rgba(16,16,16,0.96)',
-    boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
-  },
-  panelRow: { marginBottom: 0 },
+  layer: { ...StyleSheet.absoluteFill, zIndex: 20 },
+  // Les rubriques reviennent EXACTEMENT comme dans la page (mêmes pastilles, même largeur), posées
+  // juste sous le titre ; un fondu doux (fin à 0) les détache du contenu qui défile dessous.
+  panel: { position: 'absolute', top: 0, left: 0, right: 0 },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, height: 120 },
+  panelRow: { paddingHorizontal: 20, paddingTop: 6 },
+  noMargin: { marginBottom: 0 },
 });
