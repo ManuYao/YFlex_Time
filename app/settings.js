@@ -260,6 +260,8 @@ function SettingsContent() {
         'flexTimer_historyDeleted',
         // Plus haut niveau atteint (lib/levelShape.js) : repart de 1 avec l'historique.
         'flexTimer_maxLevel',
+        // Remarques en plus demandées cette semaine (lib/extraRemarksShape.js).
+        'flexTimer_extraRemarks',
         // Sections « en travaux » débloquées pendant une maintenance (lib/maintenanceLock.js).
         'flexTimer_maintenanceUnlock',
         // Mode développeur (lib/devMode.js).

@@ -16,6 +16,9 @@ import { easeImpact } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
 import { computeStreak, streakRemainingDays } from '../../lib/history';
 import { buildWeek, buildInsights, withAlpha } from '../../lib/profileLookShape';
+import { weekIndex } from '../../lib/profileInsights';
+import { extraLeft } from '../../lib/extraRemarksShape';
+import useExtraRemarks from '../../hooks/useExtraRemarks';
 import { SURFACE_HIGHLIGHT, tint } from '../../lib/softSurface';
 import { SoftFill } from '../common/SoftSurface';
 import { tileStyle, tileTitleStyle, tileLabelStyle, bigNumberStyle, TILE_GAP, STACK_GAP } from './profileTheme';
@@ -28,6 +31,58 @@ const TONE_MARK = {
   minus: { glyph: '−', color: '#FFB347' },
   nudge: { glyph: '→', color: '#8EC5FF' },
 };
+
+const DOT_SMALL = 6;
+const DOT_WIDE = 16;
+const DOT_GAP = 5;
+
+// Un point de la carte « Ce que je remarque ». Le point actif s'allonge ; un point NOUVEAU (remarque en
+// plus) sort de l'ancien en grandissant et pousse doucement les autres : un seul mouvement, sans boucle.
+function InsightDot({ active, color, grow, still }) {
+  const target = active ? DOT_WIDE : DOT_SMALL;
+  const instant = still || !grow;
+  const w = useSharedValue(grow && !still ? 0 : target);
+  const m = useSharedValue(grow && !still ? 0 : DOT_GAP);
+  useEffect(() => {
+    if (still) {
+      w.value = target;
+      m.value = DOT_GAP;
+      return;
+    }
+    w.value = withTiming(target, { duration: 340, easing: easeImpact });
+    m.value = withTiming(DOT_GAP, { duration: 340, easing: easeImpact });
+  }, [target, still]);
+  const anim = useAnimatedStyle(() => ({
+    width: w.value,
+    marginLeft: m.value,
+    opacity: instant ? 1 : Math.min(1, w.value / DOT_SMALL),
+  }));
+  return <Animated.View style={[styles.dot, active && { backgroundColor: color }, anim]} />;
+}
+
+// Le « + » qui propose une remarque de plus (niveau 5 et au-delà) : il apparaît en fondu une fois
+// toutes les remarques parcourues.
+function MoreChip({ visible, color, still, onPress }) {
+  const p = useSharedValue(still && visible ? 1 : 0);
+  useEffect(() => {
+    p.value = still ? (visible ? 1 : 0) : withTiming(visible ? 1 : 0, { duration: 320 });
+  }, [visible, still]);
+  const anim = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ scale: 0.8 + 0.2 * p.value }] }));
+  return (
+    <Animated.View style={anim} pointerEvents={visible ? 'auto' : 'none'}>
+      <PressTap
+        onPress={onPress}
+        onHapticIn={haptic.light}
+        tapScale={0.9}
+        style={[styles.moreChip, { borderColor: color }]}
+        accessibilityRole="button"
+        accessibilityLabel="Une remarque de plus"
+      >
+        <Text style={[styles.moreGlyph, { color }]}>+</Text>
+      </PressTap>
+    </Animated.View>
+  );
+}
 
 const BAR_H = 86;
 const BAR_STEP_MS = 55;
@@ -95,7 +150,7 @@ function ShineOnce({ delay, still }) {
  * vraies statistiques, un appui passe au suivant). Règles : lib/profileLookShape.js.
  * `revealFrom` : rang de la première tuile dans l'arrivée en cascade de la rubrique.
  */
-function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shareWrap = null }) {
+function ProfileWeek({ sessions, stats, level = 1, accent = '#FFFFFF', revealFrom = 1, shareWrap = null }) {
   const wrap = shareWrap || ((key, node) => node);
   const still = useProfileStill();
   const week = useMemo(() => buildWeek(sessions), [sessions]);
@@ -103,11 +158,23 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shar
   const streak = useMemo(() => computeStreak(sessions || []), [sessions]);
   const margin = useMemo(() => streakRemainingDays(sessions || []), [sessions]);
   // Les constats changent chaque semaine et s'adaptent à la personne (lib/profileInsights.js).
-  const insights = useMemo(
-    () => buildInsights(stats, new Date(), { streak, margin, week }),
+  const allInsights = useMemo(
+    () => buildInsights(stats, new Date(), { streak, margin, week, withExtras: true }),
     [stats, streak, margin, week]
   );
+  // Remarques EN PLUS : le niveau en donne le droit (lib/extraRemarksShape.js), on les demande une fois les
+  // autres parcourues ; le compteur repart à zéro chaque semaine.
+  const { used, request } = useExtraRemarks(weekIndex(new Date()));
+  const reserve = useMemo(() => allInsights.filter((i) => i.extra).length, [allInsights]);
+  const usedShown = Math.min(used, reserve);
+  const insights = useMemo(() => {
+    const base = allInsights.filter((i) => !i.extra);
+    return [...base, ...allInsights.filter((i) => i.extra).slice(0, usedShown)];
+  }, [allInsights, usedShown]);
+  const left = extraLeft({ level, used: usedShown, reserve });
   const [insightIndex, setInsightIndex] = useState(0);
+  const [visited, setVisited] = useState(() => new Set([0]));
+  const [addedIdx, setAddedIdx] = useState(-1);
   const count = insights.length;
   const current = count ? insightIndex % count : 0;
   const insight = count ? insights[current] : null;
@@ -123,6 +190,24 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shar
     }
     textFade.value = withTiming(0, { duration: 130 }, (finished) => {
       if (finished) runOnJS(advance)();
+    });
+  };
+  useEffect(() => {
+    setVisited((v) => (v.has(current) ? v : new Set(v).add(current)));
+  }, [current]);
+  const allSeen = count > 0 && insights.every((_, i) => visited.has(i));
+  // Une remarque de plus : le point nouveau grandit pendant que le texte s'efface, puis la remarque arrive.
+  const askMore = () => {
+    if (left < 1 || !allSeen) return;
+    const target = count;
+    setAddedIdx(target);
+    request();
+    if (still) {
+      setInsightIndex(target);
+      return;
+    }
+    textFade.value = withTiming(0, { duration: 130 }, (finished) => {
+      if (finished) runOnJS(setInsightIndex)(target);
     });
   };
   useEffect(() => {
@@ -236,14 +321,14 @@ function ProfileWeek({ sessions, stats, accent = '#FFFFFF', revealFrom = 1, shar
                   </View>
                 )}
               </View>
-              {count > 1 && (
-                <View style={styles.dots}>
-                  {insights.map((_, i) => (
-                    <View
-                      key={i}
-                      style={[styles.dot, i === current && [styles.dotActive, { backgroundColor: accent }]]}
-                    />
-                  ))}
+              {(count > 1 || left > 0) && (
+                <View style={styles.dotsWrap}>
+                  {left > 0 && <MoreChip visible={allSeen} color={accent} still={still} onPress={askMore} />}
+                  <View style={styles.dots}>
+                    {insights.map((_, i) => (
+                      <InsightDot key={i} active={i === current} color={accent} grow={i === addedIdx} still={still} />
+                    ))}
+                  </View>
                 </View>
               )}
             </View>
@@ -315,7 +400,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: 'rgba(255,255,255,0.5)',
   },
-  dots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)' },
-  dotActive: { width: 16 },
+  dotsWrap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  dots: { flexDirection: 'row', alignItems: 'center' },
+  dot: { height: DOT_SMALL, borderRadius: DOT_SMALL / 2, backgroundColor: 'rgba(255,255,255,0.25)' },
+  moreChip: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moreGlyph: { fontFamily: fonts.sansExtraBold, fontSize: 16, lineHeight: 20, includeFontPadding: false },
 });
