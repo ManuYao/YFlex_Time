@@ -422,8 +422,8 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
   useEffect(() => {
     blobPulse.value = 0;
     blobPulse.value = withSequence(
-      withTiming(1, { duration: 160, easing: easeImpact }),
-      withTiming(0, { duration: 500, easing: easeImpact })
+      withTiming(1, { duration: 220, easing: easeImpact }),
+      withTiming(0, { duration: 700, easing: easeImpact })
     );
   }, [value, caption, pulseKey]);
   // Piste D (08/12) : plus de cercle dans le coin ; c'est toute la carte qui se teinte un instant.
@@ -438,7 +438,7 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
     shine.value = -1;
     shine.value = withDelay(
       120,
-      withTiming(1, { duration: 900, easing: Easing.out(Easing.quad) })
+      withTiming(1, { duration: 1200, easing: Easing.out(Easing.quad) })
     );
   }, [shimmerKey]);
   const shineStyle = useAnimatedStyle(() => ({

@@ -3,7 +3,12 @@ import { View, Text, Pressable, TextInput, ScrollView, StyleSheet, Keyboard } fr
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import Reveal from '../common/Reveal';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
@@ -64,6 +69,11 @@ import { SOFT_EDGE } from '../../lib/softEdge';
 
 // Agrandissement de la rangée des jours quand elle est « zoomée » (voir rowZoomed).
 const ROW_ZOOM_SCALE = 1.1;
+// Dé-zoom doux et lent de la rangée quand personne ne touche la page depuis
+// IDLE_ZOOM_MS (demande du 10/12) : un seul passage par pause, relancé par tout
+// toucher sur la page (un toucher sur un jour re-zoome la rangée).
+const IDLE_ZOOM_MS = 3000;
+const IDLE_UNZOOM_DURATION_MS = 1100;
 
 // Maintien pour lancer le MIX d'un bloc : 2 s pile (demande utilisateur).
 const LAUNCH_HOLD_MS = 2000;
@@ -114,12 +124,31 @@ function PlanningContent({
   // la rangée, re-zoomée par un toucher sur un jour (demande du 10/12).
   const [rowZoomed, setRowZoomed] = useState(true);
   const rowScale = useSharedValue(ROW_ZOOM_SCALE);
+  // Dé-zoom lent quand rien n'est touché depuis 3 s (voir armIdle) ; sinon 220 ms.
+  const slowUnzoom = useRef(false);
   useEffect(() => {
-    rowScale.value = withTiming(rowZoomed ? ROW_ZOOM_SCALE : 1, { duration: 220 });
+    const duration = slowUnzoom.current ? IDLE_UNZOOM_DURATION_MS : 220;
+    slowUnzoom.current = false;
+    rowScale.value = withTiming(rowZoomed ? ROW_ZOOM_SCALE : 1, { duration });
   }, [rowZoomed, rowScale]);
   const rowZoomStyle = useAnimatedStyle(() => ({
     transform: [{ scale: rowScale.value }],
   }));
+  const rowZoomedRef = useRef(true);
+  rowZoomedRef.current = rowZoomed;
+  const idleTimer = useRef(null);
+  const armIdle = useCallback(() => {
+    clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => {
+      if (!rowZoomedRef.current) return;
+      slowUnzoom.current = true;
+      setRowZoomed(false);
+    }, IDLE_ZOOM_MS);
+  }, []);
+  useEffect(() => {
+    armIdle();
+    return () => clearTimeout(idleTimer.current);
+  }, [armIdle]);
   const [dayKey, setDayKey] = useState(() =>
     focus?.dayKey && DAYS.some((d) => d.key === focus.dayKey) ? focus.dayKey : todayKey()
   );
@@ -378,7 +407,7 @@ function PlanningContent({
   };
 
   return (
-    <View style={[styles.page, { width, height }]}>
+    <View style={[styles.page, { width, height }]} onTouchStart={armIdle}>
       {/* Fil conducteur : un bloc du planning devient un MIX, et le MIX reste à
           un tap depuis cette page (components/common/MixPill.js). */}
       <View style={styles.statusBar}>
