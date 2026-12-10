@@ -28,6 +28,10 @@ import {
   GAME_AUDIO_WARN_TAGS,
 } from '../lib/gameAudioLog';
 import { copyToClipboard } from '../lib/clipboard';
+import { loadHistory, onHistoryChanged } from '../lib/history';
+import { summarizeMuscle, UNKNOWN_GROUP, MUSCLE_CONTROL_DAYS } from '../lib/muscleSplitShape';
+import { formatTensionLabel } from '../lib/profileStats';
+import { getCategory } from '../lib/exercises';
 
 const LIGHT_LABELS = ['Normaux', 'Ralentis', 'Coupés'];
 import {
@@ -57,6 +61,9 @@ export default function Diagnostic() {
   const [light, setLight] = useState(getLightDebug());
   const [gameLog, setGameLog] = useState(getGameAudioEvents());
   const [logCopied, setLogCopied] = useState(false);
+  // Contrôle de l'enregistrement des groupes musculaires (outil de TEST, à retirer
+  // avant la 30.0.0 avec les autres outils de cet écran).
+  const [muscle, setMuscle] = useState(null);
   const readable = isMemoryReadable();
   // Mémoire NATIVE, chauffe, processeur par fil : seulement avec le module natif
   // de l'APK récent (sinon rien n'est affiché ni mesuré).
@@ -78,6 +85,21 @@ export default function Diagnostic() {
     return subscribeMemoryBadge(setBadgeOn);
   }, []);
   useEffect(() => subscribeGameAudioLog(() => setGameLog(getGameAudioEvents())), []);
+  useEffect(() => {
+    let alive = true;
+    const refresh = async () => {
+      try {
+        const list = await loadHistory();
+        if (alive) setMuscle(summarizeMuscle(list));
+      } catch {}
+    };
+    refresh();
+    const off = onHistoryChanged(refresh);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
 
   return (
     <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
@@ -341,6 +363,51 @@ export default function Diagnostic() {
                   }}
                   style={[styles.cta, { marginTop: 8 }]}
                 />
+              </>
+            )}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardKicker}>
+              {`GROUPES MUSCULAIRES · ${MUSCLE_CONTROL_DAYS} DERNIERS JOURS (TEST)`}
+            </Text>
+            {muscle === null ? (
+              <Text style={[styles.cardBody, styles.perfHint]}>Lecture de l'historique…</Text>
+            ) : muscle.mixSessions === 0 ? (
+              <Text style={[styles.cardBody, styles.perfHint]}>
+                Aucune séance MIX sur la période. Fais un MIX (de préférence lancé depuis le
+                Planning) jusqu'à l'écran de fin, puis reviens ici : la répartition doit
+                apparaître.
+              </Text>
+            ) : (
+              <>
+                <Text style={[styles.cardBody, styles.perfHint]}>
+                  {`${muscle.mixSessions} séance${muscle.mixSessions > 1 ? 's' : ''} MIX, dont ${muscle.withMuscle} avec les groupes enregistrés.`}
+                </Text>
+                {muscle.withMuscle === 0 ? (
+                  <Text style={[styles.cardBody, styles.perfHint]}>
+                    Aucune n'a la répartition : normal pour un MIX fait avant cette version. Si
+                    tu en as fait un APRÈS la mise à jour jusqu'à l'écran de fin, il y a un
+                    souci : préviens-moi.
+                  </Text>
+                ) : (
+                  <>
+                    {muscle.rows.map((r) => (
+                      <View key={r.id} style={styles.nativeRow}>
+                        <Text style={styles.nativeLabel}>
+                          {r.id === UNKNOWN_GROUP ? 'Groupe inconnu' : getCategory(r.id)?.label ?? r.id}
+                        </Text>
+                        <Text style={styles.nativeValue}>
+                          {`${r.exercises} exo · ${formatTensionLabel(r.seconds)}`}
+                        </Text>
+                      </View>
+                    ))}
+                    <Text style={[styles.cardKicker, { marginTop: 14 }]}>DERNIÈRE SÉANCE MIX</Text>
+                    <Text style={styles.eventRow}>
+                      {`${new Date(muscle.last.date).toLocaleDateString('fr-FR')}  ${JSON.stringify(muscle.last.muscle)}`}
+                    </Text>
+                  </>
+                )}
               </>
             )}
           </View>
