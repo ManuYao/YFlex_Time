@@ -312,7 +312,9 @@ function ProfileWeek({ sessions, stats, level = 1, accent = '#FFFFFF', revealFro
             </Animated.View>
             <View style={styles.insightFoot}>
               <View style={styles.noteRow}>
-                <Text style={styles.insightNote}>Ce que je remarque</Text>
+                <Text style={[styles.insightNote, insight.note && styles.insightNoteSmall]} numberOfLines={1}>
+                  {insight.note || 'Ce que je remarque'}
+                </Text>
                 {TONE_MARK[insight.tone] && (
                   <View style={[styles.toneChip, { backgroundColor: withAlpha(TONE_MARK[insight.tone].color, 0.18) }]}>
                     <Text style={[styles.toneGlyph, { color: TONE_MARK[insight.tone].color }]}>
@@ -392,9 +394,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: 12,
   },
-  noteRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  noteRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   toneChip: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   toneGlyph: { fontFamily: fonts.sansExtraBold, fontSize: 13, lineHeight: 16, includeFontPadding: false },
+  insightNoteSmall: { fontSize: 11, color: 'rgba(255,255,255,0.38)', flexShrink: 1 },
   insightNote: {
     fontFamily: fonts.sansMedium,
     fontSize: 12,
