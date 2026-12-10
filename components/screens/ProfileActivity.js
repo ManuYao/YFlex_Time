@@ -135,7 +135,8 @@ export function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
   const edgeScale = (e) => {
     const px = e?.nativeEvent?.pageX;
     const r = edgeRect.current;
-    if (px == null || !r) return 0.98;
+    trackEdges(); // remesure à chaque toucher (la page peut avoir glissé) : sert au toucher suivant
+    if (px == null || !r) return 1; // position inconnue : pas de rebond (jamais de rebond « par défaut »)
     return tapZone((px - r.x) / r.w) === 'focus' ? 1 : 0.98;
   };
   const next = (e) => {
