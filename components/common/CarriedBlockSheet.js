@@ -26,14 +26,12 @@ import {
 import { HOLD_PROFILES } from '../../lib/holdRepeatShape';
 import { useHoldRepeat } from '../../hooks/useHoldRepeat';
 
-// Le réglage rapide d'un exercice : trois « blocs de chiffres » côte à côte (charge, séries, répétitions).
-// Un toucher sur un bloc l'ÉTEND : il prend la place des deux autres (qui s'effacent) et laisse apparaître
-// « − valeur + » ; un toucher sur sa valeur le replie. Hauteurs fixes, jamais mesurées.
-const CELL_C = 64; // bloc replié : titre + chiffre
-const CELL_E = 76; // bloc étendu : titre + « − valeur + »
-const CELL_MARGIN = 4; // demi-écart entre deux blocs (8 au total)
-const BTN_SLOT = 52; // place d'un bouton − ou + (bouton de 44 + un souffle)
-const EDITOR_MAX = CELL_E + SPACE.md;
+// Le réglage rapide d'un exercice : trois cases côte à côte (charge, séries, répétitions), chacune avec son
+// titre, sa valeur en grand et ses boutons − / + dessous. Un toucher sur une case l'AGRANDIT : elle prend la
+// place des deux autres (qui s'effacent) ; un second toucher la remet à sa taille. Hauteurs fixes.
+const CELL_H = 108;
+const CELL_MARGIN = 4; // demi-écart entre deux cases (8 au total)
+const EDITOR_H = CELL_H + SPACE.md;
 const OPEN_MS = 280;
 const CLOSE_MS = 520; // « ça se rétracte doucement »
 const FIELD_MS = 320; // un bloc qui s'étend ou se replie
@@ -75,9 +73,7 @@ const FieldCell = memo(function FieldCell({
     flexGrow: v.value,
     opacity: v.value,
     marginHorizontal: CELL_MARGIN * v.value,
-    height: CELL_C + (CELL_E - CELL_C) * e.value,
   }));
-  const slotStyle = useAnimatedStyle(() => ({ width: BTN_SLOT * e.value, opacity: e.value }));
   const hintStyle = useAnimatedStyle(() => ({ opacity: e.value }));
 
   const long = String(value).length > 6;
@@ -87,7 +83,7 @@ const FieldCell = memo(function FieldCell({
         tapScale={0.97}
         onHapticIn={haptic.selection}
         onPress={() => onToggleField(field)}
-        accessibilityLabel={isOpen ? `${caption}, replier` : `${caption} : ${value}, toucher pour régler`}
+        accessibilityLabel={isOpen ? `${caption}, rétrécir` : `${caption} : ${value}, toucher pour agrandir`}
         containerStyle={styles.fill}
         style={styles.cell}
       >
@@ -108,38 +104,35 @@ const FieldCell = memo(function FieldCell({
           </Animated.View>
         </View>
 
-        <View style={styles.valueRow}>
-          <Animated.View style={[styles.btnSlot, slotStyle]} pointerEvents={isOpen ? 'auto' : 'none'}>
-            <PressTap
-              quietRepeat={false}
-              tapScale={0.9}
-              onHapticIn={haptic.selection}
-              onPressStart={minus.start}
-              onPressEnd={minus.stop}
-              accessibilityLabel={labelMinus}
-              style={styles.stepBtn}
-            >
-              <Text style={styles.stepGlyph}>−</Text>
-            </PressTap>
-          </Animated.View>
+        <Text style={[styles.cellValue, long && styles.cellValueLong]} numberOfLines={1} ellipsizeMode="clip">
+          {value}
+        </Text>
 
-          <Text style={[styles.cellValue, long && styles.cellValueLong]} numberOfLines={1} ellipsizeMode="clip">
-            {value}
-          </Text>
-
-          <Animated.View style={[styles.btnSlot, slotStyle]} pointerEvents={isOpen ? 'auto' : 'none'}>
-            <PressTap
-              quietRepeat={false}
-              tapScale={0.9}
-              onHapticIn={haptic.selection}
-              onPressStart={plus.start}
-              onPressEnd={plus.stop}
-              accessibilityLabel={labelPlus}
-              style={styles.stepBtn}
-            >
-              <Text style={styles.stepGlyph}>+</Text>
-            </PressTap>
-          </Animated.View>
+        <View style={styles.stepRow}>
+          <PressTap
+            quietRepeat={false}
+            tapScale={0.9}
+            onHapticIn={haptic.selection}
+            onPressStart={minus.start}
+            onPressEnd={minus.stop}
+            accessibilityLabel={labelMinus}
+            containerStyle={styles.stepBtnWrap}
+            style={styles.stepBtn}
+          >
+            <Text style={styles.stepGlyph}>−</Text>
+          </PressTap>
+          <PressTap
+            quietRepeat={false}
+            tapScale={0.9}
+            onHapticIn={haptic.selection}
+            onPressStart={plus.start}
+            onPressEnd={plus.stop}
+            accessibilityLabel={labelPlus}
+            containerStyle={styles.stepBtnWrap}
+            style={styles.stepBtn}
+          >
+            <Text style={styles.stepGlyph}>+</Text>
+          </PressTap>
         </View>
       </PressTap>
     </Animated.View>
@@ -165,16 +158,11 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
   // Le bloc de chiffres étendu (un seul à la fois) ; il le reste quand la ligne se referme puis se rouvre.
   const [openField, setOpenField] = useState(null);
   const onToggleField = useCallback((f) => setOpenField((cur) => (cur === f ? null : f)), []);
-  const ex = useSharedValue(0);
-  useEffect(() => {
-    ex.value = withTiming(openField ? 1 : 0, { duration: FIELD_MS, easing: easeCalm });
-  }, [openField, ex]);
-
   useEffect(() => {
     open.value = withTiming(active ? 1 : 0, { duration: active ? OPEN_MS : CLOSE_MS, easing: easeCalm });
   }, [active, open]);
   const editorStyle = useAnimatedStyle(() => ({
-    height: open.value * (CELL_C + (CELL_E - CELL_C) * ex.value + SPACE.md),
+    height: open.value * EDITOR_H,
     opacity: open.value,
   }));
   const detail = tagDetailText(tag);
@@ -409,13 +397,15 @@ const styles = StyleSheet.create({
   },
   editor: { overflow: 'hidden' },
   editorInner: {
-    height: EDITOR_MAX,
+    height: EDITOR_H,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    marginHorizontal: -CELL_MARGIN, // chaque bloc porte déjà sa marge de 4 : les bords restent alignés
+    paddingBottom: SPACE.md,
+    marginHorizontal: -CELL_MARGIN, // chaque case porte déjà sa marge de 4 : les bords restent alignés
   },
   cellOuter: {
     flexBasis: 0,
+    height: CELL_H,
     overflow: 'hidden',
     borderRadius: 16,
   },
@@ -437,10 +427,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   hint: { position: 'absolute', right: 0, top: 2 },
-  valueRow: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-  btnSlot: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  cellValue: {
+    fontFamily: fonts.display,
+    fontSize: 26,
+    lineHeight: 32,
+    color: '#FFFFFF',
+    textAlign: 'center',
+    marginBottom: SPACE.xs,
+  },
+  cellValueLong: { fontSize: 22, lineHeight: 28 },
+  stepRow: { flexDirection: 'row', gap: SPACE.xs },
+  stepBtnWrap: { flex: 1 },
   stepBtn: {
-    width: 44,
     height: 44,
     borderRadius: 12,
     alignItems: 'center',
@@ -448,15 +446,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
   stepGlyph: { fontFamily: fonts.sansBold, fontSize: 22, color: '#FFFFFF', marginTop: -2 },
-  cellValue: {
-    flex: 1,
-    fontFamily: fonts.display,
-    fontSize: 28,
-    lineHeight: 34,
-    color: '#FFFFFF',
-    textAlign: 'center',
-  },
-  cellValueLong: { fontSize: 22, lineHeight: 28 },
   empty: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
