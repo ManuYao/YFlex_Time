@@ -52,7 +52,7 @@ import BlockTagsSheet from '../common/BlockTagsSheet';
 import BlockEvolutionSheet from '../common/BlockEvolutionSheet';
 import MiniCurve from '../common/MiniCurve';
 import { usePremiumGate } from '../../hooks/usePremiumGate';
-import { loadLoadHistory } from '../../lib/loadHistory';
+import { loadBlockLoads } from '../../lib/blockLoads';
 import { lastTouchWasRepeat } from '../../lib/hapticRepeat';
 import {
   adviceText,
@@ -361,7 +361,8 @@ function PlanningContent({
         if (!cancelled) setUsedDays(daysUsedThisWeek(sessions));
       });
       if (!evolutionLocked) {
-        loadLoadHistory().then((entries) => {
+        // Charges de CHAQUE bloc, séparées (lib/blockLoads.js) : jamais mélangées d'un bloc à l'autre.
+        loadBlockLoads().then((entries) => {
           if (cancelled) return;
           setHistoryIndex(indexSeries(entries));
           setHistoryLoaded(true);
@@ -873,7 +874,7 @@ function PlanningContent({
         <BlockEvolutionSheet
           screenH={screenH}
           blockName={findBlock(sheet.blockId).name}
-          rows={curveRows(findBlock(sheet.blockId).tags, historyIndex)}
+          rows={curveRows(findBlock(sheet.blockId).tags, historyIndex, sheet.blockId)}
           loaded={historyLoaded}
           onClose={closeSheet}
         />
@@ -966,8 +967,8 @@ function BlockCard({
     return id ? getCategory(id) : null;
   }, [block.tags]);
   const evoRaw = useMemo(
-    () => (evolutionLocked ? null : blockEvolution(block.tags, historyIndex)),
-    [block.tags, historyIndex, evolutionLocked]
+    () => (evolutionLocked ? null : blockEvolution(block.tags, historyIndex, block.id)),
+    [block.tags, block.id, historyIndex, evolutionLocked]
   );
   const evo = useMemo(() => evolutionText(evoRaw), [evoRaw]);
   const proposal = useMemo(() => (archived ? null : blockAdvice(block.tags, adviceByTag)), [archived, block.tags, adviceByTag]);
