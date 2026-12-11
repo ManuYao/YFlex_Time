@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View, ScrollView } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import BottomSheet from './BottomSheet';
@@ -15,7 +16,6 @@ import { haptic } from '../../hooks/useHaptic';
 import { dropCarried, refreshCarried, saveCarriedTag } from '../../lib/carriedBlock';
 import {
   PERSIST_DEBOUNCE_MS,
-  ROW_IDLE_MS,
   repsText,
   setsText,
   stepReps,
@@ -26,68 +26,133 @@ import {
 import { HOLD_PROFILES } from '../../lib/holdRepeatShape';
 import { useHoldRepeat } from '../../hooks/useHoldRepeat';
 
-// Hauteur du réglage rapide d'un exercice : trois cases côte à côte (charge, séries, répétitions), chacune
-// avec son titre, sa valeur en grand et ses deux boutons − / + dessous (trois cases ne tiennent pas en
-// « − valeur + » sur une ligne).
-const CELL_H = 108;
-const EDITOR_H = CELL_H + SPACE.md;
+// Le réglage rapide d'un exercice : trois « blocs de chiffres » côte à côte (charge, séries, répétitions).
+// Un toucher sur un bloc l'ÉTEND : il prend la place des deux autres (qui s'effacent) et laisse apparaître
+// « − valeur + » ; un toucher sur sa valeur le replie. Hauteurs fixes, jamais mesurées.
+const CELL_C = 64; // bloc replié : titre + chiffre
+const CELL_E = 76; // bloc étendu : titre + « − valeur + »
+const CELL_MARGIN = 4; // demi-écart entre deux blocs (8 au total)
+const BTN_SLOT = 52; // place d'un bouton − ou + (bouton de 44 + un souffle)
+const EDITOR_MAX = CELL_E + SPACE.md;
 const OPEN_MS = 280;
 const CLOSE_MS = 520; // « ça se rétracte doucement »
+const FIELD_MS = 320; // un bloc qui s'étend ou se replie
 
 /**
- * Une case de réglage : titre, valeur, puis « − » et « + ». Un toucher = un cran (la vibration se joue à
- * chaque toucher : répéter l'appui est le but). Doigt maintenu = les crans s'enchaînent en accélérant
+ * Un bloc de réglage. Replié : le titre et le chiffre (« 3 », « 8 », « 50 kg »). Étendu : il occupe toute la
+ * largeur et laisse apparaître « − » et « + » de chaque côté du chiffre. Un toucher = un cran (la vibration se
+ * joue à chaque toucher : répéter l'appui est le but) ; doigt maintenu = les crans s'enchaînent en accélérant
  * (hooks/useHoldRepeat.js) et s'arrêtent à la butée.
  */
-const Stepper = memo(function Stepper({ caption, value, tagId, field, profile, onStep, labelMinus, labelPlus }) {
+const FieldCell = memo(function FieldCell({
+  caption,
+  value,
+  tagId,
+  field,
+  profile,
+  onStep,
+  isOpen,
+  anyOpen,
+  onToggleField,
+  labelMinus,
+  labelPlus,
+}) {
   const stepMinus = useCallback(() => onStep(tagId, field, -1), [onStep, tagId, field]);
   const stepPlus = useCallback(() => onStep(tagId, field, 1), [onStep, tagId, field]);
   const minus = useHoldRepeat(stepMinus, profile);
   const plus = useHoldRepeat(stepPlus, profile);
+
+  // e : 0 = replié, 1 = étendu. v : 1 = présent, 0 = effacé (un autre bloc de la ligne est étendu).
+  const e = useSharedValue(isOpen ? 1 : 0);
+  const v = useSharedValue(anyOpen && !isOpen ? 0 : 1);
+  useEffect(() => {
+    const cfg = { duration: FIELD_MS, easing: easeCalm };
+    e.value = withTiming(isOpen ? 1 : 0, cfg);
+    v.value = withTiming(anyOpen && !isOpen ? 0 : 1, cfg);
+  }, [isOpen, anyOpen, e, v]);
+
+  const outerStyle = useAnimatedStyle(() => ({
+    flexGrow: v.value,
+    opacity: v.value,
+    marginHorizontal: CELL_MARGIN * v.value,
+    height: CELL_C + (CELL_E - CELL_C) * e.value,
+  }));
+  const slotStyle = useAnimatedStyle(() => ({ width: BTN_SLOT * e.value, opacity: e.value }));
+  const hintStyle = useAnimatedStyle(() => ({ opacity: e.value }));
+
+  const long = String(value).length > 6;
   return (
-    <View style={styles.cell}>
-      <Text style={styles.cellCaption} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-        {caption}
-      </Text>
-      <Text style={styles.cellValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-        {value}
-      </Text>
-      <View style={styles.stepRow}>
-        <PressTap
-          quietRepeat={false}
-          tapScale={0.9}
-          onHapticIn={haptic.selection}
-          onPressStart={minus.start}
-          onPressEnd={minus.stop}
-          accessibilityLabel={labelMinus}
-          containerStyle={styles.stepBtnWrap}
-          style={styles.stepBtn}
-        >
-          <Text style={styles.stepGlyph}>−</Text>
-        </PressTap>
-        <PressTap
-          quietRepeat={false}
-          tapScale={0.9}
-          onHapticIn={haptic.selection}
-          onPressStart={plus.start}
-          onPressEnd={plus.stop}
-          accessibilityLabel={labelPlus}
-          containerStyle={styles.stepBtnWrap}
-          style={styles.stepBtn}
-        >
-          <Text style={styles.stepGlyph}>+</Text>
-        </PressTap>
-      </View>
-    </View>
+    <Animated.View style={[styles.cellOuter, outerStyle]} pointerEvents={anyOpen && !isOpen ? 'none' : 'auto'}>
+      <PressTap
+        tapScale={0.97}
+        onHapticIn={haptic.selection}
+        onPress={() => onToggleField(field)}
+        accessibilityLabel={isOpen ? `${caption}, replier` : `${caption} : ${value}, toucher pour régler`}
+        containerStyle={styles.fill}
+        style={styles.cell}
+      >
+        <View style={styles.captionRow}>
+          <Text style={styles.cellCaption} numberOfLines={1} ellipsizeMode="clip">
+            {caption}
+          </Text>
+          <Animated.View style={[styles.hint, hintStyle]} pointerEvents="none">
+            <Svg width={8} height={8} viewBox="0 0 10 10" fill="none">
+              <Path
+                d="M2 6.5L5 3.5l3 3"
+                stroke="rgba(255,255,255,0.45)"
+                strokeWidth={1.6}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </Svg>
+          </Animated.View>
+        </View>
+
+        <View style={styles.valueRow}>
+          <Animated.View style={[styles.btnSlot, slotStyle]} pointerEvents={isOpen ? 'auto' : 'none'}>
+            <PressTap
+              quietRepeat={false}
+              tapScale={0.9}
+              onHapticIn={haptic.selection}
+              onPressStart={minus.start}
+              onPressEnd={minus.stop}
+              accessibilityLabel={labelMinus}
+              style={styles.stepBtn}
+            >
+              <Text style={styles.stepGlyph}>−</Text>
+            </PressTap>
+          </Animated.View>
+
+          <Text style={[styles.cellValue, long && styles.cellValueLong]} numberOfLines={1} ellipsizeMode="clip">
+            {value}
+          </Text>
+
+          <Animated.View style={[styles.btnSlot, slotStyle]} pointerEvents={isOpen ? 'auto' : 'none'}>
+            <PressTap
+              quietRepeat={false}
+              tapScale={0.9}
+              onHapticIn={haptic.selection}
+              onPressStart={plus.start}
+              onPressEnd={plus.stop}
+              accessibilityLabel={labelPlus}
+              style={styles.stepBtn}
+            >
+              <Text style={styles.stepGlyph}>+</Text>
+            </PressTap>
+          </Animated.View>
+        </View>
+      </PressTap>
+    </Animated.View>
   );
 });
 
 // Une étiquette : sa ligne, et sous elle son réglage rapide qui s'ouvre quand elle est « active ».
-// Hauteur animée d'une valeur fixe (jamais de mesure) : pas d'à-coup, aucune animation par ligne tant
+// Hauteurs animées de valeurs fixes (jamais de mesure) : pas d'à-coup, aucune animation par ligne tant
 // qu'elle n'est pas touchée. Les rappels reçus sont STABLES (ils prennent l'id de l'exercice) : pendant un
-// maintien, seule la ligne dont la valeur change se redessine. Les six boutons d'une ligne ne sont montés
-// qu'à sa première ouverture (puis gardés pour la fermeture douce) : une fiche de 10 exercices s'ouvre
-// avec 10 lignes, pas avec 70 vues animées.
+// maintien, seule la ligne dont la valeur change se redessine. Les blocs d'une ligne ne sont montés qu'à sa
+// première ouverture (puis gardés pour la fermeture douce) : une fiche de 10 exercices s'ouvre avec 10
+// lignes, pas avec 30 blocs animés. Une ligne ouverte le reste jusqu'à ce qu'on la referme (ou qu'on en
+// ouvre une autre) : aucun repli automatique, le réglage peut servir pendant toute une séance.
 const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
   const chip = categoryChip(tag.category);
   const open = useSharedValue(active ? 1 : 0);
@@ -96,14 +161,24 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
     if (active) setEverOpen(true);
   }, [active]);
   const mountEditor = active || everOpen;
+
+  // Le bloc de chiffres étendu (un seul à la fois) ; il le reste quand la ligne se referme puis se rouvre.
+  const [openField, setOpenField] = useState(null);
+  const onToggleField = useCallback((f) => setOpenField((cur) => (cur === f ? null : f)), []);
+  const ex = useSharedValue(0);
+  useEffect(() => {
+    ex.value = withTiming(openField ? 1 : 0, { duration: FIELD_MS, easing: easeCalm });
+  }, [openField, ex]);
+
   useEffect(() => {
     open.value = withTiming(active ? 1 : 0, { duration: active ? OPEN_MS : CLOSE_MS, easing: easeCalm });
   }, [active, open]);
   const editorStyle = useAnimatedStyle(() => ({
-    height: open.value * EDITOR_H,
+    height: open.value * (CELL_C + (CELL_E - CELL_C) * ex.value + SPACE.md),
     opacity: open.value,
   }));
   const detail = tagDetailText(tag);
+  const anyOpen = openField != null;
 
   return (
     <View style={[!first && styles.rowLine]}>
@@ -122,38 +197,47 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
 
       <Animated.View style={[styles.editor, editorStyle]} pointerEvents={active ? 'auto' : 'none'}>
         {mountEditor && (
-        <View style={styles.editorInner}>
-          <Stepper
-            caption="CHARGE"
-            value={weightText(tag.weight)}
-            tagId={tag.id}
-            field="weight"
-            profile={HOLD_PROFILES.weight}
-            onStep={onStep}
-            labelMinus="Moins un kilo"
-            labelPlus="Plus un kilo"
-          />
-          <Stepper
-            caption="SÉRIES"
-            value={setsText(tag.sets)}
-            tagId={tag.id}
-            field="sets"
-            profile={HOLD_PROFILES.count}
-            onStep={onStep}
-            labelMinus="Une série de moins"
-            labelPlus="Une série de plus"
-          />
-          <Stepper
-            caption="RÉPÉTITIONS"
-            value={repsText(tag.reps)}
-            tagId={tag.id}
-            field="reps"
-            profile={HOLD_PROFILES.count}
-            onStep={onStep}
-            labelMinus="Une répétition de moins"
-            labelPlus="Une répétition de plus"
-          />
-        </View>
+          <View style={styles.editorInner}>
+            <FieldCell
+              caption="CHARGE"
+              value={weightText(tag.weight)}
+              tagId={tag.id}
+              field="weight"
+              profile={HOLD_PROFILES.weight}
+              onStep={onStep}
+              isOpen={openField === 'weight'}
+              anyOpen={anyOpen}
+              onToggleField={onToggleField}
+              labelMinus="Moins un kilo"
+              labelPlus="Plus un kilo"
+            />
+            <FieldCell
+              caption="SÉRIES"
+              value={setsText(tag.sets)}
+              tagId={tag.id}
+              field="sets"
+              profile={HOLD_PROFILES.count}
+              onStep={onStep}
+              isOpen={openField === 'sets'}
+              anyOpen={anyOpen}
+              onToggleField={onToggleField}
+              labelMinus="Une série de moins"
+              labelPlus="Une série de plus"
+            />
+            <FieldCell
+              caption="RÉPÉTITIONS"
+              value={repsText(tag.reps)}
+              tagId={tag.id}
+              field="reps"
+              profile={HOLD_PROFILES.count}
+              onStep={onStep}
+              isOpen={openField === 'reps'}
+              anyOpen={anyOpen}
+              onToggleField={onToggleField}
+              labelMinus="Une répétition de moins"
+              labelPlus="Une répétition de plus"
+            />
+          </View>
         )}
       </Animated.View>
     </View>
@@ -164,7 +248,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
  * La fiche du bloc emporté (ouverte d'un toucher sur la pastille) : les exercices du bloc, et un
  * toucher sur l'un d'eux ouvre son réglage rapide (charge, séries, répétitions). Chaque cran s'affiche
  * tout de suite ; le planning est écrit juste après (PERSIST_DEBOUNCE_MS sans nouveau cran, et à la
- * fermeture). Sans toucher pendant ROW_IDLE_MS, l'exercice ouvert se referme doucement.
+ * fermeture). L'exercice ouvert reste ouvert tant qu'on ne le referme pas (pas de repli automatique).
  * Les feuilles ne s'empilent jamais : pas de roue ici, des crans de + et −.
  */
 export default function CarriedBlockSheet({ screenH, carried, onClose }) {
@@ -214,26 +298,6 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
   );
   useEffect(() => flush, [flush]); // à la fermeture, rien n'est perdu
 
-  // L'exercice ouvert se referme doucement après un moment sans toucher ; chaque cran repart de zéro.
-  const idleRef = useRef(null);
-  const bumpIdle = useCallback(() => {
-    if (idleRef.current != null) clearTimeout(idleRef.current);
-    idleRef.current = setTimeout(() => setActiveId(null), ROW_IDLE_MS);
-  }, []);
-  useEffect(() => {
-    if (activeId) bumpIdle();
-    else if (idleRef.current != null) {
-      clearTimeout(idleRef.current);
-      idleRef.current = null;
-    }
-  }, [activeId, bumpIdle]);
-  useEffect(
-    () => () => {
-      if (idleRef.current != null) clearTimeout(idleRef.current);
-    },
-    []
-  );
-
   const onToggle = useCallback((tagId) => {
     setActiveId((cur) => (cur === tagId ? null : tagId));
   }, []);
@@ -251,10 +315,9 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
       tagsRef.current = next;
       setTags(next);
       queuePersist(tagId, { [field]: value });
-      bumpIdle();
       return true;
     },
-    [queuePersist, bumpIdle]
+    [queuePersist]
   );
 
   const list = tags || [];
@@ -346,21 +409,26 @@ const styles = StyleSheet.create({
   },
   editor: { overflow: 'hidden' },
   editorInner: {
-    height: EDITOR_H,
+    height: EDITOR_MAX,
     flexDirection: 'row',
-    gap: SPACE.sm,
-    paddingBottom: SPACE.md,
-    alignItems: 'flex-end',
+    alignItems: 'flex-start',
+    marginHorizontal: -CELL_MARGIN, // chaque bloc porte déjà sa marge de 4 : les bords restent alignés
   },
+  cellOuter: {
+    flexBasis: 0,
+    overflow: 'hidden',
+    borderRadius: 16,
+  },
+  fill: { flex: 1 },
   cell: {
     flex: 1,
-    height: CELL_H,
     borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.06)',
     paddingTop: SPACE.sm,
     paddingBottom: SPACE.sm,
     paddingHorizontal: SPACE.sm,
   },
+  captionRow: { height: 12, justifyContent: 'center' },
   cellCaption: {
     fontFamily: fonts.monoBold,
     fontSize: 9,
@@ -368,17 +436,11 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.45)',
     textAlign: 'center',
   },
-  cellValue: {
-    fontFamily: fonts.display,
-    fontSize: 26,
-    lineHeight: 32,
-    color: '#FFFFFF',
-    textAlign: 'center',
-    marginBottom: SPACE.xs,
-  },
-  stepRow: { flexDirection: 'row', gap: SPACE.xs },
-  stepBtnWrap: { flex: 1 },
+  hint: { position: 'absolute', right: 0, top: 2 },
+  valueRow: { flex: 1, flexDirection: 'row', alignItems: 'center' },
+  btnSlot: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   stepBtn: {
+    width: 44,
     height: 44,
     borderRadius: 12,
     alignItems: 'center',
@@ -386,6 +448,15 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
   stepGlyph: { fontFamily: fonts.sansBold, fontSize: 22, color: '#FFFFFF', marginTop: -2 },
+  cellValue: {
+    flex: 1,
+    fontFamily: fonts.display,
+    fontSize: 28,
+    lineHeight: 34,
+    color: '#FFFFFF',
+    textAlign: 'center',
+  },
+  cellValueLong: { fontSize: 22, lineHeight: 28 },
   empty: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
