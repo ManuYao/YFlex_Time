@@ -499,7 +499,9 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
     []
   );
 
+  // Toucher une ligne (la même ou une autre) ferme le mode déplacement : il ne reste jamais « collé ».
   const onToggle = useCallback((tagId) => {
+    setMoveId(null);
     setActiveId((cur) => (cur === tagId ? null : tagId));
   }, []);
 
@@ -513,6 +515,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
   // Bouton « fait » (visible seulement quand l'exercice est déroulé) : grise l'exercice ; un second toucher le remet comme avant.
   const onDone = useCallback(
     (tagId) => {
+      setMoveId(null);
       const on = !getDoneTags(carried.blockId).includes(tagId);
       setTagDone(carried.blockId, tagId, on);
       setDoneIds(getDoneTags(carried.blockId));
@@ -636,6 +639,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
                 onHapticIn={haptic.light}
                 onPress={() => {
                   flush();
+                  setMoveId(null);
                   setLibrary(true);
                 }}
                 accessibilityLabel="Ajouter un exercice"
