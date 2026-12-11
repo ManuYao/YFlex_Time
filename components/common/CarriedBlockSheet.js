@@ -54,6 +54,7 @@ const FieldCell = memo(function FieldCell({
   onToggleField,
   labelMinus,
   labelPlus,
+  steppable = true,
 }) {
   const stepMinus = useCallback(() => onStep(tagId, field, -1), [onStep, tagId, field]);
   const stepPlus = useCallback(() => onStep(tagId, field, 1), [onStep, tagId, field]);
@@ -104,10 +105,15 @@ const FieldCell = memo(function FieldCell({
           </Animated.View>
         </View>
 
-        <Text style={[styles.cellValue, long && styles.cellValueLong]} numberOfLines={1} ellipsizeMode="clip">
+        <Text
+          style={[styles.cellValue, long && styles.cellValueLong, !steppable && styles.cellValueAlone]}
+          numberOfLines={1}
+          ellipsizeMode="clip"
+        >
           {value}
         </Text>
 
+        {steppable && (
         <View style={styles.stepRow}>
           <PressTap
             quietRepeat={false}
@@ -134,6 +140,7 @@ const FieldCell = memo(function FieldCell({
             <Text style={styles.stepGlyph}>+</Text>
           </PressTap>
         </View>
+        )}
       </PressTap>
     </Animated.View>
   );
@@ -209,6 +216,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
               isOpen={openField === 'sets'}
               anyOpen={anyOpen}
               onToggleField={onToggleField}
+              steppable={false}
               labelMinus="Une série de moins"
               labelPlus="Une série de plus"
             />
@@ -222,6 +230,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
               isOpen={openField === 'reps'}
               anyOpen={anyOpen}
               onToggleField={onToggleField}
+              steppable={false}
               labelMinus="Une répétition de moins"
               labelPlus="Une répétition de plus"
             />
@@ -435,6 +444,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: SPACE.xs,
   },
+  cellValueAlone: { flex: 1, textAlignVertical: 'center', marginBottom: 0 },
   cellValueLong: { fontSize: 22, lineHeight: 28 },
   stepRow: { flexDirection: 'row', gap: SPACE.xs },
   stepBtnWrap: { flex: 1 },
