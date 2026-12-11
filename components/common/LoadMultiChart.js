@@ -3,15 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { fonts } from '../../lib/fonts';
-import { formatDayShort, formatLoad } from '../../lib/loadSeriesShape';
+import { chartAxis, formatDayShort, formatLoad } from '../../lib/loadSeriesShape';
 
 // Mêmes marges que LoadChart : la courbe ne passe jamais sur les chiffres de l'échelle.
 const PAD_L = 46;
 const PAD_R = 14;
 const PAD_TOP = 14;
 const PAD_BOTTOM = 10;
-// Écart minimal de l'axe vertical : une petite variation ne devient pas une grande montagne.
-const MIN_SPAN_KG = 5;
 const DAY_MS = 86400000;
 
 const dayNum = (day) => {
@@ -38,10 +36,8 @@ export default function LoadMultiChart({ curves, height = 130 }) {
   const rels = all.map((p) => p.rel);
   const lo = Math.min(0, ...rels);
   const hi = Math.max(0, ...rels);
-  const span = Math.max(MIN_SPAN_KG, hi - lo);
-  const mid = (lo + hi) / 2;
-  const yMin = mid - span / 2;
-  const yMax = mid + span / 2;
+  const { min: yMin, max: yMax } = chartAxis(lo, hi);
+  const span = yMax - yMin;
   const days = all.map((p) => dayNum(p.day));
   const d0 = Math.min(...days);
   const d1 = Math.max(...days);

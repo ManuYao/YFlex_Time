@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { fonts } from '../../lib/fonts';
-import { formatDayShort, formatLoad } from '../../lib/loadSeriesShape';
+import { chartAxis, formatDayShort, formatLoad } from '../../lib/loadSeriesShape';
 
 // Marge de gauche RÉSERVÉE aux chiffres de l'échelle (« 62,5 kg ») : une courbe qui monte commence
 // en bas à gauche et passerait sinon sur le texte.
@@ -11,9 +11,6 @@ const PAD_L = 46;
 const PAD_R = 14; // l'anneau du dernier point (rayon 11) ne doit pas être rogné par le bord
 const PAD_TOP = 14;
 const PAD_BOTTOM = 10;
-// Écart minimal affiché sur l'axe vertical : une charge qui ne bouge pas reste une ligne plate
-// au lieu de grossir un écart de 500 grammes.
-const MIN_SPAN_KG = 5;
 const DAY_MS = 86400000;
 const YEAR_SPAN_DAYS = 300;
 
@@ -40,9 +37,9 @@ export default function LoadChart({ points, height = 130, color = '#FFFFFF', gra
   const ws = points.map((p) => p.weight);
   const lo = Math.min(...ws);
   const hi = Math.max(...ws);
-  const mid = (lo + hi) / 2;
-  const span = Math.max(MIN_SPAN_KG, hi - lo);
-  const yMin = mid - span / 2;
+  // L'axe suit les valeurs (grille de 2,5 kg) : les chiffres de l'échelle sont les vraies lignes.
+  const { min: yMin, max: yMax } = chartAxis(lo, hi);
+  const span = yMax - yMin;
   const d0 = dayNum(points[0].day);
   const d1 = dayNum(points[n - 1].day);
   const dSpan = Math.max(1, d1 - d0);
@@ -107,8 +104,8 @@ export default function LoadChart({ points, height = 130, color = '#FFFFFF', gra
             <Circle cx={last.x} cy={last.y} r={4.2} fill={color} />
           </Svg>
 
-          <Text style={[styles.scale, { top: 0 }]}>{`${formatLoad(hi)} kg`}</Text>
-          <Text style={[styles.scale, { top: height - PAD_BOTTOM - 12 }]}>{`${formatLoad(lo)} kg`}</Text>
+          <Text style={[styles.scale, { top: 0 }]}>{`${formatLoad(yMax)} kg`}</Text>
+          <Text style={[styles.scale, { top: height - PAD_BOTTOM - 12 }]}>{`${formatLoad(yMin)} kg`}</Text>
           <View style={styles.dates}>
             <Text style={styles.date}>{formatDayShort(points[0].day, withYear)}</Text>
             {n > 1 ? <Text style={styles.date}>{formatDayShort(points[n - 1].day, withYear)}</Text> : null}
