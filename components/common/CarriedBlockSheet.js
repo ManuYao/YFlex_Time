@@ -85,10 +85,17 @@ const Stepper = memo(function Stepper({ caption, value, tagId, field, profile, o
 // Une étiquette : sa ligne, et sous elle son réglage rapide qui s'ouvre quand elle est « active ».
 // Hauteur animée d'une valeur fixe (jamais de mesure) : pas d'à-coup, aucune animation par ligne tant
 // qu'elle n'est pas touchée. Les rappels reçus sont STABLES (ils prennent l'id de l'exercice) : pendant un
-// maintien, seule la ligne dont la valeur change se redessine.
+// maintien, seule la ligne dont la valeur change se redessine. Les six boutons d'une ligne ne sont montés
+// qu'à sa première ouverture (puis gardés pour la fermeture douce) : une fiche de 10 exercices s'ouvre
+// avec 10 lignes, pas avec 70 vues animées.
 const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
   const chip = categoryChip(tag.category);
   const open = useSharedValue(active ? 1 : 0);
+  const [everOpen, setEverOpen] = useState(active);
+  useEffect(() => {
+    if (active) setEverOpen(true);
+  }, [active]);
+  const mountEditor = active || everOpen;
   useEffect(() => {
     open.value = withTiming(active ? 1 : 0, { duration: active ? OPEN_MS : CLOSE_MS, easing: easeCalm });
   }, [active, open]);
@@ -114,6 +121,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
       </PressTap>
 
       <Animated.View style={[styles.editor, editorStyle]} pointerEvents={active ? 'auto' : 'none'}>
+        {mountEditor && (
         <View style={styles.editorInner}>
           <Stepper
             caption="CHARGE"
@@ -146,6 +154,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
             labelPlus="Une répétition de plus"
           />
         </View>
+        )}
       </Animated.View>
     </View>
   );
