@@ -10,7 +10,6 @@ import CarriedBlockSheet from './CarriedBlockSheet';
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { useCarriedBlock } from '../../hooks/useCarriedBlock';
-import { getCachedPremium, loadIsPremium, subscribePremium } from '../../lib/premium';
 import { refreshCarried } from '../../lib/carriedBlock';
 import {
   DOT_DIM_MS,
@@ -47,25 +46,13 @@ export default function CarriedBlockPill() {
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
 
-  // Statut lu dans lib/premium.js (copie partagée), pas via hooks/usePremium : ce hook s'appuie sur
-  // useFocusEffect, qui n'a pas de sens hors d'un écran (même choix que MixPauseGate).
-  const [isPremium, setIsPremium] = useState(getCachedPremium() === true);
-  useEffect(() => {
-    let alive = true;
-    loadIsPremium().then((v) => alive && setIsPremium(v === true));
-    const off = subscribePremium((v) => setIsPremium(v === true));
-    return () => {
-      alive = false;
-      off();
-    };
-  }, []);
-
   const [stage, setStage] = useState('dot');
   const [dim, setDim] = useState(false);
   // Vrai quand le nom vient de réapparaître parce qu'on a fermé la fiche : il se replie alors plus vite.
   const [afterClose, setAfterClose] = useState(false);
 
-  const visible = !!carried && isPremium && !planningInView && !isPillHiddenRoute(pathname);
+  // Aucune condition Premium : emporter un bloc est gratuit (11/12/2026), la pastille se voit pour tous.
+  const visible = !!carried && !planningInView && !isPillHiddenRoute(pathname);
   const blockId = carried?.blockId;
 
   // Elle repart de l'épingle à chaque réapparition (autre écran, autre bloc).
