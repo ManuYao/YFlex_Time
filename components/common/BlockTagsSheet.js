@@ -22,7 +22,7 @@ import { haptic } from '../../hooks/useHaptic';
  *
  * `readOnly` : bloc ou jour archivé, on peut seulement lire.
  * `carry` : le bouton « Emporter » en haut à droite (demande du 11/12/2026, voir lib/carriedBlock.js) :
- * `{ on, locked, onPress }` — `on` : ce bloc est déjà emporté ; `locked` : Premium requis (couronne).
+ * `{ on, onPress }` — `on` : ce bloc est déjà emporté. Gratuit pour tout le monde (décision du 11/12/2026).
  */
 export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, readOnly, carry, onPickTag, onAdd, onClose }) {
   const list = Array.isArray(tags) ? tags : [];
@@ -41,14 +41,10 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
               <Button
                 variant="glass"
                 size="sm"
-                icon={carry.locked ? 'crown' : carry.on ? 'check' : 'pin'}
+                icon={carry.on ? 'check' : 'pin'}
                 label={carry.on ? 'Emporté' : 'Emporter'}
                 accessibilityLabel={
-                  carry.on
-                    ? 'Ne plus emporter ce bloc'
-                    : carry.locked
-                      ? 'Emporter ce bloc (Premium)'
-                      : 'Emporter ce bloc : il te suit dans toute l\'application'
+                  carry.on ? 'Ne plus emporter ce bloc' : 'Emporter ce bloc : il te suit dans toute l\'application'
                 }
                 onPress={carry.onPress}
               />

@@ -13,38 +13,66 @@ import { tagDetailText } from '../../lib/blockCardShape';
 import { easeCalm } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
 import { dropCarried, refreshCarried, saveCarriedTag } from '../../lib/carriedBlock';
-import { ROW_IDLE_MS, setsText, stepSets, stepWeight, weightText } from '../../lib/carriedBlockShape';
+import {
+  PERSIST_DEBOUNCE_MS,
+  ROW_IDLE_MS,
+  repsText,
+  setsText,
+  stepReps,
+  stepSets,
+  stepWeight,
+  weightText,
+} from '../../lib/carriedBlockShape';
+import { HOLD_PROFILES } from '../../lib/holdRepeatShape';
+import { useHoldRepeat } from '../../hooks/useHoldRepeat';
 
-// Hauteur du réglage rapide d'un exercice (deux cases : charge, séries).
-const EDITOR_H = 84;
+// Hauteur du réglage rapide d'un exercice : trois cases côte à côte (charge, séries, répétitions), chacune
+// avec son titre, sa valeur en grand et ses deux boutons − / + dessous (trois cases ne tiennent pas en
+// « − valeur + » sur une ligne).
+const CELL_H = 108;
+const EDITOR_H = CELL_H + SPACE.md;
 const OPEN_MS = 280;
 const CLOSE_MS = 520; // « ça se rétracte doucement »
 
-/** − valeur + : un cran par toucher, la vibration se joue à chaque toucher (répéter l'appui est le but). */
-function Stepper({ caption, value, onMinus, onPlus, labelMinus, labelPlus }) {
+/**
+ * Une case de réglage : titre, valeur, puis « − » et « + ». Un toucher = un cran (la vibration se joue à
+ * chaque toucher : répéter l'appui est le but). Doigt maintenu = les crans s'enchaînent en accélérant
+ * (hooks/useHoldRepeat.js) et s'arrêtent à la butée.
+ */
+const Stepper = memo(function Stepper({ caption, value, tagId, field, profile, onStep, labelMinus, labelPlus }) {
+  const stepMinus = useCallback(() => onStep(tagId, field, -1), [onStep, tagId, field]);
+  const stepPlus = useCallback(() => onStep(tagId, field, 1), [onStep, tagId, field]);
+  const minus = useHoldRepeat(stepMinus, profile);
+  const plus = useHoldRepeat(stepPlus, profile);
   return (
     <View style={styles.cell}>
-      <Text style={styles.cellCaption}>{caption}</Text>
+      <Text style={styles.cellCaption} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+        {caption}
+      </Text>
+      <Text style={styles.cellValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+        {value}
+      </Text>
       <View style={styles.stepRow}>
         <PressTap
           quietRepeat={false}
           tapScale={0.9}
           onHapticIn={haptic.selection}
-          onPress={onMinus}
+          onPressStart={minus.start}
+          onPressEnd={minus.stop}
           accessibilityLabel={labelMinus}
+          containerStyle={styles.stepBtnWrap}
           style={styles.stepBtn}
         >
           <Text style={styles.stepGlyph}>−</Text>
         </PressTap>
-        <Text style={styles.cellValue} numberOfLines={1}>
-          {value}
-        </Text>
         <PressTap
           quietRepeat={false}
           tapScale={0.9}
           onHapticIn={haptic.selection}
-          onPress={onPlus}
+          onPressStart={plus.start}
+          onPressEnd={plus.stop}
           accessibilityLabel={labelPlus}
+          containerStyle={styles.stepBtnWrap}
           style={styles.stepBtn}
         >
           <Text style={styles.stepGlyph}>+</Text>
@@ -52,12 +80,13 @@ function Stepper({ caption, value, onMinus, onPlus, labelMinus, labelPlus }) {
       </View>
     </View>
   );
-}
+});
 
 // Une étiquette : sa ligne, et sous elle son réglage rapide qui s'ouvre quand elle est « active ».
 // Hauteur animée d'une valeur fixe (jamais de mesure) : pas d'à-coup, aucune animation par ligne tant
-// qu'elle n'est pas touchée.
-const TagRow = memo(function TagRow({ tag, first, active, onToggle, onWeight, onSets }) {
+// qu'elle n'est pas touchée. Les rappels reçus sont STABLES (ils prennent l'id de l'exercice) : pendant un
+// maintien, seule la ligne dont la valeur change se redessine.
+const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
   const chip = categoryChip(tag.category);
   const open = useSharedValue(active ? 1 : 0);
   useEffect(() => {
@@ -73,7 +102,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onWeight, on
     <View style={[!first && styles.rowLine]}>
       <PressTap
         tapScale={0.98}
-        onPress={onToggle}
+        onPress={() => onToggle(tag.id)}
         accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}`}
         style={styles.row}
       >
@@ -89,18 +118,32 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onWeight, on
           <Stepper
             caption="CHARGE"
             value={weightText(tag.weight)}
-            onMinus={() => onWeight(-1)}
-            onPlus={() => onWeight(1)}
+            tagId={tag.id}
+            field="weight"
+            profile={HOLD_PROFILES.weight}
+            onStep={onStep}
             labelMinus="Moins un kilo"
             labelPlus="Plus un kilo"
           />
           <Stepper
             caption="SÉRIES"
             value={setsText(tag.sets)}
-            onMinus={() => onSets(-1)}
-            onPlus={() => onSets(1)}
+            tagId={tag.id}
+            field="sets"
+            profile={HOLD_PROFILES.count}
+            onStep={onStep}
             labelMinus="Une série de moins"
             labelPlus="Une série de plus"
+          />
+          <Stepper
+            caption="RÉPÉTITIONS"
+            value={repsText(tag.reps)}
+            tagId={tag.id}
+            field="reps"
+            profile={HOLD_PROFILES.count}
+            onStep={onStep}
+            labelMinus="Une répétition de moins"
+            labelPlus="Une répétition de plus"
           />
         </View>
       </Animated.View>
@@ -110,16 +153,19 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onWeight, on
 
 /**
  * La fiche du bloc emporté (ouverte d'un toucher sur la pastille) : les exercices du bloc, et un
- * toucher sur l'un d'eux ouvre son réglage rapide (charge et séries). Chaque cran est écrit tout de suite
- * dans le planning. Sans toucher pendant 5 s, l'exercice ouvert se referme doucement.
+ * toucher sur l'un d'eux ouvre son réglage rapide (charge, séries, répétitions). Chaque cran s'affiche
+ * tout de suite ; le planning est écrit juste après (PERSIST_DEBOUNCE_MS sans nouveau cran, et à la
+ * fermeture). Sans toucher pendant ROW_IDLE_MS, l'exercice ouvert se referme doucement.
  * Les feuilles ne s'empilent jamais : pas de roue ici, des crans de + et −.
  */
 export default function CarriedBlockSheet({ screenH, carried, onClose }) {
   const [tags, setTags] = useState(null);
   const [activeId, setActiveId] = useState(null);
-  const [tick, setTick] = useState(0); // chaque réglage repart pour 5 s
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  // La liste vraie, mise à jour tout de suite à chaque cran (l'état React, lui, suit au dessin suivant) :
+  // pendant un maintien les crans arrivent plus vite que les dessins, chacun doit partir du précédent.
+  const tagsRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -129,6 +175,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
         closeRef.current?.(); // le bloc n'existe plus (supprimé ou archivé) : rien à montrer
         return;
       }
+      tagsRef.current = res.block.tags;
       setTags(res.block.tags);
     });
     return () => {
@@ -136,28 +183,69 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!activeId) return undefined;
-    const t = setTimeout(() => setActiveId(null), ROW_IDLE_MS);
-    return () => clearTimeout(t);
-  }, [activeId, tick]);
+  // Écriture dans le planning : regroupée (un seul envoi par exercice après une pause dans les crans).
+  const pendingRef = useRef({});
+  const persistTimerRef = useRef(null);
+  const flush = useCallback(() => {
+    if (persistTimerRef.current != null) {
+      clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    const pending = pendingRef.current;
+    pendingRef.current = {};
+    Object.keys(pending).forEach((tagId) => saveCarriedTag(tagId, pending[tagId]));
+  }, []);
+  const queuePersist = useCallback(
+    (tagId, values) => {
+      pendingRef.current[tagId] = { ...pendingRef.current[tagId], ...values };
+      if (persistTimerRef.current != null) clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = setTimeout(flush, PERSIST_DEBOUNCE_MS);
+    },
+    [flush]
+  );
+  useEffect(() => flush, [flush]); // à la fermeture, rien n'est perdu
 
-  const patch = useCallback((tagId, values) => {
-    setTags((prev) => (prev ? prev.map((t) => (t.id === tagId ? { ...t, ...values } : t)) : prev));
-    saveCarriedTag(tagId, values);
-    setTick((n) => n + 1);
+  // L'exercice ouvert se referme doucement après un moment sans toucher ; chaque cran repart de zéro.
+  const idleRef = useRef(null);
+  const bumpIdle = useCallback(() => {
+    if (idleRef.current != null) clearTimeout(idleRef.current);
+    idleRef.current = setTimeout(() => setActiveId(null), ROW_IDLE_MS);
+  }, []);
+  useEffect(() => {
+    if (activeId) bumpIdle();
+    else if (idleRef.current != null) {
+      clearTimeout(idleRef.current);
+      idleRef.current = null;
+    }
+  }, [activeId, bumpIdle]);
+  useEffect(
+    () => () => {
+      if (idleRef.current != null) clearTimeout(idleRef.current);
+    },
+    []
+  );
+
+  const onToggle = useCallback((tagId) => {
+    setActiveId((cur) => (cur === tagId ? null : tagId));
   }, []);
 
-  const tagsRef = useRef(tags);
-  tagsRef.current = tags;
-  const step = useCallback(
-    (tagId, key, dir) => {
-      const tag = (tagsRef.current || []).find((t) => t.id === tagId);
-      if (!tag) return;
-      const value = key === 'weight' ? stepWeight(tag.weight, dir) : stepSets(tag.sets, dir);
-      patch(tagId, { [key]: value });
+  // UN cran. Rend false quand il ne change rien (butée) : le maintien s'arrête là.
+  const onStep = useCallback(
+    (tagId, field, dir) => {
+      const current = tagsRef.current;
+      const tag = (current || []).find((t) => t.id === tagId);
+      if (!tag) return false;
+      const value =
+        field === 'weight' ? stepWeight(tag.weight, dir) : field === 'sets' ? stepSets(tag.sets, dir) : stepReps(tag.reps, dir);
+      if (value === tag[field]) return false;
+      const next = current.map((t) => (t.id === tagId ? { ...t, [field]: value } : t));
+      tagsRef.current = next;
+      setTags(next);
+      queuePersist(tagId, { [field]: value });
+      bumpIdle();
+      return true;
     },
-    [patch]
+    [queuePersist, bumpIdle]
   );
 
   const list = tags || [];
@@ -183,12 +271,8 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
                 tag={tag}
                 first={i === 0}
                 active={activeId === tag.id}
-                onToggle={() => {
-                  setActiveId((cur) => (cur === tag.id ? null : tag.id));
-                  setTick((n) => n + 1);
-                }}
-                onWeight={(dir) => step(tag.id, 'weight', dir)}
-                onSets={(dir) => step(tag.id, 'sets', dir)}
+                onToggle={onToggle}
+                onStep={onStep}
               />
             ))}
             {tags && list.length === 0 && <Text style={styles.empty}>Ce bloc n'a pas encore d'exercice.</Text>}
@@ -200,6 +284,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
             label="Ne plus emporter"
             onPress={() => {
               haptic.light();
+              flush();
               dropCarried();
               close();
             }}
@@ -254,28 +339,37 @@ const styles = StyleSheet.create({
   editorInner: {
     height: EDITOR_H,
     flexDirection: 'row',
-    gap: SPACE.md,
+    gap: SPACE.sm,
     paddingBottom: SPACE.md,
     alignItems: 'flex-end',
   },
   cell: {
     flex: 1,
+    height: CELL_H,
     borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.06)',
     paddingTop: SPACE.sm,
-    paddingBottom: SPACE.xs,
+    paddingBottom: SPACE.sm,
     paddingHorizontal: SPACE.sm,
   },
   cellCaption: {
     fontFamily: fonts.monoBold,
     fontSize: 9,
-    letterSpacing: 1.5,
+    letterSpacing: 1,
     color: 'rgba(255,255,255,0.45)',
     textAlign: 'center',
   },
-  stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  cellValue: {
+    fontFamily: fonts.display,
+    fontSize: 26,
+    lineHeight: 32,
+    color: '#FFFFFF',
+    textAlign: 'center',
+    marginBottom: SPACE.xs,
+  },
+  stepRow: { flexDirection: 'row', gap: SPACE.xs },
+  stepBtnWrap: { flex: 1 },
   stepBtn: {
-    width: 44,
     height: 44,
     borderRadius: 12,
     alignItems: 'center',
@@ -283,15 +377,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.08)',
   },
   stepGlyph: { fontFamily: fonts.sansBold, fontSize: 22, color: '#FFFFFF', marginTop: -2 },
-  cellValue: {
-    flexShrink: 1,
-    fontFamily: fonts.display,
-    fontSize: 26,
-    lineHeight: 32,
-    color: '#FFFFFF',
-    textAlign: 'center',
-    paddingHorizontal: SPACE.xs,
-  },
   empty: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,

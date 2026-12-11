@@ -36,7 +36,7 @@ const DIM_OPACITY = 0.5;
  *  2. un toucher : elle se déplie (nom du bloc, « 7 exos · jeudi »), et se replie sur l'épingle après 10 s ;
  *  3. un toucher sur le nom : la fiche s'ouvre (CarriedBlockSheet) ; en la fermant on retrouve l'étape 2.
  *
- * Premium seulement (porte 'planning.carry', lib/premiumFeatures.js). Cachée sur le Profil, les
+ * Gratuite pour tout le monde (décision du 11/12/2026). Cachée sur le Profil, les
  * Paramètres, dans le Planning lui-même (la fiche du bloc y est déjà), à la fin de séance et sur les
  * écrans d'accueil d'une nouvelle personne ; PRÉSENTE pendant le décompte et la séance (au centre,
  * au-dessus des commandes) (lib/carriedBlockShape.js). Disparaît quand l'application est fermée.

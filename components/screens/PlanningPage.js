@@ -25,7 +25,6 @@ import ExerciseDetailSheet from '../common/ExerciseDetailSheet';
 import MixLibrarySheet from '../common/MixLibrarySheet';
 import { usePremium } from '../../hooks/usePremium';
 import { gatePromptText } from '../../lib/premiumFeatures';
-import { denyPremium } from '../../hooks/usePremiumGate';
 import { useCarriedBlock } from '../../hooks/useCarriedBlock';
 import { carryBlock, dropCarried, setPlanningInView } from '../../lib/carriedBlock';
 import SaveFlashRing from '../common/SaveFlashRing';
@@ -871,14 +870,9 @@ function PlanningContent({
           readOnly={archived || !!findBlock(sheet.blockId).archivedAt}
           carry={{
             on: carriedState.carried?.blockId === sheet.blockId,
-            locked: !isPremium,
             onPress: () => {
               const block = findBlock(sheet.blockId);
               if (!block) return;
-              if (!isPremium) {
-                denyPremium(gatePromptText('planning.carry'));
-                return;
-              }
               if (carriedState.carried?.blockId === block.id) {
                 haptic.light();
                 dropCarried();
