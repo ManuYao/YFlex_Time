@@ -75,6 +75,27 @@ function ChartNote({ chart, stats, accent = GOLD }) {
   );
 }
 
+/**
+ * Le même habillage « Ce que je remarque », pour une phrase déjà écrite (les courbes de CurveCards) :
+ * le passage `strong` est en avant, puis le libellé et la pastille du ton. Aucune animation.
+ */
+export const RemarkBox = memo(function RemarkBox({ remark }) {
+  if (!remark || !remark.parts || !remark.parts.length) return null;
+  const mark = TONE_MARK[remark.tone] || TONE_MARK.plus;
+  return (
+    <View style={styles.box}>
+      <SoftFill level={3} />
+      <Parts parts={remark.parts} style={styles.remark} strongStyle={styles.remarkStrong} />
+      <View style={styles.foot}>
+        <Text style={styles.footLabel}>Ce que je remarque</Text>
+        <View style={[styles.chip, { backgroundColor: withAlpha(mark.color, 0.18) }]}>
+          <Text style={[styles.chipGlyph, { color: mark.color }]}>{mark.glyph}</Text>
+        </View>
+      </View>
+    </View>
+  );
+});
+
 export default memo(ChartNote);
 
 const styles = StyleSheet.create({

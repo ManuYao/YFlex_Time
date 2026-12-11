@@ -7,7 +7,7 @@ import FoldPanel from '../common/FoldPanel';
 import MultiLineChart from '../common/MultiLineChart';
 import RadarChart from '../common/RadarChart';
 import ScatterChart from '../common/ScatterChart';
-import { SoftFill } from '../common/SoftSurface';
+import { RemarkBox } from './ChartNote';
 import { GOLD } from '../../lib/buttonTokens';
 import { fonts } from '../../lib/fonts';
 import { getAllCategories } from '../../lib/exercises';
@@ -16,11 +16,11 @@ import {
   buildEffortScatter,
   buildFormatWeeks,
   buildMuscleRadar,
-  cumulativeSentence,
+  cumulativeRemark,
   formatCumValue,
-  formatWeeksSentence,
-  radarSentence,
-  scatterSentence,
+  formatWeeksRemark,
+  radarRemark,
+  scatterRemark,
 } from '../../lib/analysisCurves';
 
 // Les graphiques en courbes de l'Analyse avancée (liste d'idées du 10-11/12/2026 : radar, nuages de points,
@@ -29,17 +29,6 @@ import {
 // l'Analyse pour la vedette, des nuances de blanc pour le reste, la couleur du format pour un format.
 
 const WHITE = '#FFFFFF';
-
-// Petite phrase sous un graphique : un constat en mots simples, jamais un reproche.
-function CurveNote({ children }) {
-  if (!children) return null;
-  return (
-    <View style={styles.note}>
-      <SoftFill level={3} />
-      <Text style={styles.noteText}>{children}</Text>
-    </View>
-  );
-}
 
 function Legend({ children }) {
   return <View style={styles.legend}>{children}</View>;
@@ -73,11 +62,11 @@ function RadarCard({ sessions }) {
   if (!radar.enough) {
     return (
       <FoldPanel title="Équilibre musculaire" subtitle="Ce que tu travailles, groupe par groupe">
-        <CurveNote>
+        <Text style={styles.empty}>
           {radar.sessions > 0
             ? `Il faut au moins 2 séances MIX avec des exercices rangés par groupe : tu en as ${radar.sessions} sur les ${radar.days} derniers jours.`
             : 'Le radar se remplit avec tes séances MIX : chaque exercice ajouté depuis le Planning (ou reconnu par son nom) compte pour son groupe. Il apparaît après 2 séances.'}
-        </CurveNote>
+        </Text>
       </FoldPanel>
     );
   }
@@ -115,7 +104,7 @@ function RadarCard({ sessions }) {
         ))}
       </View>
 
-      <CurveNote>{radarSentence(radar)}</CurveNote>
+      <RemarkBox remark={radarRemark(radar)} />
       {radar.unknownPct >= 20 ? (
         <Text style={styles.footnote}>
           {`${radar.unknownPct} % de tes exercices n'ont pas de groupe : choisis une étiquette dans le Planning pour qu'ils comptent.`}
@@ -178,7 +167,7 @@ function CumulativeCard({ sessions }) {
         unit={metric === 'time' ? 'minutes' : 'count'}
       />
       {cum.projection ? <Text style={styles.caption}>Le pointillé prolonge ta courbe au rythme des 8 dernières semaines.</Text> : null}
-      <CurveNote>{cumulativeSentence(cum)}</CurveNote>
+      <RemarkBox remark={cumulativeRemark(cum)} />
     </FoldPanel>
   );
 }
@@ -206,7 +195,7 @@ function FormatWeeksCard({ sessions, timers }) {
         ))}
       </Legend>
       <MultiLineChart labels={f.labels} series={f.series} hidden={hidden} maxValue={f.maxValue} />
-      <CurveNote>{formatWeeksSentence(f)}</CurveNote>
+      <RemarkBox remark={formatWeeksRemark(f)} />
     </FoldPanel>
   );
 }
@@ -233,7 +222,7 @@ function ScatterCard({ sessions, timers }) {
       </Legend>
       <ScatterChart points={sc.points} colors={colors} axisMax={sc.axisMax} axisStep={sc.axisStep} trend={sc.trend} />
       <Text style={styles.caption}>La ligne pointillée est le maximum possible (effort = durée) ; la ligne pleine, ta tendance.</Text>
-      <CurveNote>{scatterSentence(sc)}</CurveNote>
+      <RemarkBox remark={scatterRemark(sc)} />
     </FoldPanel>
   );
 }
@@ -279,7 +268,6 @@ const styles = StyleSheet.create({
   rowLabel: { flexGrow: 1, flexShrink: 1, fontFamily: fonts.sansMedium, fontSize: 13, color: 'rgba(255,255,255,0.8)' },
   rowPrev: { fontFamily: fonts.monoRegular, fontSize: 11, color: 'rgba(255,255,255,0.4)', minWidth: 40, textAlign: 'right' },
   rowNow: { fontFamily: fonts.monoBold, fontSize: 12, color: '#FFFFFF', minWidth: 44, textAlign: 'right' },
-  note: { marginTop: 16, borderRadius: 18, overflow: 'hidden', paddingHorizontal: 16, paddingVertical: 14 },
-  noteText: { fontFamily: fonts.sansSemibold, fontSize: 15, lineHeight: 22, color: 'rgba(255,255,255,0.88)' },
+  empty: { fontFamily: fonts.sansMedium, fontSize: 13.5, lineHeight: 20, color: 'rgba(255,255,255,0.6)' },
   footnote: { marginTop: 10, fontFamily: fonts.sansMedium, fontSize: 11.5, lineHeight: 16, color: 'rgba(255,255,255,0.5)' },
 });
