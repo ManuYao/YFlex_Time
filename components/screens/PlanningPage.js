@@ -62,6 +62,7 @@ import {
   evolutionText,
   indexSeries,
   previewTags,
+  tagDetailText,
 } from '../../lib/blockCardShape';
 import {
   DAYS,
@@ -1022,10 +1023,11 @@ function BlockCard({
         )}
       </View>
 
-      {/* Deux cases côte à côte (maquette du 11/12/2026) : à gauche l'ÉVOLUTION de la charge (un toucher ouvre la
-          liste des courbes du bloc), à droite les ÉTIQUETTES en petit (un toucher les ouvre en grand). Le
-          maintien de 2 s lance toujours le bloc en MIX depuis ces deux cases. */}
-      <View style={styles.tiles}>
+      {/* Fiche aérée (retour du 11/12/2026 : « agrandir, laisser respirer ») : UNE colonne pleine largeur, peu
+          d'informations à la fois. En haut l'ÉVOLUTION de la charge (un toucher ouvre la liste des courbes du
+          bloc), dessous les trois premières ÉTIQUETTES en lignes (un toucher ouvre toute la liste). Le maintien
+          de 2 s lance toujours le bloc en MIX depuis ces zones. */}
+      <View style={styles.stack}>
         <PressTap
           onPress={() => {
             // Le maintien a abouti : le relâchement du doigt ne doit pas en plus ouvrir la feuille.
@@ -1037,10 +1039,9 @@ function BlockCard({
           onPressStart={launchable ? startHold : undefined}
           onPressEnd={launchable ? endHold : undefined}
           pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
-          tapScale={0.97}
+          tapScale={0.98}
           accessibilityLabel="Évolution des charges de ce bloc"
-          containerStyle={styles.evoCol}
-          style={[styles.tile, { backgroundColor: tileTint }]}
+          style={[styles.evoTile, { backgroundColor: tileTint }]}
         >
           <View style={styles.tileKickerRow}>
             <Text style={styles.tileKicker}>ÉVOLUTION</Text>
@@ -1057,12 +1058,7 @@ function BlockCard({
                 {evo.caption}
               </Text>
               {evo.curve ? (
-                <MiniCurve points={evoRaw.points} color={accent ? accent.text : '#FFFFFF'} height={30} style={styles.evoCurve} />
-              ) : null}
-              {evo.sub ? (
-                <Text style={styles.evoSub} numberOfLines={1}>
-                  {evo.sub}
-                </Text>
+                <MiniCurve points={evoRaw.points} color={accent ? accent.text : '#FFFFFF'} height={40} style={styles.evoCurve} />
               ) : null}
             </>
           )}
@@ -1077,26 +1073,30 @@ function BlockCard({
           onPressStart={launchable ? startHold : undefined}
           onPressEnd={launchable ? endHold : undefined}
           pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
-          tapScale={0.97}
+          tapScale={0.98}
           accessibilityLabel={`Étiquettes du bloc ${block.name}, ouvrir la liste`}
-          containerStyle={styles.tagsCol}
-          style={[styles.tile, { backgroundColor: tileTint }]}
+          style={styles.tagList}
         >
           {shown.length === 0 ? (
             <Text style={styles.addHint}>{archived ? 'Aucun exercice' : '+ Ajouter un exercice'}</Text>
           ) : (
-            <View style={styles.pills}>
-              {shown.map((tag) => {
-                const chip = categoryChip(tag.category, archived);
-                return (
-                  <View key={tag.id} style={[styles.pill, { backgroundColor: chip.bg }]}>
-                    <Text style={[styles.pillText, { color: chip.text }]} numberOfLines={2}>
-                      {tag.label}
+            shown.map((tag, i) => {
+              const chip = categoryChip(tag.category, archived);
+              const detail = tagDetailText(tag);
+              return (
+                <View key={tag.id} style={[styles.tagRow, i > 0 && styles.tagRowLine]}>
+                  <View style={[styles.tagDot, { backgroundColor: chip.text }]} />
+                  <Text style={styles.tagRowLabel} numberOfLines={1}>
+                    {tag.label}
+                  </Text>
+                  {detail ? (
+                    <Text style={styles.tagRowDetail} numberOfLines={1}>
+                      {detail}
                     </Text>
-                  </View>
-                );
-              })}
-            </View>
+                  ) : null}
+                </View>
+              );
+            })
           )}
           {shown.length > 0 && (
             <View style={styles.tagsFooter}>
@@ -1521,7 +1521,7 @@ const styles = StyleSheet.create({
   cardTitle: {
     flexShrink: 1,
     fontFamily: fonts.sansBold,
-    fontSize: 16,
+    fontSize: 20,
     color: '#FFFFFF',
   },
   // Menu ⋮ : bouton rond de 32 dp, mais qui n'occupe dans la mise en page
@@ -1531,19 +1531,16 @@ const styles = StyleSheet.create({
   blockMenu: {
     margin: -8,
   },
-  // Fiche d'un bloc : deux cases côte à côte (12 entre elles), de même hauteur. La largeur se règle sur le
-  // conteneur de la zone d'appui (PressTap : `containerStyle`), la case remplit ce conteneur.
-  tiles: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: SPACE.md,
+  // Fiche d'un bloc (retour du 11/12/2026 : « agrandir, laisser respirer ») : une colonne pleine largeur,
+  // 16 entre l'évolution et les étiquettes. Seule l'évolution a une case (un seul niveau de cadre dans la
+  // carte) ; les étiquettes sont de simples lignes, sans boîte autour.
+  stack: {
+    gap: SPACE.lg,
   },
-  evoCol: { flex: 5 },
-  tagsCol: { flex: 7 },
-  tile: {
-    flex: 1,
-    borderRadius: 18,
-    padding: SPACE.md,
+  evoTile: {
+    borderRadius: 20,
+    paddingHorizontal: SPACE.xl,
+    paddingVertical: SPACE.lg,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
   },
@@ -1551,85 +1548,87 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: SPACE.sm,
+    marginBottom: SPACE.xs,
   },
   tileKicker: {
     fontFamily: fonts.monoBold,
-    fontSize: 10,
-    letterSpacing: 1.5,
+    fontSize: 11,
+    letterSpacing: 2,
     color: 'rgba(255,255,255,0.50)',
   },
   // Chiffre vedette : la police des chiffres (×1,18 pour la hauteur de ligne, piège n°15).
   evoBig: {
     fontFamily: fonts.display,
-    fontSize: 32,
-    lineHeight: 38,
+    fontSize: 44,
+    lineHeight: 52,
     color: '#FFFFFF',
   },
   evoCaption: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.60)',
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.65)',
   },
   evoCurve: {
-    marginTop: SPACE.sm,
-  },
-  evoSub: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    color: 'rgba(255,255,255,0.45)',
-    marginTop: SPACE.sm,
+    marginTop: SPACE.md,
   },
   evoLocked: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
-    color: 'rgba(255,255,255,0.60)',
+    fontSize: 14,
+    lineHeight: 20,
+    color: 'rgba(255,255,255,0.65)',
+    marginTop: SPACE.xs,
   },
-  // Étiquettes en petit : 2 par ligne, même largeur, pas de texte coupé net (2 lignes au plus).
-  pills: {
+  // Étiquettes : trois lignes pleine largeur (rien n'est coupé), une pastille de la couleur du groupe, le
+  // réglage à droite. Pas de cadre autour : la carte porte déjà le verre doux.
+  tagList: {
+    paddingHorizontal: SPACE.xs,
+  },
+  tagRow: {
+    minHeight: 48,
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: SPACE.sm,
-  },
-  pill: {
-    width: '48%',
-    minHeight: 40,
-    borderRadius: 12,
-    paddingHorizontal: SPACE.sm,
-    paddingVertical: SPACE.xs,
     alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: SURFACE_HIGHLIGHT,
+    gap: SPACE.md,
   },
-  pillText: {
+  tagRowLine: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.10)',
+  },
+  tagDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  tagRowLabel: {
+    flex: 1,
     fontFamily: fonts.sansSemibold,
-    fontSize: 11.5,
-    lineHeight: 14,
-    textAlign: 'center',
+    fontSize: 17,
+    color: '#FFFFFF',
+  },
+  tagRowDetail: {
+    fontFamily: fonts.monoRegular,
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.60)',
   },
   tagsFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 'auto',
-    paddingTop: SPACE.md,
+    paddingTop: SPACE.sm,
   },
   tagsMore: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
+    fontSize: 13,
     color: 'rgba(255,255,255,0.50)',
   },
   addHint: {
     fontFamily: fonts.sansSemibold,
-    fontSize: 13,
+    fontSize: 15,
     color: 'rgba(255,255,255,0.55)',
     textAlign: 'center',
     marginVertical: SPACE.lg,
   },
-  // Proposition (conseil de charge) : un bandeau calme sous les deux cases, 12 plus bas.
+  // Proposition (conseil de charge) : un bandeau calme sous la colonne, 16 plus bas.
   proposalWrap: {
-    marginTop: SPACE.md,
+    marginTop: SPACE.lg,
   },
   proposal: {
     flexDirection: 'row',
