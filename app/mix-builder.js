@@ -57,6 +57,8 @@ import {
   countAutoRestGaps,
   insertAutoRests,
   getBlockType,
+  blockTypePatch,
+  SWITCHABLE_BLOCK_TYPES,
   getBlockDuration,
   getMixTotalDuration,
   hasEstimatedDuration,
@@ -1899,6 +1901,39 @@ function FieldLabel({ text, typing, onPress }) {
   );
 }
 
+// Les points de couleur d'en-tête : un par type (AMRAP, BASIC, EMOM, TABATA). Toucher un point change le type du
+// bloc sans le refaire (nom, note et rôle restent). Le type en cours est cerclé ; le retoucher ne fait rien.
+function TypeDots({ current, onPick }) {
+  const haptic = useHaptic();
+  return (
+    <View style={sheetStyles.typeDots} accessibilityRole="radiogroup" accessibilityLabel="Type du bloc">
+      {SWITCHABLE_BLOCK_TYPES.map((id) => {
+        const t = getBlockType(id);
+        const active = id === current;
+        return (
+          <PressTap
+            key={id}
+            selected={active}
+            onPress={() => {
+              if (!active) onPick(id);
+            }}
+            onHapticIn={active ? undefined : haptic.selection}
+            tapScale={0.88}
+            hitSlop={6}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={t.name}
+          >
+            <View style={[sheetStyles.typeDotRing, active && { borderColor: t.color }]}>
+              <View style={[sheetStyles.typeDot, { backgroundColor: t.color }]} />
+            </View>
+          </PressTap>
+        );
+      })}
+    </View>
+  );
+}
+
 function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
   const haptic = useHaptic();
   const [labelDraft, setLabelDraft] = useState(block?.label || '');
@@ -1979,18 +2014,33 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
           <View style={sheetStyles.headerRow}>
             <View style={{ flex: 1, paddingRight: 12 }}>
               <Text style={sheetStyles.kicker}>BLOC {type.name}</Text>
-              <TextInput
-                value={labelDraft}
-                onChangeText={(v) => {
-                  setLabelDraft(v);
-                  onUpdate({ label: v });
-                }}
-                style={sheetStyles.titleInput}
-                maxLength={32}
-                selectionColor={type.color}
-                placeholder="Nom du bloc"
-                placeholderTextColor="rgba(255,255,255,0.30)"
-              />
+              <View style={sheetStyles.titleRow}>
+                <TextInput
+                  value={labelDraft}
+                  onChangeText={(v) => {
+                    setLabelDraft(v);
+                    onUpdate({ label: v });
+                  }}
+                  style={[sheetStyles.titleInput, { flex: 1 }]}
+                  maxLength={32}
+                  selectionColor={type.color}
+                  placeholder="Nom du bloc"
+                  placeholderTextColor="rgba(255,255,255,0.30)"
+                />
+                {block.type !== 'rest' && (
+                  <TypeDots
+                    current={block.type}
+                    onPick={(id) => {
+                      const patch = blockTypePatch(block, id);
+                      if (!patch) return;
+                      // Un clavier numérique ouvert viserait un réglage qui n'existe peut-être plus.
+                      Keyboard.dismiss();
+                      setTypingField(null);
+                      onUpdate(patch);
+                    }}
+                  />
+                )}
+              </View>
             </View>
             <IconButton
               icon="close"
@@ -2759,6 +2809,31 @@ const sheetStyles = StyleSheet.create({
     fontSize: 22,
     color: '#FFFFFF',
     letterSpacing: -0.5,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+  },
+  typeDots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  // Cercle de 26 dp : le contour (transparent tant que le type n'est pas le bon) évite que la rangée saute.
+  typeDotRing: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  typeDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
   },
   titleInput: {
     fontFamily: fonts.sansExtraBold,
