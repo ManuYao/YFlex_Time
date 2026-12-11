@@ -35,6 +35,8 @@ import { useHoldRepeat } from '../../hooks/useHoldRepeat';
 // MOTION.morph). Hauteurs fixes, jamais mesurées.
 const CELL_H = 108;
 const CELL_S = 64; // petite case : titre + chiffre
+const BIG_W = 33.3; // largeur de la charge et d'une case agrandie (% de la ligne)
+const SMALL_W = 24; // largeur d'une petite case
 const CELL_MARGIN = 4; // demi-écart entre deux cases (8 au total)
 const EDITOR_H = CELL_H + SPACE.md;
 const OPEN_MS = 280;
@@ -59,6 +61,7 @@ const FieldCell = memo(function FieldCell({
   labelMinus,
   labelPlus,
   small = false,
+  shortCaption,
 }) {
   const still = useStill();
   const stepMinus = useCallback(() => onStep(tagId, field, -1), [onStep, tagId, field]);
@@ -78,7 +81,8 @@ const FieldCell = memo(function FieldCell({
   }, [small, still, isOpen, anyOpen, e, v]);
 
   const outerStyle = useAnimatedStyle(() => ({
-    flexGrow: small ? v.value : 1, // charge = un tiers, comme avant ; une case agrandie garde la même largeur qu'elle
+    // Largeurs en % de la ligne : charge = un tiers (comme avant) ; petite case = un quart ; agrandie = un tiers (comme la charge).
+    width: small ? `${v.value * (SMALL_W + (BIG_W - SMALL_W) * e.value)}%` : `${BIG_W}%`,
     opacity: v.value,
     marginHorizontal: CELL_MARGIN * v.value,
     height: small ? CELL_S + (CELL_H - CELL_S) * e.value : CELL_H,
@@ -99,7 +103,7 @@ const FieldCell = memo(function FieldCell({
       >
         <View style={styles.captionRow}>
           <Text style={styles.cellCaption} numberOfLines={1} ellipsizeMode="clip">
-            {caption}
+            {small && !isOpen && shortCaption ? shortCaption : caption}
           </Text>
           <Animated.View style={[styles.hint, hintStyle]} pointerEvents="none">
             <Svg width={8} height={8} viewBox="0 0 10 10" fill="none">
@@ -229,6 +233,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
             />
             <FieldCell
               caption="RÉPÉTITIONS"
+              shortCaption="RÉP."
               value={repsText(tag.reps)}
               tagId={tag.id}
               field="reps"
@@ -415,12 +420,12 @@ const styles = StyleSheet.create({
   editorInner: {
     height: EDITOR_H,
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center', // séries et répétitions (plus basses) sont centrées en hauteur face à la charge
     paddingBottom: SPACE.md,
     marginHorizontal: -CELL_MARGIN, // chaque case porte déjà sa marge de 4 : les bords restent alignés
   },
   cellOuter: {
-    flexBasis: 0,
     height: CELL_H,
     overflow: 'hidden',
     borderRadius: 16,
