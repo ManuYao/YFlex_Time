@@ -35,6 +35,7 @@ import { AuthProvider } from '../contexts/AuthContext';
 import LibraryLimitGate from '../components/common/LibraryLimitGate';
 import MixPauseGate from '../components/common/MixPauseGate';
 import PremiumPromptGate from '../components/common/PremiumPromptGate';
+import CarriedBlockPill from '../components/common/CarriedBlockPill';
 import MemoryBadge from '../components/common/MemoryBadge';
 import BatteryEcoGate from '../components/common/BatteryEcoGate';
 import PageCurtainHost from '../components/common/PageCurtainHost';
@@ -249,6 +250,8 @@ export default function RootLayout() {
                 <MixPauseGate />
                 {/* Pop-up Premium commun (refus d'une fonction réservée) : couronne + « Voir Premium ». */}
                 <PremiumPromptGate />
+                {/* Bloc du Planning emporté : petite pastille en bas à droite, partout sauf Profil (lib/carriedBlock.js). */}
+                <CarriedBlockPill />
                 {/* Compteur de mémoire (Paramètres › Mémoire) : rien tant que le réglage est coupé. */}
                 <MemoryBadge />
                 {/* Économie de batterie : coupe les décors animés à 20 % (lib/batteryEco.js). */}

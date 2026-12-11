@@ -124,7 +124,7 @@ const TIER_RINGS = [
 
 export const ICON_NAMES = [
   'amrap', 'basic', 'emom', 'tabata', 'mix', 'rest',
-  'crown', 'flame', 'sessions', 'clock', 'help', 'trophies', 'medal', 'lock', 'check', 'close',
+  'crown', 'flame', 'sessions', 'clock', 'help', 'trophies', 'medal', 'lock', 'check', 'close', 'pin',
   'loop', 'pulse', 'dumbbell', 'repeat', 'stopwatch', 'bolt', 'link', 'blocks', 'puzzle',
   'voice', 'sliders', 'voices', 'bandage', 'headphones', 'speaker', 'drop', 'stop', 'progress',
   'infinity', 'no-ads', 'palette',
@@ -292,6 +292,9 @@ export default function AppIcon({ name, size = 20, color = '#FFFFFF', opacity = 
       break;
     case 'close':
       body = <Path {...line} d="M6.5 6.5l11 11M17.5 6.5l-11 11" />;
+      break;
+    case 'pin':
+      body = <Path {...line} d="M12 17v4.5M9 3.5h6l-1 5.5 3.5 4H6.5L10 9z" />;
       break;
 
     case 'loop':

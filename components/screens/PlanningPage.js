@@ -25,6 +25,9 @@ import ExerciseDetailSheet from '../common/ExerciseDetailSheet';
 import MixLibrarySheet from '../common/MixLibrarySheet';
 import { usePremium } from '../../hooks/usePremium';
 import { gatePromptText } from '../../lib/premiumFeatures';
+import { denyPremium } from '../../hooks/usePremiumGate';
+import { useCarriedBlock } from '../../hooks/useCarriedBlock';
+import { carryBlock, dropCarried, setPlanningInView } from '../../lib/carriedBlock';
 import SaveFlashRing from '../common/SaveFlashRing';
 import ShineSweep from '../common/ShineSweep';
 import MiniToast from '../common/MiniToast';
@@ -142,6 +145,17 @@ function PlanningContent({
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { saveCurrentMix, library } = useTimers();
+  // Bloc emporté (la pastille) : le bouton « Emporter » de la fiche des étiquettes le lit, et la
+  // pastille se cache tant que cette page est à l'écran (la fiche du bloc y est déjà).
+  const carriedState = useCarriedBlock();
+  // Au focus de l'écran seulement : si on ouvre les Réglages depuis le Planning, il reste monté
+  // dessous et la pastille doit réapparaître.
+  useFocusEffect(
+    useCallback(() => {
+      setPlanningInView(pageIndex === 1);
+      return () => setPlanningInView(false);
+    }, [pageIndex])
+  );
   const planningMixLink = usePlanningMixLink();
   const launchMix = useMixLauncher();
   const [planning, setPlanning] = useState(emptyPlanning);
@@ -855,6 +869,25 @@ function PlanningContent({
           tags={findBlock(sheet.blockId).tags}
           adviceByTag={adviceByTag}
           readOnly={archived || !!findBlock(sheet.blockId).archivedAt}
+          carry={{
+            on: carriedState.carried?.blockId === sheet.blockId,
+            locked: !isPremium,
+            onPress: () => {
+              const block = findBlock(sheet.blockId);
+              if (!block) return;
+              if (!isPremium) {
+                denyPremium(gatePromptText('planning.carry'));
+                return;
+              }
+              if (carriedState.carried?.blockId === block.id) {
+                haptic.light();
+                dropCarried();
+                return;
+              }
+              haptic.success();
+              carryBlock({ dayKey, blockId: block.id, name: block.name, count: block.tags.length });
+            },
+          }}
           onPickTag={(tagId) => {
             afterListRef.current = { type: 'detail', blockId: sheet.blockId, tagId };
           }}

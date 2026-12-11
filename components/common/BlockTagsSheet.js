@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, ScrollView } from 'react-native';
 import BottomSheet from './BottomSheet';
 import PressTap from './PressTap';
 import AppIcon from './AppIcon';
+import Button from './Button';
 import { fonts } from '../../lib/fonts';
 import { SPACE } from '../../lib/spacing';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
@@ -20,17 +21,39 @@ import { haptic } from '../../hooks/useHaptic';
  * page l'ouvre après la fermeture de celle-ci (voir PlanningPage).
  *
  * `readOnly` : bloc ou jour archivé, on peut seulement lire.
+ * `carry` : le bouton « Emporter » en haut à droite (demande du 11/12/2026, voir lib/carriedBlock.js) :
+ * `{ on, locked, onPress }` — `on` : ce bloc est déjà emporté ; `locked` : Premium requis (couronne).
  */
-export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, readOnly, onPickTag, onAdd, onClose }) {
+export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, readOnly, carry, onPickTag, onAdd, onClose }) {
   const list = Array.isArray(tags) ? tags : [];
   return (
     <BottomSheet screenH={screenH} onClose={onClose} zIndex={90}>
       {({ close }) => (
         <View>
-          <Text style={styles.kicker}>ÉTIQUETTES</Text>
-          <Text style={styles.title} numberOfLines={1}>
-            {blockName || 'Bloc'}
-          </Text>
+          <View style={styles.head}>
+            <View style={styles.headText}>
+              <Text style={styles.kicker}>ÉTIQUETTES</Text>
+              <Text style={styles.title} numberOfLines={1}>
+                {blockName || 'Bloc'}
+              </Text>
+            </View>
+            {!readOnly && !!carry && (
+              <Button
+                variant="glass"
+                size="sm"
+                icon={carry.locked ? 'crown' : carry.on ? 'check' : 'pin'}
+                label={carry.on ? 'Emporté' : 'Emporter'}
+                accessibilityLabel={
+                  carry.on
+                    ? 'Ne plus emporter ce bloc'
+                    : carry.locked
+                      ? 'Emporter ce bloc (Premium)'
+                      : 'Emporter ce bloc : il te suit dans toute l\'application'
+                }
+                onPress={carry.onPress}
+              />
+            )}
+          </View>
 
           <ScrollView
             style={{ maxHeight: Math.round(screenH * 0.55) }}
@@ -88,6 +111,14 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
 }
 
 const styles = StyleSheet.create({
+  head: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: SPACE.md,
+    marginBottom: SPACE.lg,
+  },
+  headText: { flex: 1 },
   kicker: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
@@ -100,7 +131,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     color: '#FFFFFF',
     letterSpacing: -0.5,
-    marginBottom: SPACE.lg,
   },
   list: {
     paddingBottom: SPACE.sm,
