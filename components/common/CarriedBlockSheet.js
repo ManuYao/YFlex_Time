@@ -387,11 +387,10 @@ const TagRow = memo(function TagRow({
 });
 
 /**
- * Le petit éditeur de nom (dans la fiche même : les feuilles ne s'empilent jamais). Deux usages :
- *  - « + » : ajouter un exercice au bloc ;
- *  - toucher le titre d'un exercice déroulé : le renommer, ou ajouter un nouvel exercice portant ce nom.
+ * Le petit éditeur de nom (dans la fiche même : les feuilles ne s'empilent jamais) : on le rouvre en touchant
+ * le titre d'un exercice déroulé, pour le renommer. (L'ajout d'un exercice passe par la bibliothèque, bouton +.)
  */
-function NameEditor({ mode, initial, busy, onRename, onAdd, onCancel }) {
+function NameEditor({ initial, busy, onRename, onCancel }) {
   const [name, setName] = useState(initial || '');
   const clean = name.trim();
   const unchanged = clean === (initial || '').trim();
@@ -400,26 +399,17 @@ function NameEditor({ mode, initial, busy, onRename, onAdd, onCancel }) {
       <TextInput
         value={name}
         onChangeText={setName}
-        placeholder={mode === 'add' ? "Nom de l'exercice" : "Nom de l'exercice"}
+        placeholder="Nom de l'exercice"
         placeholderTextColor="rgba(255,255,255,0.30)"
         selectionColor="#FFFFFF"
         maxLength={TAG_NAME_MAX}
         autoFocus
         style={styles.input}
         returnKeyType="done"
-        onSubmitEditing={() => clean && (mode === 'add' ? onAdd(clean) : !unchanged && onRename(clean))}
+        onSubmitEditing={() => clean && !unchanged && onRename(clean)}
       />
       <View style={styles.editorBtns}>
-        {mode === 'edit' && (
-          <Button variant="solid" fullWidth label="Renommer" disabled={!clean || unchanged || busy} onPress={() => onRename(clean)} />
-        )}
-        <Button
-          variant={mode === 'edit' ? 'glass' : 'solid'}
-          fullWidth
-          label={mode === 'edit' ? 'Ajouter en plus' : 'Ajouter'}
-          disabled={!clean || busy}
-          onPress={() => onAdd(clean)}
-        />
+        <Button variant="solid" fullWidth label="Renommer" disabled={!clean || unchanged || busy} onPress={() => onRename(clean)} />
         <Button variant="ghost" fullWidth label="Annuler" onPress={onCancel} />
       </View>
     </View>
@@ -579,8 +569,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
       setBusy(true);
       flush();
       try {
-        if (kind === 'rename' && editor?.tagId) await renameCarriedTag(editor.tagId, label);
-        else await addCarriedTag(label);
+        if (editor?.tagId) await renameCarriedTag(editor.tagId, label);
         await reloadTags();
       } finally {
         setBusy(false);
@@ -656,12 +645,10 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
 
           {editor ? (
             <NameEditor
-              key={editor.mode + (editor.tagId || '')}
-              mode={editor.mode}
-              initial={editor.mode === 'edit' ? (list.find((t) => t.id === editor.tagId) || {}).label : ''}
+              key={editor.tagId}
+              initial={(list.find((t) => t.id === editor.tagId) || {}).label}
               busy={busy}
               onRename={(label) => submitName('rename', label)}
-              onAdd={(label) => submitName('add', label)}
               onCancel={() => setEditor(null)}
             />
           ) : (
