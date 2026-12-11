@@ -420,7 +420,7 @@ const styles = StyleSheet.create({
   editorInner: {
     height: EDITOR_H,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start', // les cases se suivent, collées avec le petit écart de 8
     alignItems: 'center', // séries et répétitions (plus basses) sont centrées en hauteur face à la charge
     paddingBottom: SPACE.md,
     marginHorizontal: -CELL_MARGIN, // chaque case porte déjà sa marge de 4 : les bords restent alignés
