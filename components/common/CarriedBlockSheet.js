@@ -7,6 +7,7 @@ import BottomSheet from './BottomSheet';
 import PressTap from './PressTap';
 import Button from './Button';
 import AppIcon from './AppIcon';
+import ExerciseLibrarySheet from './ExerciseLibrarySheet';
 import { fonts } from '../../lib/fonts';
 import { SPACE } from '../../lib/spacing';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
@@ -440,6 +441,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
   const [moveId, setMoveId] = useState(null);
   const [editor, setEditor] = useState(null); // null | { mode: 'add' } | { mode: 'edit', tagId }
   const [busy, setBusy] = useState(false);
+  const [library, setLibrary] = useState(false); // la bibliothèque d'exercices (bouton +) remplace la fiche le temps du choix
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   // La liste vraie, mise à jour tout de suite à chaque cran (l'état React, lui, suit au dessin suivant) :
@@ -608,6 +610,23 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
   );
 
   const list = tags || [];
+  // Bouton + : la bibliothèque d'exercices (la même que celle du Planning) prend la place de la fiche ; les
+  // feuilles ne s'empilent jamais. Fermée, on retrouve la fiche avec la liste à jour.
+  if (library) {
+    return (
+      <ExerciseLibrarySheet
+        screenH={screenH}
+        blockName={carried.name}
+        preferredCategory={list[list.length - 1]?.category ?? null}
+        highlightCategories={[]}
+        onClose={() => setLibrary(false)}
+        onPick={async (exercise) => {
+          await addCarriedTag(exercise.label, exercise.category);
+          await reloadTags();
+        }}
+      />
+    );
+  }
   return (
     <BottomSheet screenH={screenH} onClose={onClose} zIndex={95} keyboardAware>
       {({ close }) => (
@@ -623,7 +642,10 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
               <PressTap
                 tapScale={0.9}
                 onHapticIn={haptic.light}
-                onPress={() => setEditor({ mode: 'add' })}
+                onPress={() => {
+                  flush();
+                  setLibrary(true);
+                }}
                 accessibilityLabel="Ajouter un exercice"
                 style={[styles.roundBtn, styles.addBtn]}
               >
