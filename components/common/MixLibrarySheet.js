@@ -258,8 +258,9 @@ export default function MixLibrarySheet({
         canKeep={canKeep}
         fullText={`Tes ${FREE_CREATIONS} créations gratuites sont pleines.`}
         onKeep={() => keepWithoutPlanning(m)}
-        onDeleteAll={() => {
+        onDeleteAll={async () => {
           setAskDeleteId(null);
+          await planningMixLink.removeLinkedBlock(m);
           handleDelete(m, published);
         }}
         onCancel={() => setAskDeleteId(null)}
@@ -595,7 +596,7 @@ function PlanningDeleteAsk({ keepLabel, canKeep, fullText, onKeep, onDeleteAll, 
     <View style={styles.askBox}>
       <SoftFill color={PLANNING_MIX_COLOR} level={2} />
       <Text style={styles.askTitle}>Ce mix est dans ton planning.</Text>
-      <Text style={styles.askSub}>Ton planning ne change pas.</Text>
+      <Text style={styles.askSub}>Le supprimer retire aussi son bloc du planning.</Text>
       <Button
         variant="glass"
         size="sm"

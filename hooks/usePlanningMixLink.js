@@ -5,7 +5,7 @@ import { useTimers } from '../contexts/TimersContext';
 import { usePremium } from './usePremium';
 import { hasRoomFor, limitKindOf, staleLinkedMixes } from '../lib/libraryLimits';
 import { unlinkFromPlanning } from '../lib/planningMix';
-import { PLANNING_KEY, findBlockById, loadArchives } from '../lib/planning';
+import { PLANNING_KEY, findBlockById, loadArchives, loadPlanning, removeBlock } from '../lib/planning';
 import { unpublishMix } from '../lib/publicMixes';
 
 /**
@@ -54,6 +54,18 @@ export function usePlanningMixLink() {
     [currentMix, saveCurrentMix]
   );
 
+  // « Tout supprimer » depuis Mes mix : le bloc du Planning auquel le mix est lié disparaît aussi (retour du
+  // 11/12/2026 : une suppression doit partir de partout, jamais rester d'un côté). Ne lève pas.
+  const removeLinkedBlock = useCallback(async (mix) => {
+    try {
+      const blockId = mix?.planning?.blockId;
+      if (!blockId) return;
+      const planning = await loadPlanning();
+      const found = findBlockById(planning, blockId);
+      if (found) await removeBlock(planning, found.dayKey, blockId);
+    } catch {}
+  }, []);
+
   const deleteCompletely = useCallback(
     async (mix) => {
       await removeFromLibrary(mix.id);
@@ -91,5 +103,5 @@ export function usePlanningMixLink() {
     }
   }, [library, currentMix, saveAsLibraryEntry, saveCurrentMix]);
 
-  return { canKeep, keepWithoutPlanning, deleteCompletely, reconcileOrphans, detachCurrentFromBlock };
+  return { canKeep, keepWithoutPlanning, deleteCompletely, reconcileOrphans, detachCurrentFromBlock, removeLinkedBlock };
 }

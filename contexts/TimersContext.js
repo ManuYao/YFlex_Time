@@ -192,7 +192,9 @@ export function TimersProvider({ children }) {
   // entrée existante, c'est celle-là qui est mise à jour (garde anti-doublon de
   // lib/mixes.js addToLibrary), avec son id à elle — pas forcément celui passé.
   const saveAsLibraryEntry = useCallback(async (mix) => {
-    const next = await persistAddToLibrary(mix);
+    // discarded ne vit que sur le MIX courant d'un mix supprimé : jamais dans la bibliothèque.
+    const { discarded: _discarded, ...clean } = mix || {};
+    const next = await persistAddToLibrary(mix ? clean : mix);
     setLibrary(next);
     return next.find((m) => m.id === mix.id) || next.find((m) => m.uid && m.uid === mix.uid) || null;
   }, []);
@@ -218,6 +220,15 @@ export function TimersProvider({ children }) {
   const removeFromLibrary = useCallback(async (id) => {
     const next = await persistRemoveFromLibrary(id);
     setLibrary(next);
+    // Le mix supprimé ne doit pas revenir : s'il est aussi le MIX courant, on le marque « jeté » (et on coupe son
+    // lien avec le Planning). Sans ça, charger un autre mix le « rangeait » de nouveau dans Mes mix (shouldStashMix).
+    const cur = currentMixRef.current;
+    if (cur && cur.id === id) {
+      const { planning: _planning, ...rest } = cur;
+      const discarded = { ...rest, discarded: true };
+      setCurrentMixState(discarded);
+      await persistCurrentMix(discarded);
+    }
   }, []);
 
   // « Mes mix actifs » (perte de Premium) : les mix choisis restent actifs, les
