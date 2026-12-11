@@ -4,6 +4,7 @@ import * as Updates from 'expo-updates';
 
 import { forceSplashNextLaunch } from '../lib/splash';
 import { noteMemory } from '../lib/memoryTrail';
+import { useOtaState } from '../lib/otaState';
 
 // Pas de re-vérification plus d'une fois par minute quand on revient au
 // premier plan : le check est léger mais inutile en rafale.
@@ -32,7 +33,9 @@ const RECHECK_MIN_MS = 60 * 1000;
  * est faux et les appels lèveraient — `diagnostics.isEnabled` le reflète.
  */
 export function useOtaUpdate() {
-  const { isUpdatePending, downloadedUpdate } = Updates.useUpdates();
+  // Lu dans lib/otaState.js (alimenté par OtaStateProbe) et non par `Updates.useUpdates()` : ce dernier re-dessine
+  // à chaque message de progression du téléchargement (~960 par mise à jour).
+  const { pending: isUpdatePending, updateId: downloadedId } = useOtaState();
   const lastCheckRef = useRef(0);
   // 'idle' | 'checking' | 'up-to-date' | 'found' | 'error'
   const [status, setStatus] = useState('idle');
@@ -122,7 +125,7 @@ export function useOtaUpdate() {
 
   return {
     pending: isEnabled ? isUpdatePending : false,
-    updateId: isEnabled ? downloadedUpdate?.updateId : undefined,
+    updateId: isEnabled ? downloadedId : undefined,
     // Version OTA actuellement exécutée (null si c'est le bundle embarqué
     // dans l'APK) : sert à UpdateGate pour montrer "Quoi de neuf" une fois
     // même si la mise à jour s'est appliquée toute seule au lancement.

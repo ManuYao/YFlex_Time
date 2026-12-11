@@ -15,6 +15,8 @@ import { setAudioModeAsync } from 'expo-audio';
 
 import LaunchSplash from '../components/common/LaunchSplash';
 import UpdateGate from '../components/common/UpdateGate';
+import OtaStateProbe from '../components/common/OtaStateProbe';
+import OtaDownloadVeil from '../components/common/OtaDownloadVeil';
 import TrophyNotice from '../components/common/TrophyNotice';
 import OrientationGate from '../components/common/OrientationGate';
 import HistorySyncGate from '../components/common/HistorySyncGate';
@@ -248,7 +250,11 @@ export default function RootLayout() {
                   <Stack.Screen name="day-archives" options={{ animation: 'fade' }} />
                   <Stack.Screen name="archive-detail" options={{ animation: 'fade' }} />
                 </Stack>
+                {/* Seul écouteur d'expo-updates : rien à dessiner, voir lib/otaState.js. */}
+                <OtaStateProbe />
                 <UpdateGate />
+                {/* Voile calme pendant le téléchargement d'une mise à jour (lib/otaState.js). */}
+                <OtaDownloadVeil />
                 {/* Notification de trophée : petite carte qu'on balaye (lib/trophyNotices.js). */}
                 <TrophyNotice />
                 {/* Orientation : portrait verrouillé en plein écran, libre dans une
