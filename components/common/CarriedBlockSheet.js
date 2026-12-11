@@ -54,6 +54,8 @@ const BIG_W = 33.3; // largeur de la charge et d'une case agrandie (% de la lign
 const SMALL_W = 24; // largeur d'une petite case
 const CELL_MARGIN = 4; // demi-écart entre deux cases (8 au total)
 const EDITOR_H = CELL_H + SPACE.md;
+// Appui long (déplacer) : le doigt peut bouger un peu sans annuler l'appui.
+const RETENTION = { top: 40, bottom: 40, left: 40, right: 40 };
 const OPEN_MS = 280;
 const CLOSE_MS = 520; // « ça se rétracte doucement »
 
@@ -259,8 +261,9 @@ const TagRow = memo(function TagRow({
         <PressTap
           tapScale={0.98}
           onPress={() => (moving ? onMoveEnd() : onToggle(tag.id))}
-          onLongPress={active || moving ? undefined : () => onLongPressRow(tag.id)}
-          delayLongPress={450}
+          onLongPress={moving ? undefined : () => onLongPressRow(tag.id)}
+          delayLongPress={350}
+          pressRetentionOffset={RETENTION}
           accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}`}
           containerStyle={styles.rowMain}
           style={styles.row}
