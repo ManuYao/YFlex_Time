@@ -73,7 +73,6 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onWeight, on
     <View style={[!first && styles.rowLine]}>
       <PressTap
         tapScale={0.98}
-        onHapticIn={haptic.light}
         onPress={onToggle}
         accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}`}
         style={styles.row}

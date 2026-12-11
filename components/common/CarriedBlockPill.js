@@ -9,7 +9,6 @@ import PressTap from './PressTap';
 import CarriedBlockSheet from './CarriedBlockSheet';
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
-import { haptic } from '../../hooks/useHaptic';
 import { useCarriedBlock } from '../../hooks/useCarriedBlock';
 import { getCachedPremium, loadIsPremium, subscribePremium } from '../../lib/premium';
 import { refreshCarried } from '../../lib/carriedBlock';
@@ -31,7 +30,7 @@ const DIM_OPACITY = 0.5;
  * sur tous les écrans, en bas à droite. Montée UNE fois à la racine (app/_layout.js).
  *
  *  1. l'épingle seule — plus discrète après un moment sans y toucher ;
- *  2. un toucher : elle se déplie (nom du bloc, « 7 exos · jeudi »), et se replie sur l'épingle après 5 s ;
+ *  2. un toucher : elle se déplie (nom du bloc, « 7 exos · jeudi »), et se replie sur l'épingle après 10 s ;
  *  3. un toucher sur le nom : la fiche s'ouvre (CarriedBlockSheet) ; en la fermant on retrouve l'étape 2.
  *
  * Premium seulement (porte 'planning.carry', lib/premiumFeatures.js). Cachée sur le Profil, dans le
@@ -120,7 +119,6 @@ export default function CarriedBlockPill() {
         <Animated.View style={[styles.shell, shellStyle]}>
           <PressTap
             tapScale={0.97}
-            onHapticIn={haptic.light}
             onPress={press}
             accessibilityLabel={
               stage === 'dot'
