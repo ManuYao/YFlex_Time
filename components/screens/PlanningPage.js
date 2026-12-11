@@ -103,6 +103,9 @@ const LAUNCH_HOLD_MS = 2000;
 // Dérive tolérée du doigt pendant le maintien : l'appui n'est annulé qu'au-delà
 // (défaut RN : 20 dp, trop juste pour deux secondes de doigt posé).
 const HOLD_RETENTION = { top: 36, left: 36, right: 36, bottom: 36 };
+// Dernier bloc dont la carte a rebondi : retoucher le même bloc ne la fait plus rebondir (retour du 11/12/2026).
+let lastBouncedBlock = { id: null, at: 0 };
+const BOUNCE_QUIET_MS = 8000;
 
 // Aucun conseil : une seule référence, pour ne pas redessiner la page pour rien.
 const NO_ADVICE = {};
@@ -981,9 +984,14 @@ function BlockCard({
   const startHold = useCallback(() => {
     // Retouché seul, le même bloc ne se ré-enfonce pas (règle du 11/12/2026, comme la vibration) ; la barre
     // de maintien, elle, se remplit toujours.
-    if (!lastTouchWasRepeat()) holdScale.value = withTiming(0.985, { duration: 140 });
+    // Le rebond de TOUTE la carte ne joue qu'au premier toucher de ce bloc (peu importe la zone touchée),
+    // pas à chaque retouche : on retient le dernier bloc enfoncé (et l'heure), et on rejoue après 8 s de calme.
+    const now = Date.now();
+    const again = lastBouncedBlock.id === block.id && now - lastBouncedBlock.at < BOUNCE_QUIET_MS;
+    lastBouncedBlock = { id: block.id, at: now };
+    if (!again && !lastTouchWasRepeat()) holdScale.value = withTiming(0.985, { duration: 140 });
     hold.start();
-  }, [hold.start]);
+  }, [hold.start, block.id]);
   const endHold = useCallback(() => {
     holdScale.value = withSpring(1, springEnergetic);
     hold.cancel();
