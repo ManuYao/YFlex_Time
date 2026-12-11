@@ -14,6 +14,7 @@ import { getCachedPremium, loadIsPremium, subscribePremium } from '../../lib/pre
 import { refreshCarried } from '../../lib/carriedBlock';
 import {
   DOT_DIM_MS,
+  LABEL_AFTER_CLOSE_MS,
   LABEL_IDLE_MS,
   PILL_DOT_SIZE,
   isPillHiddenRoute,
@@ -58,6 +59,8 @@ export default function CarriedBlockPill() {
 
   const [stage, setStage] = useState('dot');
   const [dim, setDim] = useState(false);
+  // Vrai quand le nom vient de réapparaître parce qu'on a fermé la fiche : il se replie alors plus vite.
+  const [afterClose, setAfterClose] = useState(false);
 
   const visible = !!carried && isPremium && !planningInView && !isPillHiddenRoute(pathname);
   const blockId = carried?.blockId;
@@ -67,17 +70,22 @@ export default function CarriedBlockPill() {
     if (!visible) return;
     setStage('dot');
     setDim(false);
+    setAfterClose(false);
   }, [visible, blockId]);
 
-  // Sans interaction : le nom se replie après 5 s ; l'épingle seule devient discrète après 4 s.
+  // Sans interaction : le nom se replie après 10 s (3 s si on vient de fermer la fiche) ; l'épingle
+  // seule devient discrète après 8 s.
   useEffect(() => {
     if (!visible || stage === 'card') return undefined;
     const t =
       stage === 'label'
-        ? setTimeout(() => setStage((s) => nextStage(s, 'idle')), LABEL_IDLE_MS)
+        ? setTimeout(
+            () => setStage((s) => nextStage(s, 'idle')),
+            afterClose ? LABEL_AFTER_CLOSE_MS : LABEL_IDLE_MS
+          )
         : setTimeout(() => setDim(true), DOT_DIM_MS);
     return () => clearTimeout(t);
-  }, [visible, stage]);
+  }, [visible, stage, afterClose]);
 
   const maxW = Math.max(PILL_DOT_SIZE + 60, winW - SIDE * 2);
   const sub = carried ? pillSubText(carried.count, carried.dayLong) : '';
@@ -102,12 +110,14 @@ export default function CarriedBlockPill() {
 
   const press = useCallback(() => {
     setDim(false);
+    setAfterClose(false);
     setStage((s) => nextStage(s, 'tap'));
     // Met le nom et le nombre d'exercices à jour (bloc renommé, déplacé, supprimé depuis).
     refreshCarried();
   }, []);
 
   const closeCard = useCallback(() => {
+    setAfterClose(true);
     setStage((s) => nextStage(s, 'closeCard'));
   }, []);
 
