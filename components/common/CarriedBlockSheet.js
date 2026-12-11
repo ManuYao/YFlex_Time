@@ -199,6 +199,16 @@ const TagRow = memo(function TagRow({
     if (active) setEverOpen(true);
   }, [active]);
   const mountEditor = active || everOpen;
+  // Moment où la ligne vient de s'ouvrir : un toucher sur le titre juste après l'ouverture (double toucher
+  // involontaire) n'ouvre PAS l'éditeur de nom.
+  const openedAtRef = useRef(0);
+  useEffect(() => {
+    if (active) openedAtRef.current = Date.now();
+  }, [active]);
+  const editTitle = useCallback(() => {
+    if (Date.now() - openedAtRef.current < 600) return;
+    onEditTitle(tag.id);
+  }, [onEditTitle, tag.id]);
 
   // Le bloc de chiffres étendu (un seul à la fois) ; il le reste quand la ligne se referme puis se rouvre.
   const [openField, setOpenField] = useState(null);
@@ -245,17 +255,34 @@ const TagRow = memo(function TagRow({
       <View style={styles.rowHead}>
         <PressTap
           tapScale={0.98}
-          onPress={() => (moving ? onMoveEnd() : active ? onEditTitle(tag.id) : onToggle(tag.id))}
+          onPress={() => (moving ? onMoveEnd() : onToggle(tag.id))}
           onLongPress={active || moving ? undefined : () => onLongPressRow(tag.id)}
           delayLongPress={450}
-          accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}${active ? ', toucher pour renommer' : ''}`}
+          accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}`}
           containerStyle={styles.rowMain}
           style={styles.row}
         >
           <View style={[styles.dot, { backgroundColor: chip.text }]} />
-          <Text style={[styles.label, active && styles.labelActive]} numberOfLines={2}>
-            {tag.label}
-          </Text>
+          {active ? (
+            <>
+              <PressTap
+                tapScale={0.97}
+                onPress={editTitle}
+                accessibilityLabel={`Renommer ${tag.label}`}
+                containerStyle={styles.titleTap}
+                style={styles.titleInner}
+              >
+                <Text style={[styles.label, styles.labelActive, styles.labelTitle]} numberOfLines={2}>
+                  {tag.label}
+                </Text>
+              </PressTap>
+              <View style={styles.rowSpacer} />
+            </>
+          ) : (
+            <Text style={[styles.label, active && styles.labelActive]} numberOfLines={2}>
+              {tag.label}
+            </Text>
+          )}
           {!active && !moving && !!detail && <Text style={styles.detail}>{detail}</Text>}
         </PressTap>
 
@@ -285,7 +312,7 @@ const TagRow = memo(function TagRow({
               <Text style={styles.okText}>OK</Text>
             </PressTap>
           </View>
-        ) : (
+        ) : active ? (
           <PressTap
             tapScale={0.88}
             onHapticIn={haptic.light}
@@ -295,7 +322,7 @@ const TagRow = memo(function TagRow({
           >
             <AppIcon name="check" size={16} color={done ? '#0C0C0C' : 'rgba(255,255,255,0.65)'} />
           </PressTap>
-        )}
+        ) : null}
       </View>
 
       <Animated.View style={[styles.editor, editorStyle]} pointerEvents={active ? 'auto' : 'none'}>
@@ -480,13 +507,12 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
     setTags(res.block.tags);
   }, []);
 
-  // Bouton « fait » : grise l'exercice (et le referme) ; un second toucher le remet comme avant.
+  // Bouton « fait » (visible seulement quand l'exercice est déroulé) : grise l'exercice ; un second toucher le remet comme avant.
   const onDone = useCallback(
     (tagId) => {
       const on = !getDoneTags(carried.blockId).includes(tagId);
       setTagDone(carried.blockId, tagId, on);
       setDoneIds(getDoneTags(carried.blockId));
-      if (on) setActiveId((cur) => (cur === tagId ? null : cur));
     },
     [carried.blockId]
   );
@@ -664,6 +690,9 @@ const styles = StyleSheet.create({
   },
   rowHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
   rowMain: { flex: 1 },
+  titleTap: { flexShrink: 1 },
+  titleInner: { paddingVertical: SPACE.sm },
+  rowSpacer: { flex: 1, alignSelf: 'stretch' },
   rowDone: { opacity: 0.4 },
   rowMoving: { backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12 },
   moveBar: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
@@ -711,6 +740,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#FFFFFF',
   },
+  labelTitle: { flex: 0 }, // dans la zone du titre (pas de flex : la zone prend la taille du texte)
   labelActive: { fontFamily: fonts.sansExtraBold },
   detail: {
     fontFamily: fonts.monoRegular,
