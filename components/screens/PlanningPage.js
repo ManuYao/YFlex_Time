@@ -6,7 +6,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import Reveal from '../common/Reveal';
@@ -26,7 +25,6 @@ import MixLibrarySheet from '../common/MixLibrarySheet';
 import { usePremium } from '../../hooks/usePremium';
 import { gatePromptText } from '../../lib/premiumFeatures';
 import SaveFlashRing from '../common/SaveFlashRing';
-import ShineSweep from '../common/ShineSweep';
 import MiniToast from '../common/MiniToast';
 import { goBackSafe } from '../../lib/navigation';
 import { fonts } from '../../lib/fonts';
@@ -38,8 +36,6 @@ import { ROUND_SIZE } from '../../lib/buttonTokens';
 import { loadHistory } from '../../lib/history';
 import { buildMixFromBlock, linkToLibraryEntry } from '../../lib/planningMix';
 import { useLongPress } from '../../hooks/useLongPress';
-import { useHoldProgress } from '../../hooks/useHoldProgress';
-import { springEnergetic } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
 import { useKeyboardHeight, scrollToFocusedInput } from '../../hooks/useKeyboardHeight';
 import { useTimers } from '../../contexts/TimersContext';
@@ -54,7 +50,6 @@ import MiniCurve from '../common/MiniCurve';
 import { usePremiumGate } from '../../hooks/usePremiumGate';
 import { loadBlockLoads } from '../../lib/blockLoads';
 import { ensureBlockLoadsBackfilled } from '../../lib/blockLoadsBackfill';
-import { lastTouchWasRepeat } from '../../lib/hapticRepeat';
 import {
   adviceText,
   blockAccentCategory,
@@ -98,15 +93,6 @@ const ROW_ZOOM_SCALE = 1.1;
 // toucher sur la page (un toucher sur un jour re-zoome la rangée).
 const IDLE_ZOOM_MS = 3000;
 const IDLE_UNZOOM_DURATION_MS = 1100;
-
-// Maintien pour lancer le MIX d'un bloc : 2 s pile (demande utilisateur).
-const LAUNCH_HOLD_MS = 2000;
-// Dérive tolérée du doigt pendant le maintien : l'appui n'est annulé qu'au-delà
-// (défaut RN : 20 dp, trop juste pour deux secondes de doigt posé).
-const HOLD_RETENTION = { top: 36, left: 36, right: 36, bottom: 36 };
-// Dernier bloc dont la carte a rebondi : retoucher le même bloc ne la fait plus rebondir (retour du 11/12/2026).
-let lastBouncedBlock = { id: null, at: 0 };
-const BOUNCE_QUIET_MS = 8000;
 
 // Aucun conseil : une seule référence, pour ne pas redessiner la page pour rien.
 const NO_ADVICE = {};
@@ -460,7 +446,6 @@ function PlanningContent({
   const counts = countDay(planning, dayKey);
   const today = todayKey();
   // L'aide « maintiens un bloc pour le lancer en mix » se dit UNE fois en haut de la page (avant : sous chaque bloc).
-  const launchableCount = archived ? 0 : dayState.blocks.filter((b) => !b.archivedAt && isBlockLaunchable(b)).length;
 
   const findBlock = (id) => dayState.blocks.find((b) => b.id === id);
 
@@ -591,16 +576,6 @@ function PlanningContent({
             </Text>
           )}
 
-          {launchableCount > 0 && (
-            <View style={styles.dayLaunchHint} pointerEvents="none">
-              <AppIcon name={isPremium ? 'mix' : 'crown'} size={13} color={isPremium ? MIX_COLOR : '#F0C954'} />
-              <Text style={[styles.launchHint, !isPremium && styles.launchHintLocked]}>
-                {isPremium
-                  ? `MAINTIENS UN BLOC ${LAUNCH_HOLD_MS / 1000} S POUR LE LANCER EN MIX`
-                  : 'LANCER EN MIX DEPUIS LE PLANNING : PREMIUM'}
-              </Text>
-            </View>
-          )}
 
           {archived ? (
             !!dayState.note && <Text style={styles.noteReadOnly}>{dayState.note}</Text>
@@ -653,9 +628,9 @@ function PlanningContent({
                   await requestDeleteBlock(block.id);
                 }}
                 adviceByTag={adviceByTag}
+                launchLocked={!isPremium}
                 onLaunch={async () => {
-                  // Le maintien va jusqu'au bout même sans Premium : il explique
-                  // au lieu de lancer.
+                  // Le bouton marche aussi sans Premium : il explique au lieu de lancer.
                   if (!isPremium) {
                     haptic.warning();
                     showPremiumToast();
@@ -949,6 +924,7 @@ function BlockCard({
   onOpenEvolution,
   onDelete,
   onLaunch,
+  launchLocked = false,
   historyIndex = NO_INDEX,
   evolutionLocked = false,
   adviceByTag = NO_ADVICE,
@@ -974,40 +950,24 @@ function BlockCard({
   );
   const evo = useMemo(() => evolutionText(evoRaw), [evoRaw]);
   const proposal = useMemo(() => (archived ? null : blockAdvice(block.tags, adviceByTag)), [archived, block.tags, adviceByTag]);
-  const tileTint = accent ? `${accent.color}${archived ? '12' : '1F'}` : 'rgba(255,255,255,0.06)';
-  const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
-  // Appui long piloté sur le fil d'interface (hooks/useHoldProgress.js) : la
-  // barre se remplit sans refaire rendre la carte, l'action part à 2 s pile.
-  const hold = useHoldProgress(() => onLaunch?.(), LAUNCH_HOLD_MS);
-  const holdScale = useSharedValue(1);
-  const holdFillStyle = useAnimatedStyle(() => ({ width: `${hold.progress.value * 100}%` }));
-  const holdScaleStyle = useAnimatedStyle(() => ({ transform: [{ scale: holdScale.value }] }));
-  // Toute la carte écoute le maintien, étiquettes comprises : elles en
-  // couvrent presque toute la surface, c'est là que le doigt se pose.
-  const startHold = useCallback(() => {
-    // Retouché seul, le même bloc ne se ré-enfonce pas (règle du 11/12/2026, comme la vibration) ; la barre
-    // de maintien, elle, se remplit toujours.
-    // Le rebond de TOUTE la carte ne joue qu'au premier toucher de ce bloc (peu importe la zone touchée),
-    // pas à chaque retouche : on retient le dernier bloc enfoncé (et l'heure), et on rejoue après 8 s de calme.
-    const now = Date.now();
-    const again = lastBouncedBlock.id === block.id && now - lastBouncedBlock.at < BOUNCE_QUIET_MS;
-    lastBouncedBlock = { id: block.id, at: now };
-    if (!again && !lastTouchWasRepeat()) holdScale.value = withTiming(0.985, { duration: 140 });
-    hold.start();
-  }, [hold.start, block.id]);
-  const endHold = useCallback(() => {
-    holdScale.value = withSpring(1, springEnergetic);
-    hold.cancel();
-  }, [hold.cancel]);
+  const accentColor = accent ? accent.text : '#FFFFFF';
+  const exerciseCount = block.tags.length;
+  // Le gros chiffre de gauche (style « Moi » du Profil) : le nombre seul en grand, l'unité en petit à côté.
+  const big = useMemo(() => splitUnit(evo.big), [evo.big]);
 
+  // Style « A » (choisi le 11/12/2026 sur la planche de styles) : la mise en forme de la rubrique « Moi » du
+  // Profil. Plus de reflet qui passe, plus de maintien de 2 s qui remplit la carte : lancer en MIX est un vrai
+  // bouton, en bas de la carte. En haut un petit titre espacé + le nom du bloc en grand, puis le chiffre de la
+  // charge en très grand à côté de sa COURBE (à la place des graduations), puis les exercices en lignes.
   const card = (
     <View style={[styles.card, blockArchived && styles.cardArchived]}>
-      {/* Verre doux de l'app (plus de fond plat ni de contour) : teinté du violet MIX quand un maintien lance
-          le bloc en MIX, plus discret quand le bloc est archivé. */}
-      <SoftFill color={launchable ? MIX_COLOR : undefined} level={blockArchived ? 1 : launchable ? 3 : 2} />
+      <SoftFill level={blockArchived ? 1 : 2} />
       <View style={styles.cardHeader}>
-        <View style={styles.cardTitleRow}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{block.name}</Text>
+        <View style={styles.cardKickerRow}>
+          <View style={[styles.cardKickerDot, { backgroundColor: accentColor }]} />
+          <Text style={styles.cardKicker} numberOfLines={1}>
+            {exerciseCount} {exerciseCount > 1 ? 'EXERCICES' : 'EXERCICE'}
+          </Text>
           {blockArchived && (
             <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
               <Path
@@ -1036,103 +996,80 @@ function BlockCard({
           />
         )}
       </View>
+      <Text style={styles.cardTitle} numberOfLines={1}>
+        {block.name}
+      </Text>
 
-      {/* Fiche aérée (retour du 11/12/2026 : « agrandir, laisser respirer ») : UNE colonne pleine largeur, peu
-          d'informations à la fois. En haut l'ÉVOLUTION de la charge (un toucher ouvre la liste des courbes du
-          bloc), dessous les trois premières ÉTIQUETTES en lignes (un toucher ouvre toute la liste). Le maintien
-          de 2 s lance toujours le bloc en MIX depuis ces zones. */}
-      <View style={styles.stack}>
-        <PressTap
-          onPress={() => {
-            // Le maintien a abouti : le relâchement du doigt ne doit pas en plus ouvrir la feuille.
-            if (hold.wasFired()) return;
-            onOpenEvolution();
-          }}
-          // Aucune vibration : ouvrir une liste n'en demande pas (retour du 11/12/2026). Verrouillée, le refus
-          // commun (pop-up Premium) donne sa propre vibration d'alerte.
-          onPressStart={launchable ? startHold : undefined}
-          onPressEnd={launchable ? endHold : undefined}
-          pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
-          tapScale={0.98}
-          quietBounce
-          accessibilityLabel="Évolution des charges de ce bloc"
-          style={[styles.evoTile, { backgroundColor: tileTint }]}
-        >
-          <View style={styles.tileKickerRow}>
-            <Text style={styles.tileKicker}>ÉVOLUTION</Text>
-            {evolutionLocked ? <AppIcon name="crown" size={12} color="#F0C954" /> : null}
-          </View>
-          {evolutionLocked ? (
+      {/* Évolution : un toucher ouvre la liste des courbes du bloc. Sans cadre (un seul niveau de surface,
+          la carte) : le chiffre et la courbe respirent côte à côte comme le niveau du Profil. */}
+      <PressTap
+        onPress={onOpenEvolution}
+        // Aucune vibration : ouvrir une liste n'en demande pas (retour du 11/12/2026). Verrouillée, le refus
+        // commun (pop-up Premium) donne sa propre vibration d'alerte.
+        tapScale={0.98}
+        quietBounce
+        accessibilityLabel="Évolution des charges de ce bloc"
+        style={styles.evoRow}
+      >
+        {evolutionLocked ? (
+          <View style={styles.evoSide}>
+            <View style={styles.evoKickerRow}>
+              <Text style={styles.evoKicker}>ÉVOLUTION</Text>
+              <AppIcon name="crown" size={12} color="#F0C954" />
+            </View>
             <Text style={styles.evoLocked}>Courbe de ta charge, réservée à Premium</Text>
-          ) : (
-            <>
-              <Text style={styles.evoBig} numberOfLines={1}>
-                {evo.big}
-              </Text>
-              <Text style={styles.evoCaption} numberOfLines={1}>
-                {evo.caption}
+          </View>
+        ) : (
+          <>
+            <Text style={styles.evoBig} numberOfLines={1}>
+              {big.value}
+              {big.unit ? <Text style={styles.evoUnit}>{` ${big.unit}`}</Text> : null}
+            </Text>
+            <View style={styles.evoSide}>
+              <Text style={styles.evoKicker} numberOfLines={1}>
+                {evo.caption.toUpperCase()}
               </Text>
               {evo.curve ? (
-                <MiniCurve points={evoRaw.points} color={accent ? accent.text : '#FFFFFF'} height={40} style={styles.evoCurve} />
+                <MiniCurve points={evoRaw.points} color={accentColor} height={44} fill style={styles.evoCurve} />
               ) : null}
-            </>
-          )}
-        </PressTap>
-
-        <PressTap
-          onPress={() => {
-            if (hold.wasFired()) return;
-            onOpenTags();
-          }}
-          onPressStart={launchable ? startHold : undefined}
-          onPressEnd={launchable ? endHold : undefined}
-          pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
-          tapScale={0.98}
-          quietBounce
-          accessibilityLabel={`Étiquettes du bloc ${block.name}, ouvrir la liste`}
-          style={styles.tagList}
-        >
-          {shown.length === 0 ? (
-            <Text style={styles.addHint}>{archived ? 'Aucun exercice' : '+ Ajouter un exercice'}</Text>
-          ) : (
-            shown.map((tag, i) => {
-              const chip = categoryChip(tag.category, archived);
-              const detail = tagDetailText(tag);
-              return (
-                <View key={tag.id} style={[styles.tagRow, i > 0 && styles.tagRowLine]}>
-                  <View style={[styles.tagDot, { backgroundColor: chip.text }]} />
-                  <Text style={styles.tagRowLabel} numberOfLines={1}>
-                    {tag.label}
-                  </Text>
-                  {detail ? (
-                    <Text style={styles.tagRowDetail} numberOfLines={1}>
-                      {detail}
-                    </Text>
-                  ) : null}
-                </View>
-              );
-            })
-          )}
-          {shown.length > 0 && (
-            <View style={styles.tagsFooter}>
-              <Text style={styles.tagsMore}>{extra > 0 ? `+${extra} autre${extra > 1 ? 's' : ''}` : ''}</Text>
-              <Text style={styles.tagsMore}>Ouvrir ›</Text>
             </View>
-          )}
-        </PressTap>
-      </View>
+          </>
+        )}
+      </PressTap>
+
+      <PressTap
+        onPress={onOpenTags}
+        tapScale={0.98}
+        quietBounce
+        accessibilityLabel={`Étiquettes du bloc ${block.name}, ouvrir la liste`}
+        style={styles.tagList}
+      >
+        {shown.length === 0 ? (
+          <Text style={styles.addHint}>{archived ? 'Aucun exercice' : '+ Ajouter un exercice'}</Text>
+        ) : (
+          shown.map((tag) => {
+            const detail = tagDetailText(tag);
+            return (
+              <View key={tag.id} style={styles.tagRow}>
+                <Text style={styles.tagRowLabel} numberOfLines={1}>
+                  {tag.label}
+                </Text>
+                {detail ? (
+                  <Text style={styles.tagRowDetail} numberOfLines={1}>
+                    {detail}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })
+        )}
+      </PressTap>
 
       {/* Proposition : le conseil de charge (Premium, lib/loadAdviceShape.js). Rien du tout quand il n'y en a
           pas : une case vide ne sert à rien. Un toucher ouvre la fiche de l'exercice pour monter la charge. */}
       {proposal && (
         <PressTap
-          onPress={() => {
-            if (hold.wasFired()) return;
-            onOpenTag(proposal.tagId);
-          }}
-          onPressStart={launchable ? startHold : undefined}
-          onPressEnd={launchable ? endHold : undefined}
-          pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
+          onPress={() => onOpenTag(proposal.tagId)}
           tapScale={0.98}
           quietBounce
           accessibilityLabel="Proposition de charge"
@@ -1149,32 +1086,37 @@ function BlockCard({
           </View>
         </PressTap>
       )}
+
+      {(shown.length > 0 || launchable) && (
+        <View style={styles.cardFooter}>
+          {shown.length > 0 ? (
+            <PressTap onPress={onOpenTags} accessibilityLabel="Ouvrir la liste des exercices" style={styles.openLink}>
+              <Text style={styles.openLinkText}>
+                {extra > 0 ? `+${extra} autre${extra > 1 ? 's' : ''} · ` : ''}Ouvrir ›
+              </Text>
+            </PressTap>
+          ) : (
+            <View />
+          )}
+          {launchable && (
+            <Button
+              variant="accent"
+              color={MIX_COLOR}
+              size="nav"
+              shine={false}
+              icon={launchLocked ? 'crown' : 'play'}
+              label="Lancer en MIX"
+              haptic={launchLocked ? undefined : haptic.medium}
+              onPress={onLaunch}
+              accessibilityLabel={launchLocked ? 'Lancer en MIX : Premium' : 'Lancer ce bloc en MIX'}
+            />
+          )}
+        </View>
+      )}
     </View>
   );
 
   if (archived) return <View style={styles.cardSpacing}>{card}</View>;
-
-  // Appui long 2 s pour lancer le bloc en MIX (v15.1.0), SANS Swipeable ici :
-  // nicher un appui long dans un Swipeable a déjà causé un conflit de geste
-  // documenté ailleurs (CLAUDE.md, suppression d'étiquette) — le pan handler
-  // du swipe vole le toucher avant que le long-press n'aboutisse. La
-  // suppression du bloc reste possible via ⋮ → BlockSheet → Supprimer.
-  if (launchable) {
-    return (
-      <Animated.View style={[styles.launchWrap, holdScaleStyle]}>
-        <Pressable
-          onPressIn={startHold}
-          onPressOut={endHold}
-          pressRetentionOffset={HOLD_RETENTION}
-          onLayout={(e) => setCardSize(e.nativeEvent.layout)}
-        >
-          {card}
-          <ShineSweep width={cardSize.width} height={cardSize.height} />
-          <Animated.View pointerEvents="none" style={[styles.launchFill, holdFillStyle]} />
-        </Pressable>
-      </Animated.View>
-    );
-  }
 
   return (
     <Swipeable
@@ -1214,6 +1156,12 @@ function BlockCard({
       {card}
     </Swipeable>
   );
+}
+
+// « 14 kg » → { value: '14', unit: 'kg' } ; « +2,5 kg » → { value: '+2,5', unit: 'kg' } ; « — » reste seul.
+function splitUnit(text) {
+  const m = /^(.*\S)\s+(kg)$/.exec(text || '');
+  return m ? { value: m[1], unit: m[2] } : { value: text || '—', unit: '' };
 }
 
 function DayChip({
@@ -1480,64 +1428,48 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     overflow: 'hidden',
   },
-  // Carte "activable" (v15.1.0) : même radius/marge que swipeContainer, pour
-  // que ShineSweep découpe son reflet à la bonne forme.
-  launchWrap: {
-    marginBottom: SPACE.lg,
-    borderRadius: 24,
-    overflow: 'hidden',
-  },
-  launchFill: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    backgroundColor: `${MIX_COLOR}59`,
-  },
-  // L'aide du maintien, dite une seule fois sous le résumé du jour (comme archiveHint : remonte sous le résumé).
-  dayLaunchHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-    marginTop: -SPACE.md,
-    marginBottom: SPACE.xl,
-  },
-  launchHint: {
-    fontFamily: fonts.monoBold,
-    fontSize: 9.5,
-    letterSpacing: 1,
-    color: `${MIX_COLOR}CC`,
-  },
-  launchHintLocked: {
-    color: '#F0C954CC',
-  },
   // Zone qui se découvre au glissé : seulement la pastille ronde, centrée sur la carte (plus de rectangle rouge).
   deleteAction: {
     width: 76,
     alignItems: 'flex-end',
     justifyContent: 'center',
   },
+  // Carte d'un bloc, style « A » (11/12/2026) : la mise en forme de la rubrique « Moi » du Profil. Petit titre
+  // espacé, nom en grand, gros chiffre + courbe côte à côte, exercices en lignes, bouton « Lancer en MIX » en bas.
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: SPACE.lg,
   },
   cardArchived: {
     opacity: 0.7,
   },
-  cardTitleRow: {
+  cardKickerRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.sm,
     marginRight: SPACE.md,
   },
-  cardTitle: {
+  cardKickerDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  cardKicker: {
     flexShrink: 1,
     fontFamily: fonts.sansBold,
-    fontSize: 20,
+    fontSize: 11,
+    letterSpacing: 3,
+    color: 'rgba(255,255,255,0.60)',
+  },
+  cardTitle: {
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.6,
     color: '#FFFFFF',
+    marginTop: SPACE.xs,
   },
   // Menu ⋮ : bouton rond de 32 dp, mais qui n'occupe dans la mise en page
   // que les 16 × 16 dp de l'ancienne icône (marges négatives de 8 dp de
@@ -1546,77 +1478,66 @@ const styles = StyleSheet.create({
   blockMenu: {
     margin: -8,
   },
-  // Fiche d'un bloc (retour du 11/12/2026 : « agrandir, laisser respirer ») : une colonne pleine largeur,
-  // 16 entre l'évolution et les étiquettes. Seule l'évolution a une case (un seul niveau de cadre dans la
-  // carte) ; les étiquettes sont de simples lignes, sans boîte autour.
-  stack: {
-    gap: SPACE.lg,
-  },
-  evoTile: {
-    borderRadius: 20,
-    paddingHorizontal: SPACE.xl,
-    paddingVertical: SPACE.lg,
-    overflow: 'hidden',
-    boxShadow: SURFACE_HIGHLIGHT,
-  },
-  tileKickerRow: {
+  // Évolution : le chiffre à gauche, la courbe à droite, sans cadre (comme le niveau du Profil).
+  evoRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: SPACE.xs,
-  },
-  tileKicker: {
-    fontFamily: fonts.monoBold,
-    fontSize: 11,
-    letterSpacing: 2,
-    color: 'rgba(255,255,255,0.50)',
+    gap: SPACE.lg,
+    marginTop: SPACE.lg,
   },
   // Chiffre vedette : la police des chiffres (×1,18 pour la hauteur de ligne, piège n°15).
   evoBig: {
     fontFamily: fonts.display,
-    fontSize: 44,
-    lineHeight: 52,
+    fontSize: 72,
+    lineHeight: 85,
     color: '#FFFFFF',
+    flexShrink: 0,
   },
-  evoCaption: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.65)',
+  evoUnit: {
+    fontSize: 28,
+    color: 'rgba(255,255,255,0.55)',
+  },
+  evoSide: {
+    flex: 1,
+    minWidth: 0,
+  },
+  evoKickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  evoKicker: {
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 3,
+    color: 'rgba(255,255,255,0.60)',
   },
   evoCurve: {
-    marginTop: SPACE.md,
+    marginTop: SPACE.sm,
   },
   evoLocked: {
     fontFamily: fonts.sansMedium,
-    fontSize: 14,
-    lineHeight: 20,
-    color: 'rgba(255,255,255,0.65)',
+    fontSize: 15,
+    lineHeight: 21,
+    color: 'rgba(255,255,255,0.70)',
     marginTop: SPACE.xs,
   },
-  // Étiquettes : trois lignes pleine largeur (rien n'est coupé), une pastille de la couleur du groupe, le
-  // réglage à droite. Pas de cadre autour : la carte porte déjà le verre doux.
+  // Exercices : lignes pleine largeur séparées par un trait fin, le réglage à droite. Pas de cadre.
   tagList: {
-    paddingHorizontal: SPACE.xs,
+    marginTop: SPACE.lg,
   },
   tagRow: {
-    minHeight: 48,
+    minHeight: 50,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
-  },
-  tagRowLine: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255,255,255,0.10)',
   },
-  tagDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
   tagRowLabel: {
     flex: 1,
-    fontFamily: fonts.sansSemibold,
-    fontSize: 17,
+    fontFamily: fonts.sansBold,
+    fontSize: 16,
     color: '#FFFFFF',
   },
   tagRowDetail: {
@@ -1624,15 +1545,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: 'rgba(255,255,255,0.60)',
   },
-  tagsFooter: {
+  // Bas de carte : « +N autres · Ouvrir › » à gauche, « Lancer en MIX » à droite.
+  cardFooter: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: SPACE.sm,
+    gap: SPACE.md,
+    marginTop: SPACE.sm,
   },
-  tagsMore: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.50)',
+  openLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  openLinkText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.60)',
   },
   addHint: {
     fontFamily: fonts.sansSemibold,
