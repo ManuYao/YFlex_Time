@@ -17,7 +17,9 @@ import {
   LABEL_AFTER_CLOSE_MS,
   LABEL_IDLE_MS,
   PILL_DOT_SIZE,
+  PILL_RAISED_FRACTION,
   isPillHiddenRoute,
+  isPillRaisedRoute,
   nextStage,
   pillExpandedWidth,
   pillSubText,
@@ -34,9 +36,10 @@ const DIM_OPACITY = 0.5;
  *  2. un toucher : elle se déplie (nom du bloc, « 7 exos · jeudi »), et se replie sur l'épingle après 10 s ;
  *  3. un toucher sur le nom : la fiche s'ouvre (CarriedBlockSheet) ; en la fermant on retrouve l'étape 2.
  *
- * Premium seulement (porte 'planning.carry', lib/premiumFeatures.js). Cachée sur le Profil, dans le
- * Planning lui-même (la fiche du bloc y est déjà), pendant la séance et sur les écrans d'accueil
- * d'une nouvelle personne (lib/carriedBlockShape.js). Disparaît quand l'application est fermée.
+ * Premium seulement (porte 'planning.carry', lib/premiumFeatures.js). Cachée sur le Profil, les
+ * Paramètres, dans le Planning lui-même (la fiche du bloc y est déjà), à la fin de séance et sur les
+ * écrans d'accueil d'une nouvelle personne ; PRÉSENTE pendant le décompte et la séance (au centre,
+ * au-dessus des commandes) (lib/carriedBlockShape.js). Disparaît quand l'application est fermée.
  */
 export default function CarriedBlockPill() {
   const { carried, planningInView } = useCarriedBlock();
@@ -123,9 +126,14 @@ export default function CarriedBlockPill() {
 
   if (!visible || !carried) return null;
 
+  // Sur l'écran de séance : centrée, au-dessus des commandes ; ailleurs : en bas à droite.
+  const layerPlace = isPillRaisedRoute(pathname)
+    ? { left: 0, right: 0, alignItems: 'center', bottom: Math.round(winH * PILL_RAISED_FRACTION) }
+    : { bottom: insets.bottom + 28 };
+
   return (
     <>
-      <View pointerEvents="box-none" style={[styles.layer, { bottom: insets.bottom + 28 }]}>
+      <View pointerEvents="box-none" style={[styles.layer, layerPlace]}>
         <Animated.View style={[styles.shell, shellStyle]}>
           <PressTap
             tapScale={0.97}
