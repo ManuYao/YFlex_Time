@@ -1942,6 +1942,27 @@ function TypeDots({ current, onPick }) {
   );
 }
 
+// Champ de nom d'une seule ligne qui montre toujours le DÉBUT du texte tant qu'on ne le touche pas : sur Android, un
+// nom plus long que le champ s'ouvrait sur sa fin (le curseur est posé en fin de texte). Au toucher, le champ redevient
+// normal (on peut déplacer le curseur et faire défiler) ; en le quittant, il revient au début.
+function StartAlignedInput(props) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <TextInput
+      {...props}
+      selection={focused ? undefined : { start: 0, end: 0 }}
+      onFocus={(e) => {
+        setFocused(true);
+        props.onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        props.onBlur?.(e);
+      }}
+    />
+  );
+}
+
 function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
   const haptic = useHaptic();
   const [labelDraft, setLabelDraft] = useState(block?.label || '');
@@ -2019,22 +2040,11 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
     <BottomSheet screenH={screenH} onClose={onClose} keyboardAware>
       {({ close }) => (
         <View>
-          <View style={sheetStyles.headerRow}>
+          <View style={[sheetStyles.headerRow, { alignItems: 'center' }]}>
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={sheetStyles.kicker}>BLOC {type.name}</Text>
-              <View style={sheetStyles.titleRow}>
-                <TextInput
-                  value={labelDraft}
-                  onChangeText={(v) => {
-                    setLabelDraft(v);
-                    onUpdate({ label: v });
-                  }}
-                  style={[sheetStyles.titleInput, { flex: 1 }]}
-                  maxLength={32}
-                  selectionColor={type.color}
-                  placeholder="Nom du bloc"
-                  placeholderTextColor="rgba(255,255,255,0.30)"
-                />
+              {/* Petit titre à gauche, points de type à droite : le nom garde toute la largeur dessous. */}
+              <View style={sheetStyles.kickerRow}>
+                <Text style={[sheetStyles.kicker, { marginBottom: 0 }]}>BLOC {type.name}</Text>
                 {block.type !== 'rest' && (
                   <TypeDots
                     current={block.type}
@@ -2049,6 +2059,18 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
                   />
                 )}
               </View>
+              <StartAlignedInput
+                value={labelDraft}
+                onChangeText={(v) => {
+                  setLabelDraft(v);
+                  onUpdate({ label: v });
+                }}
+                style={sheetStyles.titleInput}
+                maxLength={32}
+                selectionColor={type.color}
+                placeholder="Nom du bloc"
+                placeholderTextColor="rgba(255,255,255,0.30)"
+              />
             </View>
             <IconButton
               icon="close"
@@ -2818,10 +2840,11 @@ const sheetStyles = StyleSheet.create({
     color: '#FFFFFF',
     letterSpacing: -0.5,
   },
-  titleRow: {
+  kickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.md,
+    justifyContent: 'space-between',
+    marginBottom: SPACE.xs,
   },
   typeDots: {
     flexDirection: 'row',
@@ -2850,6 +2873,8 @@ const sheetStyles = StyleSheet.create({
     letterSpacing: -0.5,
     padding: 0,
     margin: 0,
+    textAlign: 'left',
+    includeFontPadding: false,
   },
   grid: {
     flexDirection: 'row',
