@@ -129,7 +129,7 @@ export const ICON_NAMES = [
   'voice', 'sliders', 'voices', 'bandage', 'headphones', 'speaker', 'drop', 'stop', 'progress',
   'infinity', 'no-ads', 'palette',
   'reset', 'play', 'pause', 'finish', 'skip',
-  'back', 'plus', 'gear', 'more', 'arrow', 'list', 'share', 'note',
+  'trash', 'back', 'plus', 'gear', 'more', 'arrow', 'list', 'share', 'note',
   'user', 'bar', 'swim', 'run',
   'star', 'star-fill', 'globe', 'flag', 'heart', 'heart-fill',
   'hub', 'expand', 'history', 'calendar', 'chat',
@@ -637,6 +637,10 @@ export default function AppIcon({ name, size = 20, color = '#FFFFFF', opacity = 
     // Navigation et boutons d'action (système de boutons, lib/buttonTokens.js).
     case 'back':
       body = <Path {...line} strokeWidth={strokeWidth ?? 2.4} d="M14.5 5.5 8 12l6.5 6.5" />;
+      break;
+    // Corbeille (supprimer un exercice de la fiche du bloc emporté).
+    case 'trash':
+      body = <Path {...line} strokeWidth={strokeWidth ?? 2} d="M4.5 7h15M9.5 7V5h5v2M6.5 7l1 12h9l1-12M10 11v5M14 11v5" />;
       break;
     case 'plus':
       body = <Path {...line} strokeWidth={strokeWidth ?? 2.4} d="M12 5.5v13M5.5 12h13" />;

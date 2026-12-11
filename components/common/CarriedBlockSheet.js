@@ -22,6 +22,7 @@ import {
   getDoneTags,
   moveCarriedTag,
   refreshCarried,
+  removeCarriedTag,
   renameCarriedTag,
   saveCarriedTag,
   setTagDone,
@@ -191,6 +192,7 @@ const TagRow = memo(function TagRow({
   onLongPressRow,
   onMove,
   onMoveEnd,
+  onRemove,
 }) {
   const chip = categoryChip(tag.category);
   const open = useSharedValue(active ? 1 : 0);
@@ -308,8 +310,14 @@ const TagRow = memo(function TagRow({
             >
               <AppIcon name="down" size={16} color="#FFFFFF" />
             </PressTap>
-            <PressTap tapScale={0.9} onHapticIn={haptic.light} onPress={onMoveEnd} accessibilityLabel="Terminer le déplacement" style={styles.okBtn}>
-              <Text style={styles.okText}>OK</Text>
+            <PressTap
+              tapScale={0.9}
+              onHapticIn={haptic.warning}
+              onPress={() => onRemove(tag.id)}
+              accessibilityLabel="Supprimer l'exercice de la liste"
+              style={styles.roundBtn}
+            >
+              <AppIcon name="trash" size={16} color="#FF6B6B" />
             </PressTap>
           </View>
         ) : active ? (
@@ -524,6 +532,21 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
     setMoveId(tagId);
   }, []);
   const onMoveEnd = useCallback(() => setMoveId(null), []);
+  // Corbeille du mode déplacement : retire l'exercice de la liste (et du bloc du planning).
+  const onRemove = useCallback(
+    (tagId) => {
+      flush();
+      const next = (tagsRef.current || []).filter((t) => t.id !== tagId);
+      tagsRef.current = next;
+      setTags(next);
+      setMoveId(null);
+      setActiveId((cur) => (cur === tagId ? null : cur));
+      setTagDone(carried.blockId, tagId, false);
+      setDoneIds(getDoneTags(carried.blockId));
+      removeCarriedTag(tagId).then(() => refreshCarried());
+    },
+    [flush, carried.blockId]
+  );
   const onMove = useCallback(
     (tagId, delta) => {
       const current = tagsRef.current || [];
@@ -644,6 +667,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
                 onLongPressRow={onLongPressRow}
                 onMove={onMove}
                 onMoveEnd={onMoveEnd}
+                onRemove={onRemove}
               />
             ))}
             {tags && list.length === 0 && <Text style={styles.empty}>Ce bloc n'a pas encore d'exercice.</Text>}
