@@ -1,11 +1,12 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View, ScrollView } from 'react-native';
+import { StyleSheet, Text, TextInput, View, ScrollView } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import BottomSheet from './BottomSheet';
 import PressTap from './PressTap';
 import Button from './Button';
+import AppIcon from './AppIcon';
 import { fonts } from '../../lib/fonts';
 import { SPACE } from '../../lib/spacing';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
@@ -15,11 +16,21 @@ import { easeCalm } from '../../lib/animations';
 import { resolveMorph } from '../../lib/motionRules';
 import useStill from '../../hooks/useStill';
 import { haptic } from '../../hooks/useHaptic';
-import { dropCarried, refreshCarried, saveCarriedTag } from '../../lib/carriedBlock';
+import {
+  addCarriedTag,
+  dropCarried,
+  getDoneTags,
+  moveCarriedTag,
+  refreshCarried,
+  renameCarriedTag,
+  saveCarriedTag,
+  setTagDone,
+} from '../../lib/carriedBlock';
 import {
   FIELD_IDLE_MS,
   PERSIST_DEBOUNCE_MS,
   ROW_IDLE_MS,
+  TAG_NAME_MAX,
   repsText,
   setsText,
   stepReps,
@@ -165,7 +176,22 @@ const FieldCell = memo(function FieldCell({
 // maintien, seule la ligne dont la valeur change se redessine. Les blocs d'une ligne ne sont montés qu'à sa
 // première ouverture (puis gardés pour la fermeture douce) : une fiche de 10 exercices s'ouvre avec 10
 // lignes, pas avec 30 blocs animés.
-const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
+const TagRow = memo(function TagRow({
+  tag,
+  first,
+  active,
+  done,
+  moving,
+  canUp,
+  canDown,
+  onToggle,
+  onStep,
+  onDone,
+  onEditTitle,
+  onLongPressRow,
+  onMove,
+  onMoveEnd,
+}) {
   const chip = categoryChip(tag.category);
   const open = useSharedValue(active ? 1 : 0);
   const [everOpen, setEverOpen] = useState(active);
@@ -215,19 +241,62 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
   const anyOpen = openField != null;
 
   return (
-    <View style={[!first && styles.rowLine]}>
-      <PressTap
-        tapScale={0.98}
-        onPress={() => onToggle(tag.id)}
-        accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}`}
-        style={styles.row}
-      >
-        <View style={[styles.dot, { backgroundColor: chip.text }]} />
-        <Text style={[styles.label, active && styles.labelActive]} numberOfLines={2}>
-          {tag.label}
-        </Text>
-        {!active && !!detail && <Text style={styles.detail}>{detail}</Text>}
-      </PressTap>
+    <View style={[!first && styles.rowLine, done && styles.rowDone, moving && styles.rowMoving]}>
+      <View style={styles.rowHead}>
+        <PressTap
+          tapScale={0.98}
+          onPress={() => (moving ? onMoveEnd() : active ? onEditTitle(tag.id) : onToggle(tag.id))}
+          onLongPress={active || moving ? undefined : () => onLongPressRow(tag.id)}
+          delayLongPress={450}
+          accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}${active ? ', toucher pour renommer' : ''}`}
+          containerStyle={styles.rowMain}
+          style={styles.row}
+        >
+          <View style={[styles.dot, { backgroundColor: chip.text }]} />
+          <Text style={[styles.label, active && styles.labelActive]} numberOfLines={2}>
+            {tag.label}
+          </Text>
+          {!active && !moving && !!detail && <Text style={styles.detail}>{detail}</Text>}
+        </PressTap>
+
+        {moving ? (
+          <View style={styles.moveBar}>
+            <PressTap
+              tapScale={0.9}
+              onHapticIn={haptic.selection}
+              onPress={() => canUp && onMove(tag.id, -1)}
+              accessibilityLabel="Monter l'exercice"
+              style={[styles.roundBtn, !canUp && styles.roundBtnOff]}
+              quietRepeat={false}
+            >
+              <AppIcon name="up" size={16} color="#FFFFFF" />
+            </PressTap>
+            <PressTap
+              tapScale={0.9}
+              onHapticIn={haptic.selection}
+              onPress={() => canDown && onMove(tag.id, 1)}
+              accessibilityLabel="Descendre l'exercice"
+              style={[styles.roundBtn, !canDown && styles.roundBtnOff]}
+              quietRepeat={false}
+            >
+              <AppIcon name="down" size={16} color="#FFFFFF" />
+            </PressTap>
+            <PressTap tapScale={0.9} onHapticIn={haptic.light} onPress={onMoveEnd} accessibilityLabel="Terminer le déplacement" style={styles.okBtn}>
+              <Text style={styles.okText}>OK</Text>
+            </PressTap>
+          </View>
+        ) : (
+          <PressTap
+            tapScale={0.88}
+            onHapticIn={haptic.light}
+            onPress={() => onDone(tag.id)}
+            accessibilityLabel={done ? 'Exercice fait, toucher pour le remettre' : 'Marquer l’exercice comme fait'}
+            style={[styles.roundBtn, done && styles.roundBtnDone]}
+          >
+            <AppIcon name="check" size={16} color={done ? '#0C0C0C' : 'rgba(255,255,255,0.65)'} />
+          </PressTap>
+        )}
+      </View>
 
       <Animated.View style={[styles.editor, editorStyle]} pointerEvents={active ? 'auto' : 'none'}>
         {mountEditor && (
@@ -282,6 +351,46 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
 });
 
 /**
+ * Le petit éditeur de nom (dans la fiche même : les feuilles ne s'empilent jamais). Deux usages :
+ *  - « + » : ajouter un exercice au bloc ;
+ *  - toucher le titre d'un exercice déroulé : le renommer, ou ajouter un nouvel exercice portant ce nom.
+ */
+function NameEditor({ mode, initial, busy, onRename, onAdd, onCancel }) {
+  const [name, setName] = useState(initial || '');
+  const clean = name.trim();
+  const unchanged = clean === (initial || '').trim();
+  return (
+    <View>
+      <TextInput
+        value={name}
+        onChangeText={setName}
+        placeholder={mode === 'add' ? "Nom de l'exercice" : "Nom de l'exercice"}
+        placeholderTextColor="rgba(255,255,255,0.30)"
+        selectionColor="#FFFFFF"
+        maxLength={TAG_NAME_MAX}
+        autoFocus
+        style={styles.input}
+        returnKeyType="done"
+        onSubmitEditing={() => clean && (mode === 'add' ? onAdd(clean) : !unchanged && onRename(clean))}
+      />
+      <View style={styles.editorBtns}>
+        {mode === 'edit' && (
+          <Button variant="solid" fullWidth label="Renommer" disabled={!clean || unchanged || busy} onPress={() => onRename(clean)} />
+        )}
+        <Button
+          variant={mode === 'edit' ? 'glass' : 'solid'}
+          fullWidth
+          label={mode === 'edit' ? 'Ajouter en plus' : 'Ajouter'}
+          disabled={!clean || busy}
+          onPress={() => onAdd(clean)}
+        />
+        <Button variant="ghost" fullWidth label="Annuler" onPress={onCancel} />
+      </View>
+    </View>
+  );
+}
+
+/**
  * La fiche du bloc emporté (ouverte d'un toucher sur la pastille) : les exercices du bloc, et un
  * toucher sur l'un d'eux ouvre son réglage rapide (charge, séries, répétitions). Chaque cran s'affiche
  * tout de suite ; le planning est écrit juste après (PERSIST_DEBOUNCE_MS sans nouveau cran, et à la
@@ -292,6 +401,10 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
 export default function CarriedBlockSheet({ screenH, carried, onClose }) {
   const [tags, setTags] = useState(null);
   const [activeId, setActiveId] = useState(null);
+  const [doneIds, setDoneIds] = useState(() => getDoneTags(carried.blockId));
+  const [moveId, setMoveId] = useState(null);
+  const [editor, setEditor] = useState(null); // null | { mode: 'add' } | { mode: 'edit', tagId }
+  const [busy, setBusy] = useState(false);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   // La liste vraie, mise à jour tout de suite à chaque cran (l'état React, lui, suit au dessin suivant) :
@@ -360,6 +473,72 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
     setActiveId((cur) => (cur === tagId ? null : tagId));
   }, []);
 
+  const reloadTags = useCallback(async () => {
+    const res = await refreshCarried();
+    if (!res) return;
+    tagsRef.current = res.block.tags;
+    setTags(res.block.tags);
+  }, []);
+
+  // Bouton « fait » : grise l'exercice (et le referme) ; un second toucher le remet comme avant.
+  const onDone = useCallback(
+    (tagId) => {
+      const on = !getDoneTags(carried.blockId).includes(tagId);
+      setTagDone(carried.blockId, tagId, on);
+      setDoneIds(getDoneTags(carried.blockId));
+      if (on) setActiveId((cur) => (cur === tagId ? null : cur));
+    },
+    [carried.blockId]
+  );
+
+  // Appui long : mode déplacement (flèches haut / bas, puis OK).
+  const onLongPressRow = useCallback((tagId) => {
+    haptic.medium();
+    setActiveId(null);
+    setMoveId(tagId);
+  }, []);
+  const onMoveEnd = useCallback(() => setMoveId(null), []);
+  const onMove = useCallback(
+    (tagId, delta) => {
+      const current = tagsRef.current || [];
+      const from = current.findIndex((t) => t.id === tagId);
+      const to = from + delta;
+      if (from < 0 || to < 0 || to >= current.length) return;
+      flush(); // les crans en attente partent avant le changement d'ordre
+      const next = [...current];
+      const [t] = next.splice(from, 1);
+      next.splice(to, 0, t);
+      tagsRef.current = next;
+      setTags(next);
+      moveCarriedTag(tagId, delta);
+    },
+    [flush]
+  );
+
+  const onEditTitle = useCallback(
+    (tagId) => {
+      flush();
+      setEditor({ mode: 'edit', tagId });
+    },
+    [flush]
+  );
+  const submitName = useCallback(
+    async (kind, label) => {
+      if (!label) return;
+      setBusy(true);
+      flush();
+      try {
+        if (kind === 'rename' && editor?.tagId) await renameCarriedTag(editor.tagId, label);
+        else await addCarriedTag(label);
+        await reloadTags();
+      } finally {
+        setBusy(false);
+        setEditor(null);
+      }
+    },
+    [editor, flush, reloadTags]
+  );
+
   // UN cran. Rend false quand il ne change rien (butée) : le maintien s'arrête là.
   const onStep = useCallback(
     (tagId, field, dir) => {
@@ -381,14 +560,40 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
 
   const list = tags || [];
   return (
-    <BottomSheet screenH={screenH} onClose={onClose} zIndex={95}>
+    <BottomSheet screenH={screenH} onClose={onClose} zIndex={95} keyboardAware>
       {({ close }) => (
         <View>
-          <Text style={styles.kicker}>{`${(carried.dayLong || '').toUpperCase()} · EMPORTÉ`}</Text>
-          <Text style={styles.title} numberOfLines={1}>
-            {carried.name}
-          </Text>
+          <View style={styles.headRow}>
+            <View style={styles.headText}>
+              <Text style={styles.kicker}>{`${(carried.dayLong || '').toUpperCase()} · EMPORTÉ`}</Text>
+              <Text style={styles.title} numberOfLines={1}>
+                {carried.name}
+              </Text>
+            </View>
+            {!editor && (
+              <PressTap
+                tapScale={0.9}
+                onHapticIn={haptic.light}
+                onPress={() => setEditor({ mode: 'add' })}
+                accessibilityLabel="Ajouter un exercice"
+                style={styles.roundBtn}
+              >
+                <AppIcon name="plus" size={16} color="#FFFFFF" />
+              </PressTap>
+            )}
+          </View>
 
+          {editor ? (
+            <NameEditor
+              key={editor.mode + (editor.tagId || '')}
+              mode={editor.mode}
+              initial={editor.mode === 'edit' ? (list.find((t) => t.id === editor.tagId) || {}).label : ''}
+              busy={busy}
+              onRename={(label) => submitName('rename', label)}
+              onAdd={(label) => submitName('add', label)}
+              onCancel={() => setEditor(null)}
+            />
+          ) : (
           <ScrollView
             style={{ maxHeight: Math.round(screenH * 0.6) }}
             contentContainerStyle={styles.list}
@@ -402,14 +607,24 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
                 tag={tag}
                 first={i === 0}
                 active={activeId === tag.id}
+                done={doneIds.includes(tag.id)}
+                moving={moveId === tag.id}
+                canUp={i > 0}
+                canDown={i < list.length - 1}
                 onToggle={onToggle}
                 onStep={onStep}
+                onDone={onDone}
+                onEditTitle={onEditTitle}
+                onLongPressRow={onLongPressRow}
+                onMove={onMove}
+                onMoveEnd={onMoveEnd}
               />
             ))}
             {tags && list.length === 0 && <Text style={styles.empty}>Ce bloc n'a pas encore d'exercice.</Text>}
           </ScrollView>
+          )}
 
-          <Button
+          {!editor && <Button
             variant="ghost"
             size="md"
             label="Ne plus emporter"
@@ -420,7 +635,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
               close();
             }}
             style={styles.drop}
-          />
+          />}
         </View>
       )}
     </BottomSheet>
@@ -447,6 +662,42 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: 'rgba(255,255,255,0.10)',
   },
+  rowHead: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  rowMain: { flex: 1 },
+  rowDone: { opacity: 0.4 },
+  rowMoving: { backgroundColor: 'rgba(255,255,255,0.05)', borderRadius: 12 },
+  moveBar: { flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
+  roundBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  roundBtnOff: { opacity: 0.3 },
+  roundBtnDone: { backgroundColor: '#FFFFFF' },
+  okBtn: {
+    height: 36,
+    paddingHorizontal: SPACE.md,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
+  okText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#FFFFFF' },
+  headRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  headText: { flex: 1 },
+  input: {
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    borderRadius: 16,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.lg,
+    fontFamily: fonts.sansSemibold,
+    fontSize: 15,
+    color: '#FFFFFF',
+  },
+  editorBtns: { gap: SPACE.sm, marginTop: SPACE.lg },
   row: {
     minHeight: 52,
     flexDirection: 'row',
