@@ -336,6 +336,8 @@ function PlanningContent({
   // Depuis la feuille du bloc, la question s'ouvre après sa fermeture (closeBlockSheet) : jamais deux feuilles empilées.
   const deleteBlockNow = async (key, blockId) => {
     setPlanning(await removeBlock(planningRef.current, key, blockId));
+    // Le MIX courant du constructeur peut encore porter le lien vers ce bloc : on le coupe, sinon il le recrée.
+    await planningMixLink.detachCurrentFromBlock(blockId);
   };
   const requestDeleteBlock = async (blockId, { fromSheet = false } = {}) => {
     const mix = linkedMixOfBlock(library, blockId);

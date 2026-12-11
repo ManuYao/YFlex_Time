@@ -42,9 +42,23 @@ export function usePlanningMixLink() {
     [saveAsLibraryEntry, saveCurrentMix, currentMix]
   );
 
+  // Le MIX courant (celui du constructeur) garde son lien `planning` tant qu'on ne le coupe pas : un bloc supprimé
+  // depuis, son prochain enregistrement le re-lie à un bloc fantôme (et le remet dans « Plannings »). À appeler
+  // dès qu'un bloc disparaît, qu'il ait ou non son mix dans Mes mix.
+  const detachCurrentFromBlock = useCallback(
+    async (blockId) => {
+      if (blockId && currentMix?.planning?.blockId === blockId) {
+        await saveCurrentMix(unlinkFromPlanning(currentMix));
+      }
+    },
+    [currentMix, saveCurrentMix]
+  );
+
   const deleteCompletely = useCallback(
     async (mix) => {
       await removeFromLibrary(mix.id);
+      // Le mix supprimé ne doit pas rester le MIX courant avec son lien : le constructeur le ré-enregistrerait.
+      if (currentMix && currentMix.id === mix.id) await saveCurrentMix(unlinkFromPlanning(currentMix));
       if (mix.publishedId) {
         try {
           const res = await unpublishMix(mix.publishedId);
@@ -54,7 +68,7 @@ export function usePlanningMixLink() {
         }
       }
     },
-    [removeFromLibrary, clearPublication]
+    [removeFromLibrary, clearPublication, currentMix, saveCurrentMix]
   );
 
   const reconcileOrphans = useCallback(async () => {
@@ -77,5 +91,5 @@ export function usePlanningMixLink() {
     }
   }, [library, currentMix, saveAsLibraryEntry, saveCurrentMix]);
 
-  return { canKeep, keepWithoutPlanning, deleteCompletely, reconcileOrphans };
+  return { canKeep, keepWithoutPlanning, deleteCompletely, reconcileOrphans, detachCurrentFromBlock };
 }
