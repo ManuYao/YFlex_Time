@@ -622,8 +622,10 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
       />
     );
   }
+  // keyboardAware seulement pendant le renommage : il enveloppe la feuille dans un défilement qui gênait
+  // l'appui long de la liste.
   return (
-    <BottomSheet screenH={screenH} onClose={onClose} zIndex={95} keyboardAware>
+    <BottomSheet screenH={screenH} onClose={onClose} zIndex={95} keyboardAware={!!editor}>
       {({ close }) => (
         <View>
           <View style={styles.headRow}>
