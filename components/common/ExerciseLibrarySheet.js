@@ -274,7 +274,6 @@ export default function ExerciseLibrarySheet({
                     <PressTap
                       key={p.color}
                       onPress={() => {
-                        haptic.selection();
                         setDraft((d) => ({ ...d, color: p.color, text: p.text }));
                       }}
                       tapScale={0.9}
@@ -357,7 +356,6 @@ export default function ExerciseLibrarySheet({
                     >
                       <PressTap
                         onPress={() => {
-                          haptic.selection();
                           manualPick.current = true;
                           setCategoryId(c.id);
                           backToList();
@@ -402,6 +400,7 @@ export default function ExerciseLibrarySheet({
                   icon="plus"
                   label="Groupe"
                   size="sm"
+                  haptic={false}
                   onPress={() => openCategoryEditor(null)}
                   accessibilityLabel="Créer un groupe musculaire"
                 />
@@ -477,7 +476,6 @@ export default function ExerciseLibrarySheet({
                       </Text>
                       <PressTap
                         onPress={() => {
-                          haptic.selection();
                           setShowAll((v) => !v);
                         }}
                         tapScale={0.95}
@@ -491,6 +489,7 @@ export default function ExerciseLibrarySheet({
                     <PressTap
                       key={ex.label}
                       onPress={() => {
+                        // Seule vibration de la liste : le moment où l'exercice est épinglé au bloc.
                         haptic.medium();
                         onPick({ label: ex.label, category: categoryId });
                         close();
@@ -517,6 +516,7 @@ export default function ExerciseLibrarySheet({
                     icon="plus"
                     label="Créer"
                     size="sm"
+                    haptic={false}
                     onPress={() => {
                       setCustomName('');
                       setView('exercise');

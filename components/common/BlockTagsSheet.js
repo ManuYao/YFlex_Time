@@ -8,7 +8,6 @@ import { SPACE } from '../../lib/spacing';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 import { categoryChip } from '../../lib/exercises';
 import { tagDetailText } from '../../lib/blockCardShape';
-import { haptic } from '../../hooks/useHaptic';
 
 /**
  * La feuille qui s'ouvre au toucher sur les étiquettes d'un bloc (fiche du Planning, demande du
@@ -48,7 +47,6 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
                   key={tag.id}
                   disabled={readOnly}
                   tapScale={0.98}
-                  onHapticIn={() => haptic.light()}
                   onPress={() => {
                     onPickTag(tag.id);
                     close();
@@ -69,7 +67,6 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
             {!readOnly && (
               <PressTap
                 tapScale={0.98}
-                onHapticIn={() => haptic.light()}
                 onPress={() => {
                   onAdd();
                   close();

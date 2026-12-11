@@ -53,6 +53,7 @@ import BlockEvolutionSheet from '../common/BlockEvolutionSheet';
 import MiniCurve from '../common/MiniCurve';
 import { usePremiumGate } from '../../hooks/usePremiumGate';
 import { loadLoadHistory } from '../../lib/loadHistory';
+import { lastTouchWasRepeat } from '../../lib/hapticRepeat';
 import {
   adviceText,
   blockAccentCategory,
@@ -978,7 +979,9 @@ function BlockCard({
   // Toute la carte écoute le maintien, étiquettes comprises : elles en
   // couvrent presque toute la surface, c'est là que le doigt se pose.
   const startHold = useCallback(() => {
-    holdScale.value = withTiming(0.985, { duration: 140 });
+    // Retouché seul, le même bloc ne se ré-enfonce pas (règle du 11/12/2026, comme la vibration) ; la barre
+    // de maintien, elle, se remplit toujours.
+    if (!lastTouchWasRepeat()) holdScale.value = withTiming(0.985, { duration: 140 });
     hold.start();
   }, [hold.start]);
   const endHold = useCallback(() => {
@@ -1034,12 +1037,13 @@ function BlockCard({
             if (hold.wasFired()) return;
             onOpenEvolution();
           }}
-          // Verrouillée : le refus commun (pop-up Premium) donne sa propre vibration d'alerte.
-          onHapticIn={evolutionLocked ? undefined : () => haptic.light()}
+          // Aucune vibration : ouvrir une liste n'en demande pas (retour du 11/12/2026). Verrouillée, le refus
+          // commun (pop-up Premium) donne sa propre vibration d'alerte.
           onPressStart={launchable ? startHold : undefined}
           onPressEnd={launchable ? endHold : undefined}
           pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
           tapScale={0.98}
+          quietBounce
           accessibilityLabel="Évolution des charges de ce bloc"
           style={[styles.evoTile, { backgroundColor: tileTint }]}
         >
@@ -1069,11 +1073,11 @@ function BlockCard({
             if (hold.wasFired()) return;
             onOpenTags();
           }}
-          onHapticIn={() => haptic.light()}
           onPressStart={launchable ? startHold : undefined}
           onPressEnd={launchable ? endHold : undefined}
           pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
           tapScale={0.98}
+          quietBounce
           accessibilityLabel={`Étiquettes du bloc ${block.name}, ouvrir la liste`}
           style={styles.tagList}
         >
@@ -1115,11 +1119,11 @@ function BlockCard({
             if (hold.wasFired()) return;
             onOpenTag(proposal.tagId);
           }}
-          onHapticIn={() => haptic.light()}
           onPressStart={launchable ? startHold : undefined}
           onPressEnd={launchable ? endHold : undefined}
           pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
           tapScale={0.98}
+          quietBounce
           accessibilityLabel="Proposition de charge"
           containerStyle={styles.proposalWrap}
           style={styles.proposal}

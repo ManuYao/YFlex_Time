@@ -25,6 +25,9 @@ import { shouldVibrate } from '../../lib/hapticRepeat';
  *   vibrer (il vibre à nouveau après avoir touché un autre élément) ; règles et exceptions dans
  *   lib/hapticRepeat.js. Mettre `quietRepeat={false}` seulement si répéter l'appui est le but.
  *   ⚠️ La vibration doit être donnée par `onHapticIn`, jamais dans `onPress` : sinon la règle ne la voit pas.
+ * - quietBounce : même règle pour le REBOND (demande du 11/12/2026 sur le Planning : « ça fait mal à l'œil »).
+ *   Un toucher répété sur le même élément ne rejoue pas l'enfoncement ; il revient dès qu'on a touché un
+ *   autre élément. Inactif par défaut, à poser là où le rebond répété fatigue l'œil (suit `quietRepeat`).
  * - containerStyle : style de la zone d'appui elle-même (flex, alignSelf,
  *   marges) — `style` ne touche que la vue animée à l'intérieur
  * - onPressStart / onPressEnd : callbacks au toucher / au relâchement (ou à
@@ -51,6 +54,7 @@ export default function PressTap({
   onHapticIn,
   selected = false,
   quietRepeat = true,
+  quietBounce = false,
   pointerEvents,
   accessibilityLabel,
   pressValue,
@@ -70,10 +74,13 @@ export default function PressTap({
   return (
     <Pressable
       onPressIn={(e) => {
-        scale.value = withSpring(typeof tapScale === 'function' ? tapScale(e) : tapScale, springPress);
-        if (pressValue) pressValue.value = withTiming(1, { duration: 120 });
         // Toujours enregistré (toucher un autre élément « libère » le précédent), vibre ou non.
         const buzz = shouldVibrate(token, quietRepeat);
+        // Toucher répété sur le même élément : pas de rebond non plus si `quietBounce`.
+        if (buzz || !quietBounce) {
+          scale.value = withSpring(typeof tapScale === 'function' ? tapScale(e) : tapScale, springPress);
+        }
+        if (pressValue) pressValue.value = withTiming(1, { duration: 120 });
         if (buzz && !selected) onHapticIn?.();
         onPressStart?.(e);
       }}

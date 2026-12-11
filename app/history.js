@@ -126,7 +126,8 @@ export default function History() {
     <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
       {/* Décor de saison : derrière tout (lueur, motifs qui flottent, passage rare).
           Les deux pages sont transparentes, il se voit à travers. */}
-      <AmbianceBackdrop tone="light" />
+      {/* Sur la page Planning (page 1) : le halo de lumière seulement, sans motifs qui flottent. */}
+      <AmbianceBackdrop tone="light" glowOnly={page === 1} />
       {/* Pas de marge basse ici : les feuilles du planning sont rendues dans la
           page et doivent couvrir jusqu'au bas physique de l'écran. Chaque page
           ajoute l'inset bas elle-même sur sa barre d'action. */}
