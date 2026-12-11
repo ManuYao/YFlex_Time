@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import * as Updates from 'expo-updates';
 
 import { forceSplashNextLaunch } from '../lib/splash';
+import { noteMemory } from '../lib/memoryTrail';
 
 // Pas de re-vérification plus d'une fois par minute quand on revient au
 // premier plan : le check est léger mais inutile en rafale.
@@ -71,7 +72,17 @@ export function useOtaUpdate() {
     lastCheckRef.current = now;
     try {
       const result = await Updates.checkForUpdateAsync();
-      if (result.isAvailable) await Updates.fetchUpdateAsync();
+      if (result.isAvailable) {
+        // Relevés de mémoire autour du téléchargement (lib/memoryTrail.js) : début, 6 s après, fin.
+        noteMemory('mise à jour : début du téléchargement');
+        const mid = setTimeout(() => noteMemory('mise à jour : 6 s après le début'), 6000);
+        try {
+          await Updates.fetchUpdateAsync();
+        } finally {
+          clearTimeout(mid);
+        }
+        noteMemory('mise à jour : téléchargement fini');
+      }
     } catch {
       // Hors ligne ou serveur injoignable : on retentera au prochain retour.
     }

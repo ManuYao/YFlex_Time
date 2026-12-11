@@ -3,13 +3,27 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import * as Clipboard from 'expo-clipboard';
 
 import { clearCrash, readCrash } from '../../lib/crashLog';
+import { describeTrail, readMemoryTrail } from '../../lib/memoryTrail';
 
 // Rapport de plantage (outil de maintenance, gardé le 10/12/2026 sur sa demande) : pendant une maintenance, si l'app s'est arrêtée sur une erreur la fois d'avant, on la montre
 // avec un bouton « Copier ». Volontairement en vues de base (aucun composant maison) : il doit marcher même si le
 // reste de l'app est cassé. Ne s'affiche que s'il y a vraiment une erreur enregistrée.
 export function CrashReport({ crash, onClose }) {
   const [copied, setCopied] = useState(false);
-  const text = `${crash.at} [${crash.source}]\n${crash.message}\n\n${crash.stack}`;
+  // Derniers relevés de la mémoire Java (lib/memoryTrail.js) : montrent QUAND le tas se remplit.
+  const [trail, setTrail] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    readMemoryTrail().then((list) => {
+      if (!cancelled) setTrail(describeTrail(list));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const text = `${crash.at} [${crash.source}]\n${crash.message}\n\n${crash.stack}${
+    trail ? `\n\n--- Mémoire (relevés avant l'arrêt) ---\n${trail}` : ''
+  }`;
   const copy = async () => {
     try {
       await Clipboard.setStringAsync(text);
