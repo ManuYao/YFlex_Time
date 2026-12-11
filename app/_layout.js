@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { AppState, View, StyleSheet } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
 import { setHapticRoute } from '../lib/hapticRepeat';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -15,6 +15,8 @@ import { setAudioModeAsync } from 'expo-audio';
 
 import LaunchSplash from '../components/common/LaunchSplash';
 import UpdateGate from '../components/common/UpdateGate';
+import OtaStateProbe from '../components/common/OtaStateProbe';
+import OtaDownloadVeil from '../components/common/OtaDownloadVeil';
 import TrophyNotice from '../components/common/TrophyNotice';
 import OrientationGate from '../components/common/OrientationGate';
 import HistorySyncGate from '../components/common/HistorySyncGate';
@@ -41,6 +43,7 @@ import PageCurtainHost from '../components/common/PageCurtainHost';
 import { installPageCurtain } from '../lib/pageCurtain';
 import CrashReportGate, { CrashReport } from '../components/common/CrashReportGate';
 import { describeError, installCrashLog, saveCrash } from '../lib/crashLog';
+import { noteMemory } from '../lib/memoryTrail';
 
 // Journal de plantage (outil de maintenance, 10/12/2026) : garde TOUJOURS la derniere erreur ; le rapport copiable ne
 // s'affiche au demarrage suivant que PENDANT UNE MAINTENANCE (CrashReportGate).
@@ -145,6 +148,19 @@ export default function RootLayout() {
     };
   }, []);
 
+  // Relevés de la mémoire Java pour le rapport de plantage (lib/memoryTrail.js) : au démarrage (une fois la
+  // construction passée) et à chaque retour dans l'app. Jamais en boucle.
+  useEffect(() => {
+    const t = setTimeout(() => noteMemory('démarrage'), 4000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setTimeout(() => noteMemory('retour dans l’app'), 1500);
+    });
+    return () => {
+      clearTimeout(t);
+      sub.remove();
+    };
+  }, []);
+
   // Une séance interrompue (batterie vide, plantage) est récupérée dès le
   // démarrage, avant les rattrapages de trophées de l'accueil (qui attendent
   // la même promesse) — voir lib/sessionDraft.js.
@@ -234,7 +250,11 @@ export default function RootLayout() {
                   <Stack.Screen name="day-archives" options={{ animation: 'fade' }} />
                   <Stack.Screen name="archive-detail" options={{ animation: 'fade' }} />
                 </Stack>
+                {/* Seul écouteur d'expo-updates : rien à dessiner, voir lib/otaState.js. */}
+                <OtaStateProbe />
                 <UpdateGate />
+                {/* Voile calme pendant le téléchargement d'une mise à jour (lib/otaState.js). */}
+                <OtaDownloadVeil />
                 {/* Notification de trophée : petite carte qu'on balaye (lib/trophyNotices.js). */}
                 <TrophyNotice />
                 {/* Orientation : portrait verrouillé en plein écran, libre dans une
