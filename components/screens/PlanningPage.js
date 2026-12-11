@@ -53,6 +53,7 @@ import BlockEvolutionSheet from '../common/BlockEvolutionSheet';
 import MiniCurve from '../common/MiniCurve';
 import { usePremiumGate } from '../../hooks/usePremiumGate';
 import { loadBlockLoads } from '../../lib/blockLoads';
+import { ensureBlockLoadsBackfilled } from '../../lib/blockLoadsBackfill';
 import { lastTouchWasRepeat } from '../../lib/hapticRepeat';
 import {
   adviceText,
@@ -362,7 +363,8 @@ function PlanningContent({
       });
       if (!evolutionLocked) {
         // Charges de CHAQUE bloc, séparées (lib/blockLoads.js) : jamais mélangées d'un bloc à l'autre.
-        loadBlockLoads().then((entries) => {
+        // Une fois : rattache au bloc les charges d'avant (rangées par exercice seulement).
+        ensureBlockLoadsBackfilled().then(loadBlockLoads).then((entries) => {
           if (cancelled) return;
           setHistoryIndex(indexSeries(entries));
           setHistoryLoaded(true);

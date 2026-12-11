@@ -329,6 +329,8 @@ export default function Settings() {
         'flexTimer_loadHistory',
         // Charges par bloc du Planning (lib/blockLoads.js) : local, effacé avec le reste.
         'flexTimer_blockLoads',
+        // Drapeau du rattrapage des charges par bloc (lib/blockLoadsBackfill.js).
+        'flexTimer_blockLoadsBackfill',
         // Trophées (lib/trophyFacts.js, lib/badgeCelebration.js) : faits mémorisés (mix publié,
         // lien envoyé, exercices…), trophées déjà annoncés et passage à la version 2. Sans cette
         // purge, un trophée regagné après un reset ne serait jamais annoncé.
