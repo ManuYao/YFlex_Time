@@ -29,7 +29,8 @@ import { useHoldRepeat } from '../../hooks/useHoldRepeat';
 // Le réglage rapide d'un exercice : trois cases côte à côte (charge, séries, répétitions), chacune avec son
 // titre, sa valeur en grand et ses boutons − / + dessous. Un toucher sur une case l'AGRANDIT : elle prend la
 // place des deux autres (qui s'effacent) ; un second toucher la remet à sa taille. Hauteurs fixes.
-const CELL_H = 108;
+const CELL_H = 108; // case agrandie : titre, chiffre, boutons − / +
+const CELL_S = 64; // case repliée : seulement le titre et le chiffre (« — » tant qu'il n'y a pas de donnée)
 const CELL_MARGIN = 4; // demi-écart entre deux cases (8 au total)
 const EDITOR_H = CELL_H + SPACE.md;
 const OPEN_MS = 280;
@@ -73,7 +74,9 @@ const FieldCell = memo(function FieldCell({
     flexGrow: v.value,
     opacity: v.value,
     marginHorizontal: CELL_MARGIN * v.value,
+    height: CELL_S + (CELL_H - CELL_S) * e.value,
   }));
+  const stepsStyle = useAnimatedStyle(() => ({ opacity: e.value }));
   const hintStyle = useAnimatedStyle(() => ({ opacity: e.value }));
 
   const long = String(value).length > 6;
@@ -108,7 +111,7 @@ const FieldCell = memo(function FieldCell({
           {value}
         </Text>
 
-        <View style={styles.stepRow}>
+        <Animated.View style={[styles.stepRow, stepsStyle]} pointerEvents={isOpen ? 'auto' : 'none'}>
           <PressTap
             quietRepeat={false}
             tapScale={0.9}
@@ -133,7 +136,7 @@ const FieldCell = memo(function FieldCell({
           >
             <Text style={styles.stepGlyph}>+</Text>
           </PressTap>
-        </View>
+        </Animated.View>
       </PressTap>
     </Animated.View>
   );
@@ -157,12 +160,16 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
 
   // Le bloc de chiffres étendu (un seul à la fois) ; il le reste quand la ligne se referme puis se rouvre.
   const [openField, setOpenField] = useState(null);
+  const ex = useSharedValue(0);
+  useEffect(() => {
+    ex.value = withTiming(openField ? 1 : 0, { duration: FIELD_MS, easing: easeCalm });
+  }, [openField, ex]);
   const onToggleField = useCallback((f) => setOpenField((cur) => (cur === f ? null : f)), []);
   useEffect(() => {
     open.value = withTiming(active ? 1 : 0, { duration: active ? OPEN_MS : CLOSE_MS, easing: easeCalm });
   }, [active, open]);
   const editorStyle = useAnimatedStyle(() => ({
-    height: open.value * EDITOR_H,
+    height: open.value * (CELL_S + (CELL_H - CELL_S) * ex.value + SPACE.md),
     opacity: open.value,
   }));
   const detail = tagDetailText(tag);
@@ -405,7 +412,6 @@ const styles = StyleSheet.create({
   },
   cellOuter: {
     flexBasis: 0,
-    height: CELL_H,
     overflow: 'hidden',
     borderRadius: 16,
   },
