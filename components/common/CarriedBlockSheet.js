@@ -625,7 +625,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
                 onHapticIn={haptic.light}
                 onPress={() => setEditor({ mode: 'add' })}
                 accessibilityLabel="Ajouter un exercice"
-                style={styles.roundBtn}
+                style={[styles.roundBtn, styles.addBtn]}
               >
                 <AppIcon name="plus" size={16} color="#FFFFFF" />
               </PressTap>
@@ -739,7 +739,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.14)',
   },
   okText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#FFFFFF' },
-  headRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  addBtn: { marginBottom: SPACE.lg }, // centré sur le titre : le titre porte lui-même une marge basse de 16
   headText: { flex: 1 },
   input: {
     backgroundColor: 'rgba(255,255,255,0.07)',
