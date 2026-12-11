@@ -100,7 +100,8 @@ import { loadMixTutorialSeen, markMixTutorialSeen, shouldShowMixTutorial } from 
 import { usePremium } from '../hooks/usePremium';
 import { usePremiumGate } from '../hooks/usePremiumGate';
 import { isDownloaded } from '../lib/libraryLimits';
-import { syncMixToPlanning } from '../lib/planningLink';
+import { isPlanningLinkDead, syncMixToPlanning } from '../lib/planningLink';
+import { unlinkFromPlanning } from '../lib/planningMix';
 import { MIX_EDIT_GATE } from '../lib/premiumFeatures';
 import { useAuth } from '../contexts/AuthContext';
 import { SOFT_EDGE } from '../lib/softEdge';
@@ -512,7 +513,14 @@ function MixBuilder() {
   const syncPlanning = async (source) => {
     if (!source?.planning) return source;
     const res = await syncMixToPlanning(source);
-    if (!res) return source;
+    if (!res) {
+      // Bloc supprimé depuis : le lien tombe (brouillon compris), le mix ne se ré-accroche pas à un bloc fantôme.
+      if (await isPlanningLinkDead(source)) {
+        setDraft((d) => unlinkFromPlanning(d));
+        return unlinkFromPlanning(source);
+      }
+      return source;
+    }
     const refs = new Map(res.blocks.map((b) => [b.id, b.planRef]));
     setDraft((d) => ({
       ...d,
