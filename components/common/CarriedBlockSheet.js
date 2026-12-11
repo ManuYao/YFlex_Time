@@ -12,6 +12,8 @@ import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 import { categoryChip } from '../../lib/exercises';
 import { tagDetailText } from '../../lib/blockCardShape';
 import { easeCalm } from '../../lib/animations';
+import { resolveMorph } from '../../lib/motionRules';
+import useStill from '../../hooks/useStill';
 import { haptic } from '../../hooks/useHaptic';
 import { dropCarried, refreshCarried, saveCarriedTag } from '../../lib/carriedBlock';
 import {
@@ -26,15 +28,17 @@ import {
 import { HOLD_PROFILES } from '../../lib/holdRepeatShape';
 import { useHoldRepeat } from '../../hooks/useHoldRepeat';
 
-// Le réglage rapide d'un exercice : trois cases côte à côte (charge, séries, répétitions), chacune avec son
-// titre, sa valeur en grand et ses boutons − / + dessous. Un toucher sur une case l'AGRANDIT : elle prend la
-// place des deux autres (qui s'effacent) ; un second toucher la remet à sa taille. Hauteurs fixes.
+// Le réglage rapide d'un exercice : trois cases côte à côte. CHARGE est grande (titre, valeur, boutons − / +).
+// SÉRIES et RÉPÉTITIONS sont deux petites cases (titre + chiffre seulement) : un toucher sur l'une l'AGRANDIT
+// à la taille de la charge (avec ses boutons) pendant que l'autre disparaît ; un second toucher la remet à sa
+// taille. Même mouvement que le bouton « Nouveau mix » (une seule valeur 0 → 1, durée et courbe de
+// MOTION.morph). Hauteurs fixes, jamais mesurées.
 const CELL_H = 108;
+const CELL_S = 64; // petite case : titre + chiffre
 const CELL_MARGIN = 4; // demi-écart entre deux cases (8 au total)
 const EDITOR_H = CELL_H + SPACE.md;
 const OPEN_MS = 280;
 const CLOSE_MS = 520; // « ça se rétracte doucement »
-const FIELD_MS = 320; // un bloc qui s'étend ou se replie
 
 /**
  * Un bloc de réglage. Replié : le titre et le chiffre (« 3 », « 8 », « 50 kg »). Étendu : il occupe toute la
@@ -54,37 +58,42 @@ const FieldCell = memo(function FieldCell({
   onToggleField,
   labelMinus,
   labelPlus,
-  steppable = true,
+  small = false,
 }) {
+  const still = useStill();
   const stepMinus = useCallback(() => onStep(tagId, field, -1), [onStep, tagId, field]);
   const stepPlus = useCallback(() => onStep(tagId, field, 1), [onStep, tagId, field]);
   const minus = useHoldRepeat(stepMinus, profile);
   const plus = useHoldRepeat(stepPlus, profile);
 
   // e : 0 = replié, 1 = étendu. v : 1 = présent, 0 = effacé (un autre bloc de la ligne est étendu).
-  const e = useSharedValue(isOpen ? 1 : 0);
-  const v = useSharedValue(anyOpen && !isOpen ? 0 : 1);
+  const e = useSharedValue(!small || isOpen ? 1 : 0);
+  const v = useSharedValue(small && anyOpen && !isOpen ? 0 : 1);
   useEffect(() => {
-    const cfg = { duration: FIELD_MS, easing: easeCalm };
+    if (!small) return;
+    const m = resolveMorph({ reduced: still });
+    const cfg = { duration: m.duration, easing: easeCalm };
     e.value = withTiming(isOpen ? 1 : 0, cfg);
     v.value = withTiming(anyOpen && !isOpen ? 0 : 1, cfg);
-  }, [isOpen, anyOpen, e, v]);
+  }, [small, still, isOpen, anyOpen, e, v]);
 
   const outerStyle = useAnimatedStyle(() => ({
-    flexGrow: v.value,
+    flexGrow: small ? v.value * (1 + e.value) : 2,
     opacity: v.value,
     marginHorizontal: CELL_MARGIN * v.value,
+    height: small ? CELL_S + (CELL_H - CELL_S) * e.value : CELL_H,
   }));
-  const hintStyle = useAnimatedStyle(() => ({ opacity: e.value }));
+  const stepsStyle = useAnimatedStyle(() => ({ opacity: e.value }));
+  const hintStyle = useAnimatedStyle(() => ({ opacity: small ? e.value : 0 }));
 
   const long = String(value).length > 6;
   return (
-    <Animated.View style={[styles.cellOuter, outerStyle]} pointerEvents={anyOpen && !isOpen ? 'none' : 'auto'}>
+    <Animated.View style={[styles.cellOuter, outerStyle]} pointerEvents={small && anyOpen && !isOpen ? 'none' : 'auto'}>
       <PressTap
         tapScale={0.97}
-        onHapticIn={haptic.selection}
-        onPress={() => onToggleField(field)}
-        accessibilityLabel={isOpen ? `${caption}, rétrécir` : `${caption} : ${value}, toucher pour agrandir`}
+        onHapticIn={small ? haptic.selection : undefined}
+        onPress={small ? () => onToggleField(field) : undefined}
+        accessibilityLabel={small ? (isOpen ? `${caption}, rétrécir` : `${caption} : ${value}, toucher pour agrandir`) : `${caption} : ${value}`}
         containerStyle={styles.fill}
         style={styles.cell}
       >
@@ -106,15 +115,14 @@ const FieldCell = memo(function FieldCell({
         </View>
 
         <Text
-          style={[styles.cellValue, long && styles.cellValueLong, !steppable && styles.cellValueAlone]}
+          style={[styles.cellValue, long && styles.cellValueLong]}
           numberOfLines={1}
           ellipsizeMode="clip"
         >
           {value}
         </Text>
 
-        {steppable && (
-        <View style={styles.stepRow}>
+        <Animated.View style={[styles.stepRow, small && stepsStyle]} pointerEvents={!small || isOpen ? 'auto' : 'none'}>
           <PressTap
             quietRepeat={false}
             tapScale={0.9}
@@ -139,8 +147,7 @@ const FieldCell = memo(function FieldCell({
           >
             <Text style={styles.stepGlyph}>+</Text>
           </PressTap>
-        </View>
-        )}
+        </Animated.View>
       </PressTap>
     </Animated.View>
   );
@@ -200,7 +207,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
               field="weight"
               profile={HOLD_PROFILES.weight}
               onStep={onStep}
-              isOpen={openField === 'weight'}
+              isOpen={false}
               anyOpen={anyOpen}
               onToggleField={onToggleField}
               labelMinus="Moins un kilo"
@@ -216,7 +223,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
               isOpen={openField === 'sets'}
               anyOpen={anyOpen}
               onToggleField={onToggleField}
-              steppable={false}
+              small
               labelMinus="Une série de moins"
               labelPlus="Une série de plus"
             />
@@ -230,7 +237,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
               isOpen={openField === 'reps'}
               anyOpen={anyOpen}
               onToggleField={onToggleField}
-              steppable={false}
+              small
               labelMinus="Une répétition de moins"
               labelPlus="Une répétition de plus"
             />
@@ -444,7 +451,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: SPACE.xs,
   },
-  cellValueAlone: { flex: 1, textAlignVertical: 'center', marginBottom: 0 },
   cellValueLong: { fontSize: 22, lineHeight: 28 },
   stepRow: { flexDirection: 'row', gap: SPACE.xs },
   stepBtnWrap: { flex: 1 },
