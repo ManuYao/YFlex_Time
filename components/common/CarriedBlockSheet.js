@@ -78,7 +78,7 @@ const FieldCell = memo(function FieldCell({
   }, [small, still, isOpen, anyOpen, e, v]);
 
   const outerStyle = useAnimatedStyle(() => ({
-    flexGrow: small ? v.value * (1 + e.value) : 2,
+    flexGrow: small ? v.value : 1, // charge = un tiers, comme avant ; une case agrandie garde la même largeur qu'elle
     opacity: v.value,
     marginHorizontal: CELL_MARGIN * v.value,
     height: small ? CELL_S + (CELL_H - CELL_S) * e.value : CELL_H,
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
   editorInner: {
     height: EDITOR_H,
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center', // séries et répétitions (plus basses) sont centrées en hauteur face à la charge
     paddingBottom: SPACE.md,
     marginHorizontal: -CELL_MARGIN, // chaque case porte déjà sa marge de 4 : les bords restent alignés
   },
