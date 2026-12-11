@@ -25,9 +25,10 @@ const HERO_LOOK = {
 // (les cartes dépendent des données). Mettre à jour si la disposition d'un chapitre change.
 const HERO_SKELETON_HEIGHT = 292;
 const BODY_SKELETON = {
-  time: [184, 236],
-  formats: [262],
-  rhythm: [470, 520], // chaque graphique porte sa note « Ce que tu vois / Ce que je remarque » (ChartNote.js)
+  time: [184, 236, 430],
+  formats: [262, 360],
+  rhythm: [470, 520, 430], // chaque graphique porte sa note « Ce que tu vois / Ce que je remarque » (ChartNote.js)
+  body: [620],
   games: [150, 76, 76],
 };
 
@@ -41,7 +42,7 @@ const BODY_SKELETON = {
  * jeux (et en revenir). Chacune des deux zones change en douceur avec son squelette (même mécanique que les rubriques du Profil).
  * Monté seulement quand la page est prête et qu'il y a des séances ou des parties.
  */
-export default function AnalysisBody({ stats, gameStats, sessionsHero, gamesHero }) {
+export default function AnalysisBody({ stats, gameStats, sessionsHero, gamesHero, sessions, timers }) {
   const tabs = useMemo(
     () => [...(stats.hasData ? ANALYSIS_CHAPTERS : []), ...(gameStats.hasData ? [GAMES_TAB] : [])],
     [stats.hasData, gameStats.hasData]
@@ -86,7 +87,7 @@ export default function AnalysisBody({ stats, gameStats, sessionsHero, gamesHero
               <GameStatsCards stats={gameStats} />
             </View>
           ) : (
-            <AdvancedChapter stats={stats} chapter={shown} />
+            <AdvancedChapter stats={stats} chapter={shown} sessions={sessions} timers={timers} />
           )}
         </WipeReveal>
         {bodySwap.swapping && (

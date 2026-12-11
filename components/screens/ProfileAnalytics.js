@@ -17,6 +17,7 @@ import { withAlpha } from '../../lib/phase-colors';
 import { haptic } from '../../hooks/useHaptic';
 import ProfileActivity from './ProfileActivity';
 import ChartNote from './ChartNote';
+import { BodyChapter, FormatCurves, RhythmCurves, TimeCurves } from './CurveCards';
 import { activityBlockKey } from '../../lib/activityShareShape';
 
 // Fondu de l'aperçu verrouillé : net en haut, couleur du fond de la page en bas (#0A0A0A, pas un noir
@@ -333,14 +334,18 @@ export const ANALYSIS_CHAPTERS = [
   { id: 'time', label: 'Temps' },
   { id: 'formats', label: 'Formats' },
   { id: 'rhythm', label: 'Rythme' },
+  { id: 'body', label: 'Corps' },
 ];
 
-export function AdvancedChapter({ stats, chapter }) {
+// Les courbes (radar, nuage de points, courbes comparées, cumul : components/screens/CurveCards.js) se rangent
+// à la suite des cartes de leur chapitre et ne se montrent que s'il y a assez de séances pour qu'elles disent quelque chose.
+export function AdvancedChapter({ stats, chapter, sessions = [], timers = [] }) {
   if (chapter === 'time') {
     return (
       <View style={styles.chapter}>
         <TensionCard stats={stats} />
         <TimePerFormatCard stats={stats} />
+        <TimeCurves sessions={sessions} timers={timers} />
       </View>
     );
   }
@@ -348,13 +353,16 @@ export function AdvancedChapter({ stats, chapter }) {
     return (
       <View style={styles.chapter}>
         <FormatsCard stats={stats} />
+        <FormatCurves sessions={sessions} timers={timers} />
       </View>
     );
   }
+  if (chapter === 'body') return <BodyChapter sessions={sessions} />;
   return (
     <View style={styles.chapter}>
       <MonthlyCard stats={stats} />
       <RhythmCard stats={stats} />
+      <RhythmCurves sessions={sessions} />
     </View>
   );
 }

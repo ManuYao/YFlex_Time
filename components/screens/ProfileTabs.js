@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -79,7 +79,7 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
     transform: [{ translateX: x.value }],
   }));
 
-  return (
+  const row = (
     <View style={[styles.row, compact && styles.rowCompact]} accessibilityRole="tablist">
       <Animated.View style={[styles.indicator, indicator]} pointerEvents="none" />
       {tabs.map((tab) => {
@@ -111,6 +111,15 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
         );
       })}
     </View>
+  );
+
+  // Version serrée (Analyse avancée : 5 rubriques) : sur un petit téléphone la rangée défile au lieu de déborder.
+  return compact ? (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} bounces={false} overScrollMode="never" fadingEdgeLength={20}>
+      {row}
+    </ScrollView>
+  ) : (
+    row
   );
 }
 

@@ -153,6 +153,8 @@ function Analysis() {
                           gameStats={gameStats}
                           sessionsHero={sessionsHero}
                           gamesHero={gamesHero}
+                          sessions={sessions}
+                          timers={timers}
                         />
                       ) : (
                         <Text style={styles.empty}>
