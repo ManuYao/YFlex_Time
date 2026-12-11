@@ -17,7 +17,9 @@ import useStill from '../../hooks/useStill';
 import { haptic } from '../../hooks/useHaptic';
 import { dropCarried, refreshCarried, saveCarriedTag } from '../../lib/carriedBlock';
 import {
+  FIELD_IDLE_MS,
   PERSIST_DEBOUNCE_MS,
+  ROW_IDLE_MS,
   repsText,
   setsText,
   stepReps,
@@ -162,8 +164,7 @@ const FieldCell = memo(function FieldCell({
 // qu'elle n'est pas touchée. Les rappels reçus sont STABLES (ils prennent l'id de l'exercice) : pendant un
 // maintien, seule la ligne dont la valeur change se redessine. Les blocs d'une ligne ne sont montés qu'à sa
 // première ouverture (puis gardés pour la fermeture douce) : une fiche de 10 exercices s'ouvre avec 10
-// lignes, pas avec 30 blocs animés. Une ligne ouverte le reste jusqu'à ce qu'on la referme (ou qu'on en
-// ouvre une autre) : aucun repli automatique, le réglage peut servir pendant toute une séance.
+// lignes, pas avec 30 blocs animés.
 const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
   const chip = categoryChip(tag.category);
   const open = useSharedValue(active ? 1 : 0);
@@ -176,6 +177,33 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
   // Le bloc de chiffres étendu (un seul à la fois) ; il le reste quand la ligne se referme puis se rouvre.
   const [openField, setOpenField] = useState(null);
   const onToggleField = useCallback((f) => setOpenField((cur) => (cur === f ? null : f)), []);
+  // Case agrandie : elle se replie toute seule après FIELD_IDLE_MS sans toucher (chaque cran repart de zéro).
+  const fieldIdleRef = useRef(null);
+  const bumpField = useCallback(() => {
+    if (fieldIdleRef.current != null) clearTimeout(fieldIdleRef.current);
+    fieldIdleRef.current = setTimeout(() => setOpenField(null), FIELD_IDLE_MS);
+  }, []);
+  useEffect(() => {
+    if (openField) bumpField();
+    else if (fieldIdleRef.current != null) {
+      clearTimeout(fieldIdleRef.current);
+      fieldIdleRef.current = null;
+    }
+  }, [openField, bumpField]);
+  useEffect(
+    () => () => {
+      if (fieldIdleRef.current != null) clearTimeout(fieldIdleRef.current);
+    },
+    []
+  );
+  const onStepRow = useCallback(
+    (tagId, field, dir) => {
+      const ok = onStep(tagId, field, dir);
+      bumpField();
+      return ok;
+    },
+    [onStep, bumpField]
+  );
   useEffect(() => {
     open.value = withTiming(active ? 1 : 0, { duration: active ? OPEN_MS : CLOSE_MS, easing: easeCalm });
   }, [active, open]);
@@ -210,7 +238,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
               tagId={tag.id}
               field="weight"
               profile={HOLD_PROFILES.weight}
-              onStep={onStep}
+              onStep={onStepRow}
               isOpen={false}
               anyOpen={anyOpen}
               onToggleField={onToggleField}
@@ -223,7 +251,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
               tagId={tag.id}
               field="sets"
               profile={HOLD_PROFILES.count}
-              onStep={onStep}
+              onStep={onStepRow}
               isOpen={openField === 'sets'}
               anyOpen={anyOpen}
               onToggleField={onToggleField}
@@ -238,7 +266,7 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
               tagId={tag.id}
               field="reps"
               profile={HOLD_PROFILES.count}
-              onStep={onStep}
+              onStep={onStepRow}
               isOpen={openField === 'reps'}
               anyOpen={anyOpen}
               onToggleField={onToggleField}
@@ -257,7 +285,8 @@ const TagRow = memo(function TagRow({ tag, first, active, onToggle, onStep }) {
  * La fiche du bloc emporté (ouverte d'un toucher sur la pastille) : les exercices du bloc, et un
  * toucher sur l'un d'eux ouvre son réglage rapide (charge, séries, répétitions). Chaque cran s'affiche
  * tout de suite ; le planning est écrit juste après (PERSIST_DEBOUNCE_MS sans nouveau cran, et à la
- * fermeture). L'exercice ouvert reste ouvert tant qu'on ne le referme pas (pas de repli automatique).
+ * fermeture). Sans toucher pendant ROW_IDLE_MS, l'exercice ouvert se referme doucement ; une petite case
+ * agrandie (séries, répétitions) se replie après FIELD_IDLE_MS.
  * Les feuilles ne s'empilent jamais : pas de roue ici, des crans de + et −.
  */
 export default function CarriedBlockSheet({ screenH, carried, onClose }) {
@@ -307,6 +336,26 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
   );
   useEffect(() => flush, [flush]); // à la fermeture, rien n'est perdu
 
+  // L'exercice ouvert se referme doucement après ROW_IDLE_MS sans toucher ; chaque cran repart de zéro.
+  const idleRef = useRef(null);
+  const bumpIdle = useCallback(() => {
+    if (idleRef.current != null) clearTimeout(idleRef.current);
+    idleRef.current = setTimeout(() => setActiveId(null), ROW_IDLE_MS);
+  }, []);
+  useEffect(() => {
+    if (activeId) bumpIdle();
+    else if (idleRef.current != null) {
+      clearTimeout(idleRef.current);
+      idleRef.current = null;
+    }
+  }, [activeId, bumpIdle]);
+  useEffect(
+    () => () => {
+      if (idleRef.current != null) clearTimeout(idleRef.current);
+    },
+    []
+  );
+
   const onToggle = useCallback((tagId) => {
     setActiveId((cur) => (cur === tagId ? null : tagId));
   }, []);
@@ -324,9 +373,10 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
       tagsRef.current = next;
       setTags(next);
       queuePersist(tagId, { [field]: value });
+      bumpIdle();
       return true;
     },
-    [queuePersist]
+    [queuePersist, bumpIdle]
   );
 
   const list = tags || [];
