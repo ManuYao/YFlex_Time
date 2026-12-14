@@ -67,6 +67,7 @@ import {
   updateTag,
 } from '../../lib/planning';
 import { SOFT_EDGE } from '../../lib/softEdge';
+import EmptyState from '../common/EmptyState';
 
 // Maintien pour lancer le MIX d'un bloc : 2 s pile (demande utilisateur).
 const LAUNCH_HOLD_MS = 2000;
@@ -519,12 +520,7 @@ function PlanningContent({
           {planningLoaded && (
           <Reveal index={1}>
           {dayState.blocks.length === 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Aucun bloc</Text>
-              <Text style={styles.emptyHint}>
-                Ajoute ton premier bloc d'exercices pour ce jour
-              </Text>
-            </View>
+            <EmptyState icon="blocks" title="Aucun bloc" hint="Ajoute ton premier bloc d'exercices pour ce jour" />
           ) : (
             dayState.blocks.map((block) => (
               <BlockCard
@@ -1365,21 +1361,6 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.55)',
   },
 
-  empty: {
-    paddingVertical: SPACE.xxxl,
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 17,
-    color: 'rgba(255,255,255,0.8)',
-    marginBottom: SPACE.sm,
-  },
-  emptyHint: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.4)',
-  },
 
   // paddingBottom (8 + inset bas, posé en ligne) identique à celui de
   // HistoryPage : les points tombent pile au même endroit sur les deux pages.

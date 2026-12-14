@@ -56,6 +56,7 @@ import { useHaptic } from '../../hooks/useHaptic';
 import { useLongPress } from '../../hooks/useLongPress';
 import ChipRow from '../common/ChipRow';
 import HistorySkeleton from './HistorySkeleton';
+import EmptyState from '../common/EmptyState';
 
 // « JEU » = les parties du menu Jeux (lib/gameHistory.js) : un jeu reste un exercice.
 const FILTERS = ['TOUS', 'AMRAP', 'BASIC', 'EMOM', 'TABATA', 'MIX', GAME_HISTORY_NAME];
@@ -350,14 +351,11 @@ function HistoryPage({
         {!loaded ? (
           <HistorySkeleton />
         ) : grouped.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>Aucun chrono</Text>
-            <Text style={styles.emptyHint}>
-              {sessions.length === 0
-                ? 'Lance ton premier chrono depuis le Home'
-                : 'Aucun chrono dans cette catégorie'}
-            </Text>
-          </View>
+          <EmptyState
+            icon="history"
+            title="Aucun chrono"
+            hint={sessions.length === 0 ? "Lance ton premier chrono depuis l'accueil" : 'Aucun chrono dans cette catégorie'}
+          />
         ) : (
           <>
             {shown.map((group) => (
@@ -857,21 +855,6 @@ const styles = StyleSheet.create({
     paddingBottom: SPACE.sm,
   },
 
-  empty: {
-    paddingVertical: SPACE.xxxl,
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 17,
-    color: 'rgba(255,255,255,0.8)',
-    marginBottom: SPACE.sm,
-  },
-  emptyHint: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.4)',
-  },
 
   // Entre deux jours : 32 (grande section) ; le titre du jour est à 16 de ses séances.
   group: {

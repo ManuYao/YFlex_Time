@@ -5,6 +5,7 @@ import * as Linking from 'expo-linking';
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
+import CopyButton from './CopyButton';
 import IconButton from './IconButton';
 import PressTap from './PressTap';
 import Chip from './Chip';
@@ -727,12 +728,13 @@ function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, o
                 title="Envoyer à un ami"
                 sub="Un lien à coller où tu veux, sans compte."
               >
-                <Button
-                  variant="accent"
-                  color={copied ? OK_GREEN : ACCENT}
+                <CopyButton
+                  copied={copied}
+                  color={ACCENT}
+                  okColor={OK_GREEN}
                   fullWidth
-                  icon={copied ? 'check' : 'share'}
-                  label={copied ? 'Lien copié' : 'Copier le lien'}
+                  label="Copier le lien"
+                  copiedLabel="Lien copié"
                   onPress={handleCopy}
                   style={styles.cardAction}
                 />

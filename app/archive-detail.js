@@ -18,6 +18,7 @@ import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { haptic } from '../hooks/useHaptic';
 import { SOFT_EDGE } from '../lib/softEdge';
+import EmptyState from '../components/common/EmptyState';
 
 function ArchiveDetail() {
   const router = useRouter();
@@ -79,17 +80,9 @@ function ArchiveDetail() {
           showsVerticalScrollIndicator={false}
         >
           {loading ? null : !entry ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Archive introuvable</Text>
-              <Text style={styles.emptyHint}>
-                Cette archive a peut-être été supprimée
-              </Text>
-            </View>
+            <EmptyState icon="question" title="Archive introuvable" hint="Cette archive a peut-être été supprimée" />
           ) : entry.blocks.length === 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Aucun bloc</Text>
-              <Text style={styles.emptyHint}>Ce jour a été archivé sans exercice</Text>
-            </View>
+            <EmptyState icon="blocks" title="Aucun bloc" hint="Ce jour a été archivé sans exercice" />
           ) : (
             entry.blocks.map((block, i) => (
               <Reveal key={block.id} index={i}>
@@ -217,22 +210,6 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
 
-  empty: {
-    paddingVertical: SPACE.xxxl,
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 17,
-    color: 'rgba(255,255,255,0.8)',
-    marginBottom: SPACE.sm,
-  },
-  emptyHint: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.4)',
-    textAlign: 'center',
-  },
 
   // Même carte que le Planning : verre doux sans contour, 24 dedans, 16 entre deux cartes.
   card: {
