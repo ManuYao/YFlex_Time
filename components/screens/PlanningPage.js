@@ -1025,7 +1025,7 @@ function BlockCard({
               {big.value}
               {big.unit ? <Text style={styles.evoUnit}>{` ${big.unit}`}</Text> : null}
             </Text>
-            <View style={styles.evoSide}>
+            <View style={[styles.evoSide, !evo.curve && styles.evoSideBare]}>
               <Text style={styles.evoKicker} numberOfLines={1}>
                 {evo.caption.toUpperCase()}
               </Text>
@@ -1500,6 +1500,13 @@ const styles = StyleSheet.create({
   evoSide: {
     flex: 1,
     minWidth: 0,
+  },
+  // Sans courbe : la légende se pose sur la ligne de base du gros chiffre (au niveau de l'unité), avec de
+  // l'air avant elle, au lieu de flotter plus haut et de coller le mot « séries ».
+  evoSideBare: {
+    alignSelf: 'flex-end',
+    paddingLeft: SPACE.md,
+    paddingBottom: 14,
   },
   evoKickerRow: {
     flexDirection: 'row',
