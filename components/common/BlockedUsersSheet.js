@@ -8,6 +8,8 @@ import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import { SPACE } from '../../lib/spacing';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 
 // Paramètres > Compte > Personnes bloquées. La liste de ceux que JE bloque (depuis
 // le fil public ou les commentaires) : leurs mix et leurs commentaires sont
@@ -76,7 +78,7 @@ export default function BlockedUsersSheet({ screenH, onClose }) {
 
           {!!error && <Text style={styles.error}>{error}</Text>}
 
-          <Button variant="glass" size="lg" label="Fermer" onPress={close} style={{ marginTop: 16 }} />
+          <Button variant="glass" size="lg" label="Fermer" haptic={haptic.light} onPress={close} style={styles.closeBtn} />
         </View>
       )}
     </BottomSheet>
@@ -95,25 +97,27 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     color: 'rgba(255,255,255,0.60)',
-    marginTop: 6,
-    marginBottom: 14,
+    marginTop: SPACE.sm,
+    marginBottom: SPACE.xl,
   },
   list: {
-    gap: 8,
+    gap: SPACE.md,
   },
+  // Respiration (14/12) : ligne en verre doux sans contour, plus d'air.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
-    paddingLeft: 14,
-    paddingRight: 8,
-    paddingVertical: 8,
-    borderRadius: 14,
+    gap: SPACE.md,
+    paddingLeft: SPACE.lg,
+    paddingRight: SPACE.sm,
+    paddingVertical: SPACE.sm,
+    borderRadius: SURFACE_RADIUS.tile,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  closeBtn: {
+    marginTop: SPACE.xl,
   },
   name: {
     flex: 1,
@@ -123,15 +127,15 @@ const styles = StyleSheet.create({
   },
   empty: {
     alignItems: 'center',
-    paddingVertical: 24,
-    paddingHorizontal: 16,
-    gap: 6,
+    paddingVertical: SPACE.xl,
+    paddingHorizontal: SPACE.lg,
+    gap: SPACE.sm,
   },
   emptyTitle: {
     fontFamily: fonts.sansBold,
-    fontSize: 14,
+    fontSize: 15,
     color: '#FFFFFF',
-    marginTop: 6,
+    marginTop: SPACE.xs,
   },
   emptyText: {
     fontFamily: fonts.sansMedium,
