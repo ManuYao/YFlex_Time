@@ -239,7 +239,7 @@ export default function Home() {
   return (
     <Animated.View style={[styles.root, revealStyle]}>
       {ready && (
-        <HomeScreen initialIndex={startIndexRef.current ?? 0} heatMap={heatMap} statsMap={statsMap} />
+        <HomeScreen initialIndex={startIndexRef.current ?? 0} heatMap={heatMap} statsMap={statsMap} skeletonGone={skeletonGone} />
       )}
       {!skeletonGone && (
         <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
@@ -272,7 +272,7 @@ function useChromeReveal(scrollX, pageW, appear, start, end, rise, shrink) {
   });
 }
 
-function HomeScreen({ initialIndex, heatMap, statsMap }) {
+function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   useSeasonIcon(); // icône du lanceur selon la saison (hooks/useSeasonIcon.js)
   // L'accueil est monté, mesuré et posé : l'intro de démarrage peut se refermer sur un écran déjà
   // prêt (lib/appReady.js). Après les interactions et une image, pas au premier rendu.
