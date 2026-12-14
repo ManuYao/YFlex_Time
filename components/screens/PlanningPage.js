@@ -1160,7 +1160,7 @@ function BlockCard({
 
 // « 14 kg » → { value: '14', unit: 'kg' } ; « +2,5 kg » → { value: '+2,5', unit: 'kg' } ; « — » reste seul.
 function splitUnit(text) {
-  const m = /^(.*\S)\s+(kg|séries?)$/.exec(text || '');
+  const m = /^(.*\S)\s+(kg|séries?|exercices?)$/.exec(text || '');
   return m ? { value: m[1], unit: m[2] } : { value: text || '—', unit: '' };
 }
 
