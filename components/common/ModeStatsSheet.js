@@ -128,7 +128,7 @@ export default function ModeStatsSheet({ timer, stats, screenH, blurTargetRef, o
           <View style={styles.statBox}>
             <View style={styles.statLabelRow}>
               <AppIcon name="sessions" size={12} opacity={0.85} />
-              <Text style={styles.statLabel}>SÉANCES</Text>
+              <Text style={styles.statLabel}>CHRONOS</Text>
             </View>
             <Text style={styles.statValue}>{count}</Text>
           </View>
@@ -210,7 +210,7 @@ export default function ModeStatsSheet({ timer, stats, screenH, blurTargetRef, o
 // qu'est-ce que c'est »).
 function medalCaption(tier, count) {
   if (tier.unlocked) return 'OBTENU';
-  if (count <= 0) return `${tier.threshold} SÉANCES`;
+  if (count <= 0) return `${tier.threshold} CHRONOS`;
   return `${count} / ${tier.threshold}`;
 }
 

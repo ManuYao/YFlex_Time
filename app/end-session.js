@@ -368,7 +368,7 @@ export default function EndSession() {
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.statusBar}>
           <Animated.Text style={[styles.statusText, statusStyle]}>
-            SÉANCE TERMINÉE
+            CHRONO TERMINÉ
           </Animated.Text>
         </View>
 

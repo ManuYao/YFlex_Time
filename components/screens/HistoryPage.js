@@ -255,7 +255,7 @@ function HistoryPage({
       >
       <View style={styles.heroRow}>
         <HeroStat
-          label="SÉANCES"
+          label="CHRONOS"
           value={loaded ? String(countTotals.count) : '–'}
           caption={SCOPE_CAPTION[countScope]}
           color="#FFFFFF"

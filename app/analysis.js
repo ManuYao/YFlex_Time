@@ -96,7 +96,7 @@ function Analysis() {
     const monthly = stats.monthlyCounts;
     return {
       value: String(stats.formatBreakdown.reduce((s, f) => s + f.count, 0)),
-      label: 'SÉANCES',
+      label: 'CHRONOS',
       ring: ratioToBest(monthly),
       bars: monthly,
       tiles: [

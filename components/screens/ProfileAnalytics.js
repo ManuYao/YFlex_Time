@@ -52,7 +52,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
         <Text style={styles.sectionTitle}>Régularité</Text>
         <View style={styles.tiles}>
           {wrap('streak', <MetricTile icon="flame" label="STREAK" value={String(r.streak)} unit="j" caption={`record ${r.bestStreak} j`} />, TILE_SHARE)}
-          {wrap('sessions', <MetricTile icon="sessions" label="SÉANCES" value={String(r.sessionCount)} caption="au total" />, TILE_SHARE)}
+          {wrap('sessions', <MetricTile icon="sessions" label="CHRONOS" value={String(r.sessionCount)} caption="au total" />, TILE_SHARE)}
           {wrap('time', <MetricTile icon="clock" label="TEMPS" value={r.timeLabel} caption="cumulé" />, TILE_SHARE)}
         </View>
       </View>
@@ -209,7 +209,7 @@ function FormatsCard({ stats, foldable = false, block = false }) {
       block={block}
       title="Répartition des formats"
       subtitle="Tous tes chronos"
-      summary={{ label: 'SÉANCES', value: String(total) }}
+      summary={{ label: 'CHRONOS', value: String(total) }}
     >
       <FormatBreakdown data={stats.formatBreakdown} />
     </FoldPanel>
@@ -294,12 +294,12 @@ function RhythmCard({ stats, foldable = false, block = false }) {
       block={block}
       title="Ton rythme"
       subtitle={fav === null ? 'Le jour préféré apparaît après quelques chronos' : `Tu t’entraînes surtout le ${WEEKDAY_NAMES[fav]}`}
-      summary={{ label: 'SÉANCE MOY.', value: r.avgSeconds > 0 ? shortDuration(r.avgSeconds) : '—' }}
+      summary={{ label: 'CHRONO MOY.', value: r.avgSeconds > 0 ? shortDuration(r.avgSeconds) : '—' }}
     >
       <View style={styles.rhythmTiles}>
         <View style={styles.rhythmTile}>
           <SoftFill level={2} />
-          <Text style={styles.rhythmLabel}>SÉANCE MOY.</Text>
+          <Text style={styles.rhythmLabel}>CHRONO MOY.</Text>
           <Text style={styles.rhythmValue}>{r.avgSeconds > 0 ? shortDuration(r.avgSeconds) : '—'}</Text>
         </View>
         <View style={styles.rhythmTile}>
@@ -409,7 +409,7 @@ function FormatBreakdown({ data }) {
       <DonutChart data={data} activeId={activeId}>
         <Text style={styles.donutValue}>{active ? active.count : total}</Text>
         <Text style={styles.donutCaption} numberOfLines={1}>
-          {active ? `${active.label} · ${pct(active.count)} %` : 'SÉANCES'}
+          {active ? `${active.label} · ${pct(active.count)} %` : 'CHRONOS'}
         </Text>
       </DonutChart>
       <View style={styles.legend}>

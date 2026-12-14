@@ -81,7 +81,7 @@ function RadarCard({ sessions }) {
     <FoldPanel
       title="Équilibre musculaire"
       subtitle={`Part de ton temps de travail par groupe · ${radar.days} derniers jours`}
-      rightLabel="SÉANCES"
+      rightLabel="CHRONOS"
       rightValue={String(radar.sessions)}
     >
       <Legend>

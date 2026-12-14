@@ -203,7 +203,7 @@ export function NumbersCard({ recap, ink }) {
       <Reveal delay={100} style={styles.statBlock}>
         <RollingNumber from={0} value={recap.sessionCount} style={[styles.bigNumber, { color: ink.primary }]} />
         <Text style={[styles.unit, { color: ink.tertiary }]}>
-          {plural(recap.sessionCount, 'SÉANCE', 'SÉANCES')}
+          {plural(recap.sessionCount, 'CHRONO', 'CHRONOS')}
         </Text>
       </Reveal>
       <Reveal delay={260} style={styles.statBlock}>
