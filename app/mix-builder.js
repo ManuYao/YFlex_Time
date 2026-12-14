@@ -1483,6 +1483,12 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
 
   return (
     <ScaleDecorator>
+      {/* Mission « Bloc scroll » : les marges entre blocs et sur les côtés
+          étaient des zones vides sur lesquelles le scroll ne démarrait pas
+          (il fallait poser le doigt sur un bloc). On les fait appartenir à
+          la cellule : un Pressable passif qui couvre toute la largeur et
+          l'espace sous chaque bloc, comme le bloc lui-même. */}
+      <Pressable style={styles.cellHit} accessible={false}>
       <Swipeable
         ref={swipeRef}
         renderRightActions={renderRightActions}
@@ -1570,6 +1576,7 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
           </View>
         </Pressable>
       </Swipeable>
+      </Pressable>
     </ScaleDecorator>
   );
 });
@@ -2644,8 +2651,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cellHit: {
+    marginHorizontal: -20,
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+  },
   swipeWrap: {
-    marginBottom: 10,
     borderRadius: 16,
     overflow: 'hidden',
   },
