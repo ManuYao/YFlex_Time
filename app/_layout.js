@@ -199,6 +199,7 @@ export default function RootLayout() {
                   />
                   <Stack.Screen name="day-archives" options={{ animation: 'fade' }} />
                   <Stack.Screen name="archive-detail" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="block-compare" options={{ animation: 'fade' }} />
                 </Stack>
                 <UpdateGate />
                 {/* Notification de trophée : petite carte qu'on balaye (lib/trophyNotices.js). */}

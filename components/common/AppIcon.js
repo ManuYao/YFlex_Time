@@ -783,6 +783,10 @@ export default function AppIcon({ name, size = 20, color = '#FFFFFF', opacity = 
     case 'record':
       body = <Path {...line} d="M12 18.5V5.5M6.8 10.7 12 5.5l5.2 5.2M6 21h12" />;
       break;
+    // Trois barres de hauteurs différentes : le comparatif des blocs du planning.
+    case 'chart':
+      body = <Path {...line} d="M5.5 19.5V12M12 19.5V5M18.5 19.5V9M3 19.5h18" />;
+      break;
     // Courbe qui monte : une surcharge acceptée.
     case 'trend':
       body = <Path {...line} d="M3.5 16.5l6-6 4 4 7-7M15 7.5h5.5V13" />;

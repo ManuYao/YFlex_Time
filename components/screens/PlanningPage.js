@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, StyleSheet, Keyboard } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -17,7 +17,10 @@ import ExerciseLibrarySheet from '../common/ExerciseLibrarySheet';
 import ExerciseDetailSheet from '../common/ExerciseDetailSheet';
 import MixLibrarySheet from '../common/MixLibrarySheet';
 import { usePremium } from '../../hooks/usePremium';
-import { gatePromptText } from '../../lib/premiumFeatures';
+import { gatePromptText, isLocked } from '../../lib/premiumFeatures';
+import { denyPremium } from '../../hooks/usePremiumGate';
+import BlockCompareTeaser from './BlockCompareTeaser';
+import { canCompareDay, compareDay } from '../../lib/blockCompare';
 import SaveFlashRing from '../common/SaveFlashRing';
 import ShineSweep from '../common/ShineSweep';
 import MiniToast from '../common/MiniToast';
@@ -326,6 +329,12 @@ function PlanningContent({
     noteFrozen.current = { dayKey: null, value: '' };
   }, [dayKey]);
   const counts = countDay(planning, dayKey);
+  // Comparatif des blocs (Premium) : l'encadré n'apparaît qu'à partir de deux
+  // blocs dans le jour ; il ne lit que les chiffres, pas les noms des groupes.
+  const compare = useMemo(
+    () => (canCompareDay(dayState) ? compareDay(dayState) : null),
+    [dayState]
+  );
   const today = todayKey();
 
   const findBlock = (id) => dayState.blocks.find((b) => b.id === id);
@@ -511,6 +520,19 @@ function PlanningContent({
                 }}
               />
             ))
+          )}
+
+          {compare && (
+            <BlockCompareTeaser
+              key={dayKey}
+              data={compare}
+              locked={isLocked('planning.compare', isPremium)}
+              onLocked={() => denyPremium(gatePromptText('planning.compare'))}
+              onOpen={() => {
+                haptic.light();
+                router.push({ pathname: '/block-compare', params: { day: dayKey } });
+              }}
+            />
           )}
         </View>
         <Animated.View style={keyboardSpacer} />
