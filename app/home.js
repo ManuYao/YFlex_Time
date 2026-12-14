@@ -122,7 +122,6 @@ import { useTimers } from '../contexts/TimersContext';
 import { useSettings } from '../contexts/SettingsContext';
 import HoldOverlay from '../components/common/HoldOverlay';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
-import CardSheen from '../components/common/CardSheen';
 import WordReveal from '../components/common/WordReveal';
 import { SPACE } from '../lib/spacing';
 import { holdDurations } from '../lib/rainMode';
@@ -2112,8 +2111,6 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
       <>
       {/* (F+G) TickRing breathing + draw stagger + (T) appui long → stats */}
       <View style={[styles.ringOuter, cooldown?.isLocked && styles.ringOuterLocked]}>
-      {/* E9 (lot 8) : un seul reflet de lumière DERRIÈRE l'anneau quand la carte devient l'active. */}
-      <CardSheen size={ring} active={isActive && !cooldown?.isLocked} />
       <Pressable
         onPressIn={isActive ? start : undefined}
         onPressOut={isActive ? cancel : undefined}
