@@ -51,6 +51,12 @@ import BadgeUnlockSheet from '../components/common/BadgeUnlockSheet';
 import { pendingBadges, markBadgeSeen } from '../lib/badgeCelebration';
 import { notifyHistoryChanged } from '../lib/history';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
+import { SPACE } from '../lib/spacing';
+import { computeStreak } from '../lib/history';
+import { whenCalm } from '../lib/calmFrames';
+import useStill from '../hooks/useStill';
+import AppIcon from '../components/common/AppIcon';
 
 const springEnergetic = { stiffness: 380, damping: 22, mass: 1 };
 
@@ -159,6 +165,8 @@ export default function EndSession() {
 
   const [badgeQueue, setBadgeQueue] = useState([]);
   const badgeTotalRef = useRef(0);
+  // Série qui vient de gagner un jour grâce à CETTE séance (E10) : sa nouvelle longueur, sinon null.
+  const [streakUp, setStreakUp] = useState(null);
 
   const stats = timer
     ? computeSessionStats(timer, elapsedNum, ctx)
@@ -171,9 +179,18 @@ export default function EndSession() {
       try {
         const raw = await AsyncStorage.getItem(HISTORY_KEY);
         const list = raw ? JSON.parse(raw) : [];
+        // Série AVANT la séance (règle unique : lib/streakShape.js), pour voir si elle gagne un jour.
+        let streakBefore = 0;
+        try {
+          streakBefore = computeStreak(list);
+        } catch {}
         // Même construction que la récupération d'une séance interrompue
         // (lib/sessionDraft.js) : une seule définition de l'entrée d'historique.
         list.push(buildHistoryEntry({ timer, elapsed: elapsedNum, ctx }));
+        try {
+          const streakAfter = computeStreak(list);
+          if (streakAfter >= 2 && streakAfter > streakBefore) setStreakUp(streakAfter);
+        } catch {}
         await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(list));
         // Journal des charges : les exercices du Planning menés jusqu'au bout (lib/loadJournal.js).
         await recordPlannedLoads({ timer, elapsed: elapsedNum, ctx });
@@ -259,16 +276,11 @@ export default function EndSession() {
   const restValue = stats.restTotal > 0 ? formatClock(stats.restTotal) : '—';
   const workValue = formatClock(stats.workTotal);
 
-  // SÉANCE TERMINÉE pulse opacity 0.5↔1
+  // « CHRONO TERMINÉ » : apparaît une fois en fondu (14/12 : plus de pulsation en boucle, l'écran
+  // se pose au lieu de clignoter ; une boucle de moins à la fin d'une longue séance).
   const statusOpacity = useSharedValue(0.5);
   useEffect(() => {
-    statusOpacity.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0.5, { duration: 1000, easing: Easing.inOut(Easing.ease) })
-      ),
-      -1
-    );
+    statusOpacity.value = withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) });
     return () => cancelAnimation(statusOpacity);
   }, []);
   const statusStyle = useAnimatedStyle(() => ({ opacity: statusOpacity.value }));
@@ -285,7 +297,7 @@ export default function EndSession() {
     transform: [{ translateY: badgeY.value }],
   }));
 
-  // Badge dot pulse scale 1↔1.5 + opacity 0.6↔1, cycle 2s
+  // Point du mode : deux pulsations puis il se pose (14/12 : plus de boucle infinie).
   const dotScale = useSharedValue(1);
   const dotOpacity = useSharedValue(0.6);
   useEffect(() => {
@@ -294,14 +306,17 @@ export default function EndSession() {
         withTiming(1.5, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
         withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) })
       ),
-      -1
+      2
     );
-    dotOpacity.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
-        withTiming(0.6, { duration: 1000, easing: Easing.inOut(Easing.ease) })
+    dotOpacity.value = withSequence(
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 1000, easing: Easing.inOut(Easing.ease) }),
+          withTiming(0.6, { duration: 1000, easing: Easing.inOut(Easing.ease) })
+        ),
+        2
       ),
-      -1
+      withTiming(1, { duration: 600 })
     );
     return () => {
       cancelAnimation(dotScale);
@@ -409,13 +424,9 @@ export default function EndSession() {
             ringStyle,
           ]}
         >
-          <TickRing
-            progress={1}
-            size={ring}
-            colorActive={timer.color}
-            colorInactive="rgba(255,255,255,0.12)"
-            animateIn
-          />
+          {/* E8 (lot 8) : l'anneau se dessine graduation par graduation une fois à l'écran (après le
+              montage lourd), au lieu de se tracer pendant qu'il était encore caché. */}
+          <DrawnRing size={ring} color={timer.color} />
           <View style={styles.ringCenter} pointerEvents="none">
             <Text
               numberOfLines={1}
@@ -433,7 +444,7 @@ export default function EndSession() {
                 { fontSize: durationSize, lineHeight: Math.round(durationSize * 1.1) },
               ]}
             >
-              {formatClock(elapsedNum)}
+              <CountUp text={formatClock(elapsedNum)} delay={500} />
             </Text>
             {/* Le tag du mode est de l'informatif : c'est ce qui saute en
                 premier quand le cercle devient trop petit pour tout loger. */}
@@ -454,6 +465,7 @@ export default function EndSession() {
           <StatCell index={1} label="TRAVAIL" value={workValue} color="#1FC777" />
           <StatCell index={2} label="REPOS" value={restValue} color="#4A90FF" />
         </View>
+        {streakUp != null && <StreakUp days={streakUp} />}
       </BodyContainer>
 
       {/* Système de boutons (lib/buttonTokens.js) : « Accueil » en verre à la
@@ -537,7 +549,133 @@ function StatCell({ index, label, value, color }) {
   return (
     <Animated.View style={[styles.statCell, animStyle]}>
       <Text style={styles.statCellLabel}>{label}</Text>
-      <Text style={[styles.statCellValue, { color }]}>{value}</Text>
+      <Text style={[styles.statCellValue, { color }]}>
+        <CountUp text={value} delay={900 + index * 120} />
+      </Text>
+    </Animated.View>
+  );
+}
+
+/* E7 (lot 8, 14/12/2026) — chiffres qui COMPTENT jusqu'au résultat, une seule fois. Comprend un temps
+   (« 12:34 », « 1:02:03 »), un entier (« 8 ») ou « fait/prévu » (« 5/8 », seul le premier nombre compte) ;
+   tout autre texte (« — ») est posé tel quel. Un seul <Text> qui se met à jour (~1 s), parti quand l'écran
+   est calme ; immobile (« Réduire les animations », mode allégé coupé) : le résultat d'emblée. */
+const COUNT_MS = 1100;
+function parseCount(text) {
+  const s = String(text ?? '');
+  // Au-delà d'une heure, formatClock écrit « 1h07 » (heures + minutes) : on compte alors en minutes.
+  let m = /^(\d+)h(\d{2})$/.exec(s);
+  if (m) return { kind: 'hours', total: (+m[1]) * 60 + (+m[2]) };
+  m = /^(\d+):(\d{2})$/.exec(s);
+  if (m) return { kind: 'clock', total: (+m[1]) * 60 + (+m[2]) };
+  m = /^(\d+)(\/\d+)?$/.exec(s);
+  if (m) return { kind: 'int', total: +m[1], suffix: m[2] || '' };
+  return null;
+}
+function formatCount(p, n) {
+  const pad = (v) => String(v).padStart(2, '0');
+  if (p.kind === 'int') return `${n}${p.suffix}`;
+  if (p.kind === 'hours') return `${Math.floor(n / 60)}h${pad(n % 60)}`;
+  return `${pad(Math.floor(n / 60))}:${pad(n % 60)}`;
+}
+function CountUp({ text, delay = 0 }) {
+  const still = useStill();
+  const parsed = useMemo(() => parseCount(text), [text]);
+  const animate = !!parsed && parsed.total > 0 && !still;
+  const [shown, setShown] = useState(animate ? formatCount(parsed, 0) : String(text ?? ''));
+  useEffect(() => {
+    if (!animate) {
+      setShown(String(text ?? ''));
+      return undefined;
+    }
+    let raf = 0;
+    let timer = 0;
+    let last = -1;
+    const stop = whenCalm(() => {
+      timer = setTimeout(() => {
+        const t0 = Date.now();
+        const step = () => {
+          const k = Math.min(1, (Date.now() - t0) / COUNT_MS);
+          const e = 1 - (1 - k) * (1 - k) * (1 - k);
+          const n = Math.round(parsed.total * e);
+          if (n !== last) {
+            last = n;
+            setShown(formatCount(parsed, n));
+          }
+          if (k < 1) raf = requestAnimationFrame(step);
+          else setShown(String(text));
+        };
+        raf = requestAnimationFrame(step);
+      }, delay);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+    };
+  }, [text, animate]);
+  return shown;
+}
+
+/* E8 — l'anneau de durée se dessine une fois l'écran calme : TickRing (`animateIn`) n'est monté qu'à ce
+   moment-là, sa place est gardée vide avant (même taille, rien ne bouge). Immobile : posé d'emblée. */
+function DrawnRing({ size, color }) {
+  const still = useStill();
+  const [go, setGo] = useState(still);
+  useEffect(() => {
+    if (still) return undefined;
+    let timer = 0;
+    // L'anneau entre en fondu à 0,6 s : on attend qu'il soit à l'écran pour tracer.
+    const stop = whenCalm(() => {
+      timer = setTimeout(() => setGo(true), 450);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, []);
+  if (!go) return null;
+  return (
+    <TickRing
+      progress={1}
+      size={size}
+      colorActive={color}
+      colorInactive="rgba(255,255,255,0.12)"
+      animateIn={!still}
+    />
+  );
+}
+
+/* E10 — la série gagne un jour grâce à cette séance : une pastille « Série : N jours » arrive en fondu
+   et la flamme pulse UNE fois (jamais en boucle). */
+function StreakUp({ days }) {
+  const still = useStill();
+  const o = useSharedValue(still ? 1 : 0);
+  const pulse = useSharedValue(1);
+  useEffect(() => {
+    if (still) return undefined;
+    return whenCalm(() => {
+      o.value = withDelay(1300, withTiming(1, { duration: 500 }));
+      pulse.value = withDelay(
+        1600,
+        withSequence(
+          withTiming(1.3, { duration: 260, easing: Easing.out(Easing.cubic) }),
+          withSpring(1, springEnergetic)
+        )
+      );
+    });
+  }, []);
+  const pillStyle = useAnimatedStyle(() => ({
+    opacity: o.value,
+    transform: [{ translateY: (1 - o.value) * 8 }],
+  }));
+  const flameStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
+  return (
+    <Animated.View style={[styles.streakPill, pillStyle]}>
+      <Animated.View style={flameStyle}>
+        <AppIcon name="flame" size={18} color="#FF9A4D" />
+      </Animated.View>
+      <Text style={styles.streakText}>Série : {days} jours</Text>
     </Animated.View>
   );
 }
@@ -597,8 +735,8 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
+    gap: SPACE.sm,
+    marginBottom: SPACE.sm,
   },
   badgeDot: {
     width: 8,
@@ -660,7 +798,7 @@ const styles = StyleSheet.create({
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
     textTransform: 'uppercase',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   durationValue: {
     fontFamily: fonts.monoExtraBold,
@@ -688,35 +826,52 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
 
+  // Respiration (14/12) : cases sans contour (verre doux : fond translucide + reflet), plus d'air,
+  // chiffres plus gros.
   statsGrid: {
     flexDirection: 'row',
     width: '100%',
     maxWidth: 360,
-    gap: 8,
+    gap: SPACE.md,
   },
   statCell: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderRadius: 14,
+    paddingVertical: SPACE.lg,
+    paddingHorizontal: SPACE.sm,
+    borderRadius: SURFACE_RADIUS.tile,
     backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'transparent',
     alignItems: 'center',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   statCellLabel: {
     fontFamily: fonts.sansBold,
-    fontSize: 9,
-    letterSpacing: 1.8,
+    fontSize: 10,
+    letterSpacing: 1.6,
     color: 'rgba(255,255,255,0.50)',
     textTransform: 'uppercase',
-    marginBottom: 4,
+    marginBottom: SPACE.xs,
   },
   statCellValue: {
     fontFamily: fonts.monoExtraBold,
-    fontSize: 14,
+    fontSize: 17,
     letterSpacing: -0.2,
+  },
+  // Série qui gagne un jour (E10) : pastille en verre sous les cases, la flamme pulse une fois.
+  streakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+    marginTop: SPACE.xl,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  streakText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 13,
+    color: '#FFFFFF',
   },
 
   actions: {
