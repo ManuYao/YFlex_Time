@@ -18,8 +18,9 @@ import { HUB_TIPS, loadHubTipsSeen, markHubTipsSeen, shouldShowHubTips } from '.
 import { useTimers } from '../contexts/TimersContext';
 import useAmbiance from '../hooks/useAmbiance';
 import { haptic } from '../hooks/useHaptic';
-import { useMaintenanceLocks } from '../hooks/useMaintenanceLock';
-import { rgba } from '../lib/ambiance';
+import { SoftFill } from '../components/common/SoftSurface';
+import { GAP_SIDE, GAP_STACK, SPACE } from '../lib/spacing';
+import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { loadHistory, computeTotals, computeScopedTotals, computeStreak, streakRemainingDays } from '../lib/history';
@@ -48,14 +49,12 @@ const LIST_BOTTOM_PAD = 32;
  */
 export default function Hub() {
   const router = useRouter();
-  // Sections « en travaux » pendant une maintenance : leur bouton est grisé (lib/maintenanceLock.js).
-  const isLocked = useMaintenanceLocks();
   const { timers, currentMix, library } = useTimers();
   // Ambiance de saison : null quand le réglage est sur « Aucune » — tout le
-  // menu est alors strictement celui d'avant.
+  // menu est alors strictement celui d'avant. Elle ne trace plus de liseré : elle teinte
+  // seulement le verre doux des tuiles (`SoftFill`), sans bord dur.
   const { ambiance } = useAmbiance();
-  const mixRim = ambiance ? rgba(ambiance.rim, 0.55) : null;
-  const tileRim = ambiance ? rgba(ambiance.rim, 0.3) : null;
+  const tileTint = ambiance ? ambiance.accent : undefined;
   // `null` tant que rien n'est lu : les tuiles montrent un petit squelette au lieu
   // d'afficher « Aucune séance » / « Rien de prévu » une fraction de seconde.
   const [sessions, setSessions] = useState(null);
@@ -172,7 +171,8 @@ export default function Hub() {
     const base = `${count} chrono${count > 1 ? 's' : ''}${today.count > 0 ? " aujourd'hui" : ''} · ${timeLabel}`;
     if (streak < 2) return base;
     const left = streakRemainingDays(sessions);
-    return `${base} · ${streak} jours de suite · il te reste ${left} j`;
+    // Une idée par ligne : les phrases ne se coupent plus au milieu d'une expression.
+    return `${base}\n${streak} jours de suite\nil te reste ${left} j`;
   }, [sessions]);
 
   // Le planning est libre pour tous (seul le lancement depuis lui est Premium).
@@ -198,10 +198,6 @@ export default function Hub() {
       {/* Décor de saison : derrière tout (lueur, motifs qui flottent, passage rare). */}
       <AmbianceBackdrop tone="light" />
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <View style={styles.statusBar}>
-          <Text style={styles.statusText}>MENU</Text>
-        </View>
-
         <View style={styles.topBar}>
           <IconButton
             icon="back"
@@ -211,16 +207,13 @@ export default function Hub() {
             accessibilityLabel="Retour"
           />
           <Text style={styles.topTitle}>Menu</Text>
-          <View style={isLocked('settings') ? styles.lockedButton : null}>
-            <IconButton
-              icon="gear"
-              halo={isLocked('settings') ? undefined : 'right'}
-              variant={isLocked('settings') ? 'ghost' : undefined}
-              haptic={haptic.light}
-              onPress={() => router.push('/settings')}
-              accessibilityLabel="Réglages"
-            />
-          </View>
+          <IconButton
+            icon="gear"
+            halo="right"
+            haptic={haptic.light}
+            onPress={() => router.push('/settings')}
+            accessibilityLabel="Réglages"
+          />
         </View>
 
         <ScrollView
@@ -250,7 +243,7 @@ export default function Hub() {
               quietRepeat
               tapScale={0.98}
               accessibilityLabel="Ouvrir Mix et Partage"
-              style={[styles.mixCard, mixRim ? { borderColor: mixRim } : null, isLocked('mix') ? styles.lockedButton : null]}
+              style={styles.mixCard}
             >
               <LinearGradient
                 colors={mixBg}
@@ -277,9 +270,12 @@ export default function Hub() {
               </View>
 
               <Text style={styles.mixTitle}>MIX ET{'\n'}PARTAGE</Text>
-              <Text style={styles.mixText}>
-                Compose tes séances, partage-les avec tes amis, retrouve celles de ton coach.
-              </Text>
+              {/* La phrase d'explication ne sert qu'à la première visite : dès qu'un mix existe, sa frise parle d'elle-même. */}
+              {hasMix ? null : (
+                <Text style={styles.mixText}>
+                  Compose tes séances, partage-les avec tes amis, retrouve celles de ton coach.
+                </Text>
+              )}
 
               {hasMix ? (
                 <View style={styles.mixCurrent}>
@@ -330,8 +326,7 @@ export default function Hub() {
                   icon="history"
                   title="Mon historique"
                   summary={historySummary}
-                  rim={tileRim}
-                  maintenance={isLocked('history')}
+                  tint={tileTint}
                   onPress={() => go('/history')}
                 />
               </View>
@@ -342,8 +337,7 @@ export default function Hub() {
                   icon="calendar"
                   title="Mon planning"
                   summary={planningSummary}
-                  rim={tileRim}
-                  maintenance={isLocked('planning')}
+                  tint={tileTint}
                   onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
                 />
               </View>
@@ -354,9 +348,8 @@ export default function Hub() {
                   icon="puzzle"
                   title="Jeux"
                   summary="Fais du sport en t’amusant"
-                  rim={tileRim}
+                  tint={tileTint}
                   compact
-                  maintenance={isLocked('games')}
                   onPress={() => go('/games')}
                 />
               </View>
@@ -371,25 +364,26 @@ export default function Hub() {
   );
 }
 
-// `rim` : liseré teinté de l'ambiance de saison (null = le liseré habituel).
-function HubTile({ icon, title, summary, onPress, rim = null, locked = false, compact = false, maintenance = false }) {
+// Tuile du menu en verre doux : un dégradé translucide (teinté par l'ambiance de saison quand il y en
+// a une) et un reflet d'un pixel, jamais de liseré dur. La flèche est en haut à droite, sur la ligne de
+// l'icône : elle ne peut plus recouvrir le résumé.
+function HubTile({ icon, title, summary, onPress, tint, compact = false }) {
   return (
     <PressTap
       onPress={onPress}
       onHapticIn={haptic.light}
       quietRepeat
       tapScale={0.97}
-      accessibilityLabel={locked ? `${title}, réservé à Premium` : title}
+      accessibilityLabel={title}
       containerStyle={styles.tileContainer}
-      style={[styles.tile, compact ? styles.tileCompact : null, rim && !maintenance ? { borderColor: rim } : null, maintenance ? styles.lockedButton : null]}
+      style={[styles.tile, compact ? styles.tileCompact : null]}
     >
-      <View style={styles.tileIcon}>
-        <AppIcon name={icon} size={26} color="#FFFFFF" />
-        {locked && (
-          <View style={styles.tileCrown}>
-            <AppIcon name="crown" size={11} color="#F0C954" />
-          </View>
-        )}
+      <SoftFill color={tint} level={2} />
+      <View style={styles.tileHead}>
+        <View style={styles.tileIcon}>
+          <AppIcon name={icon} size={26} color="#FFFFFF" />
+        </View>
+        <Text style={styles.tileChevron}>›</Text>
       </View>
       <Text style={styles.tileTitle} numberOfLines={2}>
         {title}
@@ -400,41 +394,27 @@ function HubTile({ icon, title, summary, onPress, rim = null, locked = false, co
           <SkeletonBlock width="64%" height={11} radius={6} />
         </SkeletonGroup>
       ) : (
-        <Text style={styles.tileSummary} numberOfLines={3}>
+        <Text style={styles.tileSummary} numberOfLines={4}>
           {summary}
         </Text>
       )}
-      <Text style={styles.tileChevron}>›</Text>
     </PressTap>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  // Bouton d'une section « en travaux » (maintenance) : grisé, comme l'écran qu'il ouvre.
-  lockedButton: { opacity: 0.38 },
   tileSkeleton: {
-    gap: 6,
-    paddingTop: 4,
-  },
-  statusBar: {
-    paddingHorizontal: 24,
-    paddingTop: 4,
-    alignItems: 'center',
-  },
-  statusText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 4,
-    color: 'rgba(255,255,255,0.55)',
+    gap: SPACE.sm,
+    paddingTop: SPACE.xs,
   },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.lg,
+    paddingBottom: SPACE.lg,
   },
   topTitle: {
     fontFamily: fonts.sansExtraBold,
@@ -443,20 +423,20 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   list: { flex: 1 },
+  // Mêmes marges latérales que la barre du haut (24) : le bord des cartes tombe sous celui des boutons.
   listContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: SPACE.xl,
     paddingBottom: LIST_BOTTOM_PAD,
-    gap: 12,
+    gap: GAP_STACK,
   },
 
-  // Carte MIX — overflow hidden pour que le filigrane de l'anneau soit
-  // découpé aux coins arrondis.
+  // Carte MIX — overflow hidden pour que le filigrane de l'anneau soit découpé aux coins arrondis.
+  // Plus de liseré : la forme est tenue par le dégradé du mode et le reflet d'un pixel en haut.
   mixCard: {
     borderRadius: 28,
     overflow: 'hidden',
-    padding: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
+    padding: SPACE.xl,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   mixRing: {
     position: 'absolute',
@@ -467,18 +447,17 @@ const styles = StyleSheet.create({
   mixTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 18,
+    gap: SPACE.md,
+    marginBottom: SPACE.lg,
   },
   mixBadge: {
     width: 38,
     height: 38,
     borderRadius: 19,
     backgroundColor: 'rgba(0,0,0,0.22)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
     alignItems: 'center',
     justifyContent: 'center',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   mixTag: {
     fontFamily: fonts.sansBold,
@@ -486,7 +465,7 @@ const styles = StyleSheet.create({
     letterSpacing: 2.6,
     color: 'rgba(255,255,255,0.78)',
   },
-  // Anton : lineHeight à ×1,18 de la taille, jamais égal (piège n°19).
+  // Police des chiffres/titres : lineHeight à ×1,18 de la taille, jamais égal (piège n°15).
   mixTitle: {
     fontFamily: fonts.display,
     fontSize: 44,
@@ -500,11 +479,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: 'rgba(255,255,255,0.82)',
-    marginTop: 10,
+    marginTop: SPACE.md,
     maxWidth: 270,
   },
   mixCurrent: {
-    marginTop: 18,
+    marginTop: SPACE.lg,
   },
   timeline: {
     flexDirection: 'row',
@@ -512,7 +491,7 @@ const styles = StyleSheet.create({
     gap: 2,
     borderRadius: 3,
     overflow: 'hidden',
-    marginBottom: 8,
+    marginBottom: SPACE.sm,
   },
   timelineSeg: {
     height: 5,
@@ -523,25 +502,19 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 0.4,
     color: 'rgba(255,255,255,0.88)',
-    marginTop: 4,
+    marginTop: SPACE.xs,
   },
   mixFoot: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 18,
+    marginTop: SPACE.lg,
   },
   mixFootText: {
     fontFamily: fonts.sansSemibold,
     fontSize: 11,
     letterSpacing: 1.2,
     color: 'rgba(255,255,255,0.70)',
-  },
-  // Conteneur de la même taille que le rond : la couronne d'ambiance le déborde
-  // (jamais d'overflow hidden ici).
-  mixGoWrap: {
-    width: 40,
-    height: 40,
   },
   mixGo: {
     width: 40,
@@ -552,12 +525,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // Tuiles : deux colonnes, qui passent l'une sous l'autre si la fenêtre est
-  // étroite (minWidth) plutôt que de s'écraser.
+  // Tuiles : deux colonnes (écart de côté 12), qui passent l'une sous l'autre si la fenêtre est
+  // étroite (minWidth) plutôt que de s'écraser ; écart vertical entre rangées = blocs empilés (24).
   tiles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 12,
+    columnGap: GAP_SIDE,
+    rowGap: GAP_STACK,
   },
   tileWrap: {
     flexGrow: 1,
@@ -581,39 +555,29 @@ const styles = StyleSheet.create({
   tileContainer: {
     flex: 1,
   },
+  // Verre doux : pas de fond plein ni de contour, `SoftFill` est posé en premier enfant.
   tile: {
     flex: 1,
     minHeight: 170,
-    padding: 18,
+    padding: SPACE.lg,
     borderRadius: 24,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  tileHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACE.lg,
   },
   tileIcon: {
     width: 46,
     height: 46,
     borderRadius: 23,
     backgroundColor: 'rgba(255,255,255,0.10)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
-  },
-  // Petite couronne sur l'icône d'une tuile réservée à Premium.
-  tileCrown: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: '#14141A',
-    borderWidth: 1,
-    borderColor: 'rgba(240,201,84,0.55)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   tileTitle: {
     fontFamily: fonts.sansExtraBold,
@@ -623,15 +587,12 @@ const styles = StyleSheet.create({
   },
   tileSummary: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
-    color: 'rgba(255,255,255,0.55)',
-    marginTop: 6,
+    fontSize: 13,
+    lineHeight: 18,
+    color: 'rgba(255,255,255,0.68)',
+    marginTop: SPACE.sm,
   },
   tileChevron: {
-    position: 'absolute',
-    right: 16,
-    bottom: 12,
     fontFamily: fonts.sansBold,
     fontSize: 22,
     color: 'rgba(255,255,255,0.45)',
