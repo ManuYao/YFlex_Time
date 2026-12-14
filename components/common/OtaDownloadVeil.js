@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 
 import { fonts } from '../../lib/fonts';
 import { otaProgress, useOtaState } from '../../lib/otaState';
+import FillText from './FillText';
 
 // Pas de voile par-dessus un chrono, un décompte, un jeu, l'onboarding ou le tutoriel (mêmes routes que UpdateGate).
 const HIDDEN_ROUTES = new Set(['/', '/index', '/onboarding', '/tutorial', '/season-recap', '/countdown', '/running', '/game-count', '/game-pyramid', '/game-combo']);
@@ -63,13 +64,20 @@ export default function OtaDownloadVeil() {
       pointerEvents={block ? 'auto' : 'none'}
       style={[block ? styles.full : [styles.pill, { top: insets.top + 8 }], fade]}
     >
-      <View style={block ? styles.content : styles.pillContent}>
-        <Text style={block ? styles.title : styles.pillTitle}>Nouvelle version en route</Text>
-        {block ? <Text style={styles.sub}>Quelques secondes. L'app peut ralentir : laisse-la finir.</Text> : null}
-        <View style={styles.track}>
-          <Animated.View style={[styles.fill, bar]} />
+      {block ? (
+        // E14 (14/12) : le titre lui-même se remplit au fil du téléchargement, à la place de la barre.
+        <View style={styles.content}>
+          <FillText text="Nouvelle version en route" progress={otaProgress} style={styles.title} />
+          <Text style={styles.sub}>Quelques secondes. L'app peut ralentir : laisse-la finir.</Text>
         </View>
-      </View>
+      ) : (
+        <View style={styles.pillContent}>
+          <Text style={styles.pillTitle}>Nouvelle version en route</Text>
+          <View style={styles.track}>
+            <Animated.View style={[styles.fill, bar]} />
+          </View>
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -84,7 +92,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 40,
   },
   content: { width: '100%', maxWidth: 360, alignItems: 'center', gap: 14 },
-  title: { color: '#FFFFFF', fontFamily: fonts.display, fontSize: 30, textAlign: 'center' },
+  title: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, textAlign: 'center' },
   sub: { color: 'rgba(255,255,255,0.65)', fontFamily: fonts.sansMedium, fontSize: 15, lineHeight: 21, textAlign: 'center' },
   pill: {
     position: 'absolute',
