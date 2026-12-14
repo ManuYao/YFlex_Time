@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
-import AppIcon from './AppIcon';
+import EmptyState from './EmptyState';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { useBlockedUsers } from '../../hooks/useBlockedUsers';
@@ -50,13 +50,12 @@ export default function BlockedUsersSheet({ screenH, onClose }) {
             showsVerticalScrollIndicator={false}
           >
             {blocks.list.length === 0 ? (
-              <View style={styles.empty}>
-                <AppIcon name="user" size={22} color="rgba(255,255,255,0.40)" />
-                <Text style={styles.emptyTitle}>Personne n'est bloqué</Text>
-                <Text style={styles.emptyText}>
-                  Pour bloquer quelqu'un, touche « Bloquer » sur l'un de ses mix ou de ses commentaires.
-                </Text>
-              </View>
+              <EmptyState
+                compact
+                icon="user"
+                title="Personne n'est bloqué"
+                hint="Pour bloquer quelqu'un, touche « Bloquer » sur l'un de ses mix ou de ses commentaires."
+              />
             ) : (
               blocks.list.map((b) => (
                 <View key={b.id} style={styles.row}>
@@ -125,25 +124,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#FFFFFF',
   },
-  empty: {
-    alignItems: 'center',
-    paddingVertical: SPACE.xl,
-    paddingHorizontal: SPACE.lg,
-    gap: SPACE.sm,
-  },
-  emptyTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 15,
-    color: '#FFFFFF',
-    marginTop: SPACE.xs,
-  },
-  emptyText: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
-    color: 'rgba(255,255,255,0.55)',
-    textAlign: 'center',
-  },
+
   error: {
     fontFamily: fonts.sansSemibold,
     fontSize: 12,

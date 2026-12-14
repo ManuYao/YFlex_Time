@@ -26,6 +26,7 @@ import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { useHaptic } from '../hooks/useHaptic';
 import { SOFT_EDGE } from '../lib/softEdge';
+import EmptyState from '../components/common/EmptyState';
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
@@ -86,12 +87,11 @@ function DayArchives() {
           showsVerticalScrollIndicator={false}
         >
           {entries === null ? null : entries.length === 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Aucune archive</Text>
-              <Text style={styles.emptyHint}>
-                Fais un appui long sur un jour du planning pour l'archiver
-              </Text>
-            </View>
+            <EmptyState
+              icon="calendar"
+              title="Aucune archive"
+              hint="Fais un appui long sur un jour du planning pour l'archiver"
+            />
           ) : (
             entries.map((entry, i) => (
               <Reveal key={entry.id} index={i}>
@@ -224,22 +224,6 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
 
-  empty: {
-    paddingVertical: SPACE.xxxl,
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 17,
-    color: 'rgba(255,255,255,0.8)',
-    marginBottom: SPACE.sm,
-  },
-  emptyHint: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.4)',
-    textAlign: 'center',
-  },
 
   // Une archive = une carte de verre doux (plus de ligne à filet et de fond noir plein), 16 entre deux cartes.
   swipeContainer: {
