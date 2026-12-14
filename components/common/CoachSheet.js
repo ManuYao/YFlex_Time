@@ -191,8 +191,8 @@ export default function CoachSheet({
             variant="solid"
             label="C'est bon"
             fullWidth
+            haptic={haptic.light}
             onPress={() => {
-              haptic.light();
               close();
             }}
             style={styles.cta}

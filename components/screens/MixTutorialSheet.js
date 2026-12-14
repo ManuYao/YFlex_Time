@@ -78,8 +78,8 @@ export default function MixTutorialSheet({ screenH, onDone }) {
               label={isLast ? 'Compris' : 'Suivant'}
               icon={isLast ? 'check' : 'arrow'}
               iconPosition={isLast ? 'left' : 'right'}
+              haptic={haptic.light}
               onPress={() => {
-                haptic.light();
                 if (isLast) close();
                 else setI((v) => v + 1);
               }}
