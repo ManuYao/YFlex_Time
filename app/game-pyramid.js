@@ -23,6 +23,7 @@ import { usePremiumGate } from '../hooks/usePremiumGate';
 import { GAME_GATES } from '../lib/premiumFeatures';
 import { useGameExerciseTag } from '../hooks/useGameExerciseTag';
 import { fonts } from '../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
 import { playGameGo, preloadGameSounds } from '../lib/gameSounds';
 import { createFixedNumberCaller } from '../lib/gameVoice';
@@ -891,9 +892,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   chipInner: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   chipOn: { backgroundColor: ACCENT, borderColor: ACCENT },
@@ -912,10 +911,9 @@ const styles = StyleSheet.create({
   preview: {
     gap: 10,
     padding: 14,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,154,77,0.07)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,154,77,0.18)',
+    borderRadius: SURFACE_RADIUS.tile,
+    backgroundColor: 'rgba(255,154,77,0.10)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   previewText: {
     fontFamily: fonts.sansSemibold,
@@ -944,10 +942,9 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,154,77,0.07)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,154,77,0.18)',
+    borderRadius: SURFACE_RADIUS.tile,
+    backgroundColor: 'rgba(255,154,77,0.10)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   // Le score de l'écran de résultat : la zone que le halo entoure et qu'on maintient.
   resultBlock: {
