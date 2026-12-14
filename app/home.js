@@ -78,6 +78,7 @@ import { shouldShowPermissionPrimer } from '../lib/permissionPrimer';
 import { pendingBadges, markBadgeSeen } from '../lib/badgeCelebration';
 import { loadHistory, countSessionsByTimer } from '../lib/history';
 import { ensureSessionRecovered, takeRecoveredNotice } from '../lib/sessionDraft';
+import { whenCalmAsync } from '../lib/calmAsync';
 import MiniToast from '../components/common/MiniToast';
 import { formatDuration } from '../lib/formatters';
 import { getTimerHero, getTimerDescription, getTimerBar } from '../lib/timers-config';
@@ -587,6 +588,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
         if (cancelled || overlayBusyRef.current) return;
         await waitForUpdateGateSettled();
         if (cancelled || overlayBusyRef.current) return;
+        await whenCalmAsync(); // 14/12 : relire l'historique seulement quand l'accueil est posé
+        if (cancelled || overlayBusyRef.current) return;
         await ensureSessionRecovered(); // une séance interrompue compte dans l'historique lu ici
         const totalRuns = Object.values(countSessionsByTimer(await loadHistory())).reduce((a, b) => a + b, 0);
         const tutorialState = await loadTutorialState();
@@ -630,6 +633,10 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
         // suivant — et surtout on n'empile jamais deux feuilles.
         // Une séance interrompue (batterie vide, plantage) est d'abord
         // récupérée : elle compte pour les trophées comme n'importe quelle autre.
+        // 14/12 : tout ce qui relit l'historique (récupération, comptage, trophées) attend que
+        // l'accueil soit posé, pour ne pas tomber pendant la transition qui vient de l'écran de fin.
+        await whenCalmAsync();
+        if (cancelled || overlayBusyRef.current) return;
         await ensureSessionRecovered();
         const countsByTimer = countSessionsByTimer(await loadHistory());
         const totalRuns = Object.values(countsByTimer).reduce((a, b) => a + b, 0);

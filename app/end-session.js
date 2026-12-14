@@ -175,7 +175,11 @@ export default function EndSession() {
   useEffect(() => {
     if (!timer || savedRef.current) return;
     savedRef.current = true;
-    (async () => {
+    // 14/12 : l'enregistrement (relire tout l'historique, le réécrire, recalculer les trophées) attend
+    // que l'écran de fin soit posé, au lieu de tomber pile pendant son apparition. Rien ne se perd : le
+    // brouillon de séance reste là jusqu'à la fin de l'écriture (clearSessionDraft plus bas), et
+    // `whenCalm` rend toujours la main (plafonds).
+    whenCalm(() => (async () => {
       try {
         const raw = await AsyncStorage.getItem(HISTORY_KEY);
         const list = raw ? JSON.parse(raw) : [];
@@ -210,7 +214,7 @@ export default function EndSession() {
           setBadgeQueue(fresh);
         }
       } catch {}
-    })();
+    })());
   }, []);
 
   const closeBadge = async () => {
