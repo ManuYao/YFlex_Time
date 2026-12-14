@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { getAmbiance } from '../../lib/ambiance';
 import { cycleDevAmbiance, useDevAmbiance } from '../../lib/ambianceDevPreview';
 import { goHomeClean } from '../../lib/navigation';
+import { SPACE } from '../../lib/spacing';
 
 // Feuille « Ambiance de saison » (Paramètres > Apparence). Trois choix, une
 // phrase qui suit le choix, et l'ambiance du moment. Le choix s'applique tout
@@ -108,18 +109,16 @@ export default function AmbianceSheet({ screenH, onClose }) {
                 size="sm"
                 fullWidth
                 label={`Forcer : ${forced ? getAmbiance(forced)?.label : 'date réelle'}`}
-                onPress={() => {
-                  haptic.light();
-                  cycleDevAmbiance();
-                }}
+                haptic={haptic.light}
+                onPress={cycleDevAmbiance}
               />
               <Button
                 variant="glass"
                 size="sm"
                 fullWidth
                 label="Voir la proposition des fêtes"
+                haptic={haptic.light}
                 onPress={() => {
-                  haptic.light();
                   close();
                   goHomeClean(router, { preview: 'feast' });
                 }}
@@ -131,10 +130,8 @@ export default function AmbianceSheet({ screenH, onClose }) {
             variant="solid"
             label="C'est bon"
             fullWidth
-            onPress={() => {
-              haptic.light();
-              close();
-            }}
+            haptic={haptic.light}
+            onPress={close}
             style={styles.cta}
           />
         </View>
@@ -148,9 +145,9 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    marginTop: 6,
-    marginBottom: 22,
+    gap: SPACE.lg,
+    marginTop: SPACE.sm,
+    marginBottom: SPACE.xl,
   },
   headerText: {
     flex: 1,
@@ -174,13 +171,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: 'rgba(255,255,255,0.75)',
-    marginTop: 14,
+    marginTop: SPACE.lg,
   },
   nowRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
-    marginTop: 14,
+    gap: SPACE.sm,
+    marginTop: SPACE.lg,
   },
   nowDot: {
     width: 10,
@@ -202,10 +199,10 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 16,
     color: 'rgba(255,255,255,0.38)',
-    marginTop: 14,
+    marginTop: SPACE.lg,
   },
   cta: {
-    marginTop: 22,
+    marginTop: SPACE.xl,
   },
   devBox: {
     gap: 8,

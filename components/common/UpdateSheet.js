@@ -13,6 +13,8 @@ import { playSound } from '../../lib/sounds';
 import { CHANGELOG_HISTORY } from '../../lib/changelog';
 import { D, slideInY } from '../../lib/animations';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import { SPACE } from '../../lib/spacing';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 
 // Le même dégradé 4 couleurs que le launch splash / Confetti : signature
 // "toute l'app" plutôt qu'une couleur inventée pour l'occasion.
@@ -229,8 +231,8 @@ export default function UpdateSheet({ screenH, mode = 'pending', showHistory = f
               variant="spectrum"
               fullWidth
               label={isPending ? 'Redémarrer maintenant' : 'Compris'}
+              haptic={haptic.medium}
               onPress={() => {
-                haptic.medium();
                 if (isPending) onRestart();
                 else close();
               }}
@@ -325,8 +327,8 @@ const styles = StyleSheet.create({
     flexGrow: 0,
   },
   listContent: {
-    gap: 8,
-    paddingBottom: 14,
+    gap: SPACE.md,
+    paddingBottom: SPACE.lg,
   },
   // Fondus posés par-dessus la liste (jamais dans son flux) : ils ne prennent
   // aucune place et laissent passer les doigts.
@@ -343,21 +345,19 @@ const styles = StyleSheet.create({
     bottom: 0,
   },
   // La carte autour de chaque nouveauté (son contenu : UpdateItem).
+  // Respiration (14/12) : carte en verre doux sans contour, plus d'air.
   item: {
     backgroundColor: 'rgba(255,255,255,0.07)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    borderRadius: 18,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    borderRadius: SURFACE_RADIUS.tile,
+    paddingVertical: SPACE.lg,
+    paddingHorizontal: SPACE.lg,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
 
+  // Plus de trait de séparation : l'espace suffit à séparer la version d'avant.
   historyRow: {
-    marginTop: 4,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    marginTop: SPACE.sm,
+    paddingTop: SPACE.lg,
   },
   historyLabel: {
     fontFamily: fonts.monoBold,
@@ -374,6 +374,6 @@ const styles = StyleSheet.create({
   },
 
   later: {
-    marginTop: 6,
+    marginTop: SPACE.sm,
   },
 });

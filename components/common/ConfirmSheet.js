@@ -5,6 +5,7 @@ import Button from './Button';
 import { fonts } from '../../lib/fonts';
 import { PAIR_GAP } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
+import { SPACE } from '../../lib/spacing';
 
 /**
  * Confirmation destructive, dans la charte de l'app — remplace `Alert.alert`
@@ -38,12 +39,10 @@ export default function ConfirmSheet({
             <Button
               variant={destructive ? 'danger' : 'solid'}
               label={confirmLabel}
+              // Une seule vibration, au toucher (règle onHapticIn). L'alerte est réservée aux actions
+              // destructives : « Autoriser » ou « Cramer et lancer » ne vibrent pas comme une suppression.
+              haptic={destructive ? haptic.warning : haptic.medium}
               onPress={() => {
-                // Une seule vibration, au relâcher. L'alerte est réservée aux
-                // actions destructives : « Autoriser » ou « Cramer et lancer »
-                // vibraient jusqu'ici comme une suppression.
-                if (destructive) haptic.warning();
-                else haptic.medium();
                 onConfirm();
                 close();
               }}
@@ -67,14 +66,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: 'rgba(255,255,255,0.55)',
-    marginTop: 10,
+    marginTop: SPACE.md,
   },
 
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: PAIR_GAP,
-    marginTop: 22,
+    marginTop: SPACE.xl,
   },
   confirm: {
     flex: 1,

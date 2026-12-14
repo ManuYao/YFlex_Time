@@ -10,7 +10,17 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { D, easeImpact, springSheet } from '../../lib/animations';
+import { D, easeImpact } from '../../lib/animations';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import useStill from '../../hooks/useStill';
+
+// E6 (lot 9, 14/12/2026) : la feuille s'ouvre avec un LÉGER ressort (elle dépasse d'environ 2 à 3 % de sa
+// course puis se pose ; avant, `springSheet` était si amorti qu'on ne le voyait pas). Une « jupe » de la
+// même couleur prolonge la feuille vers le bas : quand elle dépasse, aucun vide ni bord net n'apparaît
+// sous elle. Immobile (« Réduire les animations », mode allégé coupé) : simple glissement sans rebond.
+const springOpen = { damping: 24, stiffness: 260, mass: 1 };
+const springStill = { damping: 40, stiffness: 320, mass: 1, overshootClamping: true };
+const SHEET_BG = '#0A0A0A';
 import { useKeyboardHeight, scrollToFocusedInput } from '../../hooks/useKeyboardHeight';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
@@ -39,6 +49,7 @@ const TOP_GAP = 12;
  */
 export default function BottomSheet({ screenH, onClose, children, zIndex = 90, keyboardAware = false }) {
   const insets = useSafeAreaInsets();
+  const still = useStill();
   const translateY = useSharedValue(screenH);
   const backdropOpacity = useSharedValue(0);
   const keyboardHeight = useKeyboardHeight();
@@ -81,7 +92,7 @@ export default function BottomSheet({ screenH, onClose, children, zIndex = 90, k
 
   useEffect(() => {
     backdropOpacity.value = withTiming(1, { duration: D.base, easing: easeImpact });
-    translateY.value = withSpring(0, springSheet);
+    translateY.value = withSpring(0, still ? springStill : springOpen);
 
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       close();
@@ -113,6 +124,7 @@ export default function BottomSheet({ screenH, onClose, children, zIndex = 90, k
       <Pressable style={styles.tap} onPress={close} />
 
       <Animated.View style={[styles.sheet, { paddingBottom: 24 + insets.bottom }, sheetStyle]}>
+        <View pointerEvents="none" style={styles.skirt} />
         <View style={styles.handleWrap}>
           <View style={styles.handle} />
         </View>
@@ -150,14 +162,23 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheet: {
-    backgroundColor: '#0A0A0A',
+    backgroundColor: SHEET_BG,
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: 12,
     paddingHorizontal: 20,
     // Lot 3 : plus de contour gris dur sur le bord haut ; un reflet d'un pixel (comme les autres
     // surfaces « verre doux ») suffit à détacher la feuille du voile noir derrière.
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.10)',
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  // Prolonge la feuille sous le bas de l'écran (voir springOpen) : invisible tant qu'elle est posée.
+  skirt: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: '100%',
+    height: 120,
+    backgroundColor: SHEET_BG,
   },
   // Se réduit quand la feuille est plafonnée (clavier ouvert), sinon épouse
   // son contenu.
