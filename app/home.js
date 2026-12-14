@@ -122,6 +122,8 @@ import { useTimers } from '../contexts/TimersContext';
 import { useSettings } from '../contexts/SettingsContext';
 import HoldOverlay from '../components/common/HoldOverlay';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
+import CardSheen from '../components/common/CardSheen';
+import WordReveal from '../components/common/WordReveal';
 import { SPACE } from '../lib/spacing';
 import { holdDurations } from '../lib/rainMode';
 import { useHaptic } from '../hooks/useHaptic';
@@ -1972,6 +1974,11 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
   const introRef = useRef(isActive);
   const wasActiveRef = useRef(isActive);
   const animateEnter = introRef.current || wasActiveRef.current;
+  // Phrase d'accueil mot par mot (E17) : seulement pour la carte affichée au démarrage, et une seule
+  // fois : dès que la carte cesse d'être l'active, on revient à la phrase normale.
+  const wordIntroRef = useRef(isActive);
+  if (!isActive) wordIntroRef.current = false;
+  const wordIntro = wordIntroRef.current;
   useEffect(() => {
     introRef.current = false;
     wasActiveRef.current = isActive;
@@ -2033,7 +2040,16 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
           deux). */}
       {isMini ? null : (
         <View style={isReduced ? null : styles.descriptionSlot}>
-          {isActive ? (
+          {isActive && !isReduced && wordIntro ? (
+            // E17 (lot 8) : au démarrage seulement, la phrase de la carte affichée arrive mot par mot.
+            <Animated.View key={`words-${timer.id}`} exiting={slideOutY(-10, D.base)}>
+              <WordReveal
+                text={description}
+                play
+                style={[styles.description, styles.descriptionFull, { color: t.tertiary }]}
+              />
+            </Animated.View>
+          ) : isActive ? (
             <Animated.Text
               key={`full-${timer.id}`}
               entering={animateEnter ? slideInY(10, D.big, 100) : undefined}
@@ -2096,6 +2112,8 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
       <>
       {/* (F+G) TickRing breathing + draw stagger + (T) appui long → stats */}
       <View style={[styles.ringOuter, cooldown?.isLocked && styles.ringOuterLocked]}>
+      {/* E9 (lot 8) : un seul reflet de lumière DERRIÈRE l'anneau quand la carte devient l'active. */}
+      <CardSheen size={ring} active={isActive && !cooldown?.isLocked} />
       <Pressable
         onPressIn={isActive ? start : undefined}
         onPressOut={isActive ? cancel : undefined}
