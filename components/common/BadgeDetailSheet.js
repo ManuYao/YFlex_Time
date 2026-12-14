@@ -5,6 +5,7 @@ import BottomSheet from './BottomSheet';
 import Button from './Button';
 import BadgeMedal, { TIER_PALETTE } from './BadgeMedal';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
 
 /**
@@ -161,13 +162,12 @@ const styles = StyleSheet.create({
   rewardBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    gap: 12,
+    borderRadius: SURFACE_RADIUS.tile,
+    boxShadow: SURFACE_HIGHLIGHT,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    paddingVertical: 14,
-    paddingHorizontal: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
     marginBottom: 24,
     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },

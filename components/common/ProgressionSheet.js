@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 import { categoryChip, getCategory } from '../../lib/exercises';
 import { haptic } from '../../hooks/useHaptic';
 
@@ -43,7 +44,7 @@ export default function ProgressionSheet({ screenH, suggestion, onAdjust, onClos
 
           <View style={styles.exerciseRow}>
             <View
-              style={[styles.exerciseChip, { backgroundColor: chip.bg, borderColor: chip.border }]}
+              style={[styles.exerciseChip, { backgroundColor: chip.bg }]}
             >
               <Text style={[styles.exerciseText, { color: chip.text }]}>
                 {label.toUpperCase()}
@@ -137,9 +138,9 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   exerciseChip: {
-    borderWidth: 1,
     borderRadius: 20,
-    paddingHorizontal: 12,
+    boxShadow: SURFACE_HIGHLIGHT,
+    paddingHorizontal: 14,
     paddingVertical: 8,
   },
   exerciseText: {
@@ -161,11 +162,9 @@ const styles = StyleSheet.create({
     gap: 18,
     marginTop: 22,
     paddingVertical: 18,
-    borderRadius: 18,
+    borderRadius: SURFACE_RADIUS.tile,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   weightCol: {
     alignItems: 'center',

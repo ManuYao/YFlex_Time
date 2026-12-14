@@ -7,6 +7,7 @@ import AppIcon from './AppIcon';
 import PressTap from './PressTap';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS, SURFACE_SELECTED } from '../../lib/softSurface';
 import { DANGER } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
 import {
@@ -149,16 +150,14 @@ const styles = StyleSheet.create({
     width: '48.5%',
   },
   tile: {
-    padding: 14,
-    borderRadius: 18,
+    padding: 16,
+    borderRadius: SURFACE_RADIUS.tile,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   tileSelected: {
     backgroundColor: 'rgba(255,255,255,0.12)',
-    borderColor: 'rgba(255,255,255,0.55)',
+    boxShadow: SURFACE_SELECTED,
   },
   tileIcon: {
     width: 38,

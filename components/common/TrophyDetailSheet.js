@@ -6,6 +6,7 @@ import AppIcon from './AppIcon';
 import { TIER_PALETTE } from './BadgeMedal';
 import { TrophyStateMedal } from './TrophyMedal';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 import { GOLD } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
 import { formatDuration, formatLeft, formatMonths, formatProgress } from '../../lib/trophyCatalog';
@@ -107,7 +108,7 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
                   return (
                     <View
                       key={t.key}
-                      style={[styles.tierCard, i === focus && { backgroundColor: `${p.hi}12`, borderColor: `${p.hi}59` }]}
+                      style={[styles.tierCard, i === focus && { backgroundColor: `${p.hi}12`, boxShadow: `inset 0 0 0 1.5px ${p.hi}59` }]}
                     >
                       <TrophyStateMedal state={state} tierIndex={i} size={52} />
                       <Text style={[styles.tierName, { color: p.hi }]}>{t.label}</Text>
@@ -177,10 +178,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(240,201,84,0.35)',
-    backgroundColor: 'rgba(240,201,84,0.08)',
+    borderRadius: SURFACE_RADIUS.tile,
+    boxShadow: SURFACE_HIGHLIGHT,
+    backgroundColor: 'rgba(240,201,84,0.11)',
     paddingVertical: 11,
     paddingHorizontal: 12,
     marginBottom: 16,
@@ -217,11 +217,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     paddingHorizontal: 4,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    borderRadius: SURFACE_RADIUS.tile,
     backgroundColor: 'rgba(255,255,255,0.055)',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   tierName: {
     fontFamily: fonts.display,
