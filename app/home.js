@@ -121,6 +121,8 @@ import { createLatestThrottle, RESIZE_THROTTLE_MS } from '../lib/throttleLatest'
 import { useTimers } from '../contexts/TimersContext';
 import { useSettings } from '../contexts/SettingsContext';
 import HoldOverlay from '../components/common/HoldOverlay';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
+import { SPACE } from '../lib/spacing';
 import { holdDurations } from '../lib/rainMode';
 import { useHaptic } from '../hooks/useHaptic';
 import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
@@ -2201,7 +2203,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
         // (un des deux modes limités) « PRO » blanc ne se lisait pas.
         <Pressable
           onPress={onGoPremium}
-          style={[styles.proBadge, { backgroundColor: t.chipBg, borderColor: t.chipBorder }]}
+          style={[styles.proBadge, { backgroundColor: t.chipBg }]}
           hitSlop={6}
         >
           <Text style={[styles.proBadgeText, { color: t.tertiary }]}>PRO</Text>
@@ -2275,13 +2277,13 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
                   onHapticIn={tappable || isMix ? onStatHaptic : undefined}
                   style={[
                     chipStyle,
-                    { backgroundColor: t.chipBg, borderColor: t.chipBorder },
+                    { backgroundColor: t.chipBg },
                     !onPress && styles.statChipStatic,
                   ]}
                 >
                   <StatChipContent stat={stat} t={t} editable={editable || isMix} compact={statsCompact} />
                   {statHold > 0 && !!onPress && (
-                    <HoldOverlay color={t.primary} radius={14} duration={statHold} onComplete={onPress} />
+                    <HoldOverlay color={t.primary} radius={SURFACE_RADIUS.tile} duration={statHold} onComplete={onPress} />
                   )}
                 </PressTap>
               </Animated.View>
@@ -2292,7 +2294,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
               key={`stat-${timer.id}-${stat.key}`}
               style={[
                 chipStyle,
-                { backgroundColor: t.chipBg, borderColor: t.chipBorder },
+                { backgroundColor: t.chipBg },
                 !onPress && styles.statChipStatic,
                 statsCompact
                   ? styles.statWrapCompact
@@ -2443,14 +2445,14 @@ function StreakBadge({ heatCount, isActive, animateEnter, t, timerId }) {
         key={`streak-${timerId}`}
         entering={animateEnter ? popIn(0.3, D.slow, 500) : undefined}
         exiting={popOut(1.2, D.base)}
-        style={[styles.streakBadge, { backgroundColor: t.chipBg, borderColor: t.chipBorder }]}
+        style={[styles.streakBadge, { backgroundColor: t.chipBg }]}
       >
         {content}
       </Animated.View>
     );
   }
   return (
-    <View style={[styles.streakBadge, { backgroundColor: t.chipBg, borderColor: t.chipBorder }]}>
+    <View style={[styles.streakBadge, { backgroundColor: t.chipBg }]}>
       {content}
     </View>
   );
@@ -2761,7 +2763,7 @@ function IndicatorDot({ timer, isActive, tokens, onPress, ambiance, index }) {
           style={styles.dotTooltipWrap}
           pointerEvents="none"
         >
-          <View style={[styles.dotTooltip, { backgroundColor: tokens.chipBg, borderColor: tokens.chipBorder }]}>
+          <View style={[styles.dotTooltip, { backgroundColor: tokens.chipBg }]}>
             <Text style={[styles.dotTooltipName, { color: tokens.primary }]}>{timer.name}</Text>
             <Text style={[styles.dotTooltipText, { color: tokens.tertiary }]}>{timer.full}</Text>
           </View>
@@ -3067,7 +3069,7 @@ const styles = StyleSheet.create({
   statusRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: SPACE.sm,
   },
   statusDot: {
     width: 4,
@@ -3079,7 +3081,7 @@ const styles = StyleSheet.create({
   // Bouton d'une section « en travaux » (maintenance) : grisé, comme l'écran qu'il ouvre.
   lockedButton: { opacity: 0.38 },
   // Point d'alerte (demandes de suivi) posé sur le coin du bouton Profil, avec un liseré sombre.
-  requestDot: { position: 'absolute', top: 2, right: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#FF4F64', borderWidth: 2, borderColor: '#0B0B0E' },
+  requestDot: { position: 'absolute', top: 2, right: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#FF4F64', boxShadow: '0 0 0 2px #0B0B0E' },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3131,12 +3133,12 @@ const styles = StyleSheet.create({
   // CooldownPips), pour suivre le texte noir de TABATA.
   proBadge: {
     position: 'absolute',
-    top: 8,
-    left: 4,
-    borderWidth: 1,
+    top: SPACE.sm,
+    left: SPACE.xs,
     borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   proBadgeText: {
     fontFamily: fonts.sansExtraBold,
@@ -3209,19 +3211,19 @@ const styles = StyleSheet.create({
   },
   streakBadge: {
     position: 'absolute',
-    top: 8,
-    right: 4,
+    top: SPACE.sm,
+    right: SPACE.xs,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    gap: SPACE.xs,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   streakCount: {
     fontFamily: fonts.monoBold,
-    fontSize: 12,
+    fontSize: 13,
   },
   ringCenter: {
     ...StyleSheet.absoluteFill,
@@ -3233,7 +3235,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 3.3,
     textTransform: 'uppercase',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   heroNumber: {
     fontFamily: fonts.display,
@@ -3249,12 +3251,14 @@ const styles = StyleSheet.create({
   },
 
   // Stats
+  // Respiration (11/12) : cases sans contour, verre doux (fond du jeton + reflet d'un pixel),
+  // rayon des tuiles, plus d'air entre elles.
   statsRow: {
     flexDirection: 'row',
     width: '100%',
     maxWidth: 320,
-    gap: 8,
-    marginBottom: 24,
+    gap: SPACE.md,
+    marginBottom: SPACE.xl,
   },
   statsRowSingle: {
     justifyContent: 'center',
@@ -3263,10 +3267,10 @@ const styles = StyleSheet.create({
     width: 150,
   },
   statChip: {
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderRadius: 14,
+    paddingVertical: SPACE.md,
+    paddingHorizontal: SPACE.sm,
+    borderRadius: SURFACE_RADIUS.tile,
+    boxShadow: SURFACE_HIGHLIGHT,
     alignItems: 'center',
   },
   // Case qu'on ne peut pas toucher (TOTAL de l'EMOM : calculé, pas réglable) :
@@ -3277,13 +3281,13 @@ const styles = StyleSheet.create({
   statLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    marginBottom: 4,
+    gap: SPACE.xs,
+    marginBottom: SPACE.xs,
   },
   statLabel: {
     fontFamily: fonts.sansSemibold,
-    fontSize: 9,
-    letterSpacing: 1.8,
+    fontSize: 10,
+    letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
   statValueRow: {
@@ -3292,11 +3296,11 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontFamily: fonts.monoBold,
-    fontSize: 15,
+    fontSize: 17,
   },
   statUnit: {
     fontFamily: fonts.monoRegular,
-    fontSize: 11,
+    fontSize: 12,
     marginLeft: 2,
   },
 
@@ -3307,7 +3311,7 @@ const styles = StyleSheet.create({
   miniHero: {
     width: '100%',
     maxWidth: 320,
-    marginBottom: 14,
+    marginBottom: SPACE.lg,
   },
   // flexWrap : dans une fenêtre très étroite, nom + valeur + unité ne tiennent
   // plus sur une ligne — ils passent à la ligne au lieu de sortir de l'écran.
@@ -3389,8 +3393,8 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     width: '100%',
     maxWidth: 320,
-    gap: 8,
-    marginBottom: 24,
+    gap: SPACE.sm,
+    marginBottom: SPACE.xl,
   },
   statWrapCompact: {
     width: '100%',
@@ -3400,10 +3404,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     width: '100%',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderRadius: 14,
+    paddingVertical: SPACE.lg,
+    paddingHorizontal: SPACE.lg,
+    borderRadius: SURFACE_RADIUS.tile,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   // Mini : mêmes cases, resserrées pour que la rangée / la liste tienne dans une fenêtre basse.
   statChipMini: {
@@ -3455,7 +3459,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: SPACE.sm,
     marginBottom: 16,
     height: 12,
   },
@@ -3479,22 +3483,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dotTooltip: {
-    maxWidth: 220,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    maxWidth: 240,
+    borderRadius: SPACE.lg,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   dotTooltipName: {
     fontFamily: fonts.sansBold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.5,
-    marginBottom: 2,
+    marginBottom: SPACE.xs,
   },
   dotTooltipText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   // Même typo que le label d'un Button lg : le morph reprend ce texte tel quel.
   ctaText: {
@@ -3525,107 +3529,24 @@ const styles = StyleSheet.create({
   sheetTap: {
     flex: 1,
   },
+  // Plus de liseré dur en haut : le reflet d'un pixel du verre doux le remplace.
   sheet: {
     backgroundColor: 'rgba(10,10,10,0.92)',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingTop: 12,
-    paddingHorizontal: 20,
-    borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    paddingTop: SPACE.md,
+    paddingHorizontal: SPACE.xl,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   sheetHandleWrap: {
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: SPACE.lg,
   },
   sheetHandle: {
     width: 40,
     height: 4,
     borderRadius: 2,
     backgroundColor: 'rgba(255,255,255,0.30)',
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
-  sheetKicker: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    marginBottom: 4,
-  },
-  sheetTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 22,
-    letterSpacing: -0.44,
-    color: '#FFFFFF',
-  },
-  sheetClose: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  sheetCardWrap: {
-    width: '48.5%',
-  },
-  sheetCard: {
-    padding: 16,
-    borderRadius: 18,
-    borderWidth: 1,
-    overflow: 'hidden',
-    minHeight: 120,
-  },
-  sheetIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    marginBottom: 12,
-  },
-  sheetCardName: {
-    fontFamily: fonts.sansBold,
-    fontSize: 18,
-    color: '#FFFFFF',
-    letterSpacing: -0.36,
-  },
-  sheetCardTag: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 9,
-    letterSpacing: 1.8,
-    textTransform: 'uppercase',
-    marginTop: 4,
-  },
-  sheetCardFull: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.50)',
-    marginTop: 8,
-    lineHeight: 14,
-  },
-  sheetActiveBadge: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  sheetActiveText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 8,
-    letterSpacing: 1.6,
   },
   sheetFooter: {
     fontFamily: fonts.sansMedium,
@@ -3660,7 +3581,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   pickerTitle: {
     fontFamily: fonts.sansBold,
@@ -3673,6 +3594,6 @@ const styles = StyleSheet.create({
   },
   pickerKeypadBtn: {
     alignSelf: 'center',
-    marginTop: 6,
+    marginTop: SPACE.sm,
   },
 });
