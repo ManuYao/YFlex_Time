@@ -4,6 +4,8 @@ import { View, Text, TextInput, StyleSheet } from 'react-native';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
+import { SOFT_FIELD } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { haptic } from '../../hooks/useHaptic';
 import { DANGER } from '../../lib/buttonTokens';
 import { charCount } from '../../lib/text';
@@ -81,18 +83,15 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 4,
-    marginBottom: 14,
+    marginTop: SPACE.xs,
+    marginBottom: SPACE.lg,
   },
   input: {
     minHeight: 92,
     textAlignVertical: 'top',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    ...SOFT_FIELD,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
     fontFamily: fonts.sansSemibold,
     fontSize: 15,
     lineHeight: 21,
@@ -102,8 +101,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
-    gap: 12,
+    marginTop: SPACE.sm,
+    gap: SPACE.md,
   },
   error: {
     flex: 1,
@@ -118,6 +117,6 @@ const styles = StyleSheet.create({
   },
   counterOver: { color: DANGER },
   cta: {
-    marginTop: 16,
+    marginTop: SPACE.xl,
   },
 });
