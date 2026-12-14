@@ -4,6 +4,8 @@ import { View, Text, TextInput, StyleSheet } from 'react-native';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
+import { SOFT_FIELD } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { haptic } from '../../hooks/useHaptic';
 import { DANGER } from '../../lib/buttonTokens';
 import {
@@ -101,28 +103,25 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 4,
-    marginBottom: 14,
+    marginTop: SPACE.xs,
+    marginBottom: SPACE.lg,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
-    paddingHorizontal: 16,
+    ...SOFT_FIELD,
+    paddingHorizontal: SPACE.lg,
   },
   input: {
     flex: 1,
-    paddingVertical: 12,
+    paddingVertical: SPACE.md,
     fontFamily: fonts.display,
     fontSize: 38,
     color: '#FFFFFF',
     includeFontPadding: false,
   },
   unit: {
-    marginLeft: 10,
+    marginLeft: SPACE.sm,
     fontFamily: fonts.sansBold,
     fontSize: 16,
     color: 'rgba(255,255,255,0.55)',
@@ -131,15 +130,15 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansSemibold,
     fontSize: 12.5,
     color: DANGER,
-    marginTop: 8,
+    marginTop: SPACE.sm,
   },
   note: {
     fontFamily: fonts.sansMedium,
     fontSize: 12,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 8,
+    marginTop: SPACE.sm,
   },
   cta: {
-    marginTop: 20,
+    marginTop: SPACE.xl,
   },
 });
