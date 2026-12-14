@@ -9,7 +9,7 @@ import {
   StyleSheet,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -1252,7 +1252,7 @@ function MixBuilder() {
           comme le Profil et les Trophées) : avant, le vrai écran se voyait à travers le squelette
           translucide dès qu'il était monté. */}
       <WipeReveal wipe={wipe} style={styles.safe}>
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={styles.topBar}>
           <IconButton icon="close" onPress={handleCancel} accessibilityLabel="Annuler" />
           <Text style={styles.topTitle}>Constructeur</Text>
@@ -1360,7 +1360,7 @@ function MixBuilder() {
             )}
           </View>
         </View>
-      </SafeAreaView>
+      </View>
       </WipeReveal>
 
       {/* Petit message (enregistré, builder vidé…) juste au-dessus de la barre du bas. */}

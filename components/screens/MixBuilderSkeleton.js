@@ -1,5 +1,5 @@
 import { View, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
 import { SoftFill } from '../common/SoftSurface';
@@ -32,8 +32,12 @@ const ROWS = [
  * Si une de ces mises en page change, la mettre à jour ici aussi.
  */
 export default function MixBuilderSkeleton() {
+  // Marges de sécurité lues UNE fois dans le contexte, pas par un SafeAreaView natif : celui-ci
+  // recalcule ses marges pendant l'arrivée de l'écran et pouvait tomber à 0 en route (retour du
+  // 14/12 : le squelette « se surélevait » d'un coup, sous l'horloge). Même méthode que HomeSkeleton.
+  const insets = useSafeAreaInsets();
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+    <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <SkeletonGroup style={styles.flex}>
         {/* ── Barre d'état « BUILDER MIX » ── */}
         <View style={styles.statusBar}>
@@ -117,7 +121,7 @@ export default function MixBuilderSkeleton() {
           </View>
         </View>
       </SkeletonGroup>
-    </SafeAreaView>
+    </View>
   );
 }
 
