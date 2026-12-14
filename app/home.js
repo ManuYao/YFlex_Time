@@ -83,6 +83,7 @@ import { formatDuration } from '../lib/formatters';
 import { getTimerHero, getTimerDescription, getTimerBar } from '../lib/timers-config';
 import PhaseBar from '../components/common/PhaseBar';
 import { loadArchives, loadPlanning } from '../lib/planning';
+import { setCarriedLaunching } from '../lib/carriedBlock';
 import { loadIsPremium } from '../lib/premium';
 import { denyCooldown } from '../hooks/usePremiumGate';
 import {
@@ -426,6 +427,12 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
     });
     return () => sub.remove();
   }, [isLaunching, haptic]);
+  // La pastille du bloc emporté s'efface d'un coup dès qu'on lance (demande du 14/12/2026) ; elle revient en
+  // fondu quand la séance est lancée, après le décompte.
+  useEffect(() => {
+    setCarriedLaunching(isLaunching);
+    return () => setCarriedLaunching(false);
+  }, [isLaunching]);
   const [progression, setProgression] = useState(null);
   // Popup de découverte du coach vocal (lib/coachNudge.js) — proposée tant
   // que settings.voiceCoach est faux, avec un délai de 7 jours entre deux

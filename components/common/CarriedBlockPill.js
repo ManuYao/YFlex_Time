@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -41,7 +41,7 @@ const DIM_OPACITY = 0.5;
  * au-dessus des commandes) (lib/carriedBlockShape.js). Disparaît quand l'application est fermée.
  */
 export default function CarriedBlockPill() {
-  const { carried, planningInView } = useCarriedBlock();
+  const { carried, planningInView, launching } = useCarriedBlock();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
@@ -52,7 +52,7 @@ export default function CarriedBlockPill() {
   const [afterClose, setAfterClose] = useState(false);
 
   // Aucune condition Premium : emporter un bloc est gratuit (11/12/2026), la pastille se voit pour tous.
-  const visible = !!carried && !planningInView && !isPillHiddenRoute(pathname);
+  const visible = !!carried && !planningInView && !launching && !isPillHiddenRoute(pathname);
   const blockId = carried?.blockId;
 
   // Elle repart de l'épingle à chaque réapparition (autre écran, autre bloc).
@@ -95,6 +95,16 @@ export default function CarriedBlockPill() {
     alpha.value = withTiming(dim && stage === 'dot' ? DIM_OPACITY : 1, { duration: 600 });
   }, [dim, stage, alpha]);
 
+  // Elle disparaît d'un coup (changement d'écran, lancement), mais ne réapparaît JAMAIS d'un coup : à chaque
+  // nouvel écran elle repart invisible (avant le dessin, pour ne pas la voir sauter d'un endroit à l'autre)
+  // puis se fond doucement à sa nouvelle place (demande du 14/12/2026).
+  const appear = useSharedValue(0);
+  useLayoutEffect(() => {
+    appear.value = 0;
+    if (visible) appear.value = withDelay(350, withTiming(1, { duration: 500 }));
+  }, [visible, pathname, appear]);
+  const layerStyle = useAnimatedStyle(() => ({ opacity: appear.value }));
+
   const shellStyle = useAnimatedStyle(() => ({ width: width.value, opacity: alpha.value }));
   const textStyle = useAnimatedStyle(() => ({ opacity: textOpacity.value }));
 
@@ -120,7 +130,7 @@ export default function CarriedBlockPill() {
 
   return (
     <>
-      <View pointerEvents="box-none" style={[styles.layer, layerPlace]}>
+      <Animated.View pointerEvents="box-none" style={[styles.layer, layerPlace, layerStyle]}>
         <Animated.View style={[styles.shell, shellStyle]}>
           <PressTap
             tapScale={0.97}
@@ -146,7 +156,7 @@ export default function CarriedBlockPill() {
             </Animated.View>
           </PressTap>
         </Animated.View>
-      </View>
+      </Animated.View>
 
       {stage === 'card' && winH > 0 && (
         <CarriedBlockSheet screenH={winH} carried={carried} onClose={closeCard} />
