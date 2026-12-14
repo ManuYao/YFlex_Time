@@ -16,7 +16,7 @@ import {
   LABEL_AFTER_CLOSE_MS,
   LABEL_IDLE_MS,
   PILL_DOT_SIZE,
-  PILL_RAISED_FRACTION,
+  pillRaisedFraction,
   isPillHiddenRoute,
   isPillRaisedRoute,
   nextStage,
@@ -115,7 +115,7 @@ export default function CarriedBlockPill() {
 
   // Sur l'écran de séance : centrée, au-dessus des commandes ; ailleurs : en bas à droite.
   const layerPlace = isPillRaisedRoute(pathname)
-    ? { left: 0, right: 0, alignItems: 'center', bottom: Math.round(winH * PILL_RAISED_FRACTION) }
+    ? { left: 0, right: 0, alignItems: 'center', bottom: Math.round(winH * pillRaisedFraction(pathname)) }
     : { bottom: insets.bottom + 28 };
 
   return (
