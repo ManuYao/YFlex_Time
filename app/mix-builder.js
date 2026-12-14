@@ -1233,7 +1233,14 @@ export default function MixBuilder() {
             contentContainerStyle={styles.listContent}
             style={styles.listInner}
             containerStyle={styles.listInner}
-            activationDistance={6}
+            // Distance (dp) avant que le geste de réorganisation s'active. DOIT
+            // rester au-dessus du seuil de scroll natif d'Android (~8 dp). À 6,
+            // le geste de la liste passait AVANT le scroll quand le doigt
+            // démarrait hors d'une ligne (marges gauche/droite, espaces entre
+            // les blocs, sous le dernier bloc) et annulait le scroll : rien ne
+            // bougeait au pouce. Vertical seulement : le glisser horizontal
+            // reste au Swipeable (suppression).
+            activationDistance={12}
             extraData={blocksOrderSig}
             renderItem={renderBlockRow}
           />
