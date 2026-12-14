@@ -9,7 +9,8 @@ import IconButton from './IconButton';
 import { SoftFill } from './SoftSurface';
 import TrophyMedal from './TrophyMedal';
 import { fonts } from '../../lib/fonts';
-import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { haptic } from '../../hooks/useHaptic';
 import { BADGE_TIERS } from '../../lib/badges';
 import { getTrophy, medalLabel } from '../../lib/trophyCatalog';
@@ -36,6 +37,8 @@ const HIDDEN_ROUTES = new Set([
 const SHOW_DELAY_MS = 450;
 const AUTO_HIDE_MS = 7000;
 const OFFSCREEN = 420;
+// Ce qui dépasse de la carte « suivante » sous la carte affichée quand d'autres trophées attendent.
+const STACK_OFFSET = 8;
 
 export default function TrophyNotice() {
   const router = useRouter();
@@ -48,8 +51,12 @@ export default function TrophyNotice() {
   const x = useRef(new Animated.Value(0)).current;
   const y = useRef(new Animated.Value(-160)).current;
   const opacity = useRef(new Animated.Value(0)).current;
+  const stackOpacity = useRef(Animated.multiply(opacity, 0.6)).current;
   const touchingRef = useRef(false);
   const dismissingRef = useRef(false);
+  // E15 (14/12) : la carte suivante d'une pile monte depuis la carte qui dépassait dessous, au lieu de
+  // retomber du haut de l'écran ; elle vibre plus légèrement que la première.
+  const fromStackRef = useRef(false);
 
   useEffect(
     () =>
@@ -84,10 +91,13 @@ export default function TrophyNotice() {
   useEffect(() => {
     if (!current) return;
     dismissingRef.current = false;
+    const fromStack = fromStackRef.current;
+    fromStackRef.current = false;
     x.setValue(0);
-    y.setValue(-160);
-    opacity.setValue(0);
-    haptic.success();
+    y.setValue(fromStack ? STACK_OFFSET : -160);
+    opacity.setValue(fromStack ? 0.55 : 0);
+    if (fromStack) haptic.light();
+    else haptic.success();
     Animated.parallel([
       Animated.spring(y, { toValue: 0, useNativeDriver: true, damping: 16, stiffness: 180, mass: 0.9 }),
       Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
@@ -97,6 +107,7 @@ export default function TrophyNotice() {
   // Sortie : la carte part, puis la suivante (s'il y en a) peut venir.
   const finish = useCallback(() => {
     shiftTrophyNotice();
+    fromStackRef.current = trophyNoticeCount() > 0;
     setCurrent(null);
   }, []);
   const dismiss = useCallback(
@@ -175,6 +186,13 @@ export default function TrophyNotice() {
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { top: insets.top + 8 }]}>
+      {/* La suivante, en attente : une carte plus étroite qui dépasse de 8 dp sous celle-ci, DERRIÈRE elle
+          (premier enfant), sans contenu. Jamais plus d'une carte lisible à la fois. */}
+      {extra > 0 ? (
+        <Animated.View pointerEvents="none" style={[styles.stackCard, { opacity: stackOpacity }]}>
+          <SoftFill level={2} />
+        </Animated.View>
+      ) : null}
       <Animated.View
         {...pan.panHandlers}
         style={[styles.card, { opacity, transform: [{ translateX: x }, { translateY: y }] }]}
@@ -232,14 +250,25 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    paddingLeft: 10,
-    paddingRight: 12,
-    borderRadius: 22,
+    gap: SPACE.md,
+    paddingVertical: SPACE.md,
+    paddingLeft: SPACE.md,
+    paddingRight: SPACE.md,
+    borderRadius: SURFACE_RADIUS.row,
     overflow: 'hidden',
     backgroundColor: 'rgba(22,22,26,0.93)',
     boxShadow: `${SURFACE_HIGHLIGHT}, 0 12px 28px -12px rgba(0,0,0,0.7)`,
+  },
+  stackCard: {
+    position: 'absolute',
+    left: SPACE.md,
+    right: SPACE.md,
+    top: STACK_OFFSET,
+    bottom: -STACK_OFFSET,
+    borderRadius: SURFACE_RADIUS.row,
+    overflow: 'hidden',
+    backgroundColor: 'rgba(22,22,26,0.85)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   texts: { flex: 1, minWidth: 0 },
   kicker: {
