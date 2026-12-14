@@ -29,6 +29,7 @@ import GradientBackground from '../components/common/GradientBackground';
 import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import MixBuilderSkeleton from '../components/screens/MixBuilderSkeleton';
 import { SkeletonLayer } from '../components/common/Skeleton';
+import WipeReveal from '../components/common/WipeReveal';
 import { useScreenReady } from '../hooks/useScreenReady';
 import BottomSheet from '../components/common/BottomSheet';
 import WheelPicker from '../components/common/WheelPicker';
@@ -295,7 +296,13 @@ function MixBuilder() {
   if (!draft) {
     return (
       <GradientBackground colors={[ACCENT, '#0A0A0A', '#000000']} ambient textMode="light">
-        <MixBuilderSkeleton />
+        {/* Même arbre que l'écran réel (un emplacement vide puis le calque du squelette) : le
+            squelette n'est pas démonté ni remonté quand le brouillon arrive, son reflet ne
+            repart pas de zéro (c'était une saccade au démarrage du constructeur). */}
+        {null}
+        <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
+          <MixBuilderSkeleton />
+        </SkeletonLayer>
       </GradientBackground>
     );
   }
@@ -1241,6 +1248,10 @@ function MixBuilder() {
     <GradientBackground colors={[ACCENT, '#0A0A0A', '#000000']} ambient textMode="light">
       {ready && (
       <>
+      {/* Caché derrière le squelette, posé seulement quand il a fini de s'éteindre (WipeReveal,
+          comme le Profil et les Trophées) : avant, le vrai écran se voyait à travers le squelette
+          translucide dès qu'il était monté. */}
+      <WipeReveal wipe={wipe} style={styles.safe}>
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.topBar}>
           <IconButton icon="close" onPress={handleCancel} accessibilityLabel="Annuler" />
@@ -1350,6 +1361,7 @@ function MixBuilder() {
           </View>
         </View>
       </SafeAreaView>
+      </WipeReveal>
 
       {/* Petit message (enregistré, builder vidé…) juste au-dessus de la barre du bas. */}
       {!!toast && (
