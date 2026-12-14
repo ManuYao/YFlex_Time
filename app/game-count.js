@@ -21,6 +21,7 @@ import { useSettings } from '../contexts/SettingsContext';
 import { haptic } from '../hooks/useHaptic';
 import { useGameExerciseTag } from '../hooks/useGameExerciseTag';
 import { fonts } from '../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
 import { playGameGo, preloadGameSounds } from '../lib/gameSounds';
 import { createFixedNumberCaller } from '../lib/gameVoice';
@@ -601,9 +602,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   chipText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#FFFFFF' },
   // Sélection douce (rythme) : fond blanc léger, pas de bleu plein.
@@ -623,10 +622,9 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 16,
-    backgroundColor: 'rgba(77,216,232,0.07)',
-    borderWidth: 1,
-    borderColor: 'rgba(77,216,232,0.18)',
+    borderRadius: SURFACE_RADIUS.tile,
+    backgroundColor: 'rgba(77,216,232,0.10)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   // Le score de l'écran de résultat : la zone que le halo entoure et qu'on maintient.
   resultBlock: {

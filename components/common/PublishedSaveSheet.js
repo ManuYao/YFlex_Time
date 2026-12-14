@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
+import { SPACE } from '../../lib/spacing';
 import { haptic } from '../../hooks/useHaptic';
 
 /**
@@ -75,18 +76,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: 'rgba(255,255,255,0.60)',
-    marginTop: 10,
+    marginTop: SPACE.sm,
   },
   actions: {
-    gap: 8,
-    marginTop: 22,
+    gap: SPACE.sm,
+    marginTop: SPACE.xl,
   },
   hint: {
     fontFamily: fonts.sansMedium,
     fontSize: 12,
     lineHeight: 17,
     color: 'rgba(255,255,255,0.45)',
-    marginBottom: 10,
-    paddingHorizontal: 4,
+    marginBottom: SPACE.sm,
+    paddingHorizontal: SPACE.xs,
   },
 });

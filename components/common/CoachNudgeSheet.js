@@ -4,6 +4,8 @@ import BottomSheet from './BottomSheet';
 import Button from './Button';
 import AppIcon from './AppIcon';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { PAIR_GAP } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
 
@@ -37,8 +39,8 @@ export default function CoachNudgeSheet({ screenH, onActivate, onNeverShow, onCl
             <Button
               variant="solid"
               label="Activer"
+              haptic={haptic.medium}
               onPress={() => {
-                haptic.medium();
                 onActivate();
                 close();
               }}
@@ -47,8 +49,8 @@ export default function CoachNudgeSheet({ screenH, onActivate, onNeverShow, onCl
           </View>
 
           <Pressable
+            onPressIn={haptic.light}
             onPress={() => {
-              haptic.light();
               onNeverShow();
               close();
             }}
@@ -65,13 +67,14 @@ export default function CoachNudgeSheet({ screenH, onActivate, onNeverShow, onCl
 
 const styles = StyleSheet.create({
   iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: 'rgba(255,255,255,0.10)',
+    boxShadow: SURFACE_HIGHLIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: SPACE.lg,
   },
   title: {
     fontFamily: fonts.sansBold,
@@ -83,21 +86,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: 'rgba(255,255,255,0.60)',
-    marginTop: 10,
+    marginTop: SPACE.sm,
   },
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: PAIR_GAP,
-    marginTop: 22,
+    marginTop: SPACE.xl,
   },
   confirm: {
     flex: 1,
   },
   neverShow: {
     alignSelf: 'center',
-    marginTop: 16,
-    paddingVertical: 4,
+    marginTop: SPACE.lg,
+    paddingVertical: SPACE.xs,
   },
   neverShowText: {
     fontFamily: fonts.sansSemibold,
