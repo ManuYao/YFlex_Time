@@ -429,10 +429,13 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
   }, [isLaunching, haptic]);
   // La pastille du bloc emporté s'efface d'un coup dès qu'on lance (demande du 14/12/2026) ; elle revient en
   // fondu quand la séance est lancée, après le décompte.
+  // Même chose tant qu'une feuille de l'accueil est ouverte (temps, trophées d'un mode, choix du mode, roue) :
+  // la pastille ne reste pas par-dessus (demande du 14/12/2026).
+  const carriedHidden = isLaunching || statsOpen || modePickerOpen || !!picker;
   useEffect(() => {
-    setCarriedLaunching(isLaunching);
+    setCarriedLaunching(carriedHidden);
     return () => setCarriedLaunching(false);
-  }, [isLaunching]);
+  }, [carriedHidden]);
   const [progression, setProgression] = useState(null);
   // Popup de découverte du coach vocal (lib/coachNudge.js) — proposée tant
   // que settings.voiceCoach est faux, avec un délai de 7 jours entre deux
