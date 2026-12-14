@@ -270,12 +270,9 @@ export default function Hub() {
               </View>
 
               <Text style={styles.mixTitle}>MIX ET{'\n'}PARTAGE</Text>
-              {/* La phrase d'explication ne sert qu'à la première visite : dès qu'un mix existe, sa frise parle d'elle-même. */}
-              {hasMix ? null : (
-                <Text style={styles.mixText}>
-                  Compose tes séances, partage-les avec tes amis, retrouve celles de ton coach.
-                </Text>
-              )}
+              <Text style={styles.mixText}>
+                Compose tes séances, partage-les avec tes amis, retrouve celles de ton coach.
+              </Text>
 
               {hasMix ? (
                 <View style={styles.mixCurrent}>
