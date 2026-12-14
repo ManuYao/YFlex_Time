@@ -111,6 +111,20 @@ export default function ExerciseLibrarySheet({
     });
   };
 
+  // Au toucher d'un groupe, la rangee le ramene vers le centre en douceur
+  // (comme les puces de l'Historique) : on voit ainsi le groupe suivant.
+  const chipW = useRef({});
+  const catViewW = useRef(0);
+  const centerChip = (id) => {
+    const x = chipX.current[id];
+    const w = chipW.current[id];
+    if (x == null || w == null || !catViewW.current) return;
+    catScrollRef.current?.scrollTo({
+      x: Math.max(0, x + w / 2 - catViewW.current / 2),
+      animated: true,
+    });
+  };
+
   useEffect(() => {
     if (!guess || manualPick.current) return;
     setCategoryId(guess);
@@ -338,6 +352,9 @@ export default function ExerciseLibrarySheet({
                 keyboardShouldPersistTaps="handled"
                 style={styles.catRow}
                 contentContainerStyle={styles.catContent}
+                onLayout={(e) => {
+                  catViewW.current = e.nativeEvent.layout.width;
+                }}
               >
                 {categories.map((c) => {
                   const isActive = c.id === categoryId;
@@ -352,6 +369,7 @@ export default function ExerciseLibrarySheet({
                       key={c.id}
                       onLayout={(e) => {
                         chipX.current[c.id] = e.nativeEvent.layout.x;
+                        chipW.current[c.id] = e.nativeEvent.layout.width;
                         if (revealTarget.current === c.id) revealChip(c.id);
                       }}
                     >
@@ -360,6 +378,7 @@ export default function ExerciseLibrarySheet({
                           haptic.selection();
                           manualPick.current = true;
                           setCategoryId(c.id);
+                          centerChip(c.id);
                           backToList();
                         }}
                         // Seuls les groupes créés se modifient : les six groupes
