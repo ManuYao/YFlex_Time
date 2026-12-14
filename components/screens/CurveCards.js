@@ -117,7 +117,7 @@ function RadarCard({ sessions }) {
 // ───────────────────────── Cumul de l'année ─────────────────────────
 
 const METRICS = [
-  { id: 'sessions', label: 'Séances' },
+  { id: 'sessions', label: 'Chronos' },
   { id: 'time', label: 'Temps' },
 ];
 
@@ -211,7 +211,7 @@ function ScatterCard({ sessions, timers }) {
   return (
     <FoldPanel
       title="Durée et effort"
-      subtitle={`Une séance = un point · ${sc.days} derniers jours`}
+      subtitle={`Un chrono = un point · ${sc.days} derniers jours`}
       rightLabel="EFFORT"
       rightValue={`${sc.effortPct} %`}
     >

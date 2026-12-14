@@ -196,7 +196,7 @@ function ProfileLevel({ level, into, need, ratio, sessionsLeft = 0 }) {
         {sessionsLeft > 0 ? (
           <Text style={styles.line}>
             {'Encore '}
-            <Text style={styles.strong}>{`environ ${sessionsLeft} séance${sessionsLeft > 1 ? 's' : ''}`}</Text>
+            <Text style={styles.strong}>{`environ ${sessionsLeft} chrono${sessionsLeft > 1 ? 's' : ''}`}</Text>
             {` avant le niveau ${level + 1}`}
           </Text>
         ) : (

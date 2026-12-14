@@ -35,7 +35,7 @@ export default function ShowcaseSheet({ screenH, choices, selected, onSave, onCl
           <Text style={styles.hint}>
             {choices.length > 0
               ? `Choisis jusqu'à ${SHOWCASE_MAX} trophées à montrer sur ton profil (${picked.length}/${SHOWCASE_MAX}).`
-              : "Tu n'as pas encore de trophée à montrer. Ils arrivent avec tes séances."}
+              : "Tu n'as pas encore de trophée à montrer. Ils arrivent avec tes chronos."}
           </Text>
 
           <ScrollView fadingEdgeLength={SOFT_EDGE_SHEET} style={styles.list} showsVerticalScrollIndicator={false}>

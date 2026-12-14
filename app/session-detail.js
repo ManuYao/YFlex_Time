@@ -78,7 +78,7 @@ function SessionDetail() {
     return (
       <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
         <SafeAreaView style={styles.safe}>
-          <Text style={styles.fallback}>Séance introuvable</Text>
+          <Text style={styles.fallback}>Chrono introuvable</Text>
         </SafeAreaView>
       </GradientBackground>
     );
@@ -109,7 +109,7 @@ function SessionDetail() {
             onPress={() => goBackSafe(router)}
             accessibilityLabel="Retour"
           />
-          <Text style={styles.topTitle}>Détail séance</Text>
+          <Text style={styles.topTitle}>Détail du chrono</Text>
           <View style={styles.iconBtnGhost} />
         </View>
 
@@ -182,7 +182,7 @@ function SessionDetail() {
             variant="accent"
             color={session.color}
             icon="play"
-            label={isGame ? 'Rejouer' : 'Refaire la séance'}
+            label={isGame ? 'Rejouer' : 'Refaire'}
             onPress={handleReplay}
             style={styles.actionMain}
           />

@@ -388,7 +388,7 @@ function ProfileActivity({ stats, isPremium, shareWrap = null, shareEdit = false
         <View style={styles.card}>
           <SoftFill level={1} />
           <Text style={styles.title}>Ton activité</Text>
-          <Text style={styles.emptyNote}>Dès ta première séance, ton volume, ton calendrier et tes habitudes se dessinent ici.</Text>
+          <Text style={styles.emptyNote}>Dès ton premier chrono, ton volume, ton calendrier et tes habitudes se dessinent ici.</Text>
         </View>
       ) : shareEdit ? (
         <View style={styles.stack}>

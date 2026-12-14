@@ -1240,8 +1240,8 @@ export default function Running() {
       {resetConfirm && (
         <ConfirmSheet
           screenH={winH}
-          title="Recommencer la séance ?"
-          body="Tu as déjà fait plus de 30 % de ta séance. Si tu recommences, tout ce qui est fait est perdu."
+          title="Recommencer le chrono ?"
+          body="Tu as déjà fait plus de 30 % de ton chrono. Si tu recommences, tout ce qui est fait est perdu."
           confirmLabel="Recommencer"
           cancelLabel="Continuer"
           onConfirm={() => doReset(true)}
@@ -1261,8 +1261,8 @@ export default function Running() {
       {returnConfirm && !isMix && (
         <ConfirmSheet
           screenH={winH}
-          title="Quitter la séance ?"
-          body="Tu as déjà fait au moins 30 % de ta séance. Si tu quittes avec Retour, rien n’est enregistré."
+          title="Quitter le chrono ?"
+          body="Tu as déjà fait au moins 30 % de ton chrono. Si tu quittes avec Retour, rien n’est enregistré."
           confirmLabel="Quitter"
           cancelLabel="Continuer"
           onConfirm={doReturn}

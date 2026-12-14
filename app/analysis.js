@@ -158,7 +158,7 @@ function Analysis() {
                         />
                       ) : (
                         <Text style={styles.empty}>
-                          Dès ta première séance ou ta première partie, ces analyses se remplissent toutes seules.
+                          Dès ton premier chrono ou ta première partie, ces analyses se remplissent toutes seules.
                         </Text>
                       )}
                     </>

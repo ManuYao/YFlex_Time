@@ -262,7 +262,7 @@ export function ModeCard({ recap, ink }) {
   const total = modes.reduce((n, m) => n + m.count, 0) || 1;
   const alphas = [1, 0.55, 0.34, 0.22, 0.15];
   const [sel, setSel] = useState(null);
-  const sentence = (m) => `${m.name} · ${m.count} ${plural(m.count, 'séance', 'séances')} · ${Math.round((m.count / total) * 100)} %`;
+  const sentence = (m) => `${m.name} · ${m.count} ${plural(m.count, 'chrono', 'chronos')} · ${Math.round((m.count / total) * 100)} %`;
   const detail = sel === null ? 'Touche une part de la barre' : sentence(modes[sel]);
   const modeLine = seasonText(recap.seasonId, 'mode');
   return (
@@ -278,7 +278,7 @@ export function ModeCard({ recap, ink }) {
       </Reveal>
       <Reveal delay={280}>
         <Text style={[styles.caption, { color: ink.secondary }]}>
-          {`${Math.round((recap.topMode.count / total) * 100)} % de tes séances.${modeLine ? ` ${modeLine}` : ''}`}
+          {`${Math.round((recap.topMode.count / total) * 100)} % de tes chronos.${modeLine ? ` ${modeLine}` : ''}`}
         </Text>
       </Reveal>
       <Reveal delay={380} style={styles.barWrap}>
@@ -524,7 +524,7 @@ export function TensionCard({ recap, ink }) {
         )}
         {sd !== null ? (
           <Text style={[styles.compareText, { color: ink.primary }]}>
-            {`${arrow(sd)}${sd} % de séances`}
+            {`${arrow(sd)}${sd} % de chronos`}
             <Text style={{ color: ink.tertiary }}>{` face à ${recap.prevSeasonLabel}`}</Text>
           </Text>
         ) : null}
@@ -639,7 +639,7 @@ export function RhythmCard({ recap, ink }) {
             <View style={styles.exRow}>
               <Text style={[styles.exName, { color: ink.primary }]} numberOfLines={1}>Ta meilleure semaine</Text>
               <Text style={[styles.exCount, { color: ink.secondary }]}>
-                {`${r.bestWeek.range} · ${r.bestWeek.units} ${plural(r.bestWeek.units, 'séance', 'séances')}`}
+                {`${r.bestWeek.range} · ${r.bestWeek.units} ${plural(r.bestWeek.units, 'chrono', 'chronos')}`}
               </Text>
             </View>
           </Reveal>
@@ -649,7 +649,7 @@ export function RhythmCard({ recap, ink }) {
             <View style={styles.exRow}>
               <Text style={[styles.exName, { color: ink.primary }]} numberOfLines={1}>{cap(r.slot.label)}</Text>
               <Text style={[styles.exCount, { color: ink.secondary }]}>
-                {`${r.slot.count} ${plural(r.slot.count, 'séance', 'séances')} sur ${recap.rawSessionCount}`}
+                {`${r.slot.count} ${plural(r.slot.count, 'chrono', 'chronos')} sur ${recap.rawSessionCount}`}
               </Text>
             </View>
           </Reveal>
@@ -751,7 +751,7 @@ export function EndCard({ recap, ink, isPremium, onPremium }) {
       </Reveal>
       <Reveal delay={260}>
         <Text style={[styles.caption, { color: ink.secondary }]}>
-          {`${recap.sessionCount} ${plural(recap.sessionCount, 'séance', 'séances')} · ${formatTimeLabel(recap.totalSeconds)} · ${recap.activeDays} ${plural(recap.activeDays, 'jour actif', 'jours actifs')}`}
+          {`${recap.sessionCount} ${plural(recap.sessionCount, 'chrono', 'chronos')} · ${formatTimeLabel(recap.totalSeconds)} · ${recap.activeDays} ${plural(recap.activeDays, 'jour actif', 'jours actifs')}`}
         </Text>
       </Reveal>
       {nextAmbiance && !recap.inProgress ? (

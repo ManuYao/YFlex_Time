@@ -98,7 +98,7 @@ export default function ScatterChart({ points, colors, axisMax, axisStep, trend,
               </Text>
             )
           )}
-          <Text style={styles.axisTitleX}>Durée de la séance</Text>
+          <Text style={styles.axisTitleX}>Durée du chrono</Text>
         </>
       ) : null}
     </View>

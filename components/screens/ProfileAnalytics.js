@@ -130,8 +130,8 @@ function LockedList({ sessionCount, tensionTotal = null }) {
   const n = sessionCount || 0;
   const lead =
     n > 0
-      ? `Tes ${n} séance${n > 1 ? 's' : ''} contiennent déjà de quoi les calculer.`
-      : 'Dès ta première séance, ces analyses se remplissent toutes seules.';
+      ? `Tes ${n} chrono${n > 1 ? 's' : ''} contiennent déjà de quoi les calculer.`
+      : 'Dès ton premier chrono, ces analyses se remplissent toutes seules.';
   return (
     <View style={styles.lockedWrap}>
       <Text style={styles.lockedLead}>{lead}</Text>
@@ -208,7 +208,7 @@ function FormatsCard({ stats, foldable = false, block = false }) {
       foldable={foldable}
       block={block}
       title="Répartition des formats"
-      subtitle="Toutes tes séances"
+      subtitle="Tous tes chronos"
       summary={{ label: 'SÉANCES', value: String(total) }}
     >
       <FormatBreakdown data={stats.formatBreakdown} />
@@ -254,7 +254,7 @@ function TimePerFormatCard({ stats, foldable = false, block = false }) {
       summary={{ label: 'TOTAL', value: stats.timeLabel }}
     >
       {rows.length === 0 ? (
-        <Text style={styles.emptyNote}>Pas encore de séance : ce détail se remplit tout seul.</Text>
+        <Text style={styles.emptyNote}>Pas encore de chrono : ce détail se remplit tout seul.</Text>
       ) : (
         rows.map((m) => (
           <View key={m.id} style={styles.timeRow}>
@@ -293,7 +293,7 @@ function RhythmCard({ stats, foldable = false, block = false }) {
       foldable={foldable}
       block={block}
       title="Ton rythme"
-      subtitle={fav === null ? 'Le jour préféré apparaît après quelques séances' : `Tu t’entraînes surtout le ${WEEKDAY_NAMES[fav]}`}
+      subtitle={fav === null ? 'Le jour préféré apparaît après quelques chronos' : `Tu t’entraînes surtout le ${WEEKDAY_NAMES[fav]}`}
       summary={{ label: 'SÉANCE MOY.', value: r.avgSeconds > 0 ? shortDuration(r.avgSeconds) : '—' }}
     >
       <View style={styles.rhythmTiles}>

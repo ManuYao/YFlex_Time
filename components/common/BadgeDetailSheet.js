@@ -44,7 +44,7 @@ export default function BadgeDetailSheet({ screenH, timer, tier, sessionCount, o
               <Text style={styles.status}>
                 {tier.unlocked
                   ? 'Débloqué'
-                  : `Plus que ${remaining} séance${remaining > 1 ? 's' : ''}`}
+                  : `Plus que ${remaining} chrono${remaining > 1 ? 's' : ''}`}
               </Text>
             </View>
           </View>

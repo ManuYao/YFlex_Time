@@ -470,7 +470,7 @@ export default function EndSession() {
           color={timer.color}
           tone={timer.textMode}
           icon="play"
-          label="Refaire la séance"
+          label="Refaire"
           onPress={handleReplay}
           style={styles.actionMain}
         />

@@ -131,7 +131,7 @@ export default function BadgeUnlockSheet({ screenH, trophyId, tier, position, to
   const modeTrophy = !!def.mode;
   const goalText = isTier
     ? modeTrophy
-      ? `${def.thresholds[tierIndex]} séances terminées`
+      ? `${def.thresholds[tierIndex]} chronos terminés`
       : upperFirst(formatGoal(def, tierIndex))
     : def.desc;
   const nameRowText = isTier ? def.name : def.sub || null;

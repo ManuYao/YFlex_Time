@@ -1624,7 +1624,7 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
         <View pointerEvents="box-none" style={styles.recoveredToastWrap}>
           <MiniToast
             icon="check"
-            text={`Séance ${recoveredSession.name} récupérée (${formatDuration(recoveredSession.durationSeconds)})`}
+            text={`Chrono ${recoveredSession.name} récupéré (${formatDuration(recoveredSession.durationSeconds)})`}
           />
         </View>
       )}

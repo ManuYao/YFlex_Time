@@ -275,13 +275,13 @@ function ProfileWeek({ sessions, stats, level = 1, accent = '#FFFFFF', revealFro
               ? margin > 0
                 ? `encore ${margin} j de marge`
                 : 'à garder aujourd’hui'
-              : 'une séance la lance'}
+              : 'un chrono la lance'}
           </Text>
           <ShineOnce delay={pairDelay + 420} still={still} />
         </View>, SHARE_HALF)}
         {wrap('sessions', <View style={[tileStyle, styles.half]}>
           <SoftFill color={accent} level={2} />
-          <Text style={tileLabelStyle}>Séances</Text>
+          <Text style={tileLabelStyle}>Chronos</Text>
           <CountUpText value={stats.sessionCount} delay={pairDelay + 80} style={bigNumberStyle(44)} />
           <Text style={styles.halfNote} numberOfLines={2}>{`${stats.timeLabel} d’effort`}</Text>
         </View>, SHARE_HALF)}

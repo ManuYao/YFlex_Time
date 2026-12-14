@@ -164,12 +164,12 @@ export default function Hub() {
 
   const historySummary = useMemo(() => {
     if (sessions === null) return null;
-    if (sessions.length === 0) return 'Aucune séance pour l\'instant';
+    if (sessions.length === 0) return 'Aucun chrono pour l\'instant';
     // Du jour quand une séance a été faite aujourd'hui, sinon le cumul de toujours.
     const today = computeScopedTotals(sessions, 'day');
     const { count, timeLabel } = today.count > 0 ? today : computeTotals(sessions);
     const streak = computeStreak(sessions);
-    const base = `${count} séance${count > 1 ? 's' : ''}${today.count > 0 ? " aujourd'hui" : ''} · ${timeLabel}`;
+    const base = `${count} chrono${count > 1 ? 's' : ''}${today.count > 0 ? " aujourd'hui" : ''} · ${timeLabel}`;
     if (streak < 2) return base;
     const left = streakRemainingDays(sessions);
     return `${base} · ${streak} jours de suite · il te reste ${left} j`;

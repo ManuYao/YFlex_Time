@@ -13,7 +13,7 @@ import { D, slideInY } from '../../lib/animations';
 const MODE_COLORS = ['#FF5454', '#FFC933', '#1FC777', '#9575FF'];
 
 const DEFAULT_MESSAGE =
-  "Cette version de Flex Timer n'est plus utilisable. Télécharge la nouvelle pour continuer — tes séances et ton planning sont conservés.";
+  "Cette version de Flex Timer n'est plus utilisable. Télécharge la nouvelle pour continuer — ton historique et ton planning sont conservés.";
 
 /**
  * Blocage plein écran quand une mise à jour est obligatoire

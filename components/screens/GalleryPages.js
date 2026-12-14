@@ -604,7 +604,7 @@ function LoadDemo() {
 
 // La carte de l'exemple Motion : un profil qui se charge. Le squelette a la forme de la vraie carte.
 const CARD_STATS = [
-  ['127', 'Séances'],
+  ['127', 'Chronos'],
   ['11', 'Séries'],
   ['5', 'Trophées'],
 ];
@@ -684,10 +684,10 @@ function CardLoadDemo() {
 
 // Les six blocs de la planche (section 2) : deux « larges », quatre petits.
 const CASCADE_TILES = [
-  { title: 'Niveau 7', sub: 'encore 3 séances pour le suivant', wide: true },
+  { title: 'Niveau 7', sub: 'encore 3 chronos pour le suivant', wide: true },
   { title: 'Ta semaine', sub: '4 sur 5' },
   { title: 'Série', sub: '12 j' },
-  { title: 'Séances', sub: '148' },
+  { title: 'Chronos', sub: '148' },
   { title: 'Temps', sub: '96 h' },
   { title: 'Trophées', sub: '3 nouveaux ce mois-ci', wide: true },
 ];
@@ -999,7 +999,7 @@ function CollapseDemo() {
           <MiniBar key={i} height={62} radius={20} />
         ))}
       </Animated.ScrollView>
-      <CollapsingHeader header={header} title="Historique" subtitle="148 séances · 96 h d'effort" />
+      <CollapsingHeader header={header} title="Historique" subtitle="148 chronos · 96 h d'effort" />
     </View>
   );
 }
@@ -1050,7 +1050,7 @@ function LevelBlock({ reserved }) {
         <View style={styles.nvText}>
           <Text style={styles.nvLine}>
             {'Encore '}
-            <Text style={styles.nvBold}>environ 11 séances</Text>
+            <Text style={styles.nvBold}>environ 11 chronos</Text>
             {' avant le niveau 9'}
           </Text>
           <Text style={styles.nvXp}>285 / 400 XP</Text>

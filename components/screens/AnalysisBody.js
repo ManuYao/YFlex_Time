@@ -17,7 +17,7 @@ const GAMES_TAB = { id: 'games', label: 'Jeux' };
 
 // Le résumé du haut change de visage selon qu'on regarde les séances ou les jeux.
 const HERO_LOOK = {
-  sessions: { icon: 'sessions', title: 'Tes séances', subtitle: 'Temps, formats et rythme', accent: GOLD },
+  sessions: { icon: 'sessions', title: 'Tes chronos', subtitle: 'Temps, formats et rythme', accent: GOLD },
   games: { icon: 'puzzle', title: 'Tes jeux', subtitle: 'Parties, records et progression', accent: GAMES_ACCENT },
 };
 

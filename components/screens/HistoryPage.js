@@ -189,10 +189,10 @@ function HistoryPage({
   const subtitle = !loaded
     ? ' '
     : sessions.length === 0
-      ? 'Ta première séance t’attend'
+      ? 'Ton premier chrono t’attend'
       : streak > 0
         ? `${streak} jour${streak > 1 ? 's' : ''} de suite · il te reste ${streakLeft} j`
-        : `${allTotals.count} séances · ${allTotals.timeLabel}`;
+        : `${allTotals.count} chronos · ${allTotals.timeLabel}`;
 
   const handleFilter = (f) => {
     setFilter(f);
@@ -351,11 +351,11 @@ function HistoryPage({
           <HistorySkeleton />
         ) : grouped.length === 0 ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>Aucune séance</Text>
+            <Text style={styles.emptyTitle}>Aucun chrono</Text>
             <Text style={styles.emptyHint}>
               {sessions.length === 0
-                ? 'Lance ta première séance depuis le Home'
-                : 'Aucune séance dans cette catégorie'}
+                ? 'Lance ton premier chrono depuis le Home'
+                : 'Aucun chrono dans cette catégorie'}
             </Text>
           </View>
         ) : (
@@ -585,7 +585,7 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
           swipeRef.current?.close();
           onKeep?.();
         }}
-        accessibilityLabel="Garder la séance"
+        accessibilityLabel="Garder le chrono"
       />
       <Text style={styles.keepLabel}>Garder</Text>
     </View>
@@ -612,7 +612,7 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
           swipeRef.current?.close();
           onDelete?.();
         }}
-        accessibilityLabel="Supprimer la séance"
+        accessibilityLabel="Supprimer le chrono"
       />
     </View>
   );

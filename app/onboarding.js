@@ -65,7 +65,7 @@ const SLIDES = [
     tag: 'PRÊT ?',
     title: "C'EST",
     subtitle: 'PARTI',
-    description: 'Aucun compte requis. Lance ta première séance dès maintenant.',
+    description: 'Aucun compte requis. Lance ton premier chrono dès maintenant.',
     bgColors: ['#FFC933', '#E08500', '#5C2E00'],
     textMode: 'dark',
   },
@@ -262,7 +262,7 @@ export default function Onboarding() {
             variant="solid"
             tone={slide.textMode}
             fullWidth
-            label={isLast ? 'Lancer ma première séance' : 'Suivant'}
+            label={isLast ? 'Lancer mon premier chrono' : 'Suivant'}
             icon={isLast ? 'play' : 'arrow'}
             iconPosition={isLast ? 'left' : 'right'}
             onPress={goNext}
