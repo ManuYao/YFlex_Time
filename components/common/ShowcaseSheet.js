@@ -7,6 +7,7 @@ import PressTap from './PressTap';
 import AppIcon from './AppIcon';
 import { SHOWCASE_MAX } from '../../lib/publicProfileShape';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS, SURFACE_SELECTED } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
@@ -88,16 +89,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: SURFACE_RADIUS.tile,
     backgroundColor: 'rgba(255,255,255,0.055)',
     marginBottom: 8,
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
-  rowOn: { borderColor: 'rgba(255,255,255,0.55)', backgroundColor: 'rgba(255,255,255,0.10)' },
+  rowOn: { boxShadow: SURFACE_SELECTED, backgroundColor: 'rgba(255,255,255,0.10)' },
   rowFull: { opacity: 0.4 },
   name: { flex: 1, fontFamily: fonts.sansBold, fontSize: 15, color: '#FFFFFF' },
   save: { marginTop: 8 },

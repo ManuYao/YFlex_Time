@@ -7,6 +7,7 @@ import Button from '../common/Button';
 import PressTap from '../common/PressTap';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import {
   GAME_EXERCISE_MAX,
   MAX_GAME_EXERCISES,
@@ -138,7 +139,7 @@ export default function GameExerciseSheet({ screenH, accent, initial, custom, on
               return (
                 <View
                   key={label}
-                  style={[styles.chip, on && { backgroundColor: accent, borderColor: accent }]}
+                  style={[styles.chip, on && { backgroundColor: accent }]}
                 >
                   <PressTap
                     onPress={() => touch(label)}
@@ -172,7 +173,7 @@ export default function GameExerciseSheet({ screenH, accent, initial, custom, on
             })}
           </ScrollView>
 
-          <View style={[styles.addRow, { borderColor: tint(accent, 0.35) }]}>
+          <View style={[styles.addRow, { backgroundColor: tint(accent, 0.1) }]}>
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -244,9 +245,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'transparent',
-    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   chipTap: { justifyContent: 'center' },
   chipMain: { paddingLeft: 16, justifyContent: 'center' },
@@ -263,8 +262,7 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     height: 48,
     borderRadius: 24,
-    borderWidth: 1,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   input: {
     flex: 1,
