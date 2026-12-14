@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
 import { SoftFill } from '../common/SoftSurface';
 import { BOTTOM_GAP, BUTTON_HEIGHT, ROUND_SIZE } from '../../lib/buttonTokens';
+import { SPACE } from '../../lib/spacing';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { TIMERS } from '../../lib/timers-config';
 
@@ -26,9 +27,10 @@ const ROWS = [
  * teintée du violet du MIX, qui contient ses petites pièces (numéro, étiquette du type, nom, rôle,
  * poignée) ; la barre du bas reprend ses trois boutons (Ajouter un bloc, Enregistrer, Lancer).
  *
- * Hauteurs relevées dans `app/mix-builder.js` : barre d'état (texte 11), barre du haut (boutons
- * ronds 44), en-tête (nom 32, durée 38), frise 8, titre de section + « Tout vider » (36), bloc de
- * séance (minHeight 76 + 10 d'interligne), boutons du bas (56 + 10 + 56, marge basse BOTTOM_GAP).
+ * Mesures relevées dans `app/mix-builder.js` (jetons `SPACE`, lib/spacing.js) : barre du haut (boutons
+ * ronds 44, marges 24), en-tête (pastille 20, nom 32, durée 45), frise 8, titre de section + « Tout
+ * vider » (36), bloc de séance (minHeight 84 + 16 d'interligne), boutons du bas (56 + 16 + 56, marge
+ * basse BOTTOM_GAP). Il n'y a PAS de ligne « BUILDER MIX » : un seul titre, « Constructeur ».
  * Si une de ces mises en page change, la mettre à jour ici aussi.
  */
 export default function MixBuilderSkeleton() {
@@ -39,15 +41,10 @@ export default function MixBuilderSkeleton() {
   return (
     <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
       <SkeletonGroup style={styles.flex}>
-        {/* ── Barre d'état « BUILDER MIX » ── */}
-        <View style={styles.statusBar}>
-          <Line height={15} width={92} blockHeight={10} />
-        </View>
-
-        {/* ── Barre du haut : fermer, titre, partager + Mes mix ── */}
+        {/* ── Barre du haut : fermer, titre « Constructeur » (20), partager + Mes mix ── */}
         <View style={styles.topBar}>
           <SkeletonBlock width={ROUND_SIZE.nav} height={ROUND_SIZE.nav} radius={ROUND_SIZE.nav / 2} />
-          <SkeletonBlock width={96} height={10} radius={5} />
+          <SkeletonBlock width={124} height={16} radius={8} />
           <View style={styles.topBarRight}>
             <SkeletonBlock width={ROUND_SIZE.nav} height={ROUND_SIZE.nav} radius={ROUND_SIZE.nav / 2} />
             <SkeletonBlock width={66} height={BUTTON_HEIGHT.nav} radius={BUTTON_HEIGHT.nav / 2} />
@@ -60,14 +57,14 @@ export default function MixBuilderSkeleton() {
             <View style={styles.heroLeft}>
               <View style={styles.kickerRow}>
                 <SkeletonBlock width={58} height={10} radius={5} />
-                <SkeletonBlock width={14} height={14} radius={7} />
+                <SkeletonBlock width={20} height={20} radius={10} />
               </View>
               <Line height={32} width="72%" blockHeight={26} radius={9} />
               <Line height={14} width={96} blockHeight={11} style={styles.meta} />
             </View>
             <View style={styles.heroRight}>
               <Line height={13} width={64} blockHeight={10} style={styles.durLabel} />
-              <Line height={38} width={100} blockHeight={32} radius={9} />
+              <Line height={45} width={100} blockHeight={32} radius={9} />
             </View>
           </View>
 
@@ -148,18 +145,13 @@ function GhostButton({ label, color, level = 3, style }) {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
-  statusBar: {
-    paddingHorizontal: 24,
-    paddingTop: 4,
-    alignItems: 'center',
-  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.sm,
   },
   topBarRight: {
     flexDirection: 'row',
@@ -168,24 +160,24 @@ const styles = StyleSheet.create({
   },
   body: {
     flex: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: SPACE.xl,
     overflow: 'hidden',
   },
   hero: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     paddingHorizontal: 4,
-    paddingTop: 8,
-    paddingBottom: 18,
-    gap: 12,
+    paddingTop: SPACE.sm,
+    paddingBottom: SPACE.xl,
+    gap: SPACE.md,
   },
   heroLeft: { flex: 1, minWidth: 0 },
   kickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    height: 14,
-    marginBottom: 6,
+    gap: SPACE.sm,
+    height: 20,
+    marginBottom: SPACE.sm,
   },
   meta: { marginTop: 6 },
   heroRight: { alignItems: 'flex-end' },
@@ -202,25 +194,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 10,
+    gap: SPACE.md,
+    marginBottom: SPACE.lg,
     paddingHorizontal: 4,
   },
   sectionHeadText: { flexShrink: 1, gap: 4 },
-  // Mêmes mesures que `row` / `rowGap` du constructeur : carte arrondie à 24, 14 de marge, 76 au moins,
-  // 10 d'interligne SOUS la carte.
-  rowGap: { paddingBottom: 10 },
+  // Mêmes mesures que `row` / `rowGap` du constructeur : carte arrondie à 24, 16 de marge, 84 au moins,
+  // 16 d'interligne SOUS la carte.
+  rowGap: { paddingBottom: SPACE.lg },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: SPACE.lg,
     borderWidth: 1,
     borderColor: 'transparent',
     borderRadius: 24,
     boxShadow: SURFACE_HIGHLIGHT,
-    padding: 14,
+    padding: SPACE.lg,
     overflow: 'hidden',
-    minHeight: 76,
+    minHeight: 84,
   },
   rowInfo: { flex: 1, minWidth: 0 },
   rowInfoTop: {
@@ -241,14 +233,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bottom: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.md,
     paddingBottom: BOTTOM_GAP,
   },
   bottomActions: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 10,
+    gap: SPACE.md,
+    marginTop: SPACE.lg,
   },
   saveSlot: { flex: 1 },
   launchSlot: { flex: 1.35 },
