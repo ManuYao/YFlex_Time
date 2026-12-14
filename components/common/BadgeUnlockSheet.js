@@ -190,8 +190,8 @@ export default function BadgeUnlockSheet({ screenH, trophyId, tier, position, to
             color={main}
             fullWidth
             label={total > 1 && position < total ? 'Trophée suivant' : 'Continuer'}
+            haptic={haptic.light}
             onPress={() => {
-              haptic.light();
               close();
             }}
           />

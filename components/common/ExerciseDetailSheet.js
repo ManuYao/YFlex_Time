@@ -246,8 +246,8 @@ export default function ExerciseDetailSheet({
                   hitSlop={10}
                   accessibilityLabel="Modifier le nom"
                   style={styles.renameBtn}
+                  haptic={haptic.light}
                   onPress={() => {
-                    haptic.light();
                     setNameDraft(draft.label);
                     setRenaming(true);
                   }}
@@ -265,8 +265,8 @@ export default function ExerciseDetailSheet({
                 <IconButton
                   icon="back"
                   size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
                   onPress={() => {
-                    haptic.light();
                     setRenaming(false);
                   }}
                   accessibilityLabel="Retour"
@@ -304,8 +304,8 @@ export default function ExerciseDetailSheet({
                 <IconButton
                   icon="back"
                   size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
                   onPress={() => {
-                    haptic.light();
                     setEditing(null);
                   }}
                   accessibilityLabel="Retour"
@@ -385,8 +385,8 @@ export default function ExerciseDetailSheet({
                 <IconButton
                   icon="back"
                   size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
                   onPress={() => {
-                    haptic.light();
                     setTimerEditing(null);
                   }}
                   accessibilityLabel="Retour"
@@ -440,8 +440,8 @@ export default function ExerciseDetailSheet({
                   // de la ligne (voir gridCell).
                   <View key={f.key} style={styles.gridCell}>
                   <PressTap
+                    onHapticIn={haptic.selection}
                     onPress={() => {
-                      haptic.selection();
                       // La molette s'ouvre sur `fallback` quand rien n'est
                       // saisi : sans ça, valider sans faire tourner la molette
                       // laisserait la valeur à "—" alors qu'un nombre s'affiche.
@@ -509,8 +509,8 @@ export default function ExerciseDetailSheet({
                   {showTimerDuration && (
                     <View style={styles.cellWrap}>
                       <PressTap
+                        onHapticIn={haptic.selection}
                         onPress={() => {
-                          haptic.selection();
                           setTimerEditing('duration');
                         }}
                         tapScale={0.95}
@@ -527,8 +527,8 @@ export default function ExerciseDetailSheet({
                   {showTimerRest && (
                     <View style={styles.cellWrap}>
                       <PressTap
+                        onHapticIn={haptic.selection}
                         onPress={() => {
-                          haptic.selection();
                           setTimerEditing('rest');
                         }}
                         tapScale={0.95}
@@ -545,8 +545,8 @@ export default function ExerciseDetailSheet({
                   {showTimerRounds && (
                     <View style={styles.cellWrap}>
                       <PressTap
+                        onHapticIn={haptic.selection}
                         onPress={() => {
-                          haptic.selection();
                           setTimerEditing('rounds');
                         }}
                         tapScale={0.95}
@@ -586,8 +586,8 @@ export default function ExerciseDetailSheet({
                 size="md"
                 label="Retirer cet exercice"
                 labelStyle={styles.removeText}
+                haptic={haptic.warning}
                 onPress={() => {
-                  haptic.warning();
                   onRemove();
                   close();
                 }}
