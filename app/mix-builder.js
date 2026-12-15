@@ -394,7 +394,10 @@ export default function MixBuilder() {
     }));
   };
 
+  // Geste de la liste armé seulement pendant un glisser (voir activationDistance).
+  const [dragging, setDragging] = useState(false);
   const handleDragEnd = ({ data }) => {
+    setDragging(false);
     haptic.selection();
     setDraft((d) => ({ ...d, blocks: data }));
   };
@@ -1226,6 +1229,8 @@ export default function MixBuilder() {
         <View style={styles.listWrap}>
           <DraggableFlatList
             data={draft.blocks}
+            onDragBegin={() => setDragging(true)}
+            onRelease={() => setDragging(false)}
             onDragEnd={handleDragEnd}
             keyExtractor={(item) => item.id}
             ListHeaderComponent={ListHeader}
@@ -1240,7 +1245,7 @@ export default function MixBuilder() {
             // les blocs, sous le dernier bloc) et annulait le scroll : rien ne
             // bougeait au pouce. Vertical seulement : le glisser horizontal
             // reste au Swipeable (suppression).
-            activationDistance={12}
+            activationDistance={dragging ? 4 : 100000}
             extraData={blocksOrderSig}
             renderItem={renderBlockRow}
           />
