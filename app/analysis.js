@@ -1,8 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import WipeReveal from '../components/common/WipeReveal';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
@@ -44,6 +46,7 @@ function ratioToBest(series) {
  */
 function Analysis() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const insets = useSafeAreaInsets();
   const { timers } = useTimers();
   const { isPremium, loaded: premiumLoaded } = usePremium();
@@ -135,13 +138,16 @@ function Analysis() {
           </View>
 
           <View style={styles.body}>
-            <ScrollView
+            <Animated.ScrollView
+              {...revealScroll.scrollProps}
               fadingEdgeLength={SOFT_EDGE}
               style={styles.list}
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
               scrollEnabled={ready}
             >
+              {/* Cartes qui se révèlent au fil du doigt (components/common/ScrollReveal.js, effet E24, 15/12/2026). */}
+              <ScrollRevealScope scroll={revealScroll}>
               {ready && (
                 <WipeReveal wipe={wipe} style={styles.fill}>
                   {isPremium ? (
@@ -177,7 +183,8 @@ function Analysis() {
                   )}
                 </WipeReveal>
               )}
-            </ScrollView>
+              </ScrollRevealScope>
+            </Animated.ScrollView>
 
             {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
             {!skeletonGone && (

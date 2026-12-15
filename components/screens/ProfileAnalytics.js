@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import AppIcon from '../common/AppIcon';
 import Button from '../common/Button';
 import PressTap from '../common/PressTap';
+import RevealBox from '../common/RevealBox';
 import { SoftFill } from '../common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import BarChart from '../common/BarChart';
@@ -47,30 +48,34 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
   const r = stats;
 
   return (
+    // Chaque section est une BOÎTE (15/12/2026) : elle arrive à son tour, et se révèle au fil du doigt si elle est sous le
+    // bord du bas (components/common/RevealBox.js). `weightSlot` apporte ses propres boîtes (rangs 2 et 3).
     <View style={styles.root}>
-      <View style={styles.section}>
+      <RevealBox index={0} style={styles.section}>
         <Text style={styles.sectionTitle}>Régularité</Text>
         <View style={styles.tiles}>
           {wrap('streak', <MetricTile icon="flame" label="STREAK" value={String(r.streak)} unit="j" caption={`record ${r.bestStreak} j`} />, TILE_SHARE)}
           {wrap('sessions', <MetricTile icon="sessions" label="CHRONOS" value={String(r.sessionCount)} caption="au total" />, TILE_SHARE)}
           {wrap('time', <MetricTile icon="clock" label="TEMPS" value={r.timeLabel} caption="cumulé" />, TILE_SHARE)}
         </View>
-      </View>
+      </RevealBox>
 
       {/* Activité dynamique (08/12/2026) : la vue la plus pertinente du moment, un appui passe à la
           suivante, « Voir plus » ouvre une seconde carte ; un réglage permet de tout afficher. */}
-      <ProfileActivity
-        stats={stats}
-        isPremium={isPremium}
-        shareWrap={shareWrap}
-        shareEdit={shareEdit}
-        shareCount={shareCount}
-        shareIds={shareIds}
-      />
+      <RevealBox index={1}>
+        <ProfileActivity
+          stats={stats}
+          isPremium={isPremium}
+          shareWrap={shareWrap}
+          shareEdit={shareEdit}
+          shareCount={shareCount}
+          shareIds={shareIds}
+        />
+      </RevealBox>
 
       {weightSlot}
 
-      <View style={styles.section}>
+      <RevealBox index={4} style={styles.section}>
         <View style={styles.premiumHead}>
           <AppIcon name="crown" size={12} color={GOLD} />
           <Text style={[styles.sectionTitle, styles.premiumTitle]}>Analyse avancée</Text>
@@ -112,7 +117,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
             <PremiumContent stats={stats} onOpenAnalysis={onOpenAnalysis} wrap={wrap} />
           </Animated.View>
         )}
-      </View>
+      </RevealBox>
     </View>
   );
 }
@@ -340,11 +345,18 @@ export const ANALYSIS_CHAPTERS = [
 // Les courbes (radar, nuage de points, courbes comparées, cumul : components/screens/CurveCards.js) se rangent
 // à la suite des cartes de leur chapitre et ne se montrent que s'il y a assez de séances pour qu'elles disent quelque chose.
 export function AdvancedChapter({ stats, chapter, sessions = [], timers = [] }) {
+  // Chaque carte est une BOÎTE (15/12/2026) : elle arrive à son tour au changement de chapitre, et se révèle au fil du
+  // doigt si elle est sous le bord du bas. Les courbes portent leur boîte elles-mêmes (CurveCards.js) : elles peuvent ne
+  // rien montrer, et une boîte vide ajouterait un écart.
   if (chapter === 'time') {
     return (
       <View style={styles.chapter}>
-        <TensionCard stats={stats} />
-        <TimePerFormatCard stats={stats} />
+        <RevealBox index={0}>
+          <TensionCard stats={stats} />
+        </RevealBox>
+        <RevealBox index={1}>
+          <TimePerFormatCard stats={stats} />
+        </RevealBox>
         <TimeCurves sessions={sessions} timers={timers} />
       </View>
     );
@@ -352,7 +364,9 @@ export function AdvancedChapter({ stats, chapter, sessions = [], timers = [] }) 
   if (chapter === 'formats') {
     return (
       <View style={styles.chapter}>
-        <FormatsCard stats={stats} />
+        <RevealBox index={0}>
+          <FormatsCard stats={stats} />
+        </RevealBox>
         <FormatCurves sessions={sessions} timers={timers} />
       </View>
     );
@@ -360,8 +374,12 @@ export function AdvancedChapter({ stats, chapter, sessions = [], timers = [] }) 
   if (chapter === 'body') return <BodyChapter sessions={sessions} />;
   return (
     <View style={styles.chapter}>
-      <MonthlyCard stats={stats} />
-      <RhythmCard stats={stats} />
+      <RevealBox index={0}>
+        <MonthlyCard stats={stats} />
+      </RevealBox>
+      <RevealBox index={1}>
+        <RhythmCard stats={stats} />
+      </RevealBox>
       <RhythmCurves sessions={sessions} />
     </View>
   );
