@@ -17,6 +17,7 @@ import Animated, {
 import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
 import { BOTTOM_GAP, BUTTON_HEIGHT, ROUND_SIZE, SIDE_GAP } from '../../lib/buttonTokens';
 import { scaled, useLayoutLevel, useUiScale } from '../../lib/responsive';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 
 // Fond : le gris du timer BASIC (lib/timers-config.js) — un gris d'atelier, pas
 // du noir. C'est le fond le plus neutre de l'app : il ne laisse pas deviner quel
@@ -28,7 +29,8 @@ const BG_LOCATIONS = [0, 0.45, 1];
 // base (conçu pour le fond noir du Profil), sinon ils se perdent sur du gris.
 const FILL = 'rgba(255,255,255,0.17)';
 const FILL_SOFT = 'rgba(255,255,255,0.09)';
-const EDGE = 'rgba(255,255,255,0.10)';
+// Plus de contour clair (lot 11, DA douce) : le bord reste en place, transparent, et un reflet d'un pixel en haut.
+const EDGE = 'transparent';
 
 const TICKS = 60;
 // Longueur de la « comète » qui tourne sur l'anneau, en graduations.
@@ -327,6 +329,7 @@ const styles = StyleSheet.create({
     backgroundColor: FILL_SOFT,
     borderWidth: 1,
     borderColor: EDGE,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   tagPill: {
     height: 26,
@@ -337,6 +340,7 @@ const styles = StyleSheet.create({
     backgroundColor: FILL_SOFT,
     borderWidth: 1,
     borderColor: EDGE,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
 
   card: {
@@ -386,6 +390,7 @@ const styles = StyleSheet.create({
     backgroundColor: FILL_SOFT,
     borderWidth: 1,
     borderColor: EDGE,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
 
   bottom: {
@@ -408,7 +413,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.09)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: EDGE,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   shimmer: {
     position: 'absolute',

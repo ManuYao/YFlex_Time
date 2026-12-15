@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import PressTap from '../common/PressTap';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import {
   MONTHS_PAGE,
   PAGE,
@@ -43,12 +44,13 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
 
   if (head.length === 0) return null;
 
-  const boxStyle = { backgroundColor: tint(accent, 0.07), borderColor: tint(accent, 0.18) };
+  // Verre doux : la teinte du jeu et un reflet en haut, plus de contour (le bord reste, transparent : la taille ne bouge pas).
+  const boxStyle = { backgroundColor: tint(accent, 0.07) };
+  const moreStyle = { backgroundColor: tint(accent, 0.1) };
   const single = groups.length === 1; // un seul mois : pas besoin de sa ligne
   const isOpen = (g, index) => single || (g.key in openMonths ? openMonths[g.key] : index === 0);
 
   const toggleMonth = (g, index) => {
-    haptic.light();
     setOpenMonths((o) => ({ ...o, [g.key]: !isOpen(g, index) }));
   };
 
@@ -86,6 +88,7 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
             <View key={g.key} style={styles.month}>
               {!single && (
                 <PressTap
+                  onHapticIn={haptic.light}
                   onPress={() => toggleMonth(g, index)}
                   tapScale={0.98}
                   style={styles.monthHead}
@@ -115,7 +118,7 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
                         setShown((m) => ({ ...m, [g.key]: visible + PAGE }));
                       }}
                       tapScale={0.98}
-                      style={[styles.more, { borderColor: tint(accent, 0.35) }]}
+                      style={[styles.more, moreStyle]}
                       accessibilityLabel={`Voir plus de parties, ${g.label}`}
                     >
                       <Text style={[styles.moreText, { color: accent }]}>
@@ -136,7 +139,7 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
             setMonthsShown((n) => n + MONTHS_PAGE);
           }}
           tapScale={0.98}
-          style={[styles.more, { borderColor: tint(accent, 0.35) }]}
+          style={[styles.more, moreStyle]}
           accessibilityLabel="Voir les mois plus anciens"
         >
           <Text style={[styles.moreText, { color: accent }]}>
@@ -167,6 +170,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 16,
     borderWidth: 1,
+    borderColor: 'transparent',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   toggleTitle: { fontFamily: fonts.sansBold, fontSize: 14, color: '#FFFFFF' },
   toggleMeta: {
@@ -211,6 +216,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+    borderColor: 'transparent',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   moreText: { fontFamily: fonts.sansBold, fontSize: 13 },
 });
