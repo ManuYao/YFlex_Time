@@ -31,16 +31,21 @@ const SLIDE = { duration: MOTION.select.slide, easing: easeCalm };
 const LABEL_FADE = { duration: MOTION.select.fade, easing: easeCalm };
 const LABEL_OFF = 'rgba(255,255,255,0.62)';
 const LABEL_ON = '#FFFFFF';
+// Variante « grande » (page Analyse avancée, 15/12/2026) : la puce choisie est BLANCHE, son texte noir.
+const BIG_LABEL_OFF = 'rgba(255,255,255,0.8)';
+const BIG_LABEL_ON = '#0A0A0A';
 
 // Libellé d'une rubrique : il s'éclaircit pendant que la pastille translucide arrive.
-function TabLabel({ label, active, still, compact = false }) {
+function TabLabel({ label, active, still, compact = false, big = false }) {
   const on = useSharedValue(active ? 1 : 0);
   useEffect(() => {
     on.value = still ? (active ? 1 : 0) : withTiming(active ? 1 : 0, LABEL_FADE);
   }, [active, still]);
-  const anim = useAnimatedStyle(() => ({ color: interpolateColor(on.value, [0, 1], [LABEL_OFF, LABEL_ON]) }));
+  const off = big ? BIG_LABEL_OFF : LABEL_OFF;
+  const onColor = big ? BIG_LABEL_ON : LABEL_ON;
+  const anim = useAnimatedStyle(() => ({ color: interpolateColor(on.value, [0, 1], [off, onColor]) }));
   return (
-    <Animated.Text style={[styles.label, compact && styles.labelCompact, anim]} numberOfLines={1}>
+    <Animated.Text style={[styles.label, compact && styles.labelCompact, big && styles.labelBig, anim]} numberOfLines={1}>
       {label}
     </Animated.Text>
   );
@@ -49,7 +54,7 @@ function TabLabel({ label, active, still, compact = false }) {
 // Style « Ta couleur » (08/12/2026) : des pastilles séparées en verre léger ; une pastille
 // blanche GLISSE sous la rubrique ouverte (texte noir). Position et largeur mesurées sur les
 // vraies pastilles, animées sur le fil d'interface.
-export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE_TABS, compact = false, rowStyle, solid = false }) {
+export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE_TABS, compact = false, rowStyle, solid = false, big = false }) {
   const still = useProfileStill();
   const layouts = useRef({});
   const x = useSharedValue(0);
@@ -80,8 +85,8 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
   }));
 
   const row = (
-    <View style={[styles.row, compact && styles.rowCompact, rowStyle]} accessibilityRole="tablist" pointerEvents={solid ? 'box-none' : 'auto'}>
-      <Animated.View style={[styles.indicator, solid && styles.indicatorSolid, indicator]} pointerEvents="none" />
+    <View style={[styles.row, compact && styles.rowCompact, big && styles.rowBig, rowStyle]} accessibilityRole="tablist" pointerEvents={solid ? 'box-none' : 'auto'}>
+      <Animated.View style={[styles.indicator, solid && styles.indicatorSolid, big && styles.indicatorBig, indicator]} pointerEvents="none" />
       {tabs.map((tab) => {
         const active = tab.id === value;
         return (
@@ -102,9 +107,9 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={tab.label}
-              style={[styles.tab, compact && styles.tabCompact, solid && (active ? styles.tabSolidOn : styles.tabSolid)]}
+              style={[styles.tab, compact && styles.tabCompact, big && styles.tabBig, solid && (active ? styles.tabSolidOn : styles.tabSolid)]}
             >
-              <TabLabel label={tab.label} active={active} still={still} compact={compact} />
+              <TabLabel label={tab.label} active={active} still={still} compact={compact} big={big} />
               {tab.id === 'community' && badge > 0 && <View style={styles.dot} />}
             </PressTap>
           </View>
@@ -161,5 +166,10 @@ const styles = StyleSheet.create({
   rowCompact: { gap: 6 },
   tabCompact: { paddingHorizontal: 12 },
   labelCompact: { fontSize: 13 },
+  // Grande version (Analyse avancée) : puces de 36, la choisie est un aplat blanc qui glisse.
+  rowBig: { gap: 8, marginBottom: 0 },
+  indicatorBig: { height: 36, borderRadius: 18, backgroundColor: '#FFFFFF', boxShadow: 'none' },
+  tabBig: { height: 36, borderRadius: 18, paddingHorizontal: 17, backgroundColor: 'rgba(255,255,255,0.07)' },
+  labelBig: { fontSize: 14 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF4F64' },
 });

@@ -9,7 +9,6 @@ import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollR
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
-import AppIcon from '../components/common/AppIcon';
 import { SkeletonGroup, SkeletonBlock, SkeletonLayer } from '../components/common/Skeleton';
 import AnalysisBody from '../components/screens/AnalysisBody';
 import { useTimers } from '../contexts/TimersContext';
@@ -18,7 +17,6 @@ import { useScreenReady } from '../hooks/useScreenReady';
 import { haptic } from '../hooks/useHaptic';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
-import { GOLD } from '../lib/buttonTokens';
 import { computeProfileStats } from '../lib/profileStats';
 import { loadHistory } from '../lib/history';
 import { computeGameStats } from '../lib/gameStats';
@@ -26,19 +24,12 @@ import { loadScores } from '../lib/gameScores';
 import { loadPyramidScores } from '../lib/gamePyramidScores';
 import { loadComboScores } from '../lib/gameComboStore';
 import { SOFT_EDGE } from '../lib/softEdge';
-
-// Dernière valeur d'une série comparée à la meilleure (0 à 1) : la période en cours
-// face à ton meilleur résultat. Sert seulement à remplir l'anneau décoratif.
-function ratioToBest(series) {
-  const best = Math.max(0, ...series);
-  if (best <= 0) return 0;
-  return Math.min(1, series[series.length - 1] / best);
-}
+import { PAGE_GRADIENT } from '../lib/analysisLook';
 
 /**
- * Page « Analyse avancée » : un résumé fixe en haut, des puces (Temps, Formats,
- * Rythme, Jeux) et un seul chapitre à la fois, ses cartes ouvertes à la suite
- * (components/screens/AnalysisBody.js ; disposition validée le 10/12/2026). Ouverte
+ * Page « Analyse avancée » : un haut (le grand titre et l'anneau de 60 graduations), des puces (Temps, Formats,
+ * Rythme, Corps, Jeux) et un seul chapitre à la fois, ses cartes ouvertes à la suite
+ * (components/screens/AnalysisBody.js ; refonte « en grand » validée le 15/12/2026). Ouverte
  * par « Voir plus » dans le Profil. Réservée à Premium, comme l'aperçu du
  * Profil : sans Premium la page n'affiche que l'invitation (le Profil n'y mène pas
  * non plus). Les jeux gardent leurs propres scores, visibles par tout le monde
@@ -89,52 +80,13 @@ function Analysis() {
     () => computeGameStats(ready && isPremium && gameLists ? gameLists : {}),
     [ready, isPremium, gameLists]
   );
-  // Ce que montrent les grandes cartes PLIÉES (FoldGroup) : le chiffre clé, un petit
-  // graphique, trois repères. Le total de séances est le même que celui de la carte
-  // « Répartition des formats » : un seul chiffre partout. L'anneau en filigrane
-  // compare la période en cours à la meilleure des dernières.
-  const sessionsHero = useMemo(() => {
-    if (!stats.hasData) return null;
-    const monthly = stats.monthlyCounts;
-    return {
-      value: String(stats.formatBreakdown.reduce((s, f) => s + f.count, 0)),
-      label: 'CHRONOS',
-      ring: ratioToBest(monthly),
-      bars: monthly,
-      tiles: [
-        { label: 'TEMPS TOTAL', value: stats.timeLabel },
-        { label: 'SOUS TENSION', value: stats.tension.label },
-        { label: 'RECORD STREAK', value: `${stats.bestStreak} j` },
-      ],
-    };
-  }, [stats]);
-  const gamesHero = useMemo(() => {
-    if (!gameStats.hasData) return null;
-    return {
-      value: String(gameStats.plays),
-      label: gameStats.plays > 1 ? 'PARTIES' : 'PARTIE',
-      dots: gameStats.games.map((g) => g.color),
-      ring: ratioToBest(gameStats.weeklyPlays),
-      bars: gameStats.weeklyPlays,
-      tiles: [
-        { label: 'RÉPÉTITIONS', value: String(gameStats.totalReps) },
-        { label: 'RECORDS', value: String(gameStats.recordsBroken) },
-        { label: 'JOURS DE JEU', value: String(gameStats.activeDays) },
-      ],
-    };
-  }, [gameStats]);
-
   return (
     <View style={styles.root}>
-      <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
+      <GradientBackground colors={PAGE_GRADIENT} ambient>
         <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+          {/* Le kick « ANALYSE AVANCÉE » et le grand titre sont dans la page (AnalysisTop) : ici, seulement le retour. */}
           <View style={styles.topBar}>
             <IconButton icon="back" haptic={haptic.light} onPress={() => goBackSafe(router)} accessibilityLabel="Retour" />
-            <View style={styles.titleWrap}>
-              <AppIcon name="crown" size={13} color={GOLD} />
-              <Text style={styles.topTitle}>Analyse avancée</Text>
-            </View>
-            <View style={styles.topSpacer} />
           </View>
 
           <View style={styles.body}>
@@ -153,14 +105,7 @@ function Analysis() {
                   {isPremium ? (
                     <>
                       {stats.hasData || gameStats.hasData ? (
-                        <AnalysisBody
-                          stats={stats}
-                          gameStats={gameStats}
-                          sessionsHero={sessionsHero}
-                          gamesHero={gamesHero}
-                          sessions={sessions}
-                          timers={timers}
-                        />
+                        <AnalysisBody stats={stats} gameStats={gameStats} sessions={sessions} timers={timers} />
                       ) : (
                         <Text style={styles.empty}>
                           Dès ton premier chrono ou ta première partie, ces analyses se remplissent toutes seules.
@@ -190,11 +135,11 @@ function Analysis() {
             {!skeletonGone && (
               <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
                 <SkeletonGroup style={styles.skeleton}>
-                  {/* La forme de la page : le résumé, la rangée de puces, puis les cartes du premier chapitre. */}
-                  <SkeletonBlock height={292} radius={26} />
-                  <SkeletonBlock height={40} radius={20} style={styles.skeletonTabs} />
-                  <SkeletonBlock height={184} radius={22} style={styles.skeletonCards} />
-                  <SkeletonBlock height={236} radius={22} style={styles.skeletonGap} />
+                  {/* La forme de la page : le haut (titre + anneau), la rangée de puces, puis la grande phrase et la 1re carte. */}
+                  <SkeletonBlock height={460} radius={28} />
+                  <SkeletonBlock height={36} radius={18} style={styles.skeletonTabs} />
+                  <SkeletonBlock height={170} radius={28} style={styles.skeletonCards} />
+                  <SkeletonBlock height={380} radius={28} style={styles.skeletonGap} />
                 </SkeletonGroup>
               </SkeletonLayer>
             )}
@@ -211,20 +156,10 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: 16,
+    paddingBottom: 12,
   },
-  titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  topTitle: {
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 20,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
-  },
-  // Même largeur que le bouton retour : le titre reste centré.
-  topSpacer: { width: 44 },
   body: { flex: 1 },
   list: { flex: 1 },
   // flexGrow : le contenu s'étire sur toute la page, pour que les grandes cartes
@@ -234,8 +169,8 @@ const styles = StyleSheet.create({
   skeletonLayer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   skeleton: { paddingHorizontal: 20 },
   skeletonTabs: { marginTop: 24 },
-  skeletonCards: { marginTop: 20 },
-  skeletonGap: { marginTop: 12 },
+  skeletonCards: { marginTop: 32 },
+  skeletonGap: { marginTop: 32 },
   empty: {
     fontFamily: fonts.sansSemibold,
     fontSize: 13,

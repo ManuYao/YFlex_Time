@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -13,6 +13,7 @@ import AppIcon from '../components/common/AppIcon';
 import TickRing from '../components/common/TickRing';
 import WheelPicker from '../components/common/WheelPicker';
 import BottomSheet from '../components/common/BottomSheet';
+import GameBigCard from '../components/screens/GameBigCard';
 import GameScoreList from '../components/screens/GameScoreList';
 import GameTagOverlays from '../components/screens/GameTagOverlays';
 import HoldToTag from '../components/common/HoldToTag';
@@ -39,6 +40,8 @@ import {
   tempoMs,
 } from '../lib/gameCount';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { buildGameCard } from '../lib/analysisBig';
+import { summarizeOneGame } from '../lib/gameStats';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const RING = 280;
@@ -298,6 +301,11 @@ function GameCount() {
 
   const best = bestScore(scores);
   const mine = scores;
+  const card = useMemo(() => {
+    const g = summarizeOneGame('count', { count: scores });
+    // Écran du jeu : phrases qui décrivent seulement (jamais « il t'attend »), le repos d'abord ne se lit pas ici.
+    return g ? buildGameCard(g, { rest: true }) : null;
+  }, [scores]);
   // Noter l'exercice d'un score (maintien, fenêtre « Ton exercice », bulle du menu) : tout ce qui est
   // commun aux jeux vit dans hooks/useGameExerciseTag.js et components/screens/GameTagOverlays.js.
   const tag = useGameExerciseTag({ phase, scores: mine, saveExercises });
@@ -381,6 +389,13 @@ function GameCount() {
                 onPress={startGame}
                 fullWidth
               />
+
+              {/* Le même bilan que l'Analyse avancée (15/12/2026) : le record en grand, tes dernières parties, trois repères. */}
+              {card ? (
+                <View style={styles.statsCard}>
+                  <GameBigCard card={card} collapsible={false} showName={false} />
+                </View>
+              ) : null}
 
               <GameScoreList
                 scores={mine}
@@ -615,6 +630,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   bestText: { fontFamily: fonts.sansSemibold, fontSize: 14, color: '#FFFFFF' },
+  statsCard: { marginTop: 18 },
   scoreRow: {
     flexDirection: 'row',
     alignItems: 'center',

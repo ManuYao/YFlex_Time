@@ -13,6 +13,7 @@ import AppIcon from '../components/common/AppIcon';
 import TickRing from '../components/common/TickRing';
 import WheelPicker from '../components/common/WheelPicker';
 import BottomSheet from '../components/common/BottomSheet';
+import GameBigCard from '../components/screens/GameBigCard';
 import GameScoreList from '../components/screens/GameScoreList';
 import GameTagOverlays from '../components/screens/GameTagOverlays';
 import HoldToTag from '../components/common/HoldToTag';
@@ -53,6 +54,8 @@ import {
   totalReps,
 } from '../lib/gamePyramid';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { buildGameCard } from '../lib/analysisBig';
+import { summarizeOneGame } from '../lib/gameStats';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const DEMO_SCORE_ID = 'demo'; // score d'exemple de la démo de la bulle (jamais enregistré)
@@ -495,6 +498,11 @@ function GamePyramid() {
 
   const best = bestPyramidScore(scores, formatId, peak);
   const mine = useMemo(() => scores.filter((s) => FORMATS[s.format]), [scores]);
+  const card = useMemo(() => {
+    const g = summarizeOneGame('pyramid', { pyramid: scores });
+    // Écran du jeu : phrases qui décrivent seulement (jamais « il t'attend »), le repos d'abord ne se lit pas ici.
+    return g ? buildGameCard(g, { rest: true }) : null;
+  }, [scores]);
   // La liste « Mes scores » : en démo, un faux score tout récent est posé tout en haut (jamais
   // enregistré), pour pouvoir voir la bulle et essayer le maintien sans jouer.
   const listScores = useMemo(
@@ -638,6 +646,13 @@ function GamePyramid() {
                 onPress={startGame}
                 fullWidth
               />
+
+              {/* Le même bilan que l'Analyse avancée (15/12/2026) : le record en grand, tes dernières parties, trois repères. */}
+              {card ? (
+                <View style={styles.statsCard}>
+                  <GameBigCard card={card} collapsible={false} showName={false} />
+                </View>
+              ) : null}
 
               <GameScoreList
                 scores={listScores}
@@ -935,6 +950,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   bestText: { fontFamily: fonts.sansSemibold, fontSize: 14, color: '#FFFFFF' },
+  statsCard: { marginTop: 18 },
   scoreRow: {
     flexDirection: 'row',
     alignItems: 'center',

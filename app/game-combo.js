@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
   ScrollView,
@@ -20,6 +20,7 @@ import Button from '../components/common/Button';
 import PressTap from '../components/common/PressTap';
 import AppIcon from '../components/common/AppIcon';
 import TickRing from '../components/common/TickRing';
+import GameBigCard from '../components/screens/GameBigCard';
 import GameScoreList from '../components/screens/GameScoreList';
 import GameTagOverlays from '../components/screens/GameTagOverlays';
 import HoldToTag from '../components/common/HoldToTag';
@@ -33,6 +34,8 @@ import { GAME_GATES } from '../lib/premiumFeatures';
 import { useKeyboardHeight, scrollToFocusedInput } from '../hooks/useKeyboardHeight';
 import { fonts } from '../lib/fonts';
 import { goBackSafe } from '../lib/navigation';
+import { buildGameCard } from '../lib/analysisBig';
+import { summarizeOneGame } from '../lib/gameStats';
 import { DEFAULT_TEMPO, TEMPOS } from '../lib/gameCount';
 import { playGameGo, preloadGameSounds } from '../lib/gameSounds';
 import {
@@ -403,6 +406,11 @@ function GameCombo() {
   const problem = setupProblem(setup);
   const loadingAudio = !problem && !audioReady;
   const best = bestComboScore(scores, tempoId);
+  const card = useMemo(() => {
+    const g = summarizeOneGame('combo', { combo: scores });
+    // Écran du jeu : phrases qui décrivent seulement (jamais « il t'attend »), le repos d'abord ne se lit pas ici.
+    return g ? buildGameCard(g, { rest: true }) : null;
+  }, [scores]);
   // Noter l'exercice d'un score (maintien, fenêtre « Ton exercice », bulle du menu) : tout ce qui est
   // commun aux jeux vit dans hooks/useGameExerciseTag.js et components/screens/GameTagOverlays.js.
   // Le défilement du menu sert aussi au clavier des mots : un seul `scrollRef`, celui du hook.
@@ -548,6 +556,13 @@ function GameCombo() {
                   disabled={!!problem || loadingAudio}
                   fullWidth
                 />
+
+                {/* Le même bilan que l'Analyse avancée (15/12/2026) : le record en grand, tes dernières parties, trois repères. */}
+                {card ? (
+                  <View style={styles.statsCard}>
+                    <GameBigCard card={card} collapsible={false} showName={false} />
+                  </View>
+                ) : null}
 
                 <GameScoreList
                   scores={scores}
@@ -841,6 +856,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   bestText: { fontFamily: fonts.sansSemibold, fontSize: 14, color: '#FFFFFF', flex: 1 },
+  statsCard: { marginTop: 18 },
   scoreRow: {
     flexDirection: 'row',
     alignItems: 'center',
