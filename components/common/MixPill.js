@@ -4,6 +4,7 @@ import { useRouter, usePathname } from 'expo-router';
 import PressTap from './PressTap';
 import AppIcon from './AppIcon';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
 
 // Violet du mode MIX (lib/timers-config.js) — jamais une couleur inventée.
@@ -52,9 +53,11 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     paddingHorizontal: 11,
     borderRadius: 999,
+    // Verre doux : plus de contour violet (le bord reste, transparent : la taille ne bouge pas).
     borderWidth: 1,
-    borderColor: `${MIX_COLOR}66`,
-    backgroundColor: `${MIX_COLOR}1F`,
+    borderColor: 'transparent',
+    backgroundColor: `${MIX_COLOR}29`,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   text: {
     fontFamily: fonts.sansBold,

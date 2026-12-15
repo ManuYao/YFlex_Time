@@ -6,8 +6,10 @@ import PressTap from './PressTap';
 import AppIcon from './AppIcon';
 import BarChart from './BarChart';
 import TickRing from './TickRing';
+import { SoftFill } from './SoftSurface';
 import { fonts } from '../../lib/fonts';
 import { withAlpha } from '../../lib/phase-colors';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
 
 /**
@@ -47,7 +49,8 @@ export default function FoldGroup({ icon, title, subtitle, accent = '#FFFFFF', h
         {showHero ? (
           <Hero icon={icon} title={title} subtitle={subtitle} accent={accent} hero={hero} />
         ) : (
-          <View style={[styles.head, { borderColor: withAlpha(accent, 0.3), backgroundColor: withAlpha(accent, 0.08) }]}>
+          <View style={styles.head}>
+            <SoftFill color={accent} level={2} />
             <View style={[styles.iconWrap, { backgroundColor: withAlpha(accent, 0.16) }]}>
               <AppIcon name={icon} size={18} color={accent} />
             </View>
@@ -133,12 +136,9 @@ function Hero({ icon, title, subtitle, accent, hero, plain = false }) {
   };
   return (
     <View
-      style={[
-        styles.hero,
-        plain && styles.heroPlain,
-        { borderColor: withAlpha(accent, 0.34), backgroundColor: withAlpha(accent, 0.07) },
-      ]}
+      style={[styles.hero, plain && styles.heroPlain]}
     >
+      <SoftFill color={accent} level={1} />
       {/* Anneau de graduations en filigrane, rogné dans le coin. */}
       <View style={styles.ring} pointerEvents="none">
         <TickRing progress={ringLit} size={RING_SIZE} colorActive={withAlpha(accent, 0.5)} colorInactive="rgba(255,255,255,0.07)" />
@@ -217,8 +217,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     padding: 18,
     borderRadius: 26,
-    borderWidth: 1,
     overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   // Résumé fixe : hauteur naturelle, des espaces réguliers entre l'en-tête, le chiffre et les repères.
   heroPlain: { flexGrow: 0, gap: 16 },
@@ -269,7 +269,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     borderRadius: 20,
-    borderWidth: 1,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   iconWrap: {
     width: 38,

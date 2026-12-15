@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import AppIcon from './AppIcon';
 import { usePremium } from '../../hooks/usePremium';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 
 const GOLD = '#F0C954';
 
@@ -32,9 +33,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 10,
-    backgroundColor: 'rgba(240,201,84,0.14)',
+    backgroundColor: 'rgba(240,201,84,0.17)',
     borderWidth: 1,
-    borderColor: 'rgba(240,201,84,0.4)',
+    borderColor: 'transparent',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   text: { fontFamily: fonts.sansBold, fontSize: 9, letterSpacing: 1.6, color: GOLD },
 });
