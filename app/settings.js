@@ -4,7 +4,6 @@ import {
   View,
   Text,
   Pressable,
-  ScrollView,
   Linking,
   StyleSheet,
   useWindowDimensions,
@@ -21,7 +20,8 @@ import GradientBackground from '../components/common/GradientBackground';
 import AppIcon from '../components/common/AppIcon';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
-import Reveal from '../components/common/Reveal';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import PressTap from '../components/common/PressTap';
 import { SoftFill } from '../components/common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
@@ -91,6 +91,7 @@ const PRO_TOGGLE_FEEDBACK_MS = 2200;
 
 export default function Settings() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const params = useLocalSearchParams();
   const { settings, update, reset } = useSettings();
   const { resetAll: resetAllTimers } = useTimers();
@@ -444,13 +445,17 @@ export default function Settings() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView
+        <Animated.ScrollView
+          {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
-          <Reveal index={0}>
+          {/* Les sections arrivent en cascade ; celles qui sont sous le bord du bas se révèlent au fil du doigt
+              (components/common/RevealBox.js, effet E24, 15/12/2026). */}
+          <ScrollRevealScope scroll={revealScroll}>
+          <RevealBox index={0}>
           <PressTap onPress={handlePremiumPress} quietRepeat={false} style={styles.premiumBanner}>
             {/* Verre doux teinté : or au repos, rouge au refus, vert après les 10 appuis (plus de contour de couleur). */}
             <SoftFill color={premiumDenied ? DENY_RED : premiumToggled ? OK_GREEN : GOLD} level={3} />
@@ -476,7 +481,7 @@ export default function Settings() {
               </Text>
             </View>
           </PressTap>
-          </Reveal>
+          </RevealBox>
 
           <Section title="Audio et haptique" index={1}>
             <Row
@@ -763,7 +768,8 @@ export default function Settings() {
             onPress={handleResetAll}
             style={styles.resetBtn}
           />
-        </ScrollView>
+          </ScrollRevealScope>
+        </Animated.ScrollView>
 
         {updateSheet && (
           <UpdateSheet
@@ -844,14 +850,14 @@ export default function Settings() {
 // index = son rang dans la cascade d'arrivée (components/common/Reveal.js) ; au-delà du 8ᵉ bloc tout arrive ensemble.
 function Section({ title, index = 0, children }) {
   return (
-    <Reveal index={index} style={styles.section}>
+    <RevealBox index={index} style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {/* Carte de verre doux (SoftFill) : plus de fond plat ni de contour ; les lignes y respirent. */}
       <View style={styles.sectionBody}>
         <SoftFill level={2} />
         {children}
       </View>
-    </Reveal>
+    </RevealBox>
   );
 }
 

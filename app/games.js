@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 
@@ -7,7 +8,8 @@ import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import PressTap from '../components/common/PressTap';
 import AppIcon from '../components/common/AppIcon';
-import Reveal from '../components/common/Reveal';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import { SoftFill } from '../components/common/SoftSurface';
 import { haptic } from '../hooks/useHaptic';
 import PremiumTag from '../components/common/PremiumTag';
@@ -32,6 +34,7 @@ const COMBO_COLOR = '#FF5FA2';
  */
 export default function Games() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const { isPremium, locked, guard } = usePremiumGate();
   const [scores, setScores] = useState(null);
   const [pyramidScores, setPyramidScores] = useState(null);
@@ -77,13 +80,17 @@ export default function Games() {
           <View style={styles.topSpacer} />
         </View>
 
-        <ScrollView
+        <Animated.ScrollView
+          {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.flex}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
-          <Reveal index={0}>
+          {/* Les cartes arrivent en cascade ; celles qui sont sous le bord du bas se révèlent au fil du doigt
+              (components/common/RevealBox.js, effet E24, 15/12/2026). */}
+          <ScrollRevealScope scroll={revealScroll}>
+          <RevealBox index={0}>
           <PressTap
             onPress={() => router.push('/game-count')}
             onHapticIn={haptic.light}
@@ -106,9 +113,9 @@ export default function Games() {
             </Text>
             <Text style={styles.chevron}>›</Text>
           </PressTap>
-          </Reveal>
+          </RevealBox>
 
-          <Reveal index={1}>
+          <RevealBox index={1}>
           <PressTap
             onPress={() => router.push('/game-pyramid')}
             onHapticIn={haptic.light}
@@ -138,9 +145,9 @@ export default function Games() {
             </Text>
             <Text style={styles.chevron}>›</Text>
           </PressTap>
-          </Reveal>
+          </RevealBox>
 
-          <Reveal index={2}>
+          <RevealBox index={2}>
           <PressTap
             onPress={() => guard(GAME_GATES.combo, () => router.push('/game-combo'))}
             // Réservé à Premium : le refus donne sa propre vibration (jamais deux pour un appui).
@@ -171,12 +178,13 @@ export default function Games() {
             </Text>
             <Text style={styles.chevron}>›</Text>
           </PressTap>
-          </Reveal>
+          </RevealBox>
 
-          <Reveal index={3}>
+          <RevealBox index={3}>
             <Text style={styles.soon}>D’autres jeux arrivent bientôt.</Text>
-          </Reveal>
-        </ScrollView>
+          </RevealBox>
+          </ScrollRevealScope>
+        </Animated.ScrollView>
       </SafeAreaView>
     </GradientBackground>
   );
