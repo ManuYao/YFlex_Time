@@ -42,6 +42,7 @@ import LaunchTransition from '../components/common/LaunchTransition';
 import { WIND_SPRING } from '../components/common/AmbianceHalo';
 import useAmbiance from '../hooks/useAmbiance';
 import useSeasonIcon from '../hooks/useSeasonIcon';
+import useHomeHints from '../hooks/useHomeHints';
 import { AMBIANCE_WIND_MAX, ambianceWind } from '../lib/ambianceMotion';
 import HomeSkeleton from '../components/screens/HomeSkeleton';
 import { SkeletonLayer } from '../components/common/Skeleton';
@@ -406,6 +407,18 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   const ctaReveal = useChromeReveal(scrollX, pageW, appear, 0.32, 1, 16, 0.06, 1);
   const hintReveal = useChromeReveal(scrollX, pageW, appear, 0.55, 1, 0, 0, 1);
   const emberReveal = useChromeReveal(scrollX, pageW, appear, 0.3, 1, 0, 0, 0);
+  // Accueil épuré au fil du temps (lib/homeHintsShape.js) : les textes d'aide (étiquette du haut,
+  // phrase du mode, « Glisse ou tape ») puis les points s'effacent chez un habitué. Fondu doux,
+  // la place reste réservée : l'anneau et le bouton ne bougent jamais.
+  const homeHints = useHomeHints(settledIndex);
+  const hintsFade = useSharedValue(0);
+  const dotsFade = useSharedValue(0);
+  useEffect(() => {
+    hintsFade.value = withTiming(homeHints.hints ? 1 : 0, { duration: 700, easing: Easing.out(Easing.cubic) });
+    dotsFade.value = withTiming(homeHints.dots ? 1 : 0, { duration: 700, easing: Easing.out(Easing.cubic) });
+  }, [homeHints.hints, homeHints.dots]);
+  const hintsStyle = useAnimatedStyle(() => ({ opacity: hintsFade.value }));
+  const dotsStyle = useAnimatedStyle(() => ({ opacity: dotsFade.value }));
   const [picker, setPicker] = useState(null);
   const [statsOpen, setStatsOpen] = useState(false);
   // Aperçu rapide des 5 formats (components/common/ModePickerSheet.js) —
@@ -1414,9 +1427,10 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
         onGoPremium={handleGoPremium}
         holdBus={holdBusRef.current}
         isCarouselBusy={isCarouselBusy}
+        hintsStyle={hintsStyle}
       />
     ),
-    [settledIndex, rootW, heatMap, getCooldownStatus, handleStatPress, handleMixEdit, haptic, handleOpenStats, handleGoPremium, isCarouselBusy]
+    [settledIndex, rootW, heatMap, getCooldownStatus, handleStatPress, handleMixEdit, haptic, handleOpenStats, handleGoPremium, isCarouselBusy, hintsStyle]
   );
 
   if (!hydrated) {
@@ -1456,6 +1470,7 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
           <Animated.View style={topReveal}>
             <TopBar
               tag={active.tag}
+              tagStyle={hintsStyle}
               tokens={t}
               tone={active.textMode}
               profileRef={profileRef}
@@ -1502,6 +1517,9 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
             dotsReveal={dotsReveal}
             ctaReveal={ctaReveal}
             hintReveal={hintReveal}
+            hintsStyle={hintsStyle}
+            dotsStyle={dotsStyle}
+            dotsOn={homeHints.dots}
           />
         </SafeAreaView>
         </Animated.View>
@@ -1847,7 +1865,7 @@ function Ember({ id, xPct, yPct, size, drift, duration, delay, peakOpacity, colo
 /* ─────────────────────────────────────────────────────────────────
    (B+C) Top bar — status + tag central + boutons ronds
    ────────────────────────────────────────────────────────────────*/
-function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, isLaunching }) {
+function TopBar({ tag, tagStyle, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, isLaunching }) {
   // (V) Fenêtre réduite : la ligne « FLEX TIMER » n'apporte rien, elle prend
   // ~22 dp qui reviennent au bouton Lancer (voir lib/responsive.js).
   const isReducedWindow = useLayoutLevel() !== 'full';
@@ -1908,14 +1926,17 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
           accessibilityLabel="Menu"
         />
 
-        <Animated.Text
-          key={tag}
-          entering={slideInY(8, D.medium, 0)}
-          exiting={slideOutY(-8, D.base)}
-          style={[styles.tag, { color: tokens.secondary }]}
-        >
-          {tag}
-        </Animated.Text>
+        {/* Étiquette du mode : aide pour les nouveaux, s'efface chez un habitué (tagStyle). */}
+        <Animated.View style={tagStyle} pointerEvents="none">
+          <Animated.Text
+            key={tag}
+            entering={slideInY(8, D.medium, 0)}
+            exiting={slideOutY(-8, D.base)}
+            style={[styles.tag, { color: tokens.secondary }]}
+          >
+            {tag}
+          </Animated.Text>
+        </Animated.View>
 
         {/* Hub Profil : les Paramètres y sont accessibles par l'engrenage. */}
         <View ref={profileRef} collapsable={false}>
@@ -1937,7 +1958,7 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
 /* ─────────────────────────────────────────────────────────────────
    TimerCard — orchestration des animations sur isActive
    ────────────────────────────────────────────────────────────────*/
-const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, heatCount, cooldown, ringRef, statsRef, onStatPress, onMixEdit, onStatHaptic, onOpenStats, onGoPremium, holdBus, isCarouselBusy }) {
+const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, heatCount, cooldown, ringRef, statsRef, onStatPress, onMixEdit, onStatHaptic, onOpenStats, onGoPremium, holdBus, isCarouselBusy, hintsStyle }) {
   const t = getTokens(timer.textMode);
   const hero = getTimerHero(timer);
   const description = getTimerDescription(timer);
@@ -2046,7 +2067,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
           l'autre (certaines descriptions tiennent sur une ligne, d'autres sur
           deux). */}
       {isMini ? null : (
-        <View style={isReduced ? null : styles.descriptionSlot}>
+        <Animated.View style={[isReduced ? null : styles.descriptionSlot, hintsStyle]}>
           {isActive && !isReduced && wordIntro ? (
             // E17 (lot 8) : au démarrage seulement, la phrase de la carte affichée arrive mot par mot.
             <Animated.View key={`words-${timer.id}`} exiting={slideOutY(-10, D.base)}>
@@ -2074,7 +2095,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
               {description}
             </Text>
           )}
-        </View>
+        </Animated.View>
       )}
 
       {/* (V) Mini — plus d'anneau : il mangeait toute la hauteur pour une
@@ -2600,7 +2621,7 @@ function BreathingRing({ isActive, t, timerId, size = 320, gap = 24, innerRef, c
 /* ─────────────────────────────────────────────────────────────────
    (M+N+O) Bottom bar — indicators + CTA + hint
    ────────────────────────────────────────────────────────────────*/
-function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOpenModePicker, onLaunch, isLaunching, dotsReveal, ctaReveal, hintReveal }) {
+function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOpenModePicker, onLaunch, isLaunching, dotsReveal, ctaReveal, hintReveal, hintsStyle, dotsStyle, dotsOn }) {
   // Mode pluie « orage » : maintenir le bouton Lancer au lieu de le toucher.
   const { settings: rainSettings } = useSettings();
   const launchHold = holdDurations(rainSettings.rainMode).launch;
@@ -2668,7 +2689,10 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
           l'écran (IndicatorDot). Le saut direct par simple tap a été retiré
           (demande utilisateur, v14.15.0) : glisser le carrousel reste le
           moyen le plus rapide pour qui connaît déjà les formats. */}
+      {/* Chez un habitué (60 jours et plus, lib/homeHintsShape.js) les points s'effacent : la place
+          reste, le bouton Lancer ne bouge pas, et ils ne répondent plus au toucher. */}
       {!isTiny && (
+        <Animated.View style={dotsStyle} pointerEvents={dotsOn ? 'auto' : 'none'}>
         <Animated.View style={[styles.indicatorRow, isReduced && styles.indicatorRowReduced, dotsReveal]}>
           {timers.map((timer, i) => (
             <IndicatorDot
@@ -2681,6 +2705,7 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
             />
           ))}
         </Animated.View>
+        </Animated.View>
       )}
 
       {/* (O) CTA Lancer — capsule de lib/buttonTokens.js (couleur du mode en
@@ -2689,9 +2714,15 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
           position exacte du bouton : collapsable={false} pour qu'Android ne
           l'aplatisse pas (measureInWindow échouerait). */}
       <Animated.View style={ctaReveal}>
+      {/* Forme (15/12/2026 : « il fait un vrai contraste sur ce qu'on a mis en place ») : une
+          capsule centrée plus courte au lieu d'une barre pleine largeur. Même couleur du mode
+          (on le repère toujours au premier coup d'œil), moins de masse claire en bas d'écran.
+          En fenêtre réduite il reprend toute la largeur (la place manque). La transition de
+          lancement part de cette vue mesurée : elle suit la nouvelle forme d'elle-même. */}
       <View
         ref={ctaRef}
         collapsable={false}
+        style={isReduced ? null : styles.ctaShape}
         onLayout={(e) => setCtaSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
         <Button
@@ -2736,9 +2767,11 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
       </Animated.View>
 
       {!isMini && (
-        <Animated.Text style={[styles.hint, isReduced && styles.hintReduced, { color: tokens.muted }, hintReveal]}>
-          ← Glisse ou tape pour explorer →
-        </Animated.Text>
+        <Animated.View style={hintsStyle} pointerEvents="none">
+          <Animated.Text style={[styles.hint, isReduced && styles.hintReduced, { color: tokens.muted }, hintReveal]}>
+            ← Glisse ou tape pour explorer →
+          </Animated.Text>
+        </Animated.View>
       )}
       </Animated.View>
     </Animated.View>
@@ -3475,6 +3508,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingBottom: 8,
     paddingTop: 8,
+  },
+  // Bouton Lancer : capsule centrée, plus courte que la barre pleine largeur d'avant.
+  ctaShape: {
+    alignSelf: 'center',
+    width: '68%',
+    minWidth: 220,
+    maxWidth: '100%',
   },
   indicatorRow: {
     flexDirection: 'row',
