@@ -3,7 +3,7 @@ import { Text } from 'react-native';
 
 import Reveal from '../common/Reveal';
 import useStill from '../../hooks/useStill';
-import { arrivalGroup, whenRevealed } from '../../lib/calmFrames';
+import { arrivalGroup, whenCalm, whenRevealed } from '../../lib/calmFrames';
 import { MOTION, staggerDelay } from '../../lib/motionRules';
 
 // Effets du Profil, style « Ta couleur » (08/12/2026, demande : « c'est important le visuel et il

@@ -5,6 +5,7 @@ import PressTap from './PressTap';
 import AppIcon from './AppIcon';
 import Button from './Button';
 import IconButton from './IconButton';
+import { haptic } from '../../hooks/useHaptic';
 import { ROUND_SIZE } from '../../lib/buttonTokens';
 import { fonts } from '../../lib/fonts';
 import { SPACE } from '../../lib/spacing';
