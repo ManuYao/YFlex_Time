@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import RevealBox from '../common/RevealBox';
+import { ScrollRevealGroup } from '../common/ScrollReveal';
 import { BarsChart, CumulBig, DonutBig, HBars, Key, LinesBig, Measured, RadarBig, ScatterBig } from '../common/BigCharts';
 import { BigCard, CardHead, ChapterIntro, DeltaPill, FilterChips, HeroNumber, Sep, SourceTag, StatTrio, ToneNote } from './AnalysisKit';
 import GameBigCard from './GameBigCard';
@@ -362,14 +363,16 @@ export const GamesChapter = memo(function GamesChapter({ gameStats, rest = false
         </BigCard>
       </RevealBox>
 
-      <View style={styles.perGame}>
+      {/* Un groupe (pas une simple vue) : il est posé sous la vue d'ensemble, ses cartes ajoutent sa place à la leur pour
+          se révéler au bon moment au fil du doigt. */}
+      <ScrollRevealGroup style={styles.perGame}>
         <Text style={styles.perGameLabel}>PAR JEU</Text>
         {g.cards.map((card, i) => (
           <RevealBox key={card.id} index={2 + i}>
             <GameBigCard card={card} open={openId === card.id} onToggle={() => toggle(card.id)} />
           </RevealBox>
         ))}
-      </View>
+      </ScrollRevealGroup>
     </View>
   );
 });

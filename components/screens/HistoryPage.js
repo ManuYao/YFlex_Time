@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useState, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,6 +25,7 @@ import { SPACE } from '../../lib/spacing';
 import { ROUND_SIZE } from '../../lib/buttonTokens';
 import MixPill from '../common/MixPill';
 import { useCollapsingHeader } from '../common/CollapsingHeader';
+import ScrollReveal, { ScrollRevealGroup, ScrollRevealScope } from '../common/ScrollReveal';
 import { goBackSafe } from '../../lib/navigation';
 import { TIMERS } from '../../lib/timers-config';
 import MixCompositionBar from '../common/MixCompositionBar';
@@ -102,6 +103,11 @@ function HistoryPage({
   const insets = useSafeAreaInsets();
   // En-tête qui se replie : titre à gauche, aligné sur les marges de la page (24), collé sous les boutons du haut.
   const header = useCollapsingHeader({ paddingTop: 0, paddingHorizontal: 24 });
+  // Les cartes de séance qui entrent par le bas se révèlent au fil du doigt (components/common/ScrollReveal.js, effet E24,
+  // 15/12/2026) : même défilement que l'en-tête, plus la hauteur visible de la liste.
+  const listH = useSharedValue(0);
+  const headerY = header.y;
+  const revealScroll = useMemo(() => ({ scrollY: headerY, viewH: listH }), [headerY, listH]);
   // `null` tant que l'historique n'est pas lu : l'écran montre alors un squelette
   // (HistoryListSkeleton) au lieu du message « Aucune séance » qui clignotait une
   // fraction de seconde avant l'arrivée des vraies données.
@@ -253,7 +259,11 @@ function HistoryPage({
         showsVerticalScrollIndicator={false}
         // Les cartes s'effacent en douceur sous le titre (jamais une coupure nette au bord de la liste).
         fadingEdgeLength={SOFT_EDGE}
+        onLayout={(e) => {
+          listH.value = e.nativeEvent.layout.height;
+        }}
       >
+      <ScrollRevealScope scroll={revealScroll}>
       <View style={styles.heroRow}>
         <HeroStat
           label="CHRONOS"
@@ -347,7 +357,8 @@ function HistoryPage({
           );
         })}
       </ChipRow>
-        <View style={styles.sessions}>
+        {/* Groupes : ils ajoutent leur place (sous les cartes de tête et les filtres) à celle des cartes de séance. */}
+        <ScrollRevealGroup style={styles.sessions}>
         {!loaded ? (
           <HistorySkeleton />
         ) : grouped.length === 0 ? (
@@ -359,10 +370,10 @@ function HistoryPage({
         ) : (
           <>
             {shown.map((group) => (
-              <View key={group.key} style={styles.group}>
+              <ScrollRevealGroup key={group.key} style={styles.group}>
                 <Text style={styles.groupLabel}>{group.date}</Text>
                 {group.items.map((s) => (
-                  <View key={s.id}>
+                  <ScrollReveal key={s.id}>
                     <SessionRow
                       session={s}
                       onPress={() =>
@@ -371,9 +382,9 @@ function HistoryPage({
                       onDelete={() => handleDelete(s.id)}
                       onKeep={() => handleKeep(s.id)}
                     />
-                  </View>
+                  </ScrollReveal>
                 ))}
-              </View>
+              </ScrollRevealGroup>
             ))}
 
             {remainingDays > 0 && (
@@ -388,7 +399,8 @@ function HistoryPage({
             )}
           </>
         )}
-        </View>
+        </ScrollRevealGroup>
+      </ScrollRevealScope>
       </Animated.ScrollView>
 
       <View style={[styles.bottom, { paddingBottom: 8 + insets.bottom }]}>

@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, Pressable, TextInput, ScrollView, StyleSheet, Keyboard } from 'react-native';
+import { View, Text, Pressable, TextInput, StyleSheet, Keyboard } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
+  useAnimatedRef,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import Reveal from '../common/Reveal';
+import RevealBox from '../common/RevealBox';
+import { ScrollRevealScope, useScrollReveal } from '../common/ScrollReveal';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
 import PressTap from '../common/PressTap';
@@ -311,8 +313,11 @@ function PlanningContent({
   // défiler la note au-dessus de lui.
   const keyboardHeight = useKeyboardHeight();
   const keyboardSpacer = useAnimatedStyle(() => ({ height: keyboardHeight.value }));
-  const bodyRef = useRef(null);
+  // Liste animée (apparition des cartes au fil du doigt) : sa poignée vient de Reanimated, comme celle des roues
+  // (WheelPicker), et garde `scrollTo` pour amener la note au-dessus du clavier.
+  const bodyRef = useAnimatedRef();
   const bodyContentRef = useRef(null);
+  const revealScroll = useScrollReveal();
   const noteRef = useRef(null);
   const bodyH = useRef(0);
   const bottomBarH = useRef(0);
@@ -562,20 +567,25 @@ function PlanningContent({
       </ChipRow>
       </Animated.View>
 
-      <ScrollView
+      <Animated.ScrollView
         ref={bodyRef}
         style={styles.body}
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
         fadingEdgeLength={SOFT_EDGE}
+        onScroll={revealScroll.scrollProps.onScroll}
+        scrollEventThrottle={16}
         onTouchStart={() => setRowZoomed(false)}
         onLayout={(e) => {
           bodyH.current = e.nativeEvent.layout.height;
+          revealScroll.scrollProps.onLayout(e);
         }}
       >
+        <ScrollRevealScope scroll={revealScroll}>
+        {/* Posée tout en haut du contenu (sans marge haute) : ses cartes mesurent leur place directement dedans. */}
         <View ref={bodyContentRef} collapsable={false}>
           {planningLoaded && (
-          <Reveal index={0}>
+          <RevealBox index={0}>
           <View style={styles.dayTitleRow}>
             <Text style={styles.dayTitle}>{day.long}</Text>
             {archived && (
@@ -625,16 +635,18 @@ function PlanningContent({
             </SaveFlashRing>
           )}
 
-          </Reveal>
+          </RevealBox>
           )}
-          {planningLoaded && (
-          <Reveal index={1}>
-          {dayState.blocks.length === 0 ? (
-            <EmptyState icon="blocks" title="Aucun bloc" hint="Ajoute ton premier bloc d'exercices pour ce jour" />
+          {/* Une boîte par carte (plus une seule pour toute la liste) : les blocs du bas se révèlent au fil du doigt. */}
+          {planningLoaded &&
+          (dayState.blocks.length === 0 ? (
+            <RevealBox index={1}>
+              <EmptyState icon="blocks" title="Aucun bloc" hint="Ajoute ton premier bloc d'exercices pour ce jour" />
+            </RevealBox>
           ) : (
-            dayState.blocks.map((block) => (
+            dayState.blocks.map((block, i) => (
+              <RevealBox key={block.id} index={i + 1}>
               <BlockCard
-                key={block.id}
                 block={block}
                 dayArchived={archived}
                 onRename={() => openSheet({ type: 'block', blockId: block.id })}
@@ -670,12 +682,11 @@ function PlanningContent({
                   router.push('/mix-builder');
                 }}
               />
+              </RevealBox>
             ))
-          )}
-          </Reveal>
-          )}
+          ))}
           {planningLoaded && matchPair && (
-            <Reveal index={2}>
+            <RevealBox index={dayState.blocks.length + 1}>
               <BlockMatchCard
                 a={matchPair[0]}
                 b={matchPair[1]}
@@ -686,11 +697,12 @@ function PlanningContent({
                   })
                 }
               />
-            </Reveal>
+            </RevealBox>
           )}
         </View>
+        </ScrollRevealScope>
         <Animated.View style={keyboardSpacer} />
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* Le bouton d'abord, les points dessous : même padding bas et même
           rangée de points (12 dp, PageDots) que la barre du bas de
