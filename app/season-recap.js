@@ -4,7 +4,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
-import withMaintenanceLock from '../components/common/withMaintenanceLock';
 
 import TutorialFrame from '../components/screens/TutorialFrame';
 import {
@@ -327,5 +326,4 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
 });
 
-// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
-export default withMaintenanceLock('profile', SeasonRecap);
+export default SeasonRecap;

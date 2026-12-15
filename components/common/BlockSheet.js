@@ -27,7 +27,7 @@ const bodyHeightFor = (screenH) => Math.round(Math.min(300, Math.max(190, screen
  *    groupes perso en pastilles, le nom se remplit tout seul tant qu'on ne l'a
  *    pas tapé soi-même, puis « Ajouter le bloc ». `onSubmit(nom, groupes)` ;
  *  - menu d'un bloc existant (le ⋮ de sa carte) : Modifier le nom, Déplacer,
- *    Archiver, Supprimer. « Modifier le nom » et « Déplacer » ouvrent une vue
+ *    Dupliquer (sous un autre nom), Supprimer. « Modifier le nom » et « Déplacer » ouvrent une vue
  *    dans la même feuille (jamais une feuille empilée sur une autre). Plus d'« Ordre des
  *    exercices » ici : l'ordre se règle dans le constructeur de MIX, dont l'enregistrement
  *    remet le bloc à jour (lib/planningLink.js) ;
@@ -44,7 +44,7 @@ export default function BlockSheet({
   onClose,
   onSubmit,
   onMove,
-  onArchive,
+  onDuplicate,
   onReopen,
   onDelete,
 }) {
@@ -96,7 +96,8 @@ export default function BlockSheet({
           guard.run(
             'name',
             () => {
-              onSubmit(trimmed, isEdit ? undefined : groups);
+              if (view === 'duplicate') onDuplicate?.(trimmed);
+              else onSubmit(trimmed, isEdit ? undefined : groups);
               close();
             },
             haptic.medium
@@ -176,23 +177,23 @@ export default function BlockSheet({
                   />
                   <Button
                     variant="glass"
-                    label="Archiver"
+                    label="Dupliquer"
                     onPress={() => {
-                      haptic.success();
-                      onArchive?.();
-                      close();
+                      haptic.light();
+                      setName(`${initialName} (copie)`.slice(0, BLOCK_NAME_MAX));
+                      setView('duplicate');
                     }}
                     style={styles.pairBtn}
                   />
                 </View>
                 <Text style={styles.ghostHint}>
-                  Archiver fige le bloc en lecture seule et le range dans tes archives.
+                  Dupliquer crée une copie du bloc, avec ses exercices, sous un autre nom.
                 </Text>
               </>
             )}
 
             {/* ───────── Nom : création ou renommage ───────── */}
-            {!archived && view === 'name' && (
+            {!archived && (view === 'name' || view === 'duplicate') && (
               <>
                 {isEdit ? (
                   <View style={styles.subHeader}>
@@ -203,7 +204,9 @@ export default function BlockSheet({
                       onPress={backToMenu}
                       accessibilityLabel="Retour"
                     />
-                    <Text style={styles.subHeaderLabel}>MODIFIER LE NOM</Text>
+                    <Text style={styles.subHeaderLabel}>
+                      {view === 'duplicate' ? 'NOM DE LA COPIE' : 'MODIFIER LE NOM'}
+                    </Text>
                   </View>
                 ) : (
                   <Text style={styles.title}>Nouveau bloc</Text>
@@ -239,7 +242,7 @@ export default function BlockSheet({
                 <Button
                   variant="solid"
                   fullWidth
-                  label={isEdit ? 'Enregistrer' : 'Ajouter le bloc'}
+                  label={view === 'duplicate' ? 'Créer la copie' : isEdit ? 'Enregistrer' : 'Ajouter le bloc'}
                   disabled={!trimmed}
                   loading={guard.busyKey === 'name'}
                   onPress={submitName}

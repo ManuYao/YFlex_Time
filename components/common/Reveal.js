@@ -9,7 +9,7 @@ import Animated, {
 
 import useStill from '../../hooks/useStill';
 import { easeCalm } from '../../lib/animations';
-import { arrivalActive, arrivalGroup, whenCalm } from '../../lib/calmFrames';
+import { arrivalActive, arrivalGroup, whenCalm, whenRevealed } from '../../lib/calmFrames';
 import { MOTION, staggerDelay } from '../../lib/motionRules';
 
 // useNavigation lève une erreur hors d'un écran : ici on veut seulement « rien » dans ce cas.
@@ -40,13 +40,23 @@ export default function Reveal({ index = 0, style, children }) {
   // d'emblée dessous, il ne rejoue pas sa cascade par-dessus (retour du 09/12 : « les animations se chevauchent
   // toutes »). Lu UNE fois, au montage.
   const underWipe = useRef(arrivalActive()).current;
-  const p = useSharedValue(still || underWipe ? 1 : 0);
+  // 10/12/2026 (« les éléments apparaissent comme sur Mix et Partage ») : sous un squelette, le bloc ne se révèle plus par
+  // une fonte horizontale : il attend que le squelette soit éteint (whenRevealed), puis joue SA cascade comme partout.
+  const p = useSharedValue(still ? 1 : 0);
   useEffect(() => {
-    if (still || underWipe) {
+    if (still) {
       p.value = 1;
       return undefined;
     }
     const c = MOTION.enter;
+    if (underWipe) {
+      return whenRevealed(
+        () => {
+          p.value = withDelay(staggerDelay(index), withTiming(1, { duration: c.duration, easing: easeCalm }));
+        },
+        { order: 1, claim: staggerDelay(index) + c.duration, group: arrivalGroup(1) }
+      );
+    }
     // Joué une seule fois, au montage, mais seulement quand le téléphone a fini de construire l'écran (images
     // calmes, lib/calmFrames.js) : sinon l'horloge de l'effet tourne pendant le montage lourd et la cascade est
     // déjà finie quand l'écran réapparaît (retour du 09/12 : « tout est en mode speed »). Dans la file des effets

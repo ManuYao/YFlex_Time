@@ -26,7 +26,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
-import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import MixBuilderSkeleton from '../components/screens/MixBuilderSkeleton';
 import { SkeletonLayer } from '../components/common/Skeleton';
 import WipeReveal from '../components/common/WipeReveal';
@@ -3069,8 +3068,4 @@ const sheetStyles = StyleSheet.create({
 
 });
 
-// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
-// Exception : l'aperçu lecture seule d'un mix du fil public (le lancer) reste libre.
-export default withMaintenanceLock('mix-builder', MixBuilder, {
-  allow: (params) => params.preview === '1',
-});
+export default MixBuilder;

@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, TextInput, ScrollView, StyleSheet, Keyboard } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import Reveal from '../common/Reveal';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
@@ -21,11 +25,10 @@ import MixLibrarySheet from '../common/MixLibrarySheet';
 import { usePremium } from '../../hooks/usePremium';
 import { gatePromptText } from '../../lib/premiumFeatures';
 import SaveFlashRing from '../common/SaveFlashRing';
-import ShineSweep from '../common/ShineSweep';
 import MiniToast from '../common/MiniToast';
 import { goBackSafe } from '../../lib/navigation';
 import { fonts } from '../../lib/fonts';
-import { categoryChip } from '../../lib/exercises';
+import { categoryChip, getCategory } from '../../lib/exercises';
 import { SoftFill } from '../common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { SPACE } from '../../lib/spacing';
@@ -33,8 +36,6 @@ import { ROUND_SIZE } from '../../lib/buttonTokens';
 import { loadHistory } from '../../lib/history';
 import { buildMixFromBlock, linkToLibraryEntry } from '../../lib/planningMix';
 import { useLongPress } from '../../hooks/useLongPress';
-import { useHoldProgress } from '../../hooks/useHoldProgress';
-import { springEnergetic } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
 import { useKeyboardHeight, scrollToFocusedInput } from '../../hooks/useKeyboardHeight';
 import { useTimers } from '../../contexts/TimersContext';
@@ -43,13 +44,32 @@ import { usePlanningMixLink } from '../../hooks/usePlanningMixLink';
 import { linkedMixOfBlock } from '../../lib/libraryLimits';
 import ChipRow from '../common/ChipRow';
 import { findProgressionAdvice } from '../../lib/progression';
+import BlockTagsSheet from '../common/BlockTagsSheet';
+import BlockEvolutionSheet from '../common/BlockEvolutionSheet';
+import BlockMatchCard from './BlockMatchCard';
+import { canShowMatch, listMatchBlocks, pickPair } from '../../lib/blockMatchShape';
+import MiniCurve from '../common/MiniCurve';
+import { usePremiumGate } from '../../hooks/usePremiumGate';
+import { loadBlockLoads } from '../../lib/blockLoads';
+import { ensureBlockLoadsBackfilled } from '../../lib/blockLoadsBackfill';
+import {
+  adviceText,
+  blockAccentCategory,
+  blockAdvice,
+  blockEvolution,
+  curveRows,
+  evolutionText,
+  indexSeries,
+  previewTags,
+  tagDetailText,
+} from '../../lib/blockCardShape';
 import {
   DAYS,
   addBlock,
   addTag,
-  archiveBlock,
   archiveDay,
   countDay,
+  duplicateBlock,
   emptyPlanning,
   daysUsedThisWeek,
   formatArchiveDate,
@@ -69,14 +89,20 @@ import {
 import { SOFT_EDGE } from '../../lib/softEdge';
 import EmptyState from '../common/EmptyState';
 
-// Maintien pour lancer le MIX d'un bloc : 2 s pile (demande utilisateur).
-const LAUNCH_HOLD_MS = 2000;
-// Dérive tolérée du doigt pendant le maintien : l'appui n'est annulé qu'au-delà
-// (défaut RN : 20 dp, trop juste pour deux secondes de doigt posé).
-const HOLD_RETENTION = { top: 36, left: 36, right: 36, bottom: 36 };
+// Agrandissement de la rangée des jours quand elle est « zoomée » (voir rowZoomed).
+const ROW_ZOOM_SCALE = 1.1;
+// Dé-zoom doux et lent de la rangée quand personne ne touche la page depuis
+// IDLE_ZOOM_MS (demande du 10/12) : un seul passage par pause, relancé par tout
+// toucher sur la page (un toucher sur un jour re-zoome la rangée).
+const IDLE_ZOOM_MS = 3000;
+const IDLE_UNZOOM_DURATION_MS = 1100;
 
 // Aucun conseil : une seule référence, pour ne pas redessiner la page pour rien.
 const NO_ADVICE = {};
+// Historique des charges pas encore lu (ou verrouillé) : une seule référence vide, partagée.
+const NO_INDEX = new Map();
+// Porte Premium de la case « Évolution » : la même que la courbe du Profil (lib/premiumFeatures.js).
+const EVOLUTION_GATE = 'stats.progression';
 // Couleur MIX (lib/timers-config.js) : la carte d'un bloc "activable" se
 // teinte de cette couleur sans jamais perdre sa base noire (jamais remplacer
 // une couleur, voir CLAUDE.md), même geste que le reste de l'app.
@@ -115,6 +141,35 @@ function PlanningContent({
   const [planning, setPlanning] = useState(emptyPlanning);
   // Faux tant que le planning n'est pas lu : sans ça « Aucun bloc » clignotait un instant avant les vrais blocs.
   const [planningLoaded, setPlanningLoaded] = useState(false);
+  // Rangée des 7 jours : zoomée à l'arrivée, rétrécie par un toucher hors de
+  // la rangée, re-zoomée par un toucher sur un jour (demande du 10/12).
+  const [rowZoomed, setRowZoomed] = useState(true);
+  const rowScale = useSharedValue(ROW_ZOOM_SCALE);
+  // Dé-zoom lent quand rien n'est touché depuis 3 s (voir armIdle) ; sinon 220 ms.
+  const slowUnzoom = useRef(false);
+  useEffect(() => {
+    const duration = slowUnzoom.current ? IDLE_UNZOOM_DURATION_MS : 220;
+    slowUnzoom.current = false;
+    rowScale.value = withTiming(rowZoomed ? ROW_ZOOM_SCALE : 1, { duration });
+  }, [rowZoomed, rowScale]);
+  const rowZoomStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: rowScale.value }],
+  }));
+  const rowZoomedRef = useRef(true);
+  rowZoomedRef.current = rowZoomed;
+  const idleTimer = useRef(null);
+  const armIdle = useCallback(() => {
+    clearTimeout(idleTimer.current);
+    idleTimer.current = setTimeout(() => {
+      if (!rowZoomedRef.current) return;
+      slowUnzoom.current = true;
+      setRowZoomed(false);
+    }, IDLE_ZOOM_MS);
+  }, []);
+  useEffect(() => {
+    armIdle();
+    return () => clearTimeout(idleTimer.current);
+  }, [armIdle]);
   const [dayKey, setDayKey] = useState(() =>
     focus?.dayKey && DAYS.some((d) => d.key === focus.dayKey) ? focus.dayKey : todayKey()
   );
@@ -135,7 +190,17 @@ function PlanningContent({
       cancelled = true;
     };
   }, [planning, isPremium]);
+  // Historique long des charges (lib/loadHistory.js), lu UNE fois par arrivée sur la page et rangé par
+  // exercice (lib/blockCardShape.js) : chaque fiche de bloc n'y fait que des recherches. Réservé à Premium
+  // comme la courbe du Profil : un non-Premium ne le lit même pas.
+  const { locked: gateLocked, deny: gateDeny } = usePremiumGate();
+  const evolutionLocked = gateLocked(EVOLUTION_GATE);
+  const [historyIndex, setHistoryIndex] = useState(NO_INDEX);
+  const [historyLoaded, setHistoryLoaded] = useState(false);
   const [sheet, setSheet] = useState(null);
+  // Les feuilles ne s'empilent jamais : « Étiquettes » retient ici la suite (fiche d'un exercice ou
+  // bibliothèque) et la page l'ouvre APRÈS sa fermeture (closeListSheet).
+  const afterListRef = useRef(null);
   // Incrémenté à chaque VRAIE sauvegarde de note (texte réellement changé) —
   // fait jouer SaveFlashRing autour du champ. Pas de bouton "Enregistrer" :
   // ce contour vert est la seule confirmation que la note a bien été prise.
@@ -285,10 +350,19 @@ function PlanningContent({
       loadHistory().then((sessions) => {
         if (!cancelled) setUsedDays(daysUsedThisWeek(sessions));
       });
+      if (!evolutionLocked) {
+        // Charges de CHAQUE bloc, séparées (lib/blockLoads.js) : jamais mélangées d'un bloc à l'autre.
+        // Une fois : rattache au bloc les charges d'avant (rangées par exercice seulement).
+        ensureBlockLoadsBackfilled().then(loadBlockLoads).then((entries) => {
+          if (cancelled) return;
+          setHistoryIndex(indexSeries(entries));
+          setHistoryLoaded(true);
+        });
+      }
       return () => {
         cancelled = true;
       };
-    }, [])
+    }, [evolutionLocked])
   );
 
   const openSheet = (next) => {
@@ -312,6 +386,14 @@ function PlanningContent({
     }
     const detail = await pending;
     if (detail) openSheet(detail);
+    else closeSheet();
+  };
+  // Fermeture de la feuille « Étiquettes » : si une étiquette ou « Ajouter » vient d'être touché, on enchaîne
+  // sur la fiche de l'exercice ou la bibliothèque, jamais deux feuilles à la fois.
+  const closeListSheet = () => {
+    const next = afterListRef.current;
+    afterListRef.current = null;
+    if (next) openSheet(next);
     else closeSheet();
   };
   const closeBlockSheet = async () => {
@@ -368,8 +450,18 @@ function PlanningContent({
   }, [dayKey]);
   const counts = countDay(planning, dayKey);
   const today = todayKey();
+  // L'aide « maintiens un bloc pour le lancer en mix » se dit UNE fois en haut de la page (avant : sous chaque bloc).
 
   const findBlock = (id) => dayState.blocks.find((b) => b.id === id);
+
+  // « Match des blocs » (15/12/2026) : dès 2 blocs dans la semaine, une carte sous les blocs ouvre la page qui
+  // les compare (app/block-match.js). Les deux blocs annoncés : ceux du jour affiché d'abord.
+  const matchPair = useMemo(() => {
+    const list = listMatchBlocks(planning, DAYS);
+    if (!canShowMatch(list)) return null;
+    const ids = pickPair(list, { dayKey });
+    return ids ? ids.map((id) => list.find((x) => x.id === id)) : null;
+  }, [planning, dayKey]);
 
   const handleArchiveToggle = async (key) => {
     const isArchivedDay = !!(planning[key] ?? {}).archivedAt;
@@ -401,7 +493,7 @@ function PlanningContent({
   };
 
   return (
-    <View style={[styles.page, { width, height }]}>
+    <View style={[styles.page, { width, height }]} onTouchStart={armIdle}>
       {/* Fil conducteur : un bloc du planning devient un MIX, et le MIX reste à
           un tap depuis cette page (components/common/MixPill.js). */}
       <View style={styles.statusBar}>
@@ -428,6 +520,7 @@ function PlanningContent({
         />
       </View>
 
+      <Animated.View style={rowZoomStyle}>
       <ChipRow
         style={styles.daysRow}
         contentContainerStyle={styles.daysContent}
@@ -446,6 +539,7 @@ function PlanningContent({
               blockCount={dayBlocks.length}
               onPress={() => {
                 if (d.key !== dayKey) haptic.selection(); // jour déjà ouvert : pas de vibration pour rien
+                setRowZoomed(true);
                 setDayKey(d.key);
               }}
               onArchiveToggle={() => handleArchiveToggle(d.key)}
@@ -453,6 +547,7 @@ function PlanningContent({
           );
         })}
       </ChipRow>
+      </Animated.View>
 
       <ScrollView
         ref={bodyRef}
@@ -460,6 +555,7 @@ function PlanningContent({
         contentContainerStyle={styles.bodyContent}
         showsVerticalScrollIndicator={false}
         fadingEdgeLength={SOFT_EDGE}
+        onTouchStart={() => setRowZoomed(false)}
         onLayout={(e) => {
           bodyH.current = e.nativeEvent.layout.height;
         }}
@@ -493,6 +589,7 @@ function PlanningContent({
               Appui long sur le jour pour le rouvrir et le modifier à nouveau.
             </Text>
           )}
+
 
           {archived ? (
             !!dayState.note && <Text style={styles.noteReadOnly}>{dayState.note}</Text>
@@ -528,17 +625,21 @@ function PlanningContent({
                 block={block}
                 dayArchived={archived}
                 onRename={() => openSheet({ type: 'block', blockId: block.id })}
-                onAddTag={() => openSheet({ type: 'library', blockId: block.id })}
                 onOpenTag={(tagId) => openSheet({ type: 'detail', blockId: block.id, tagId })}
+                onOpenTags={() => openSheet({ type: 'tags', blockId: block.id })}
+                historyIndex={historyIndex}
+                evolutionLocked={evolutionLocked}
+                onOpenEvolution={() =>
+                  evolutionLocked ? gateDeny(EVOLUTION_GATE) : openSheet({ type: 'evolution', blockId: block.id })
+                }
                 onDelete={async () => {
                   haptic.warning();
                   await requestDeleteBlock(block.id);
                 }}
-                premiumLocked={!isPremium}
                 adviceByTag={adviceByTag}
+                launchLocked={!isPremium}
                 onLaunch={async () => {
-                  // Le maintien va jusqu'au bout même sans Premium : il explique
-                  // au lieu de lancer.
+                  // Le bouton marche aussi sans Premium : il explique au lieu de lancer.
                   if (!isPremium) {
                     haptic.warning();
                     showPremiumToast();
@@ -559,6 +660,20 @@ function PlanningContent({
             ))
           )}
           </Reveal>
+          )}
+          {planningLoaded && matchPair && (
+            <Reveal index={2}>
+              <BlockMatchCard
+                a={matchPair[0]}
+                b={matchPair[1]}
+                onPress={() =>
+                  router.push({
+                    pathname: '/block-match',
+                    params: { a: matchPair[0].id, b: matchPair[1].id, day: dayKey },
+                  })
+                }
+              />
+            </Reveal>
           )}
         </View>
         <Animated.View style={keyboardSpacer} />
@@ -665,9 +780,9 @@ function PlanningContent({
             setPlanning(next);
             showToast({ text: `Bloc déplacé vers ${getDay(toKey).long}`, dayKey: toKey });
           }}
-          onArchive={async () => {
-            const { planning: next } = await archiveBlock(planning, dayKey, sheet.blockId);
-            setPlanning(next);
+          onDuplicate={async (name) => {
+            setPlanning(await duplicateBlock(planningRef.current, dayKey, sheet.blockId, name));
+            showToast({ text: `Bloc « ${name} » créé`, dayKey });
           }}
           onReopen={async () => {
             setPlanning(await reopenBlock(planning, dayKey, sheet.blockId));
@@ -738,6 +853,33 @@ function PlanningContent({
         />
       )}
 
+      {sheet?.type === 'tags' && screenH > 0 && !!findBlock(sheet.blockId) && (
+        <BlockTagsSheet
+          screenH={screenH}
+          blockName={findBlock(sheet.blockId).name}
+          tags={findBlock(sheet.blockId).tags}
+          adviceByTag={adviceByTag}
+          readOnly={archived || !!findBlock(sheet.blockId).archivedAt}
+          onPickTag={(tagId) => {
+            afterListRef.current = { type: 'detail', blockId: sheet.blockId, tagId };
+          }}
+          onAdd={() => {
+            afterListRef.current = { type: 'library', blockId: sheet.blockId };
+          }}
+          onClose={closeListSheet}
+        />
+      )}
+
+      {sheet?.type === 'evolution' && screenH > 0 && !!findBlock(sheet.blockId) && (
+        <BlockEvolutionSheet
+          screenH={screenH}
+          blockName={findBlock(sheet.blockId).name}
+          rows={curveRows(findBlock(sheet.blockId).tags, historyIndex, sheet.blockId)}
+          loaded={historyLoaded}
+          onClose={closeSheet}
+        />
+      )}
+
       {sheet?.type === 'detail' && screenH > 0 &&
         !!findBlock(sheet.blockId)?.tags.some((t) => t.id === sheet.tagId) && (
         <ExerciseDetailSheet
@@ -800,11 +942,14 @@ function BlockCard({
   block,
   dayArchived,
   onRename,
-  onAddTag,
   onOpenTag,
+  onOpenTags,
+  onOpenEvolution,
   onDelete,
   onLaunch,
-  premiumLocked = false,
+  launchLocked = false,
+  historyIndex = NO_INDEX,
+  evolutionLocked = false,
   adviceByTag = NO_ADVICE,
 }) {
   const swipeRef = useRef(null);
@@ -815,32 +960,37 @@ function BlockCard({
   // "Activable" (v15.1.0) : au moins une étiquette a un type de chrono réglé,
   // voir isBlockLaunchable() dans lib/planning.js.
   const launchable = !archived && isBlockLaunchable(block);
-  const [cardSize, setCardSize] = useState({ width: 0, height: 0 });
-  // Appui long piloté sur le fil d'interface (hooks/useHoldProgress.js) : la
-  // barre se remplit sans refaire rendre la carte, l'action part à 2 s pile.
-  const hold = useHoldProgress(() => onLaunch?.(), LAUNCH_HOLD_MS);
-  const holdScale = useSharedValue(1);
-  const holdFillStyle = useAnimatedStyle(() => ({ width: `${hold.progress.value * 100}%` }));
-  const holdScaleStyle = useAnimatedStyle(() => ({ transform: [{ scale: holdScale.value }] }));
-  // Toute la carte écoute le maintien, étiquettes comprises : elles en
-  // couvrent presque toute la surface, c'est là que le doigt se pose.
-  const startHold = useCallback(() => {
-    holdScale.value = withTiming(0.985, { duration: 140 });
-    hold.start();
-  }, [hold.start]);
-  const endHold = useCallback(() => {
-    holdScale.value = withSpring(1, springEnergetic);
-    hold.cancel();
-  }, [hold.cancel]);
+  // Fiche du bloc (lib/blockCardShape.js, pur) : recalculée seulement quand les étiquettes ou l'historique
+  // changent, jamais à chaque rendu de la page. Aucune animation par étiquette.
+  const { shown, extra } = useMemo(() => previewTags(block.tags), [block.tags]);
+  const accent = useMemo(() => {
+    const id = blockAccentCategory(block.tags);
+    return id ? getCategory(id) : null;
+  }, [block.tags]);
+  const evoRaw = useMemo(
+    () => (evolutionLocked ? null : blockEvolution(block.tags, historyIndex, block.id)),
+    [block.tags, block.id, historyIndex, evolutionLocked]
+  );
+  const evo = useMemo(() => evolutionText(evoRaw), [evoRaw]);
+  const proposal = useMemo(() => (archived ? null : blockAdvice(block.tags, adviceByTag)), [archived, block.tags, adviceByTag]);
+  const accentColor = accent ? accent.text : '#FFFFFF';
+  const exerciseCount = block.tags.length;
+  // Le gros chiffre de gauche (style « Moi » du Profil) : le nombre seul en grand, l'unité en petit à côté.
+  const big = useMemo(() => splitUnit(evo.big), [evo.big]);
 
+  // Style « A » (choisi le 11/12/2026 sur la planche de styles) : la mise en forme de la rubrique « Moi » du
+  // Profil. Plus de reflet qui passe, plus de maintien de 2 s qui remplit la carte : lancer en MIX est un vrai
+  // bouton, en bas de la carte. En haut un petit titre espacé + le nom du bloc en grand, puis le chiffre de la
+  // charge en très grand à côté de sa COURBE (à la place des graduations), puis les exercices en lignes.
   const card = (
     <View style={[styles.card, blockArchived && styles.cardArchived]}>
-      {/* Verre doux de l'app (plus de fond plat ni de contour) : teinté du violet MIX quand un maintien lance
-          le bloc en MIX, plus discret quand le bloc est archivé. */}
-      <SoftFill color={launchable ? MIX_COLOR : undefined} level={blockArchived ? 1 : launchable ? 3 : 2} />
+      <SoftFill level={blockArchived ? 1 : 2} />
       <View style={styles.cardHeader}>
-        <View style={styles.cardTitleRow}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{block.name}</Text>
+        <View style={styles.cardKickerRow}>
+          <View style={[styles.cardKickerDot, { backgroundColor: accentColor }]} />
+          <Text style={styles.cardKicker} numberOfLines={1}>
+            {exerciseCount} {exerciseCount > 1 ? 'EXERCICES' : 'EXERCICE'}
+          </Text>
           {blockArchived && (
             <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
               <Path
@@ -869,98 +1019,127 @@ function BlockCard({
           />
         )}
       </View>
+      <Text style={styles.cardTitle} numberOfLines={1}>
+        {block.name}
+      </Text>
 
-      <View style={styles.tagsWrap}>
-        {block.tags.map((tag) => {
-          const chip = categoryChip(tag.category, archived);
-          const suffix =
-            archived && tag.weight != null
-              ? tag.weight === 0
-                ? ' · PDC'
-                : ` · ${tag.weight}KG`
-              : '';
-          return (
-            <PressTap
-              key={tag.id}
-              onPress={() => {
-                if (archived) return;
-                // Le maintien a abouti : le relâchement du doigt ne doit pas
-                // en plus ouvrir la fiche de l'étiquette.
-                if (hold.wasFired()) return;
-                haptic.light();
-                onOpenTag(tag.id);
-              }}
-              onPressStart={launchable ? startHold : undefined}
-              onPressEnd={launchable ? endHold : undefined}
-              pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
-              disabled={archived}
-              tapScale={0.95}
-              style={[styles.tag, { backgroundColor: chip.bg }]}
-            >
-              <Text style={[styles.tagText, { color: chip.text }]}>
-                {tag.label.toUpperCase()}
-                {suffix}
-                {/* Repère discret : cet exercice peut monter (conseil de charge, Premium). */}
-                {adviceByTag[tag.id] ? '  ↑' : ''}
+      {/* Évolution : un toucher ouvre la liste des courbes du bloc. Sans cadre (un seul niveau de surface,
+          la carte) : le chiffre et la courbe respirent côte à côte comme le niveau du Profil. */}
+      <PressTap
+        onPress={onOpenEvolution}
+        // Aucune vibration : ouvrir une liste n'en demande pas (retour du 11/12/2026). Verrouillée, le refus
+        // commun (pop-up Premium) donne sa propre vibration d'alerte.
+        tapScale={0.98}
+        quietBounce
+        accessibilityLabel="Évolution des charges de ce bloc"
+        style={styles.evoRow}
+      >
+        {evolutionLocked ? (
+          <View style={styles.evoSide}>
+            <View style={styles.evoKickerRow}>
+              <Text style={styles.evoKicker}>ÉVOLUTION</Text>
+              <AppIcon name="crown" size={12} color="#F0C954" />
+            </View>
+            <Text style={styles.evoLocked}>Courbe de ta charge, réservée à Premium</Text>
+          </View>
+        ) : (
+          <>
+            <Text style={styles.evoBig} numberOfLines={1}>
+              {big.value}
+              {big.unit ? <Text style={styles.evoUnit}>{` ${big.unit}`}</Text> : null}
+            </Text>
+            <View style={[styles.evoSide, !evo.curve && styles.evoSideBare]}>
+              <Text style={styles.evoKicker} numberOfLines={1}>
+                {evo.caption.toUpperCase()}
+              </Text>
+              {evo.curve ? (
+                <MiniCurve points={evoRaw.points} color={accentColor} height={44} fill style={styles.evoCurve} />
+              ) : null}
+            </View>
+          </>
+        )}
+      </PressTap>
+
+      <PressTap
+        onPress={onOpenTags}
+        tapScale={0.98}
+        quietBounce
+        accessibilityLabel={`Étiquettes du bloc ${block.name}, ouvrir la liste`}
+        style={styles.tagList}
+      >
+        {shown.length === 0 ? (
+          <Text style={styles.addHint}>{archived ? 'Aucun exercice' : '+ Ajouter un exercice'}</Text>
+        ) : (
+          shown.map((tag) => {
+            const detail = tagDetailText(tag);
+            return (
+              <View key={tag.id} style={styles.tagRow}>
+                <Text style={styles.tagRowLabel} numberOfLines={1}>
+                  {tag.label}
+                </Text>
+                {detail ? (
+                  <Text style={styles.tagRowDetail} numberOfLines={1}>
+                    {detail}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })
+        )}
+      </PressTap>
+
+      {/* Proposition : le conseil de charge (Premium, lib/loadAdviceShape.js). Rien du tout quand il n'y en a
+          pas : une case vide ne sert à rien. Un toucher ouvre la fiche de l'exercice pour monter la charge. */}
+      {proposal && (
+        <PressTap
+          onPress={() => onOpenTag(proposal.tagId)}
+          tapScale={0.98}
+          quietBounce
+          accessibilityLabel="Proposition de charge"
+          containerStyle={styles.proposalWrap}
+          style={styles.proposal}
+        >
+          <AppIcon name="bulb" size={18} color="#F0C954" />
+          <View style={styles.proposalText}>
+            <Text style={styles.proposalKicker}>PROPOSITION</Text>
+            <Text style={styles.proposalBody}>
+              {adviceText(proposal)}
+              {proposal.extra > 0 ? `  (+${proposal.extra} autre${proposal.extra > 1 ? 's' : ''})` : ''}
+            </Text>
+          </View>
+        </PressTap>
+      )}
+
+      {(shown.length > 0 || launchable) && (
+        <View style={styles.cardFooter}>
+          {shown.length > 0 ? (
+            <PressTap onPress={onOpenTags} accessibilityLabel="Ouvrir la liste des exercices" style={styles.openLink}>
+              <Text style={styles.openLinkText}>
+                {extra > 0 ? `+${extra} autre${extra > 1 ? 's' : ''} · ` : ''}Ouvrir ›
               </Text>
             </PressTap>
-          );
-        })}
-
-        {!archived && (
-          <PressTap
-            onPress={() => {
-              if (hold.wasFired()) return;
-              haptic.light();
-              onAddTag();
-            }}
-            onPressStart={launchable ? startHold : undefined}
-            onPressEnd={launchable ? endHold : undefined}
-            pressRetentionOffset={launchable ? HOLD_RETENTION : undefined}
-            tapScale={0.95}
-            style={styles.tagAdd}
-          >
-            <Text style={styles.tagAddText}>+ AJOUTER</Text>
-          </PressTap>
-        )}
-      </View>
-
-      {launchable && (
-        <View style={styles.launchHintRow} pointerEvents="none">
-          <AppIcon name={premiumLocked ? 'crown' : 'mix'} size={13} color={premiumLocked ? '#F0C954' : MIX_COLOR} />
-          <Text style={[styles.launchHint, premiumLocked && styles.launchHintLocked]}>
-            {premiumLocked
-              ? 'LANCER EN MIX DEPUIS LE PLANNING : PREMIUM'
-              : `MAINTIENS ${LAUNCH_HOLD_MS / 1000} S POUR LANCER EN MIX`}
-          </Text>
+          ) : (
+            <View />
+          )}
+          {launchable && (
+            <Button
+              variant="accent"
+              color={MIX_COLOR}
+              size="nav"
+              shine={false}
+              icon={launchLocked ? 'crown' : 'play'}
+              label="Lancer en MIX"
+              haptic={launchLocked ? undefined : haptic.medium}
+              onPress={onLaunch}
+              accessibilityLabel={launchLocked ? 'Lancer en MIX : Premium' : 'Lancer ce bloc en MIX'}
+            />
+          )}
         </View>
       )}
     </View>
   );
 
   if (archived) return <View style={styles.cardSpacing}>{card}</View>;
-
-  // Appui long 2 s pour lancer le bloc en MIX (v15.1.0), SANS Swipeable ici :
-  // nicher un appui long dans un Swipeable a déjà causé un conflit de geste
-  // documenté ailleurs (CLAUDE.md, suppression d'étiquette) — le pan handler
-  // du swipe vole le toucher avant que le long-press n'aboutisse. La
-  // suppression du bloc reste possible via ⋮ → BlockSheet → Supprimer.
-  if (launchable) {
-    return (
-      <Animated.View style={[styles.launchWrap, holdScaleStyle]}>
-        <Pressable
-          onPressIn={startHold}
-          onPressOut={endHold}
-          pressRetentionOffset={HOLD_RETENTION}
-          onLayout={(e) => setCardSize(e.nativeEvent.layout)}
-        >
-          {card}
-          <ShineSweep width={cardSize.width} height={cardSize.height} />
-          <Animated.View pointerEvents="none" style={[styles.launchFill, holdFillStyle]} />
-        </Pressable>
-      </Animated.View>
-    );
-  }
 
   return (
     <Swipeable
@@ -1002,6 +1181,12 @@ function BlockCard({
   );
 }
 
+// « 14 kg » → { value: '14', unit: 'kg' } ; « +2,5 kg » → { value: '+2,5', unit: 'kg' } ; « — » reste seul.
+function splitUnit(text) {
+  const m = /^(.*\S)\s+(kg|séries?|exercices?)$/.exec(text || '');
+  return m ? { value: m[1], unit: m[2] } : { value: text || '—', unit: '' };
+}
+
 function DayChip({
   day,
   isSelected,
@@ -1012,7 +1197,9 @@ function DayChip({
   onPress,
   onArchiveToggle,
 }) {
-  const archivable = isArchived || blockCount > 0;
+  // Le maintien sur un jour ne l'archive plus (décision du 10/12) : il sert
+  // seulement à rouvrir un jour déjà archivé.
+  const archivable = isArchived;
   const { isPressing, progress, start, cancel } = useLongPress(onArchiveToggle, ARCHIVE_HOLD_MS);
 
   const w = isSelected ? 54 : 44;
@@ -1264,62 +1451,48 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     overflow: 'hidden',
   },
-  // Carte "activable" (v15.1.0) : même radius/marge que swipeContainer, pour
-  // que ShineSweep découpe son reflet à la bonne forme.
-  launchWrap: {
-    marginBottom: SPACE.lg,
-    borderRadius: 24,
-    overflow: 'hidden',
-  },
-  launchFill: {
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    bottom: 0,
-    backgroundColor: `${MIX_COLOR}59`,
-  },
-  launchHintRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-    marginTop: SPACE.lg,
-  },
-  launchHint: {
-    fontFamily: fonts.monoBold,
-    fontSize: 9.5,
-    letterSpacing: 1,
-    color: `${MIX_COLOR}CC`,
-  },
-  launchHintLocked: {
-    color: '#F0C954CC',
-  },
   // Zone qui se découvre au glissé : seulement la pastille ronde, centrée sur la carte (plus de rectangle rouge).
   deleteAction: {
     width: 76,
     alignItems: 'flex-end',
     justifyContent: 'center',
   },
+  // Carte d'un bloc, style « A » (11/12/2026) : la mise en forme de la rubrique « Moi » du Profil. Petit titre
+  // espacé, nom en grand, gros chiffre + courbe côte à côte, exercices en lignes, bouton « Lancer en MIX » en bas.
   cardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: SPACE.lg,
   },
   cardArchived: {
     opacity: 0.7,
   },
-  cardTitleRow: {
+  cardKickerRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.sm,
     marginRight: SPACE.md,
   },
-  cardTitle: {
+  cardKickerDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  cardKicker: {
     flexShrink: 1,
     fontFamily: fonts.sansBold,
-    fontSize: 16,
+    fontSize: 11,
+    letterSpacing: 3,
+    color: 'rgba(255,255,255,0.60)',
+  },
+  cardTitle: {
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 30,
+    lineHeight: 36,
+    letterSpacing: -0.6,
     color: '#FFFFFF',
+    marginTop: SPACE.xs,
   },
   // Menu ⋮ : bouton rond de 32 dp, mais qui n'occupe dans la mise en page
   // que les 16 × 16 dp de l'ancienne icône (marges négatives de 8 dp de
@@ -1328,37 +1501,132 @@ const styles = StyleSheet.create({
   blockMenu: {
     margin: -8,
   },
-  tagsWrap: {
+  // Évolution : le chiffre à gauche, la courbe à droite, sans cadre (comme le niveau du Profil).
+  evoRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: SPACE.md,
-    rowGap: SPACE.md,
+    alignItems: 'center',
+    gap: SPACE.lg,
+    marginTop: SPACE.lg,
   },
-  // Puces sans contour : la teinte du groupe musculaire (fond) et son texte, un reflet d'un pixel.
-  tag: {
-    borderRadius: 999,
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.sm,
-    boxShadow: SURFACE_HIGHLIGHT,
+  // Chiffre vedette : la police des chiffres (×1,18 pour la hauteur de ligne, piège n°15).
+  evoBig: {
+    fontFamily: fonts.display,
+    fontSize: 72,
+    lineHeight: 85,
+    color: '#FFFFFF',
+    flexShrink: 0,
   },
-  tagText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 0.6,
-  },
-  // « + Ajouter » : une puce de verre (plus de pointillés).
-  tagAdd: {
-    borderRadius: 999,
-    paddingHorizontal: SPACE.lg,
-    paddingVertical: SPACE.sm,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    boxShadow: SURFACE_HIGHLIGHT,
-  },
-  tagAddText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 0.6,
+  evoUnit: {
+    fontSize: 28,
     color: 'rgba(255,255,255,0.55)',
+  },
+  evoSide: {
+    flex: 1,
+    minWidth: 0,
+  },
+  // Sans courbe : la légende se pose sur la ligne de base du gros chiffre (au niveau de l'unité), avec de
+  // l'air avant elle, au lieu de flotter plus haut et de coller le mot « séries ».
+  evoSideBare: {
+    alignSelf: 'flex-end',
+    paddingLeft: SPACE.md,
+    paddingBottom: 14,
+  },
+  evoKickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  evoKicker: {
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 3,
+    color: 'rgba(255,255,255,0.60)',
+  },
+  evoCurve: {
+    marginTop: SPACE.sm,
+  },
+  evoLocked: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 15,
+    lineHeight: 21,
+    color: 'rgba(255,255,255,0.70)',
+    marginTop: SPACE.xs,
+  },
+  // Exercices : lignes pleine largeur séparées par un trait fin, le réglage à droite. Pas de cadre.
+  tagList: {
+    marginTop: SPACE.lg,
+  },
+  tagRow: {
+    minHeight: 50,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.10)',
+  },
+  tagRowLabel: {
+    flex: 1,
+    fontFamily: fonts.sansBold,
+    fontSize: 16,
+    color: '#FFFFFF',
+  },
+  tagRowDetail: {
+    fontFamily: fonts.monoRegular,
+    fontSize: 13,
+    color: 'rgba(255,255,255,0.60)',
+  },
+  // Bas de carte : « +N autres · Ouvrir › » à gauche, « Lancer en MIX » à droite.
+  cardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACE.md,
+    marginTop: SPACE.sm,
+  },
+  openLink: {
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  openLinkText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.60)',
+  },
+  addHint: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.55)',
+    textAlign: 'center',
+    marginVertical: SPACE.lg,
+  },
+  // Proposition (conseil de charge) : un bandeau calme sous la colonne, 16 plus bas.
+  proposalWrap: {
+    marginTop: SPACE.lg,
+  },
+  proposal: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    borderRadius: 18,
+    padding: SPACE.md,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  proposalText: {
+    flex: 1,
+  },
+  proposalKicker: {
+    fontFamily: fonts.monoBold,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    color: 'rgba(255,255,255,0.50)',
+    marginBottom: 2,
+  },
+  proposalBody: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#FFFFFF',
   },
 
 

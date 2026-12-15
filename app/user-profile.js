@@ -4,7 +4,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
-import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import AppIcon from '../components/common/AppIcon';
 import { STAR_ON } from '../components/common/StarRating';
@@ -500,5 +499,4 @@ const styles = StyleSheet.create({
   chipText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#FFFFFF' },
 });
 
-// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
-export default withMaintenanceLock('profile', UserProfile);
+export default UserProfile;

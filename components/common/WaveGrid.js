@@ -10,7 +10,7 @@ import Animated, {
 import PressTap from './PressTap';
 import useStill from '../../hooks/useStill';
 import { haptic } from '../../hooks/useHaptic';
-import { whenCalm } from '../../lib/calmFrames';
+import { whenRevealed } from '../../lib/calmFrames';
 import { fonts } from '../../lib/fonts';
 import { MOTION, gridCellAt, waveDelay, waveTotal } from '../../lib/motionRules';
 
@@ -95,7 +95,7 @@ function WaveGrid({
     // l'horloge tourne pendant le montage lourd et la vague est déjà finie quand l'écran réapparaît).
     // L'horloge va de 0 à `total` en `total` ms : 1 ms d'horloge = 1 ms réelle, chaque case lit son propre départ.
     // File des effets d'arrivée, ordre 2 (après la fonte du squelette et la cascade) : un seul effet à la fois.
-    return whenCalm(
+    return whenRevealed(
       () => {
         clock.value = withTiming(total, { duration: total, easing: Easing.linear });
       },

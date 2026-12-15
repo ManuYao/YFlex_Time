@@ -4,8 +4,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   Easing,
   cancelAnimation,
-  runOnJS,
-  useAnimatedReaction,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -96,22 +94,14 @@ export function SkeletonGroup({ children, style }) {
 export function SkeletonLayer({ wipe, show, style, children }) {
   const rootRef = useRef(null);
   const [layerW, setLayerW] = useState(0);
-  const [armed, setArmed] = useState(false);
+  const armed = false; // plus de fonte glissante (10/12/2026) : voir plus bas
 
-  // Les blocs ne se dessinent « en fonte » qu'une fois la fonte commencée : pendant le chargement ils restent de
-  // simples blocs (moins de calques à dessiner).
-  useAnimatedReaction(
-    () => wipe.value > 0,
-    (on, prev) => {
-      if (on !== prev) runOnJS(setArmed)(on);
-    }
-  );
-
+  // 10/12/2026 (« on enlève le glissement de fin ») : plus de fonte de droite à gauche. Le squelette entier (reflet compris)
+  // s'éteint simplement en fondu sur place ; les blocs ne se redessinent plus en dégradé glissant (`armed` reste faux).
   const layerStyle = useAnimatedStyle(() => {
     const w = wipe.value;
-    // Tout à la fin, les derniers restes s'éteignent (aucun bord ne doit rester).
-    const tail = w > 0.92 ? Math.max(0, 1 - (w - 0.92) * 12.5) : 1;
-    return { opacity: (show ? show.value : 1) * tail };
+    const k = w <= 0 ? 0 : w >= 1 ? 1 : w;
+    return { opacity: (show ? show.value : 1) * (1 - k * k * (3 - 2 * k)) };
   });
 
   const ctx = useMemo(() => ({ wipe, armed, rootRef, layerW, soft: MOTION.wipe.soft }), [wipe, armed, layerW]);
@@ -140,7 +130,7 @@ function Shine({ ctx, boxW, wipe }) {
   const bandW = Math.max(48, boxW * width);
   const style = useAnimatedStyle(() => ({
     // Dès que la fonte commence, le reflet s'éteint vite : il n'a plus de fond sur lequel briller.
-    opacity: wipe ? Math.max(0, 1 - wipe.value * 10) : 1,
+    opacity: 1,
     transform: angle
       ? [{ translateX: boxW + bandW - phase.value * (boxW + bandW * 2) }, { skewX: `${angle}deg` }]
       : [{ translateX: boxW + bandW - phase.value * (boxW + bandW * 2) }],

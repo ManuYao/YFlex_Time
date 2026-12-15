@@ -18,8 +18,6 @@ import * as MailComposer from 'expo-mail-composer';
 import Constants from 'expo-constants';
 
 import GradientBackground from '../components/common/GradientBackground';
-import MaintenanceLockedScreen from '../components/common/MaintenanceLockedScreen';
-import { useMaintenanceLock } from '../hooks/useMaintenanceLock';
 import AppIcon from '../components/common/AppIcon';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
@@ -29,8 +27,6 @@ import { SoftFill } from '../components/common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
 import { SPACE } from '../lib/spacing';
 import Toggle from '../components/common/Toggle';
-import { useDevMode } from '../hooks/useDevMode';
-import { setDevMode } from '../lib/devMode';
 import HighlightPulse from '../components/common/HighlightPulse';
 import UpdateSheet from '../components/common/UpdateSheet';
 import ContactSheet from '../components/common/ContactSheet';
@@ -93,18 +89,10 @@ const PRO_TOGGLE_TAPS = 10;
 const PRO_TOGGLE_MAX_GAP_MS = 2000;
 const PRO_TOGGLE_FEEDBACK_MS = 2200;
 
-// Section « en travaux » pendant une maintenance : écran grisé (lib/maintenanceLock.js).
 export default function Settings() {
-  const gate = useMaintenanceLock('settings');
-  if (gate.locked) return <MaintenanceLockedScreen section="settings" onTap={gate.tap} />;
-  return <SettingsContent />;
-}
-
-function SettingsContent() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { settings, update, reset } = useSettings();
-  const devMode = useDevMode();
   const { resetAll: resetAllTimers } = useTimers();
   const { isPremium, setIsPremium } = usePremium();
   const { user, signOut, deleteAccount } = useAuth();
@@ -266,9 +254,8 @@ function SettingsContent() {
         'flexTimer_maxLevel',
         // Remarques en plus demandées cette semaine (lib/extraRemarksShape.js).
         'flexTimer_extraRemarks',
-        // Sections « en travaux » débloquées pendant une maintenance (lib/maintenanceLock.js).
+        // Restes de l'ancien verrou « en travaux » et du mode développeur (retirés le 09/12/2026).
         'flexTimer_maintenanceUnlock',
-        // Mode développeur (lib/devMode.js).
         'flexTimer_devMode',
         'flexTimer_namePrompted',
         'flexTimer_onboarded',
@@ -344,6 +331,10 @@ function SettingsContent() {
         'flexTimer_loadJournal',
         // Historique long des charges (lib/loadHistory.js) : local, effacé avec le reste.
         'flexTimer_loadHistory',
+        // Charges par bloc du Planning (lib/blockLoads.js) : local, effacé avec le reste.
+        'flexTimer_blockLoads',
+        // Drapeau du rattrapage des charges par bloc (lib/blockLoadsBackfill.js).
+        'flexTimer_blockLoadsBackfill',
         // Trophées (lib/trophyFacts.js, lib/badgeCelebration.js) : faits mémorisés (mix publié,
         // lien envoyé, exercices…), trophées déjà annoncés et passage à la version 2. Sans cette
         // purge, un trophée regagné après un reset ne serait jamais annoncé.
@@ -743,11 +734,6 @@ function SettingsContent() {
               onPress={() => {
                 router.push('/permissions');
               }}
-            />
-            <Row
-              label="Mode développeur"
-              sub="Activé : tu entres dans les parties en travaux. Désactivé : tu vois ce que voit un testeur"
-              control={<Toggle value={devMode} onChange={(v) => { haptic.light(); setDevMode(v); }} />}
             />
             <LinkRow
               label="Composants (test)"

@@ -1,0 +1,140 @@
+import { StyleSheet, Text, View, ScrollView } from 'react-native';
+
+import BottomSheet from './BottomSheet';
+import PressTap from './PressTap';
+import AppIcon from './AppIcon';
+import { fonts } from '../../lib/fonts';
+import { SPACE } from '../../lib/spacing';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import { categoryChip } from '../../lib/exercises';
+import { tagDetailText } from '../../lib/blockCardShape';
+
+/**
+ * La feuille qui s'ouvre au toucher sur les étiquettes d'un bloc (fiche du Planning, demande du
+ * 11/12/2026) : TOUTES les étiquettes en une liste, une par ligne, avec leur réglage (charge, séries).
+ * Un toucher sur une ligne ouvre la fiche de l'exercice ; « Ajouter un exercice » ouvre la bibliothèque.
+ *
+ * Légèreté : des lignes simples, AUCUNE animation par ligne ; la liste défile seule (hauteur plafonnée,
+ * bord qui s'efface). Les feuilles ne s'empilent jamais : `onPickTag` / `onAdd` retiennent la suite et la
+ * page l'ouvre après la fermeture de celle-ci (voir PlanningPage).
+ *
+ * `readOnly` : bloc ou jour archivé, on peut seulement lire.
+ */
+export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, readOnly, onPickTag, onAdd, onClose }) {
+  const list = Array.isArray(tags) ? tags : [];
+  return (
+    <BottomSheet screenH={screenH} onClose={onClose} zIndex={90}>
+      {({ close }) => (
+        <View>
+          <Text style={styles.kicker}>ÉTIQUETTES</Text>
+          <Text style={styles.title} numberOfLines={1}>
+            {blockName || 'Bloc'}
+          </Text>
+
+          <ScrollView
+            style={{ maxHeight: Math.round(screenH * 0.55) }}
+            contentContainerStyle={styles.list}
+            showsVerticalScrollIndicator={false}
+            fadingEdgeLength={SOFT_EDGE_SHEET}
+            nestedScrollEnabled
+          >
+            {list.map((tag, i) => {
+              const chip = categoryChip(tag.category, readOnly);
+              const detail = tagDetailText(tag);
+              const up = !!(adviceByTag && adviceByTag[tag.id]);
+              return (
+                <PressTap
+                  key={tag.id}
+                  disabled={readOnly}
+                  tapScale={0.98}
+                  onPress={() => {
+                    onPickTag(tag.id);
+                    close();
+                  }}
+                  accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}`}
+                  style={[styles.row, i > 0 && styles.rowLine]}
+                >
+                  <View style={[styles.dot, { backgroundColor: chip.text }]} />
+                  <Text style={styles.label} numberOfLines={2}>
+                    {tag.label}
+                  </Text>
+                  {up ? <Text style={[styles.up, { color: chip.text }]}>↑</Text> : null}
+                  {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+                </PressTap>
+              );
+            })}
+
+            {!readOnly && (
+              <PressTap
+                tapScale={0.98}
+                onPress={() => {
+                  onAdd();
+                  close();
+                }}
+                style={[styles.row, list.length > 0 && styles.rowLine]}
+              >
+                <AppIcon name="plus" size={14} color="rgba(255,255,255,0.55)" />
+                <Text style={styles.add}>Ajouter un exercice</Text>
+              </PressTap>
+            )}
+          </ScrollView>
+        </View>
+      )}
+    </BottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  kicker: {
+    fontFamily: fonts.sansBold,
+    fontSize: 10,
+    letterSpacing: 3,
+    color: 'rgba(255,255,255,0.50)',
+    marginBottom: 6,
+  },
+  title: {
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 22,
+    color: '#FFFFFF',
+    letterSpacing: -0.5,
+    marginBottom: SPACE.lg,
+  },
+  list: {
+    paddingBottom: SPACE.sm,
+  },
+  row: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+  },
+  rowLine: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.10)',
+  },
+  dot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  label: {
+    flex: 1,
+    fontFamily: fonts.sansSemibold,
+    fontSize: 15,
+    color: '#FFFFFF',
+  },
+  up: {
+    fontFamily: fonts.sansBold,
+    fontSize: 14,
+  },
+  detail: {
+    fontFamily: fonts.monoRegular,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.55)',
+  },
+  add: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.55)',
+  },
+});

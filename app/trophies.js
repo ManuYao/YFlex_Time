@@ -6,7 +6,6 @@ import { BlurTargetView } from 'expo-blur';
 import WipeReveal from '../components/common/WipeReveal';
 
 import GradientBackground from '../components/common/GradientBackground';
-import withMaintenanceLock from '../components/common/withMaintenanceLock';
 import IconButton from '../components/common/IconButton';
 import AppIcon from '../components/common/AppIcon';
 import BadgeMedal from '../components/common/BadgeMedal';
@@ -306,5 +305,4 @@ const styles = StyleSheet.create({
   skeletonGap: { marginTop: 16 },
 });
 
-// Section « en travaux » (lib/maintenanceLock.js) : grisée pendant une maintenance, rien n'est monté dessous.
-export default withMaintenanceLock('profile', Trophies);
+export default Trophies;
