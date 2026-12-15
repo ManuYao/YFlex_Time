@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   runOnJS,
@@ -8,7 +8,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import AppIcon from '../common/AppIcon';
 import Button from '../common/Button';
+import CopyButton from '../common/CopyButton';
+import EmptyState from '../common/EmptyState';
 import CollapsingHeader, { useCollapsingHeader } from '../common/CollapsingHeader';
 import MorphDialog from '../common/MorphDialog';
 import { NewMixForm } from '../common/NewMixDialog';
@@ -38,6 +41,14 @@ import { easeCalm } from '../../lib/animations';
 import { fonts } from '../../lib/fonts';
 import { MOTION } from '../../lib/motionRules';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import {
+  SOFT_FIELD,
+  SURFACE_HIGHLIGHT,
+  SURFACE_RADIUS,
+  SURFACE_SELECTED,
+  getSurfacePreview,
+  setSurfacePreview,
+} from '../../lib/softSurface';
 import { GAP_SIDE, GAP_STACK, SPACE, SPACE_STEPS } from '../../lib/spacing';
 import { pushTrophyNotices } from '../../lib/trophyNotices';
 
@@ -1125,6 +1136,138 @@ export function RulesPage() {
     </>
   );
 }
+/* ───────────── Ensemble et textures (lot 10 bis) ───────────── */
+const TEXTURES = [
+  { value: 'actuel', label: 'Actuelle' },
+  { value: 'leger', label: 'Légère' },
+  { value: 'marque', label: 'Marquée' },
+  { value: 'mat', label: 'Mate' },
+];
+const ALL_MODES = [...MODES.slice(0, 2), { id: 'basic', label: 'BASIC', color: '#9A9A9A' }, ...MODES.slice(2)];
+
+export function EnsemblePage() {
+  const [texture, setTexture] = useState(getSurfacePreview);
+  // En partant de la page, tout le reste de l'app reprend la texture actuelle.
+  useEffect(() => () => setSurfacePreview('actuel'), []);
+  const pick = (v) => {
+    haptic.selection();
+    setSurfacePreview(v);
+    setTexture(v);
+  };
+  return (
+    <>
+      <Demo title="Texture du verre" note="Change d'un coup tout le verre doux de cette page. Les autres écrans gardent la texture actuelle.">
+        <Segmented options={TEXTURES} value={texture} onChange={pick} />
+      </Demo>
+      {/* La clé remonte le contenu : chaque surface relit la texture choisie. */}
+      <View key={texture} style={{ gap: GAP_STACK }}>
+        <EnsembleBody />
+      </View>
+    </>
+  );
+}
+
+function EnsembleBody() {
+  const [row, setRow] = useState('b');
+  const [checked, setChecked] = useState(true);
+  const [chip, setChip] = useState('tous');
+  const [copied, setCopied] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = () => {
+    setCopied(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), 2200);
+  };
+  return (
+    <>
+      <Demo title="Cartes par mode" note="Niveau 1 : la carte principale, teintée par le mode.">
+        <View style={[styles.row, styles.ensWrap, { gap: GAP_SIDE }]}>
+          {ALL_MODES.map((m) => (
+            <SoftSurface key={m.id} color={m.color} level={1} radius={SURFACE_RADIUS.tile} style={styles.ensModeCard}>
+              <Text style={styles.lineLabel}>{m.label}</Text>
+            </SoftSurface>
+          ))}
+        </View>
+      </Demo>
+      <Demo title="Surfaces neutres" note="Niveaux 1, 2 et 3, sans couleur.">
+        <View style={[styles.row, { gap: GAP_SIDE }]}>
+          {[1, 2, 3].map((lv) => (
+            <SoftSurface key={lv} level={lv} radius={SURFACE_RADIUS.tile} style={[styles.sampleSmall, styles.flex1]}>
+              <Text style={styles.lineSub}>{`Niveau ${lv}`}</Text>
+            </SoftSurface>
+          ))}
+        </View>
+      </Demo>
+      <Demo title="Champ, choix et cases" note="Champ de saisie, ligne choisie (anneau intérieur), case cochée, refusée.">
+        <TextInput editable={false} value="Ton pseudo" style={styles.ensField} />
+        <View style={{ gap: SPACE.sm, marginTop: SPACE.md }}>
+          {[
+            ['a', 'Musculation'],
+            ['b', 'Street workout'],
+          ].map(([id, label]) => (
+            <PressTap
+              key={id}
+              selected={row === id}
+              onHapticIn={haptic.selection}
+              onPress={() => setRow(id)}
+              style={[styles.ensRow, row === id && styles.ensRowOn]}
+            >
+              <Text style={styles.lineLabel}>{label}</Text>
+            </PressTap>
+          ))}
+        </View>
+        <View style={[styles.row, { gap: SPACE.lg, marginTop: SPACE.md }]}>
+          <PressTap onHapticIn={haptic.light} onPress={() => setChecked((v) => !v)} style={[styles.ensBox, checked && styles.ensBoxOn]}>
+            {checked ? <AppIcon name="check" size={14} color="#0A0A0A" /> : null}
+          </PressTap>
+          <View style={[styles.ensBox, styles.ensBoxDenied]} />
+          <Text style={styles.lineSub}>Cochée (touche), refusée</Text>
+        </View>
+      </Demo>
+      <Demo title="Pastilles et puces" note="Pastille d'icône des propositions, puces normale et choisie.">
+        <View style={[styles.row, { gap: SPACE.md }]}>
+          <View style={styles.ensPastille}>
+            <AppIcon name="season" size={20} color="#FFFFFF" />
+          </View>
+          <View style={[styles.ensPastille, { backgroundColor: 'rgba(149,117,255,0.15)' }]}>
+            <AppIcon name="calendar" size={20} color="#FFFFFF" />
+          </View>
+        </View>
+        <Wrap>
+          {[
+            ['tous', 'Tous'],
+            ['corps', 'Poids du corps'],
+          ].map(([id, label]) => (
+            <Chip key={id} label={label} selected={chip === id} onPress={() => setChip(id)} />
+          ))}
+        </Wrap>
+      </Demo>
+      <Demo title="Boutons" note="Principal coloré, plein, verre, discret.">
+        <View style={{ gap: SPACE.sm }}>
+          <Button variant="accent" color="#9575FF" label="Lancer" haptic={haptic.medium} onPress={() => {}} fullWidth />
+          <Button variant="solid" label="Enregistrer" haptic={haptic.medium} onPress={() => {}} fullWidth />
+          <Button variant="glass" label="Plus tard" haptic={haptic.light} onPress={() => {}} fullWidth />
+          <Button variant="ghost" label="Annuler" haptic={haptic.light} onPress={() => {}} fullWidth />
+        </View>
+      </Demo>
+      <Demo title="État vide et copie" note="Une liste encore vide, et le bouton qui confirme la copie.">
+        <EmptyState compact icon="history" title="Rien pour l'instant" hint="Lance un chrono depuis l'accueil." />
+        <CopyButton
+          copied={copied}
+          color="#9575FF"
+          fullWidth
+          label="Copier le lien"
+          copiedLabel="Lien copié"
+          haptic={haptic.light}
+          onPress={copy}
+          style={{ marginTop: SPACE.lg }}
+        />
+      </Demo>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   counterBox: { height: 96, alignItems: 'flex-start', justifyContent: 'center', marginBottom: SPACE.md },
   waveBox: { minHeight: 7 * 22 + 6 * 6, alignItems: 'flex-start' },
@@ -1153,6 +1296,15 @@ const styles = StyleSheet.create({
   lineSub: { fontFamily: fonts.sansMedium, fontSize: 12.5, color: 'rgba(255,255,255,0.6)', marginTop: 2 },
   sample: { paddingVertical: SPACE.xl, paddingHorizontal: SPACE.lg },
   sampleSmall: { paddingVertical: SPACE.lg, paddingHorizontal: SPACE.lg },
+  ensWrap: { flexWrap: 'wrap' },
+  ensModeCard: { width: '47%', paddingVertical: SPACE.xl, paddingHorizontal: SPACE.lg },
+  ensField: { ...SOFT_FIELD, paddingHorizontal: SPACE.lg, paddingVertical: SPACE.lg, fontFamily: fonts.sansSemibold, fontSize: 15, color: '#FFFFFF' },
+  ensRow: { paddingHorizontal: SPACE.lg, paddingVertical: SPACE.lg, borderRadius: SURFACE_RADIUS.tile, backgroundColor: 'rgba(255,255,255,0.055)', boxShadow: SURFACE_HIGHLIGHT },
+  ensRowOn: { backgroundColor: 'rgba(255,255,255,0.10)', boxShadow: SURFACE_SELECTED },
+  ensBox: { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)', boxShadow: SURFACE_HIGHLIGHT },
+  ensBoxOn: { backgroundColor: '#FFFFFF' },
+  ensBoxDenied: { boxShadow: 'inset 0 0 0 1.5px #FF5454' },
+  ensPastille: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)', boxShadow: SURFACE_HIGHLIGHT, marginBottom: SPACE.md },
   scaleNum: { width: 28, fontFamily: fonts.monoBold, fontSize: 12, color: 'rgba(255,255,255,0.7)' },
   scaleBar: { height: 10, borderRadius: 5, backgroundColor: 'rgba(149,117,255,0.55)' },
   toastZone: { height: 70, marginBottom: SPACE.sm, justifyContent: 'flex-end' },
