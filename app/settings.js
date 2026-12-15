@@ -303,8 +303,6 @@ export default function Settings() {
         'flexTimer_mixPauseWasPro',
         // Proposition annuelle « les fêtes, chacun à sa façon » (lib/feastNudge.js) : redevient proposable.
         'flexTimer_feastNudge',
-        // Accueil épuré (lib/homeHints.js) : dernier « Comment ça marche ? », repart de zéro.
-        'flexTimer_homeHintsReset',
         // Affichage d'« Activité » dans Profil › Stats (lib/activityMode.js) : repart sur « une vue pertinente ».
         'flexTimer_activityMode',
         // Proposition « Essaie les jeux » (lib/gamesNudge.js) : repart de zéro après un reset.

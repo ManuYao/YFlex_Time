@@ -1428,9 +1428,10 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
         holdBus={holdBusRef.current}
         isCarouselBusy={isCarouselBusy}
         hintsStyle={hintsStyle}
+        roomy={homeHints.hintsGone}
       />
     ),
-    [settledIndex, rootW, heatMap, getCooldownStatus, handleStatPress, handleMixEdit, haptic, handleOpenStats, handleGoPremium, isCarouselBusy, hintsStyle]
+    [settledIndex, rootW, heatMap, getCooldownStatus, handleStatPress, handleMixEdit, haptic, handleOpenStats, handleGoPremium, isCarouselBusy, hintsStyle, homeHints.hintsGone]
   );
 
   if (!hydrated) {
@@ -1519,6 +1520,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
             hintsStyle={hintsStyle}
             dotsStyle={dotsStyle}
             dotsOn={homeHints.dots}
+            hintsGone={homeHints.hintsGone}
+            dotsGone={homeHints.dotsGone}
           />
         </SafeAreaView>
         </Animated.View>
@@ -1957,7 +1960,11 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
 /* ─────────────────────────────────────────────────────────────────
    TimerCard — orchestration des animations sur isActive
    ────────────────────────────────────────────────────────────────*/
-const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, heatCount, cooldown, ringRef, statsRef, onStatPress, onMixEdit, onStatHaptic, onOpenStats, onGoPremium, holdBus, isCarouselBusy, hintsStyle }) {
+// Combien l'anneau peut grandir (dp) quand les aides ont disparu : environ 60 % de la place rendue
+// (phrase du mode, « Glisse ou tape », points) ; le reste sert à centrer le contenu.
+const ROOMY_RING_GROW = 56;
+
+const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, heatCount, cooldown, ringRef, statsRef, onStatPress, onMixEdit, onStatHaptic, onOpenStats, onGoPremium, holdBus, isCarouselBusy, hintsStyle, roomy }) {
   const t = getTokens(timer.textMode);
   const hero = getTimerHero(timer);
   const description = getTimerDescription(timer);
@@ -2019,9 +2026,29 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
   const isCompact = level === 'compact';
   const isReduced = isMini || isCompact;
 
+  // Fondu léger quand `roomy` change (la mise en page bouge d'un coup ; l'effet joue seulement
+  // après le premier affichage).
+  const roomyDip = useSharedValue(1);
+  const roomyFirstRef = useRef(true);
+  useEffect(() => {
+    if (roomyFirstRef.current) {
+      roomyFirstRef.current = false;
+      return;
+    }
+    roomyDip.value = 0.35;
+    roomyDip.value = withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) });
+  }, [!!roomy]);
+  const roomyDipStyle = useAnimatedStyle(() => ({ opacity: roomyDip.value }));
+
   // L'anneau perd sa raison d'être bien avant de devenir illisible : en
   // mini, le chiffre passe en ligne et récupère toute la hauteur gagnée.
-  const ring = scaled(isCompact ? 260 : 320, ui);
+  // Quand les aides de l'accueil ont disparu (lib/homeHintsShape.js), l'anneau reprend la place
+  // rendue au lieu de la laisser vide (demande du 15/12/2026) : plus grand, plafonné par la largeur.
+  // Jamais en fenêtre réduite (la place y manque déjà).
+  const roomyOn = !!roomy && !isReduced;
+  const roomyBonus = roomyOn ? Math.max(0, Math.min(ROOMY_RING_GROW, cardWidth - 40 - scaled(320, ui))) : 0;
+  const roomyScale = 1 + roomyBonus / 320;
+  const ring = scaled(isCompact ? 260 : 320, ui) + roomyBonus;
   // HH:MM:SS (TABATA de plus d'une heure) ne tient pas dans l'anneau à 110.
   const heroBase = hero.number.length > 5 ? 76 : hero.number.length > 3 ? 110 : 140;
   // Garde-fou : la taille est plafonnée pour que le chiffre tienne sur UNE
@@ -2032,7 +2059,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
     0,
   );
   const heroFontSize = Math.min(
-    scaled(isCompact ? Math.round(heroBase * 0.62) : heroBase, ui),
+    scaled(isCompact ? Math.round(heroBase * 0.62) : heroBase, ui) * roomyScale,
     Math.floor((ring * 0.84) / Math.max(heroEm, 1)),
   );
 
@@ -2065,7 +2092,10 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
           deux lignes, centrée, pour que l'anneau ne bouge pas d'un timer à
           l'autre (certaines descriptions tiennent sur une ligne, d'autres sur
           deux). */}
-      {isMini ? null : (
+      {isMini ? null : roomyOn ? (
+        // Phrase du mode disparue : une simple marge, la place revient à l'anneau.
+        <View style={styles.roomySpacer} />
+      ) : (
         <Animated.View style={[isReduced ? null : styles.descriptionSlot, hintsStyle]}>
           {isActive && !isReduced && wordIntro ? (
             // E17 (lot 8) : au démarrage seulement, la phrase de la carte affichée arrive mot par mot.
@@ -2407,7 +2437,14 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
     );
   }
 
-  return <View style={[styles.card, { width: cardWidth }]}>{content}</View>;
+  // Le changement de taille (aides disparues) se fait derrière un léger fondu : pas de saut sec.
+  return (
+    <Animated.View
+      style={[styles.card, { width: cardWidth }, roomyOn && styles.cardRoomy, roomyDipStyle]}
+    >
+      {content}
+    </Animated.View>
+  );
 });
 
 /* ─────────────────────────────────────────────────────────────────
@@ -2620,7 +2657,7 @@ function BreathingRing({ isActive, t, timerId, size = 320, gap = 24, innerRef, c
 /* ─────────────────────────────────────────────────────────────────
    (M+N+O) Bottom bar — indicators + CTA + hint
    ────────────────────────────────────────────────────────────────*/
-function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOpenModePicker, onLaunch, isLaunching, dotsReveal, ctaReveal, hintReveal, hintsStyle, dotsStyle, dotsOn }) {
+function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOpenModePicker, onLaunch, isLaunching, dotsReveal, ctaReveal, hintReveal, hintsStyle, dotsStyle, dotsOn, hintsGone, dotsGone }) {
   // Mode pluie « orage » : maintenir le bouton Lancer au lieu de le toucher.
   const { settings: rainSettings } = useSettings();
   const launchHold = holdDurations(rainSettings.rainMode).launch;
@@ -2690,7 +2727,7 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
           moyen le plus rapide pour qui connaît déjà les formats. */}
       {/* Chez un habitué (60 jours et plus, lib/homeHintsShape.js) les points s'effacent : la place
           reste, le bouton Lancer ne bouge pas, et ils ne répondent plus au toucher. */}
-      {!isTiny && (
+      {!isTiny && !dotsGone && (
         <Animated.View style={dotsStyle} pointerEvents={dotsOn ? 'auto' : 'none'}>
         <Animated.View style={[styles.indicatorRow, isReduced && styles.indicatorRowReduced, dotsReveal]}>
           {timers.map((timer, i) => (
@@ -2765,7 +2802,7 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
       </View>
       </Animated.View>
 
-      {!isMini && (
+      {!isMini && !hintsGone && (
         <Animated.View style={hintsStyle} pointerEvents="none">
           <Animated.Text style={[styles.hint, isReduced && styles.hintReduced, { color: tokens.muted }, hintReveal]}>
             ← Glisse ou tape pour explorer →
@@ -3228,6 +3265,15 @@ const styles = StyleSheet.create({
   descriptionFull: {
     marginBottom: 0,
     lineHeight: 16,
+  },
+  // Aides disparues (lib/homeHintsShape.js) : la carte centre son contenu dans la hauteur
+  // disponible, au lieu de laisser tout le vide en bas.
+  roomySpacer: {
+    height: 8,
+  },
+  cardRoomy: {
+    justifyContent: 'center',
+    paddingTop: 0,
   },
   cooldownPip: {
     width: 8,
