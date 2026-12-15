@@ -219,6 +219,7 @@ export default function Permissions() {
 }
 
 function PermissionCard({ Icon, title, body, status, statusOk, actionLabel, onPress, muted = false, granted = false }) {
+  const haptic = useHaptic();
   return (
     <View style={[styles.card, granted && styles.cardGranted]}>
       {/* Verre doux sans contour ; une autorisation « jamais demandée » est plus pâle (niveau 1). */}
