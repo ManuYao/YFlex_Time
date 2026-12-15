@@ -26,6 +26,7 @@ import {
   SheetPage,
   SurfacesPage,
   TogglePage,
+  EnsemblePage,
 } from '../components/screens/GalleryPages';
 import { haptic, useHaptic } from '../hooks/useHaptic';
 import { copyToClipboard } from '../lib/clipboard';
@@ -71,6 +72,7 @@ const PAGE_BODIES = {
   screens: ScreensPage,
   effects: EffectsPage,
   rules: RulesPage,
+  ensemble: EnsemblePage,
 };
 
 export default function ComponentsPreview() {
