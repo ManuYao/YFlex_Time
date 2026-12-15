@@ -12,7 +12,6 @@ import AppIcon from '../common/AppIcon';
 import Button from '../common/Button';
 import CopyButton from '../common/CopyButton';
 import EmptyState from '../common/EmptyState';
-import CollapsingHeader, { useCollapsingHeader } from '../common/CollapsingHeader';
 import MorphDialog from '../common/MorphDialog';
 import { NewMixForm } from '../common/NewMixDialog';
 import { DEFAULT_NEW_MIX_PLACE } from '../../lib/newMixShape';
@@ -994,26 +993,6 @@ function ScrollRevealDemo() {
 }
 
 // En-tête qui se replie (planche section 6) : le grand titre rétrécit, la ligne d'explication disparaît.
-const HEADER_ROWS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-function CollapseDemo() {
-  const header = useCollapsingHeader();
-  return (
-    <View style={styles.collapseBox}>
-      <Animated.ScrollView
-        {...header.scrollProps}
-        nestedScrollEnabled
-        showsVerticalScrollIndicator={false}
-        fadingEdgeLength={SOFT_EDGE_SHEET}
-        contentContainerStyle={{ paddingTop: header.height, paddingHorizontal: 16, paddingBottom: SPACE.lg }}
-      >
-        {HEADER_ROWS.map((i) => (
-          <MiniBar key={i} height={62} radius={20} />
-        ))}
-      </Animated.ScrollView>
-      <CollapsingHeader header={header} title="Historique" subtitle="148 chronos · 96 h d'effort" />
-    </View>
-  );
-}
 
 // PLANCHE, sections 6 à 8.
 export function EffectsPage() {
@@ -1021,11 +1000,10 @@ export function EffectsPage() {
     <>
       <Demo
         title="6 · En-tête qui se replie"
-        note="En faisant défiler la liste, le grand titre rétrécit et la ligne d'explication disparaît ; en remontant, tout revient. Branché sur l'Historique (lot Menus et listes) : là, l'en-tête est posé dans le flux, sans fond, et les cartes de tête, la répartition et les filtres défilent avec la liste. Fais défiler la liste."
+        note="Le grand titre qui rétrécit quand la liste défile. En pause : il faisait planter le téléphone."
       >
-        <CollapseDemo />
-        <Text style={[styles.lineSub, { marginTop: SPACE.md }]}>
-          {`le titre passe de 26 à ${Math.round(26 * MOTION.header.titleScale)} sur les ${MOTION.header.collapseOver} premiers pixels · suit le doigt, aucun retard · bord du bas qui s'efface`}
+        <Text style={styles.lineSub}>
+          Démo retirée le 15/12 : cet en-tête faisait planter le téléphone (manque de mémoire), comme dans l'Historique. Il sera réécrit puis testé avant de revenir.
         </Text>
       </Demo>
       <Demo
@@ -1322,7 +1300,6 @@ const styles = StyleSheet.create({
   phoneTab: { fontFamily: fonts.sansBold, fontSize: 12, color: 'rgba(255,255,255,0.6)', paddingVertical: 5, paddingHorizontal: 12, borderRadius: 14, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.07)' },
   phoneTabOn: { color: '#0B0B0E', backgroundColor: '#FFFFFF' },
   phoneButton: { alignItems: 'center', marginTop: SPACE.lg },
-  collapseBox: { height: 340, borderRadius: 28, overflow: 'hidden', backgroundColor: '#0A0A0A', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
   nv: { borderRadius: 28, padding: 18, backgroundColor: 'rgba(149,117,255,0.14)', borderWidth: 1.5, borderColor: 'rgba(183,163,255,0.7)' },
   nvRow: { flexDirection: 'row', alignItems: 'flex-start' },
   nvBig: { width: 56, fontFamily: fonts.display, fontSize: 64, lineHeight: 76, color: '#B7A3FF', marginRight: 14 },
