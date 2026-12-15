@@ -1470,7 +1470,6 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
           <Animated.View style={topReveal}>
             <TopBar
               tag={active.tag}
-              tagStyle={hintsStyle}
               tokens={t}
               tone={active.textMode}
               profileRef={profileRef}
@@ -1865,7 +1864,7 @@ function Ember({ id, xPct, yPct, size, drift, duration, delay, peakOpacity, colo
 /* ─────────────────────────────────────────────────────────────────
    (B+C) Top bar — status + tag central + boutons ronds
    ────────────────────────────────────────────────────────────────*/
-function TopBar({ tag, tagStyle, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, isLaunching }) {
+function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, isLaunching }) {
   // (V) Fenêtre réduite : la ligne « FLEX TIMER » n'apporte rien, elle prend
   // ~22 dp qui reviennent au bouton Lancer (voir lib/responsive.js).
   const isReducedWindow = useLayoutLevel() !== 'full';
@@ -1926,17 +1925,17 @@ function TopBar({ tag, tagStyle, tokens, tone, profileRef, onProfile, onHub, onT
           accessibilityLabel="Menu"
         />
 
-        {/* Étiquette du mode : aide pour les nouveaux, s'efface chez un habitué (tagStyle). */}
-        <Animated.View style={tagStyle} pointerEvents="none">
-          <Animated.Text
-            key={tag}
-            entering={slideInY(8, D.medium, 0)}
-            exiting={slideOutY(-8, D.base)}
-            style={[styles.tag, { color: tokens.secondary }]}
-          >
-            {tag}
-          </Animated.Text>
-        </Animated.View>
+        {/* Étiquette du mode (« INTERSÉRIE »…) : GARDÉE pour tout le monde, même un habitué
+            (décision du 15/12/2026) ; seuls la phrase du mode, « Glisse ou tape » et les
+            points s'effacent (lib/homeHintsShape.js). */}
+        <Animated.Text
+          key={tag}
+          entering={slideInY(8, D.medium, 0)}
+          exiting={slideOutY(-8, D.base)}
+          style={[styles.tag, { color: tokens.secondary }]}
+        >
+          {tag}
+        </Animated.Text>
 
         {/* Hub Profil : les Paramètres y sont accessibles par l'engrenage. */}
         <View ref={profileRef} collapsable={false}>
