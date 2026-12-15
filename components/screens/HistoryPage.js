@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { memo, useCallback, useEffect, useState, useRef } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,8 +24,7 @@ import { SoftFill } from '../common/SoftSurface';
 import { SPACE } from '../../lib/spacing';
 import { ROUND_SIZE } from '../../lib/buttonTokens';
 import MixPill from '../common/MixPill';
-import { useCollapsingHeader } from '../common/CollapsingHeader';
-import ScrollReveal, { ScrollRevealGroup, ScrollRevealScope } from '../common/ScrollReveal';
+import ScrollReveal, { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../common/ScrollReveal';
 import { goBackSafe } from '../../lib/navigation';
 import { TIMERS } from '../../lib/timers-config';
 import MixCompositionBar from '../common/MixCompositionBar';
@@ -101,13 +100,9 @@ function HistoryPage({
   const router = useRouter();
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
-  // En-tête qui se replie : titre à gauche, aligné sur les marges de la page (24), collé sous les boutons du haut.
-  const header = useCollapsingHeader({ paddingTop: 0, paddingHorizontal: 24 });
   // Les cartes de séance qui entrent par le bas se révèlent au fil du doigt (components/common/ScrollReveal.js, effet E24,
-  // 15/12/2026) : même défilement que l'en-tête, plus la hauteur visible de la liste.
-  const listH = useSharedValue(0);
-  const headerY = header.y;
-  const revealScroll = useMemo(() => ({ scrollY: headerY, viewH: listH }), [headerY, listH]);
+  // 16/12/2026). C'est le seul écouteur de défilement de la liste : celui de l'ancien en-tête replié est retiré.
+  const revealScroll = useScrollReveal();
   // `null` tant que l'historique n'est pas lu : l'écran montre alors un squelette
   // (HistoryListSkeleton) au lieu du message « Aucune séance » qui clignotait une
   // fraction de seconde avant l'arrivée des vraies données.
@@ -237,12 +232,9 @@ function HistoryPage({
         />
       </View>
 
-      {/* En-tête qui se replie (E2, planche section 6) : le grand titre rétrécit et la ligne d'explication s'efface quand la
-          liste défile. Posé DANS LE FLUX, sans fond (components/common/CollapsingHeader.js) : sur ce fond dégradé et ce décor de
-          saison, un fond plein ferait une bande plus sombre. Les cartes de tête, la répartition et les filtres sont les
-          premiers éléments de la liste : ils défilent avec elle et rendent la place à la liste. */}
       {/* Titre FIXE (10/12/2026) : l'en-tete qui se replie (CollapsingHeader) provoquait un OutOfMemoryError dans scheduleOnUI sur telephone
-          (boucle de planification des animations, vu avec ET sans gestionnaire de defilement). A reecrire et a tester avant de le remettre. */}
+          (boucle de planification des animations, vu avec ET sans gestionnaire de defilement). A reecrire et a tester avant de le remettre.
+          15/12/2026 : l'ecouteur de defilement de l'ancien en-tete (useCollapsingHeader, qui ecrivait une valeur a chaque mouvement sans que rien la lise) est retire aussi. */}
       <View style={{ paddingHorizontal: 24, paddingBottom: 10 }}>
         <Text style={{ fontFamily: fonts.sansExtraBold, fontSize: 26, lineHeight: 30, color: '#FFFFFF' }} numberOfLines={1}>
           Mon historique
@@ -253,15 +245,12 @@ function HistoryPage({
       </View>
 
       <Animated.ScrollView
-        {...header.scrollProps}
+        {...revealScroll.scrollProps}
         style={styles.list}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
         // Les cartes s'effacent en douceur sous le titre (jamais une coupure nette au bord de la liste).
         fadingEdgeLength={SOFT_EDGE}
-        onLayout={(e) => {
-          listH.value = e.nativeEvent.layout.height;
-        }}
       >
       <ScrollRevealScope scroll={revealScroll}>
       <View style={styles.heroRow}>
