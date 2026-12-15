@@ -3,6 +3,9 @@ import { StyleSheet, Text, View, ScrollView } from 'react-native';
 import BottomSheet from './BottomSheet';
 import PressTap from './PressTap';
 import AppIcon from './AppIcon';
+import Button from './Button';
+import IconButton from './IconButton';
+import { ROUND_SIZE } from '../../lib/buttonTokens';
 import { fonts } from '../../lib/fonts';
 import { SPACE } from '../../lib/spacing';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
@@ -19,17 +22,56 @@ import { tagDetailText } from '../../lib/blockCardShape';
  * page l'ouvre après la fermeture de celle-ci (voir PlanningPage).
  *
  * `readOnly` : bloc ou jour archivé, on peut seulement lire.
+ * `carry` : le bouton « Emporter » en haut à droite (demande du 11/12/2026, voir lib/carriedBlock.js) :
+ * `{ on, onPress }` — `on` : ce bloc est déjà emporté. Gratuit pour tout le monde (décision du 11/12/2026).
+ *
+ * En-tête (demande du 15/12/2026) : à droite d'« Emporter », le même petit « + » rond que la fiche du
+ * bloc emporté (CarriedBlockSheet) : il ouvre la bibliothèque comme « Ajouter un exercice ». Tout est
+ * CENTRÉ sur la même ligne (titre, « Emporter », « + » : deux boutons de 36, jamais l'un plus haut que
+ * l'autre) ; seul le titre rétrécit (une ligne, points de suspension) quand le nom du bloc est long.
  */
-export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, readOnly, onPickTag, onAdd, onClose }) {
+export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, readOnly, carry, onPickTag, onAdd, onClose }) {
   const list = Array.isArray(tags) ? tags : [];
   return (
     <BottomSheet screenH={screenH} onClose={onClose} zIndex={90}>
       {({ close }) => (
         <View>
-          <Text style={styles.kicker}>ÉTIQUETTES</Text>
-          <Text style={styles.title} numberOfLines={1}>
-            {blockName || 'Bloc'}
-          </Text>
+          <View style={styles.head}>
+            <View style={styles.headText}>
+              <Text style={styles.kicker}>ÉTIQUETTES</Text>
+              <Text style={styles.title} numberOfLines={1}>
+                {blockName || 'Bloc'}
+              </Text>
+            </View>
+            {!readOnly && (
+              <View style={styles.headActions}>
+                {!!carry && (
+                  <Button
+                    variant="glass"
+                    size="sm"
+                    icon={carry.on ? 'check' : 'pin'}
+                    label={carry.on ? 'Emporté' : 'Emporter'}
+                    accessibilityLabel={
+                      carry.on ? 'Ne plus emporter ce bloc' : 'Emporter ce bloc : il te suit dans toute l\'application'
+                    }
+                    onPress={carry.onPress}
+                  />
+                )}
+                <IconButton
+                  variant="glass"
+                  size={ROUND_SIZE.sheet}
+                  iconSize={16}
+                  icon="plus"
+                  haptic={haptic.light}
+                  accessibilityLabel="Ajouter un exercice"
+                  onPress={() => {
+                    onAdd();
+                    close();
+                  }}
+                />
+              </View>
+            )}
+          </View>
 
           <ScrollView
             style={{ maxHeight: Math.round(screenH * 0.55) }}
@@ -85,6 +127,16 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
 }
 
 const styles = StyleSheet.create({
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACE.md,
+    marginBottom: SPACE.lg,
+  },
+  // `minWidth: 0` : le titre peut rétrécir (une ligne) au lieu de pousser les boutons hors de la feuille.
+  headText: { flex: 1, minWidth: 0 },
+  headActions: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, flexShrink: 0 },
   kicker: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
@@ -97,7 +149,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     color: '#FFFFFF',
     letterSpacing: -0.5,
-    marginBottom: SPACE.lg,
   },
   list: {
     paddingBottom: SPACE.sm,

@@ -84,6 +84,7 @@ import { formatDuration } from '../lib/formatters';
 import { getTimerHero, getTimerDescription, getTimerBar } from '../lib/timers-config';
 import PhaseBar from '../components/common/PhaseBar';
 import { loadArchives, loadPlanning } from '../lib/planning';
+import { setCarriedLaunching } from '../lib/carriedBlock';
 import { loadIsPremium } from '../lib/premium';
 import { denyCooldown } from '../hooks/usePremiumGate';
 import {
@@ -242,7 +243,7 @@ export default function Home() {
   return (
     <Animated.View style={[styles.root, revealStyle]}>
       {ready && (
-        <HomeScreen initialIndex={startIndexRef.current ?? 0} heatMap={heatMap} statsMap={statsMap} />
+        <HomeScreen initialIndex={startIndexRef.current ?? 0} heatMap={heatMap} statsMap={statsMap} skeletonGone={skeletonGone} />
       )}
       {!skeletonGone && (
         <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
@@ -275,7 +276,7 @@ function useChromeReveal(scrollX, pageW, appear, start, end, rise, shrink) {
   });
 }
 
-function HomeScreen({ initialIndex, heatMap, statsMap }) {
+function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   useSeasonIcon(); // icône du lanceur selon la saison (hooks/useSeasonIcon.js)
   // L'accueil est monté, mesuré et posé : l'intro de démarrage peut se refermer sur un écran déjà
   // prêt (lib/appReady.js). Après les interactions et une image, pas au premier rendu.
@@ -430,6 +431,15 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
     });
     return () => sub.remove();
   }, [isLaunching, haptic]);
+  // La pastille du bloc emporté s'efface d'un coup dès qu'on lance (demande du 14/12/2026) ; elle revient en
+  // fondu quand la séance est lancée, après le décompte.
+  // Même chose tant qu'une feuille de l'accueil est ouverte (temps, trophées d'un mode, choix du mode, roue) et tant que le squelette de l'accueil est là :
+  // la pastille ne reste pas par-dessus (demande du 14/12/2026).
+  const carriedHidden = isLaunching || statsOpen || modePickerOpen || !!picker || !skeletonGone;
+  useEffect(() => {
+    setCarriedLaunching(carriedHidden);
+    return () => setCarriedLaunching(false);
+  }, [carriedHidden]);
   const [progression, setProgression] = useState(null);
   // Popup de découverte du coach vocal (lib/coachNudge.js) — proposée tant
   // que settings.voiceCoach est faux, avec un délai de 7 jours entre deux
