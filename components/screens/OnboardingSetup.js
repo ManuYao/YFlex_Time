@@ -6,6 +6,7 @@ import { haptic, setHapticEnabled, setHapticStrength } from '../../hooks/useHapt
 import { RAIN_OPTIONS, RAIN_SUBS } from '../../lib/rainMode';
 import { markSeasonNudgeSeen } from '../../lib/seasonNudge';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { SOFT_EDGE } from '../../lib/softEdge';
 
 /**
@@ -211,9 +212,8 @@ const styles = StyleSheet.create({
   pill: {
     flex: 1,
     height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'transparent',
+    borderRadius: 20,
+    boxShadow: SURFACE_HIGHLIGHT,
     backgroundColor: 'rgba(255,255,255,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -222,7 +222,6 @@ const styles = StyleSheet.create({
   },
   pillActive: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
   },
   pillText: {
     fontFamily: fonts.sansBold,
