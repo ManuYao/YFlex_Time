@@ -67,8 +67,8 @@ export default function ProfileHeader({
           </Animated.View>
           {accountConnected && (
             <PressTap
+              onHapticIn={haptic.light}
               onPress={() => {
-                haptic.light();
                 onAccountPress?.();
               }}
               containerStyle={styles.statusDotWrap}
@@ -83,8 +83,8 @@ export default function ProfileHeader({
 
         <View style={styles.identityText}>
           <PressTap
+            onHapticIn={haptic.light}
             onPress={() => {
-              haptic.light();
               onEditPseudo?.();
             }}
             tapScale={0.97}
@@ -98,8 +98,8 @@ export default function ProfileHeader({
           </PressTap>
           {handle && handle.status === 'ready' && (
             <PressTap
+              onHapticIn={haptic.light}
               onPress={() => {
-                haptic.light();
                 onEditHandle?.();
               }}
               tapScale={0.97}
@@ -113,8 +113,8 @@ export default function ProfileHeader({
             </PressTap>
           )}
           {wrap('disciplines', <PressTap
+            onHapticIn={haptic.light}
             onPress={() => {
-              haptic.light();
               onEditDisciplines?.();
             }}
             tapScale={0.97}

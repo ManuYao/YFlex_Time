@@ -86,8 +86,8 @@ export default function BadgeDetailSheet({ screenH, timer, tier, sessionCount, o
             variant="glass"
             fullWidth
             label="Fermer"
+            haptic={haptic.light}
             onPress={() => {
-              haptic.light();
               close();
             }}
           />

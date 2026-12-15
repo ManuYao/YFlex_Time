@@ -63,8 +63,8 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
 
       {restCount > 0 && (
         <PressTap
+          onHapticIn={haptic.light}
           onPress={() => {
-            haptic.light();
             setAllOpen((v) => !v);
           }}
           tapScale={0.98}
@@ -110,8 +110,8 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
                   ))}
                   {hidden > 0 && (
                     <PressTap
+                      onHapticIn={haptic.light}
                       onPress={() => {
-                        haptic.light();
                         setShown((m) => ({ ...m, [g.key]: visible + PAGE }));
                       }}
                       tapScale={0.98}
@@ -131,8 +131,8 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
 
       {allOpen && olderMonths > 0 && (
         <PressTap
+          onHapticIn={haptic.light}
           onPress={() => {
-            haptic.light();
             setMonthsShown((n) => n + MONTHS_PAGE);
           }}
           tapScale={0.98}

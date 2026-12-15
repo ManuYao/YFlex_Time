@@ -34,8 +34,8 @@ export default function ProfileAccount() {
 
   return (
     <PressTap
+      onHapticIn={haptic.light}
       onPress={() => {
-        haptic.light();
         router.push('/login');
       }}
       tapScale={0.98}

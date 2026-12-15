@@ -218,8 +218,8 @@ function Medal({ tier, count, onPress }) {
   return (
     <PressTap
       style={styles.medalItem}
+      onHapticIn={haptic.light}
       onPress={() => {
-        haptic.light();
         onPress?.();
       }}
       accessibilityLabel={`Trophée ${tier.label}`}

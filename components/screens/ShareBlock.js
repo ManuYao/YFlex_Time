@@ -111,8 +111,8 @@ export default function ShareBlock({ edit, on, onPress, radius = 28, style, trim
       {edit && (
         <>
           <PressTap
+            onHapticIn={haptic.medium}
             onPress={() => {
-              haptic.medium();
               onPress?.();
             }}
             tapScale={0.985}

@@ -74,8 +74,8 @@ export default function FoldPanel({
       <SoftFill level={block ? 3 : 2} />
       {foldable ? (
         <PressTap
+          onHapticIn={haptic.selection}
           onPress={() => {
-            haptic.selection();
             setOpen((v) => !v);
           }}
           tapScale={0.99}
