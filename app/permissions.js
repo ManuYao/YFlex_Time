@@ -161,7 +161,6 @@ export default function Permissions() {
               granted={notifGranted === true}
               actionLabel="Activer"
               onPress={async () => {
-                haptic.light();
                 if ((await requestNotificationPermission()) === 'granted') {
                   haptic.success();
                   refresh();
@@ -182,7 +181,6 @@ export default function Permissions() {
               granted={batteryOptimized === false}
               actionLabel="Activer"
               onPress={() => {
-                haptic.light();
                 openBatteryOptimizationSettings();
               }}
             />
@@ -196,7 +194,6 @@ export default function Permissions() {
               status={null}
               actionLabel="Ouvrir les réglages de l'app"
               onPress={() => {
-                haptic.light();
                 Linking.openSettings();
               }}
             />
@@ -255,10 +252,10 @@ function PermissionCard({ Icon, title, body, status, statusOk, actionLabel, onPr
 
       <Text style={styles.cardBody}>{body}</Text>
 
-      {/* Capsule de verre à la largeur de son texte. La vibration vient du
-          onPress de chaque carte (une seule). */}
+      {/* Capsule de verre à la largeur de son texte. La vibration part au toucher
+          (prop haptic) ; le succès d'une demande vibre ensuite dans onPress. */}
       {!!onPress && !granted && (
-        <Button variant="glass" size="md" label={actionLabel} onPress={onPress} style={styles.cardCta} />
+        <Button variant="glass" size="md" label={actionLabel} haptic={haptic.light} onPress={onPress} style={styles.cardCta} />
       )}
     </View>
   );
