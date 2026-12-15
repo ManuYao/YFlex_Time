@@ -68,6 +68,7 @@ import HandleSheet from '../components/common/HandleSheet';
 import { useMyHandle } from '../hooks/useMyHandle';
 import { suggestHandle } from '../lib/handleShape';
 import ProfileTabs from '../components/screens/ProfileTabs';
+import { ProfileTitleButton, ProfileTitlePanel, useTitleLive } from '../components/screens/ProfileTitleMenu';
 import ActivityFocus from '../components/screens/ActivityFocus';
 import { STACK_GAP } from '../components/screens/profileTheme';
 import ShowcaseSheet from '../components/common/ShowcaseSheet';
@@ -186,6 +187,11 @@ function ProfileContent() {
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
   });
+  // Titre cliquable une fois les rubriques sorties de l'écran (components/screens/ProfileTitleMenu.js).
+  const tabsThreshold = useSharedValue(0);
+  const titleLive = useTitleLive(scrollY, tabsThreshold);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuSV = useSharedValue(0);
   const glowParallax = useAnimatedStyle(() => {
     const y = Math.max(0, Math.min(scrollY.value, 700));
     return still
@@ -465,7 +471,7 @@ function ProfileContent() {
                 onPress={() => goBackSafe(router)}
                 accessibilityLabel="Retour"
               />
-              <Text style={styles.topTitle}>Profil</Text>
+              <ProfileTitleButton live={titleLive} open={menuSV} onPress={() => setMenuOpen((v) => !v)} />
               <IconButton
                 icon="gear"
                 haptic={haptic.light}
@@ -504,7 +510,9 @@ function ProfileContent() {
                 handle={myHandle}
                 onEditHandle={() => setHandleSheet(true)}
               />
-              <ProfileTabs value={tab} onChange={requestTab} badge={requestCount} />
+              <View onLayout={(e) => { tabsThreshold.value = e.nativeEvent.layout.y + 24; }}>
+                <ProfileTabs value={tab} onChange={requestTab} badge={requestCount} />
+              </View>
 
               {/* Changement de rubrique en douceur (hooks/useTabSwap.js) : l'ancien contenu s'efface, un
                   squelette tient la place pendant que le nouveau se monte derrière, puis il apparaît. */}
@@ -637,6 +645,17 @@ function ProfileContent() {
               </WipeReveal>
               )}
             </Animated.ScrollView>
+
+            {/* Rubriques rappelées depuis le titre une fois la page défilée (ProfileTitleMenu.js). */}
+            <ProfileTitlePanel
+              open={menuOpen && titleLive}
+              openSV={menuSV}
+              scrollY={scrollY}
+              tab={tab}
+              badge={requestCount}
+              onChange={setTab}
+              onClose={() => setMenuOpen(false)}
+            />
 
             {/* Toutes les vues d'« Activité » affichées : le sélecteur reste en bas pour revenir à une vue. */}
             {swap.shown === 'stats' && !swap.swapping && activityFloat && (

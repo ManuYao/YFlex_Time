@@ -49,7 +49,7 @@ function TabLabel({ label, active, still, compact = false }) {
 // Style « Ta couleur » (08/12/2026) : des pastilles séparées en verre léger ; une pastille
 // blanche GLISSE sous la rubrique ouverte (texte noir). Position et largeur mesurées sur les
 // vraies pastilles, animées sur le fil d'interface.
-export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE_TABS, compact = false }) {
+export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE_TABS, compact = false, rowStyle, solid = false }) {
   const still = useProfileStill();
   const layouts = useRef({});
   const x = useSharedValue(0);
@@ -80,8 +80,8 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
   }));
 
   const row = (
-    <View style={[styles.row, compact && styles.rowCompact]} accessibilityRole="tablist">
-      <Animated.View style={[styles.indicator, indicator]} pointerEvents="none" />
+    <View style={[styles.row, compact && styles.rowCompact, rowStyle]} accessibilityRole="tablist" pointerEvents={solid ? 'box-none' : 'auto'}>
+      <Animated.View style={[styles.indicator, solid && styles.indicatorSolid, indicator]} pointerEvents="none" />
       {tabs.map((tab) => {
         const active = tab.id === value;
         return (
@@ -102,7 +102,7 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={tab.label}
-              style={[styles.tab, compact && styles.tabCompact]}
+              style={[styles.tab, compact && styles.tabCompact, solid && (active ? styles.tabSolidOn : styles.tabSolid)]}
             >
               <TabLabel label={tab.label} active={active} still={still} compact={compact} />
               {tab.id === 'community' && badge > 0 && <View style={styles.dot} />}
@@ -153,6 +153,11 @@ const styles = StyleSheet.create({
   // l'ouverture ferait sauter la pastille blanche au lieu de la faire glisser.
   label: { fontFamily: fonts.sansBold, fontSize: 14, color: LABEL_OFF },
   // Version serrée (4 rubriques ou plus sur une ligne : la page Analyse avancée).
+  // Variante pleine (panneau du titre du Profil) : pastilles opaques, pour qu'on ne lise pas le contenu
+  // qui défile derrière, sans aucun rectangle de fond (chaque pastille est son propre fond arrondi).
+  indicatorSolid: { backgroundColor: '#2E2E2E' },
+  tabSolid: { backgroundColor: '#161616' },
+  tabSolidOn: { backgroundColor: 'transparent' },
   rowCompact: { gap: 6 },
   tabCompact: { paddingHorizontal: 12 },
   labelCompact: { fontSize: 13 },
