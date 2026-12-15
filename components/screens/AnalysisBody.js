@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { SummaryHero } from '../common/FoldGroup';
+import { ScrollRevealGroup } from '../common/ScrollReveal';
 import { SkeletonBlock, SkeletonGroup, SkeletonLayer } from '../common/Skeleton';
 import WipeReveal from '../common/WipeReveal';
 import GameStatsCards from './GameStatsCards';
@@ -80,7 +81,9 @@ export default function AnalysisBody({ stats, gameStats, sessionsHero, gamesHero
         <View style={styles.noTabs} />
       )}
 
-      <View>
+      {/* Le groupe ajoute la place du chapitre (sous le résumé et les puces) à celle de ses cartes, qui se révèlent au
+          fil du doigt (components/common/ScrollReveal.js). */}
+      <ScrollRevealGroup>
         <WipeReveal wipe={bodySwap.wipe} armed={bodySwap.armed} fade={bodySwap.fade}>
           {shown === 'games' ? (
             <View style={styles.chapter}>
@@ -99,7 +102,7 @@ export default function AnalysisBody({ stats, gameStats, sessionsHero, gamesHero
             </SkeletonGroup>
           </SkeletonLayer>
         )}
-      </View>
+      </ScrollRevealGroup>
     </View>
   );
 }

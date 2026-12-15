@@ -1012,7 +1012,7 @@ function ScrollRevealDemo() {
       >
         <ScrollRevealScope scroll={scroll}>
           {REVEAL_LINES.map((line) => (
-            <ScrollReveal key={line}>
+            <ScrollReveal key={line} byZone>
               <Text style={styles.revealLine}>{line}</Text>
             </ScrollReveal>
           ))}

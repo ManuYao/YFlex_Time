@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,7 +15,8 @@ import MixLibrarySheet from '../components/common/MixLibrarySheet';
 import MixShareSheet from '../components/common/MixShareSheet';
 import MixPublicSheet from '../components/common/MixPublicSheet';
 import { MIX_COLOR } from '../components/common/MixPill';
-import Reveal from '../components/common/Reveal';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import { SoftFill } from '../components/common/SoftSurface';
 import { SURFACE_END, SURFACE_HIGHLIGHT, SURFACE_START, tint } from '../lib/softSurface';
 import { useTimers } from '../contexts/TimersContext';
@@ -50,6 +52,7 @@ const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
  */
 export default function MixHub() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const { height: screenH } = useWindowDimensions();
   const {
     timers,
@@ -162,16 +165,20 @@ export default function MixHub() {
           />
         </View>
 
-        <ScrollView
+        <Animated.ScrollView
+          {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
+          {/* Les boîtes arrivent en cascade ; celles qui sont sous le bord du bas se révèlent au fil du doigt
+              (components/common/RevealBox.js, effet E24, 15/12/2026). */}
+          <ScrollRevealScope scroll={revealScroll}>
           {/* ── Ton MIX ── */}
-          <Reveal
+          <RevealBox
             index={0}
-            style={[styles.current, { boxShadow: `${SURFACE_HIGHLIGHT}, 0 14px 34px -18px ${tint(mixBg[0], 0.4)}` }]}
+            innerStyle={[styles.current, { boxShadow: `${SURFACE_HIGHLIGHT}, 0 14px 34px -18px ${tint(mixBg[0], 0.4)}` }]}
           >
             {/* Fond translucide (08/12/2026, « trop fort ») : la couleur du MIX se fond dans le décor
                 au lieu d'un aplat saturé cerné d'un trait. */}
@@ -254,11 +261,12 @@ export default function MixHub() {
                     } cette semaine`}
               </Text>
             )}
-          </Reveal>
+          </RevealBox>
 
           {/* ── Bibliothèque et partage ── */}
           <Text style={styles.sectionTitle}>RETROUVER ET PARTAGER</Text>
-          <View style={styles.tiles}>
+          {/* Le groupe ajoute la place de la grille à celle de ses tuiles. */}
+          <ScrollRevealGroup style={styles.tiles}>
             <Tile
               index={1}
               icon="list"
@@ -307,10 +315,10 @@ export default function MixHub() {
               summary="Tes mix en ligne"
               onPress={() => setSheet('mine')}
             />
-          </View>
+          </ScrollRevealGroup>
 
           {/* ── Depuis le planning ── */}
-          <Reveal index={7}>
+          <RevealBox index={7}>
             <PressTap
               onPress={() => router.push({ pathname: '/history', params: { page: 'planning' } })}
               onHapticIn={haptic.light}
@@ -332,8 +340,9 @@ export default function MixHub() {
               {!isPremium && <AppIcon name="crown" size={14} color="#F0C954" />}
               <Text style={styles.chevron}>›</Text>
             </PressTap>
-          </Reveal>
-        </ScrollView>
+          </RevealBox>
+          </ScrollRevealScope>
+        </Animated.ScrollView>
       </SafeAreaView>
 
       {/* Feuilles hors SafeAreaView : elles ajoutent elles-mêmes la zone sûre du bas. */}
@@ -393,7 +402,10 @@ export default function MixHub() {
 
 function Tile({ icon, title, summary, onPress, index, muted = false }) {
   return (
-    <Reveal index={index} style={[styles.tileWrap, muted && styles.tileMuted]}>
+    <RevealBox index={index} style={styles.tileWrap} innerStyle={styles.tileFill}>
+      {/* La tuile grisée porte sa transparence sur sa propre vue : posée sur la boîte qui arrive, elle était
+          écrasée par l'animation d'arrivée (qui finit à 1) et la tuile ne paraissait plus grisée. */}
+      <View style={[styles.tileFill, muted && styles.tileMuted]}>
       <PressTap
         onPress={onPress}
         // Vibre au toucher (une seule fois de suite) ; une tuile grisée n'en a pas : openShare
@@ -416,7 +428,8 @@ function Tile({ icon, title, summary, onPress, index, muted = false }) {
           {summary}
         </Text>
       </PressTap>
-    </Reveal>
+      </View>
+    </RevealBox>
   );
 }
 
@@ -424,6 +437,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   // Tuile pas disponible pour l'instant (mix qui n'est pas encore à moi).
   tileMuted: { opacity: 0.45 },
+  tileFill: { flexGrow: 1 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',

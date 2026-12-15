@@ -20,6 +20,8 @@ import ProfileTabSkeleton from '../components/screens/ProfileTabSkeleton';
 import { SkeletonLayer } from '../components/common/Skeleton';
 import useTabSwap from '../hooks/useTabSwap';
 import WipeReveal from '../components/common/WipeReveal';
+import RevealBox from '../components/common/RevealBox';
+import ScrollReveal, { ScrollRevealGroup, ScrollRevealScope } from '../components/common/ScrollReveal';
 import ProfileHeader from '../components/screens/ProfileHeader';
 import ProfileAccount from '../components/screens/ProfileAccount';
 import ProfileAnalytics from '../components/screens/ProfileAnalytics';
@@ -52,7 +54,7 @@ import { computeLevel, displayLevel, LEVEL_MAX_KEY } from '../lib/levelShape';
 import ProfileLevel from '../components/screens/ProfileLevel';
 import ProfileWeek from '../components/screens/ProfileWeek';
 import ProfileGlow from '../components/screens/ProfileGlow';
-import { ProfileReveal, useProfileStill } from '../components/screens/profileMotion';
+import { useProfileStill } from '../components/screens/profileMotion';
 import BioSheet from '../components/common/BioSheet';
 import { pickProfileAccent, sessionsToNextLevel, buildWeek } from '../lib/profileLookShape';
 import { setCurtainAccent } from '../lib/pageCurtain';
@@ -187,6 +189,10 @@ function ProfileContent() {
   const onScroll = useAnimatedScrollHandler((e) => {
     scrollY.value = e.contentOffset.y;
   });
+  // Boîtes qui se révèlent au fil du doigt (components/common/ScrollReveal.js, effet E24) : le même défilement, plus la
+  // hauteur visible de la liste.
+  const listH = useSharedValue(0);
+  const revealScroll = useMemo(() => ({ scrollY, viewH: listH }), [scrollY, listH]);
   // Titre cliquable une fois les rubriques sorties de l'écran (components/screens/ProfileTitleMenu.js).
   const tabsThreshold = useSharedValue(0);
   const titleLive = useTitleLive(scrollY, tabsThreshold);
@@ -491,7 +497,11 @@ function ProfileContent() {
               fadingEdgeLength={SOFT_EDGE}
               onScroll={onScroll}
               scrollEventThrottle={16}
+              onLayout={(e) => {
+                listH.value = e.nativeEvent.layout.height;
+              }}
             >
+              <ScrollRevealScope scroll={revealScroll}>
               {ready && (
               <WipeReveal wipe={wipe}>
               <ProfileHeader
@@ -515,13 +525,16 @@ function ProfileContent() {
               </View>
 
               {/* Changement de rubrique en douceur (hooks/useTabSwap.js) : l'ancien contenu s'efface, un
-                  squelette tient la place pendant que le nouveau se monte derrière, puis il apparaît. */}
-              <View>
+                  squelette tient la place pendant que le nouveau se monte derrière, puis il apparaît.
+                  Chaque rubrique est faite de BOÎTES (RevealBox) : elles arrivent l'une après l'autre, et celles qui
+                  sont sous le bord du bas se révèlent au fil du doigt (15/12/2026). Le groupe ajoute la place des
+                  rubriques (sous l'en-tête) à celle de leurs boîtes. */}
+              <ScrollRevealGroup>
               <WipeReveal wipe={swap.wipe} armed={swap.armed} fade={swap.fade}>
               {swap.shown === 'me' && (
                 <>
                   {/* Les tuiles arrivent l'une après l'autre (components/screens/profileMotion.js). */}
-                  <ProfileReveal index={0}>
+                  <RevealBox index={0}>
                     {shareWrap('progress', <ProfileLevel
                       level={levelView.level}
                       into={levelView.into}
@@ -530,27 +543,32 @@ function ProfileContent() {
                       accent={accent.color}
                       sessionsLeft={sessionsLeft}
                     />, undefined, 28, { bottom: STACK_GAP }, SHARE_RESERVE_BARE)}
-                  </ProfileReveal>
-                  <ProfileWeek sessions={sessions} stats={stats} level={levelView.level} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
-                  <ProfileReveal index={4}>
+                  </RevealBox>
+                  {/* « Ta semaine » garde sa propre cascade (ses tuiles arrivent l'une après l'autre) ; au défilement, elle
+                      se révèle comme UNE boîte. */}
+                  <ScrollReveal>
+                    <ProfileWeek sessions={sessions} stats={stats} level={levelView.level} accent={accent.color} revealFrom={1} shareWrap={shareWrap} />
+                  </ScrollReveal>
+                  <RevealBox index={4}>
                     <ProfileSeasonRow
                       sessions={sessions}
                       revealIndex={4}
                       onOpen={(key) => router.push({ pathname: '/season-recap', params: { key } })}
                     />
-                  </ProfileReveal>
-                  <ProfileReveal index={5}>
+                  </RevealBox>
+                  <RevealBox index={5}>
                     {shareWrap('showcase', <ProfileGamification
                       evaluation={trophyEval}
                       onOpenAllTrophies={() => router.push('/trophies')}
                       onOpenTrophy={(state, tierIndex) => setTrophySheet({ state, tierIndex })}
                     />, undefined, 28, { top: 0, bottom: 24 }, SHARE_RESERVE_BARE)}
-                  </ProfileReveal>
+                  </RevealBox>
                 </>
               )}
 
+              {/* Stats (15/12/2026, « pas d'animation d'apparition ») : la rubrique n'est plus UN seul bloc, chaque
+                  section est sa propre boîte (components/screens/ProfileAnalytics.js) et arrive à son tour. */}
               {swap.shown === 'stats' && (
-                <ProfileReveal index={0}>
                 <ProfileAnalytics
                   shareWrap={shareWrap}
                   shareEdit={editMode}
@@ -576,23 +594,24 @@ function ProfileContent() {
                     // « Progression » (courbe des charges) : locale, jamais partagée ; se cache toute seule sans donnée.
                     return (
                       <>
-                        <ProfileStrength entries={loadRows} />
-                        {weightBlock}
+                        <RevealBox index={2}>
+                          <ProfileStrength entries={loadRows} />
+                        </RevealBox>
+                        <RevealBox index={3}>{weightBlock}</RevealBox>
                       </>
                     );
                   })()}
                 />
-                </ProfileReveal>
               )}
 
               {swap.shown === 'community' && (
                 <>
                   {/* Rythme de la rubrique : une grande tuile d'entrée, puis une pause avant chaque
                       section (index 0, 2, 4, 6 = 140 ms entre deux arrivées au lieu de 70). */}
-                  <ProfileReveal index={0}>
+                  <RevealBox index={0}>
                     <ProfilePeopleRow badge={requestCount} onOpen={() => router.push('/people')} />
-                  </ProfileReveal>
-                  <ProfileReveal index={2}>
+                  </RevealBox>
+                  <RevealBox index={2}>
                     <ProfileLeaderboard
                       meId={user?.id}
                       pseudo={profile?.pseudo}
@@ -604,14 +623,14 @@ function ProfileContent() {
                       tag={editMode ? 'Visible par défaut' : null}
                       onOpenPerson={(card) => router.push({ pathname: '/user-profile', params: { id: card.userId } })}
                     />
-                  </ProfileReveal>
+                  </RevealBox>
                   {/* Mode partage : mes mix partagés, visibles par défaut (déjà publics dans le fil). */}
                   {editMode && user && (
-                    <ProfileReveal index={3}>
+                    <RevealBox index={3}>
                       <ProfileSharedMixes ownerId={user.id} tag="Visible par défaut" refreshKey={feedRefresh} showEmpty onOpen={() => setOwnMixesSheet(true)} />
-                    </ProfileReveal>
+                    </RevealBox>
                   )}
-                  <ProfileReveal index={4}>
+                  <RevealBox index={4}>
                   <ProfilePublicCard
                     handle={myHandle}
                     onEditHandle={() => setHandleSheet(true)}
@@ -624,15 +643,15 @@ function ProfileContent() {
                     onAskRemove={() => setRemovePublicConfirm(true)}
                     onPreview={() => user && router.push({ pathname: '/user-profile', params: { id: user.id } })}
                   />
-                  </ProfileReveal>
-                  <ProfileReveal index={6}>
+                  </RevealBox>
+                  <RevealBox index={6}>
                     <ProfileMixShare
                       onOpenPublic={() => setPublicMixSheet(true)}
                       onOpenHub={() => router.push('/mix-hub')}
                       onPublish={handlePublishMix}
                       refreshKey={feedRefresh}
                     />
-                  </ProfileReveal>
+                  </RevealBox>
                 </>
               )}
               </WipeReveal>
@@ -641,9 +660,10 @@ function ProfileContent() {
                   <ProfileTabSkeleton tab={tab} />
                 </SkeletonLayer>
               )}
-              </View>
+              </ScrollRevealGroup>
               </WipeReveal>
               )}
+              </ScrollRevealScope>
             </Animated.ScrollView>
 
             {/* Rubriques rappelées depuis le titre une fois la page défilée (ProfileTitleMenu.js). */}

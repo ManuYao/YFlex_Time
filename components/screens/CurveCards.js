@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Chip from '../common/Chip';
 import CumulativeChart from '../common/CumulativeChart';
 import FoldPanel from '../common/FoldPanel';
+import RevealBox from '../common/RevealBox';
 import MultiLineChart from '../common/MultiLineChart';
 import RadarChart from '../common/RadarChart';
 import ScatterChart from '../common/ScatterChart';
@@ -78,6 +79,7 @@ function RadarCard({ sessions }) {
   ];
 
   return (
+    <RevealBox index={0}>
     <FoldPanel
       title="Équilibre musculaire"
       subtitle={`Part de ton temps de travail par groupe · ${radar.days} derniers jours`}
@@ -111,6 +113,7 @@ function RadarCard({ sessions }) {
         </Text>
       ) : null}
     </FoldPanel>
+    </RevealBox>
   );
 }
 
@@ -132,6 +135,7 @@ function CumulativeCard({ sessions }) {
   const total = cur.values.length ? cur.values[cur.values.length - 1] : 0;
 
   return (
+    <RevealBox index={3}>
     <FoldPanel
       title="Ton année en cumul"
       subtitle="Semaine après semaine, une courbe par année"
@@ -169,6 +173,7 @@ function CumulativeCard({ sessions }) {
       {cum.projection ? <Text style={styles.caption}>Le pointillé prolonge ta courbe au rythme des 8 dernières semaines.</Text> : null}
       <RemarkBox remark={cumulativeRemark(cum)} />
     </FoldPanel>
+    </RevealBox>
   );
 }
 
@@ -181,6 +186,7 @@ function FormatWeeksCard({ sessions, timers }) {
   if (!f.enough) return null;
 
   return (
+    <RevealBox index={3}>
     <FoldPanel title="Tes formats, semaine après semaine" subtitle={`${f.weeks} dernières semaines`}>
       <Legend>
         {f.series.map((s) => (
@@ -197,6 +203,7 @@ function FormatWeeksCard({ sessions, timers }) {
       <MultiLineChart labels={f.labels} series={f.series} hidden={hidden} maxValue={f.maxValue} />
       <RemarkBox remark={formatWeeksRemark(f)} />
     </FoldPanel>
+    </RevealBox>
   );
 }
 
@@ -209,6 +216,7 @@ function ScatterCard({ sessions, timers }) {
   if (!sc.enough) return null;
 
   return (
+    <RevealBox index={3}>
     <FoldPanel
       title="Durée et effort"
       subtitle={`Un chrono = un point · ${sc.days} derniers jours`}
@@ -224,6 +232,7 @@ function ScatterCard({ sessions, timers }) {
       <Text style={styles.caption}>La ligne pointillée est le maximum possible (effort = durée) ; la ligne pleine, ta tendance.</Text>
       <RemarkBox remark={scatterRemark(sc)} />
     </FoldPanel>
+    </RevealBox>
   );
 }
 
