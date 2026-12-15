@@ -13,6 +13,7 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useKeyboardHeight, scrollToFocusedInput } from '../hooks/useKeyboardHeight';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
+import { SOFT_FIELD, SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
 import { validatePseudo } from '../lib/profile';
 import { DANGER } from '../lib/buttonTokens';
 import { SOFT_EDGE } from '../lib/softEdge';
@@ -353,10 +354,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   input: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
+    ...SOFT_FIELD,
     paddingHorizontal: 16,
     paddingVertical: 15,
     fontFamily: fonts.sansSemibold,
@@ -364,8 +362,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   inputBad: {
-    borderColor: DANGER,
-    borderWidth: 1.5,
+    boxShadow: `inset 0 0 0 1.5px ${DANGER}`,
   },
   errorText: {
     fontFamily: fonts.sansSemibold,
@@ -409,10 +406,9 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   noticeBox: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    borderRadius: SURFACE_RADIUS.tile,
     padding: 18,
   },
   noticeText: {
