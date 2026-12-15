@@ -8,6 +8,7 @@ import IconButton from '../components/common/IconButton';
 import { TIMERS, getModeGuide } from '../lib/timers-config';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
+import { SPACE } from '../lib/spacing';
 import { getTokens } from '../lib/tokens';
 import { useHaptic } from '../hooks/useHaptic';
 import { SOFT_EDGE } from '../lib/softEdge';
@@ -78,8 +79,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 6,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.sm,
   },
   topBarGhost: {
     width: 44,
@@ -91,7 +92,7 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 24,
     paddingTop: 8,
-    paddingBottom: 40,
+    paddingBottom: SPACE.xxxl,
   },
   iconBox: {
     width: 52,
@@ -117,16 +118,16 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 15,
     lineHeight: 21,
-    marginBottom: 28,
+    marginBottom: SPACE.xxl,
   },
   section: {
-    marginBottom: 22,
+    marginBottom: SPACE.xl,
   },
   sectionTitle: {
     fontFamily: fonts.sansBold,
     fontSize: 15,
     letterSpacing: -0.2,
-    marginBottom: 7,
+    marginBottom: SPACE.sm,
   },
   sectionText: {
     fontFamily: fonts.sansMedium,

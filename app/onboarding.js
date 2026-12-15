@@ -224,7 +224,7 @@ export default function Onboarding() {
                 </Text>
 
                 {item.id === 'welcome' && (
-                  <View style={[styles.betaBadge, { borderColor: slideDim }]}>
+                  <View style={[styles.betaBadge, { backgroundColor: slideDim }]}>
                     <Text style={[styles.betaBadgeText, { color: slideMuted }]}>VERSION BÊTA</Text>
                   </View>
                 )}
@@ -345,7 +345,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1,
   },
   betaBadgeText: {
     fontFamily: fonts.sansBold,
