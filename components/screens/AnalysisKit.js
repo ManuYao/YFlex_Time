@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.06)',
     marginTop: 2,
   },
-  sourceText: { fontFamily: fonts.monoBold, fontSize: 9.5, lineHeight: 13, letterSpacing: 1.6, color: 'rgba(255,255,255,0.4)' },
+  sourceText: { fontFamily: fonts.monoBold, fontSize: 9.5, lineHeight: 13, letterSpacing: 1.6, color: 'rgba(255,255,255,0.5)' },
   // Ouverture de chapitre
   intro: { paddingHorizontal: 4, paddingTop: 8 },
   kickRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
