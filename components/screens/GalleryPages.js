@@ -16,6 +16,7 @@ import MorphDialog from '../common/MorphDialog';
 import { NewMixForm } from '../common/NewMixDialog';
 import { DEFAULT_NEW_MIX_PLACE } from '../../lib/newMixShape';
 import RollingNumber from '../common/RollingNumber';
+import RollText from '../common/RollText';
 import ScrollReveal, { ScrollRevealScope, useScrollReveal } from '../common/ScrollReveal';
 import WaveGrid from '../common/WaveGrid';
 import WipeReveal from '../common/WipeReveal';
@@ -941,6 +942,35 @@ function CounterDemo() {
   );
 }
 
+// Le temps du chrono (15/12/2026) : chaque seconde se pose d'emblée, le temps ROULE seulement quand la phase change
+// (travail 0:08 ↔ repos 0:05 ici, pour voir le passage vite). Démo seulement : la vraie séance garde son moteur.
+const CHRONO_PHASES = [
+  { label: 'TRAVAIL', secs: 8 },
+  { label: 'REPOS', secs: 5 },
+];
+const chronoText = (s) => `00:${String(s).padStart(2, '0')}`;
+function ChronoRollDemo() {
+  const [step, setStep] = useState({ phase: 0, left: CHRONO_PHASES[0].secs, round: 1 });
+  useEffect(() => {
+    const id = setInterval(() => {
+      setStep((s) => {
+        if (s.left > 1) return { ...s, left: s.left - 1 };
+        const phase = (s.phase + 1) % CHRONO_PHASES.length;
+        return { phase, left: CHRONO_PHASES[phase].secs, round: phase === 0 ? (s.round % 8) + 1 : s.round };
+      });
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+  const p = CHRONO_PHASES[step.phase];
+  return (
+    <View style={styles.counterBox}>
+      <Text style={styles.lineSub}>{p.label}</Text>
+      <RollText text={chronoText(step.left)} rollKey={`${p.label}#${step.round}`} style={COUNTER_TEXT} lineHeight={78} />
+      <RollText text={`${step.round}/8`} style={[COUNTER_TEXT, { fontSize: 20 }]} lineHeight={26} />
+    </View>
+  );
+}
+
 // Vague de cases : la grille de l'activité, case du jour en jaune.
 // Le chiffre d'une case (de démonstration : un nombre de séances entre 0 et 9, toujours le même pour une même case).
 const waveValue = (r, c) => (r * 7 + c * 3 + ((r * c) % 4)) % 10;
@@ -1016,6 +1046,12 @@ export function EffectsPage() {
         </Text>
       </Demo>
       <Demo
+        title="7 bis · Le temps du chrono"
+        note="Ta décision du 15/12 : chaque seconde se pose d'emblée (chiffre net, lisible de loin) ; le temps roule seulement quand la phase change, et le petit compteur de tours roule quand il change. Ici le travail dure 8 s et le repos 5 s pour voir le passage."
+      >
+        <ChronoRollDemo />
+      </Demo>
+      <Demo
         title="8 · Vague de cases"
         note="Pour la grille d'activité du Profil : les cases arrivent en diagonale depuis le coin en haut à gauche (la case du jour en jaune), chacune grossit en s'éclaircissant. Touche une case : son chiffre s'écrit dedans (un seul à la fois, jamais une bulle par-dessus les voisines) ; retouche-la pour l'éteindre."
       >
@@ -1066,10 +1102,10 @@ const RULE_ROWS = [
   ['Fonte du squelette', '1 s, bord très doux, droite → gauche', 'quand l\'écran est prêt'],
   ['Un effet à la fois', 'fonte → cascade → chiffres, barres, vague', 'jamais deux animations qui se chevauchent'],
   ['Bouton qui s\'ouvre', '0,52 s (retour 0,42 s)', 'confirmations choisies, un seul effet important à la fois'],
-  ['Compteur à rouleau', '0,65 s par chiffre', 'un chiffre qui change'],
+  ['Compteur à rouleau', '0,65 s par chiffre', 'un chiffre qui change ; le chrono : seulement au changement de phase'],
   ['Vague de cases', '1,1 s au plus en tout', 'grille d\'activité'],
   ['Immobile', '0', '« Réduire les animations », ou téléphone chaud / batterie faible (niveau 2)'],
-  ['Jamais touché', '—', 'intro, transition de lancement « FLEX », décompte 3-2-1, séance'],
+  ['Jamais touché', '—', 'intro, transition de lancement « FLEX », décompte 3-2-1, moteur de la séance'],
   ['Jamais deux éléments l\'un sur l\'autre', '—', 'tout calque ajouté dans un bloc réserve sa place'],
 ];
 
