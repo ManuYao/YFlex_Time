@@ -18,6 +18,7 @@ import BadgeDetailSheet from './BadgeDetailSheet';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { getBadgeProgress } from '../../lib/badges';
+import { reactivateHomeHints } from '../../lib/homeHints';
 import BadgeMedal, { TIER_PALETTE } from './BadgeMedal';
 import { D, easeImpact, springSheet } from '../../lib/animations';
 
@@ -180,7 +181,12 @@ export default function ModeStatsSheet({ timer, stats, screenH, blurTargetRef, o
           icon="help"
           label="Comment ça marche ?"
           haptic={haptic.light}
-          onPress={() => setShowHowTo(true)}
+          onPress={() => {
+            setShowHowTo(true);
+            // Il se renseigne sur un mode : les aides de l'accueil reviennent, le cercle repart
+            // de zéro (lib/homeHints.js).
+            reactivateHomeHints();
+          }}
         />
       </Animated.View>
 
