@@ -91,8 +91,8 @@ export default function ProgressionSheet({ screenH, suggestion, onAdjust, onClos
             variant="solid"
             fullWidth
             label="Ajuster la charge"
+            haptic={haptic.medium}
             onPress={() => {
-              haptic.medium();
               adjustRef.current = true;
               close();
             }}

@@ -226,11 +226,10 @@ export function ActivityCard({ view, onNext = null, count = 1, position = 0 }) {
 export function ModeToggle({ mode, onChange, floating = false }) {
   const item = (value, label) => (
     <PressTap
+      selected={mode === value}
+      onHapticIn={haptic.selection}
       onPress={() => {
-        if (mode !== value) {
-          haptic.selection();
-          onChange(value);
-        }
+        if (mode !== value) onChange(value);
       }}
       tapScale={0.96}
       style={[styles.seg, mode === value && styles.segOn]}
@@ -263,11 +262,10 @@ function ShareFilter({ value, onChange }) {
       {SHARE_FILTERS.map((f) => (
         <PressTap
           key={f}
+          selected={value === f}
+          onHapticIn={haptic.selection}
           onPress={() => {
-            if (value !== f) {
-              haptic.selection();
-              onChange(f);
-            }
+            if (value !== f) onChange(f);
           }}
           tapScale={0.96}
           style={[styles.seg, styles.segCompact, value === f && styles.segOn]}

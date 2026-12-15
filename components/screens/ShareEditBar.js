@@ -49,8 +49,8 @@ export default function ShareEditBar({
           )}
           {anyOn && <Button variant="ghost" size="sm" label="Tout cacher" haptic={haptic.light} onPress={onHideAll} />}
           <PressTap
+            onHapticIn={haptic.medium}
             onPress={() => {
-              haptic.medium();
               onDone?.();
             }}
             containerStyle={styles.done}

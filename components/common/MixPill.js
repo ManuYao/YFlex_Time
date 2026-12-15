@@ -28,8 +28,8 @@ export default function MixPill({ label = 'MIX ET PARTAGE', style }) {
 
   return (
     <PressTap
+      onHapticIn={haptic.light}
       onPress={() => {
-        haptic.light();
         router.push('/mix-hub');
       }}
       tapScale={0.95}

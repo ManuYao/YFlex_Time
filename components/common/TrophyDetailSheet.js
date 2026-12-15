@@ -127,8 +127,8 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
             variant="glass"
             fullWidth
             label="Fermer"
+            haptic={haptic.light}
             onPress={() => {
-              haptic.light();
               close();
             }}
           />
