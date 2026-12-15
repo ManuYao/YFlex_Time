@@ -42,6 +42,13 @@ const emptyCategoryDraft = () => ({
   text: CATEGORY_PALETTE[0].text,
 });
 
+// Clé de tri : minuscules, sans accents (« Écarté » = « ecarte »).
+const alphaKey = (label) =>
+  String(label || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
 export default function ExerciseLibrarySheet({
   screenH,
   blockName,
@@ -154,13 +161,15 @@ export default function ExerciseLibrarySheet({
   // Musculation…) sauf si la personne demande « Tout voir ». Ceux qu'elle a créés
   // ne sont jamais filtrés.
   const filtered = hasDisciplineFilter(disciplineIds) && !showAll;
+  // Rangés par ordre alphabétique (retour du 11/12/2026), exercices d'origine et créés mélangés ; sans
+  // tenir compte des accents ni des majuscules (« Écarté » se range avec les E).
   const exercises = [
     ...(filtered
       ? filterExercisesByDisciplines(category.exercises, disciplineIds)
       : category.exercises
     ).map((label) => ({ label, custom: false })),
     ...customInCategory.map((e) => ({ label: e.label, custom: true })),
-  ];
+  ].sort((a, b) => alphaKey(a.label).localeCompare(alphaKey(b.label)));
   const trimmed = customName.trim();
   const draftLabel = draft.label.trim();
 
