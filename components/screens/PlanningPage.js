@@ -46,6 +46,8 @@ import ChipRow from '../common/ChipRow';
 import { findProgressionAdvice } from '../../lib/progression';
 import BlockTagsSheet from '../common/BlockTagsSheet';
 import BlockEvolutionSheet from '../common/BlockEvolutionSheet';
+import BlockMatchCard from './BlockMatchCard';
+import { canShowMatch, listMatchBlocks, pickPair } from '../../lib/blockMatchShape';
 import MiniCurve from '../common/MiniCurve';
 import { usePremiumGate } from '../../hooks/usePremiumGate';
 import { loadBlockLoads } from '../../lib/blockLoads';
@@ -449,6 +451,15 @@ function PlanningContent({
 
   const findBlock = (id) => dayState.blocks.find((b) => b.id === id);
 
+  // « Match des blocs » (15/12/2026) : dès 2 blocs dans la semaine, une carte sous les blocs ouvre la page qui
+  // les compare (app/block-match.js). Les deux blocs annoncés : ceux du jour affiché d'abord.
+  const matchPair = useMemo(() => {
+    const list = listMatchBlocks(planning, DAYS);
+    if (!canShowMatch(list)) return null;
+    const ids = pickPair(list, { dayKey });
+    return ids ? ids.map((id) => list.find((x) => x.id === id)) : null;
+  }, [planning, dayKey]);
+
   const handleArchiveToggle = async (key) => {
     const isArchivedDay = !!(planning[key] ?? {}).archivedAt;
     if (isArchivedDay) {
@@ -651,6 +662,20 @@ function PlanningContent({
             ))
           )}
           </Reveal>
+          )}
+          {planningLoaded && matchPair && (
+            <Reveal index={2}>
+              <BlockMatchCard
+                a={matchPair[0]}
+                b={matchPair[1]}
+                onPress={() =>
+                  router.push({
+                    pathname: '/block-match',
+                    params: { a: matchPair[0].id, b: matchPair[1].id, day: dayKey },
+                  })
+                }
+              />
+            </Reveal>
           )}
         </View>
         <Animated.View style={keyboardSpacer} />
