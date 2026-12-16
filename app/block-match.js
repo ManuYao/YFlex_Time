@@ -375,8 +375,8 @@ function MaximaCard({ view, blocks, showAll, onToggle }) {
       <BigCard>
         <View style={styles.keysTop}>
           <Key color={DIM} label="Au départ" />
-          <Key kind="sign" glyph="+" color={GREEN} hint="Ce que tu as pris" />
-          <Key kind="sign" glyph="−" color={DOWN} hint="Ce que tu as perdu" />
+          <Key kind="sign" glyph="+" color={GREEN} label="Pris" hint="Ce que tu as pris" />
+          <Key kind="sign" glyph="−" color={DOWN} label="Perdu" hint="Ce que tu as perdu" />
         </View>
         <View style={styles.maxRows}>
           {rows.map((r, i) => {
