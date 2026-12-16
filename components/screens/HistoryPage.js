@@ -24,6 +24,7 @@ import { SoftFill } from '../common/SoftSurface';
 import { SPACE } from '../../lib/spacing';
 import { ROUND_SIZE } from '../../lib/buttonTokens';
 import MixPill from '../common/MixPill';
+import CollapsingTitle, { CollapsedBarTitle } from '../common/CollapsingHeader';
 import RollingNumber from '../common/RollingNumber';
 import RollText from '../common/RollText';
 import { fitFontSize } from '../../lib/rollingNumberShape';
@@ -233,20 +234,14 @@ function HistoryPage({
           onPress={() => router.push('/settings')}
           accessibilityLabel="Réglages"
         />
+
+        {/* Petit titre de l'en-tête qui se replie : il arrive entre les boutons quand le grand titre est parti. */}
+        <CollapsedBarTitle scrollY={revealScroll.scrollY} title="Mon historique" top={12} bottom={8} />
       </View>
 
-      {/* Titre FIXE (10/12/2026) : l'en-tete qui se replie (CollapsingHeader) provoquait un OutOfMemoryError dans scheduleOnUI sur telephone
-          (boucle de planification des animations, vu avec ET sans gestionnaire de defilement). A reecrire et a tester avant de le remettre.
-          15/12/2026 : l'ecouteur de defilement de l'ancien en-tete (useCollapsingHeader, qui ecrivait une valeur a chaque mouvement sans que rien la lise) est retire aussi. */}
-      <View style={{ paddingHorizontal: 24, paddingBottom: 10 }}>
-        <Text style={{ fontFamily: fonts.sansExtraBold, fontSize: 26, lineHeight: 30, color: '#FFFFFF' }} numberOfLines={1}>
-          Mon historique
-        </Text>
-        <Text style={{ fontFamily: fonts.sansMedium, fontSize: 12, lineHeight: 18, color: 'rgba(255,255,255,0.55)' }} numberOfLines={1}>
-          {subtitle}
-        </Text>
-      </View>
-
+      {/* En-tête qui se replie, v2 (16/12/2026) : le grand titre est le premier élément de la liste et défile avec elle.
+          La v1 (10/12) faisait planter l'app (OutOfMemoryError dans scheduleOnUI) : elle animait une hauteur et avait son
+          propre écouteur. La v2 n'anime que des échelles et des opacités, et lit l'écouteur du Défilement (un seul). */}
       <Animated.ScrollView
         {...revealScroll.scrollProps}
         style={styles.list}
@@ -256,6 +251,12 @@ function HistoryPage({
         fadingEdgeLength={SOFT_EDGE}
       >
       <ScrollRevealScope scroll={revealScroll}>
+      <CollapsingTitle
+        scrollY={revealScroll.scrollY}
+        title="Mon historique"
+        subtitle={subtitle}
+        style={styles.bigTitle}
+      />
       <View style={styles.heroRow}>
         <HeroStat
           label="CHRONOS"
@@ -743,6 +744,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 12,
     paddingBottom: 8,
+  },
+  // Grand titre de l'en-tête qui se replie (premier élément de la liste) : mêmes marges que l'ancien titre fixe.
+  bigTitle: {
+    paddingHorizontal: 24,
+    paddingBottom: 10,
   },
 
   heroRow: {
