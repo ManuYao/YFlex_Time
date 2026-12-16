@@ -36,7 +36,7 @@ import { useTimers } from '../contexts/TimersContext';
 import { computeSessionStats } from '../lib/timer-engine';
 import { applyOrder } from '../lib/mixReorder';
 import { buildHistoryEntry, clearSessionDraft } from '../lib/sessionDraft';
-import { recordPlannedLoads } from '../lib/loadJournal';
+import { recordCarriedLoads, recordPlannedLoads } from '../lib/loadJournal';
 import { recordSessionFacts } from '../lib/trophyFacts';
 import { goHomeClean } from '../lib/navigation';
 import { formatClock } from '../lib/formatters';
@@ -190,7 +190,8 @@ export default function EndSession() {
         } catch {}
         // Même construction que la récupération d'une séance interrompue
         // (lib/sessionDraft.js) : une seule définition de l'entrée d'historique.
-        list.push(buildHistoryEntry({ timer, elapsed: elapsedNum, ctx }));
+        const entry = buildHistoryEntry({ timer, elapsed: elapsedNum, ctx });
+        list.push(entry);
         try {
           const streakAfter = computeStreak(list);
           if (streakAfter >= 2 && streakAfter > streakBefore) setStreakUp(streakAfter);
@@ -198,6 +199,9 @@ export default function EndSession() {
         await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(list));
         // Journal des charges : les exercices du Planning menés jusqu'au bout (lib/loadJournal.js).
         await recordPlannedLoads({ timer, elapsed: elapsedNum, ctx });
+        // Bloc du Planning emporté : ses charges sont notées après CHAQUE chrono, tout mode (lib/loadJournal.js).
+        // Un abandon très tôt (en sursis) ne compte pour rien, comme partout.
+        if (!entry.pendingDelete) await recordCarriedLoads({});
         // Exercices menés jusqu'au bout : ils rejoignent la collection (trophée « Collectionneur »).
         await recordSessionFacts({ timer, elapsed: elapsedNum, ctx });
         // La séance est enregistrée : le brouillon n'a plus lieu d'être (sinon
