@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, LinearGradient as SvgGradient, Line, Path, Stop } from 'react-native-svg';
+import Svg, { ClipPath, Defs, LinearGradient as SvgGradient, Line, Path, Rect, Stop } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { BAR, GOLD, GRID } from '../../lib/analysisLook';
+import { BAR, GOLD, GRID, TONES } from '../../lib/analysisLook';
 import { barHeight } from '../../lib/analysisBig';
 import { fonts } from '../../lib/fonts';
 import { withAlpha } from '../../lib/phase-colors';
@@ -14,6 +14,8 @@ import { withAlpha } from '../../lib/phase-colors';
 // lib/analysisLook.js. La géométrie vient de lib/analysisBig.js (pure, testée) : ici on ne fait que dessiner.
 
 const WHITE = '#FFFFFF';
+// Une baisse se dessine en orange (le ton « − » de l'Analyse avancée, lib/analysisLook.js TONES.down), jamais en rouge.
+const DROP = TONES.down.fg;
 const TICK = { fontFamily: fonts.monoRegular, fontSize: 10, color: 'rgba(255,255,255,0.4)' };
 
 /** Donne sa largeur réelle au dessin (`children(width)`), sans jamais lire la taille de l'écran en constante. */
@@ -212,6 +214,21 @@ export function LinesBig({ geo }) {
         ))}
         <Path d={a.area} fill="url(#lineArea)" />
         <Path d={a.d} stroke={a.color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        {/* Les passages où ça baisse : la même courbe, en orange, coupée aux bornes de chaque baisse (a.drops : x0 → x1). */}
+        {a.drops && a.drops.length ? (
+          <>
+            <Defs>
+              {a.drops.map((r, i) => (
+                <ClipPath key={`c${i}`} id={`linesDrop${i}`}>
+                  <Rect x={Number(r.x0)} y={0} width={Math.max(0, Number(r.x1) - Number(r.x0))} height={geo.H} />
+                </ClipPath>
+              ))}
+            </Defs>
+            {a.drops.map((r, i) => (
+              <Path key={`p${i}`} d={a.d} clipPath={`url(#linesDrop${i})`} stroke={DROP} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            ))}
+          </>
+        ) : null}
         <Path d={a.halo} fill={a.color} fillOpacity={0.24} />
         <Path d={a.peak} fill={WHITE} />
       </Svg>
@@ -276,19 +293,26 @@ export function RadarBig({ geo }) {
 // ───────────────────────── Petites légendes ─────────────────────────
 
 /** Un repère de légende : un trait (plein ou pointillé) ou un point, et son mot. */
-export function Key({ color = WHITE, label, kind = 'dot', dashed = false }) {
+export function Key({ color = WHITE, label, kind = 'dot', dashed = false, glyph = '', hint }) {
   return (
-    <View style={styles.key}>
-      {kind === 'line' ? (
+    <View style={styles.key} accessible={!!hint} accessibilityLabel={hint}>
+      {kind === 'sign' ? (
+        // Un signe (+ / −) dans une pastille de la couleur du ton, à la place d'une phrase (demande du 16/12/2026).
+        <View style={[styles.keySign, { backgroundColor: withAlpha(color, 0.18) }]}>
+          <Text style={[styles.keySignText, { color }]}>{glyph}</Text>
+        </View>
+      ) : kind === 'line' ? (
         <Svg width={22} height={6}>
           <Line x1={1} y1={3} x2={21} y2={3} stroke={color} strokeWidth={dashed ? 1.6 : 2} strokeOpacity={dashed ? 0.6 : 1} strokeDasharray={dashed ? '3 4' : undefined} strokeLinecap="round" />
         </Svg>
       ) : (
         <View style={[styles.keyDot, { backgroundColor: color }]} />
       )}
-      <Text style={styles.keyLabel} numberOfLines={1}>
-        {label}
-      </Text>
+      {label ? (
+        <Text style={styles.keyLabel} numberOfLines={1}>
+          {label}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -336,5 +360,7 @@ const styles = StyleSheet.create({
   // Légende
   key: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   keyDot: { width: 9, height: 9, borderRadius: 5 },
+  keySign: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  keySignText: { fontFamily: fonts.monoBold, fontSize: 13, lineHeight: 16, includeFontPadding: false },
   keyLabel: { fontFamily: fonts.sansSemibold, fontSize: 12, lineHeight: 16, color: 'rgba(255,255,255,0.7)' },
 });
