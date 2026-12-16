@@ -8,7 +8,7 @@ import AppIcon from '../common/AppIcon';
 import { usePremium } from '../../hooks/usePremium';
 import { Sep } from './AnalysisKit';
 import { haptic } from '../../hooks/useHaptic';
-import { loadBlockLoads } from '../../lib/blockLoads';
+import { loadBlockLoads, onBlockLoadsChanged } from '../../lib/blockLoads';
 import { ensureBlockLoadsBackfilled } from '../../lib/blockLoadsBackfill';
 import { indexSeries } from '../../lib/blockCardShape';
 import { cardText, matchMaxima, matchTotal } from '../../lib/blockMatchShape';
@@ -47,14 +47,20 @@ function BlockMatchCard({ blocks, onPress }) {
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      ensureBlockLoadsBackfilled()
-        .then(loadBlockLoads)
-        .then((rows) => {
-          if (!cancelled) setIndex(indexSeries(rows));
-        })
-        .catch(() => {});
+      const read = () =>
+        ensureBlockLoadsBackfilled()
+          .then(loadBlockLoads)
+          .then((rows) => {
+            if (!cancelled) setIndex(indexSeries(rows));
+          })
+          .catch(() => {});
+      read();
+      // Aussi à chaque changement des charges notées (réglage d'un bloc emporté, exercice retiré) tant que
+      // la page reste ouverte : la carte ne garde plus ce qu'elle a lu au retour sur la page.
+      const off = onBlockLoadsChanged(read);
       return () => {
         cancelled = true;
+        off();
       };
     }, [])
   );

@@ -34,7 +34,7 @@ import { haptic } from '../hooks/useHaptic';
 import { usePremiumGate } from '../hooks/usePremiumGate';
 import { useScreenReady } from '../hooks/useScreenReady';
 import { CARD, GOLD, INK, PAGE_GRADIENT } from '../lib/analysisLook';
-import { loadBlockLoads } from '../lib/blockLoads';
+import { loadBlockLoads, onBlockLoadsChanged } from '../lib/blockLoads';
 import { ensureBlockLoadsBackfilled } from '../lib/blockLoadsBackfill';
 import { indexSeries } from '../lib/blockCardShape';
 import {
@@ -61,7 +61,7 @@ import { getCategory } from '../lib/exercises';
 import { fonts } from '../lib/fonts';
 import { formatLoad } from '../lib/loadSeriesShape';
 import { goBackSafe } from '../lib/navigation';
-import { DAYS, loadPlanning } from '../lib/planning';
+import { DAYS, loadPlanning, onPlanningPersisted } from '../lib/planning';
 import { findProgressionAdvice } from '../lib/progression';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
@@ -101,21 +101,31 @@ export default function BlockMatch() {
 
   useEffect(() => {
     let cancelled = false;
-    loadPlanning().then((p) => {
-      if (!cancelled) setPlanning(p);
-    });
-    ensureBlockLoadsBackfilled()
-      .then(loadBlockLoads)
-      .then((rows) => {
-        if (cancelled) return;
-        setIndex(indexSeries(rows));
-        setLoadsRead(true);
-      })
-      .catch(() => {
-        if (!cancelled) setLoadsRead(true);
+    const readPlanning = () =>
+      loadPlanning().then((p) => {
+        if (!cancelled) setPlanning(p);
       });
+    const readLoads = () =>
+      ensureBlockLoadsBackfilled()
+        .then(loadBlockLoads)
+        .then((rows) => {
+          if (cancelled) return;
+          setIndex(indexSeries(rows));
+          setLoadsRead(true);
+        })
+        .catch(() => {
+          if (!cancelled) setLoadsRead(true);
+        });
+    readPlanning();
+    readLoads();
+    // La page reste ouverte pendant qu'on règle une charge (pastille du bloc emporté) ou qu'un exercice
+    // disparaît : elle relit le Planning et les charges à chaque changement, jamais figée sur l'ouverture.
+    const offLoads = onBlockLoadsChanged(readLoads);
+    const offPlanning = onPlanningPersisted(readPlanning);
     return () => {
       cancelled = true;
+      offLoads();
+      offPlanning();
     };
   }, []);
 
