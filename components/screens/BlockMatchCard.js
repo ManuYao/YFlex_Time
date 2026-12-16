@@ -1,50 +1,127 @@
-import { memo } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 
-import AppIcon from '../common/AppIcon';
 import PressTap from '../common/PressTap';
-import { SoftFill } from '../common/SoftSurface';
+import { Sep } from './AnalysisKit';
 import { haptic } from '../../hooks/useHaptic';
-import { getCategory } from '../../lib/exercises';
+import { loadBlockLoads } from '../../lib/blockLoads';
+import { ensureBlockLoadsBackfilled } from '../../lib/blockLoadsBackfill';
+import { indexSeries } from '../../lib/blockCardShape';
+import { cardText, matchMaxima, matchTotal } from '../../lib/blockMatchShape';
+import { monotonePath } from '../../lib/curvePaths';
+import { CARD, GOLD, INK } from '../../lib/analysisLook';
+import { formatLoad } from '../../lib/loadSeriesShape';
 import { fonts } from '../../lib/fonts';
-import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
-import { SPACE } from '../../lib/spacing';
 
-const colorOf = (block) => (block?.accent ? getCategory(block.accent).text : '#FFFFFF');
+const SPARK_W = 112;
+const SPARK_H = 48;
+
+// La mini-courbe du total : seulement un tracé et son aire, aucun axe, rien d'animé.
+const sparkPaths = (points) => {
+  const vals = points.map((p) => p.value);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const span = Math.max(1, hi - lo);
+  const n = vals.length;
+  const pts = vals.map((v, i) => ({ x: 4 + (i / (n - 1)) * (SPARK_W - 8), y: 6 + (1 - (v - lo) / span) * (SPARK_H - 12) }));
+  const d = monotonePath(pts);
+  return { d, area: `${d} L${pts[n - 1].x} ${SPARK_H} L${pts[0].x} ${SPARK_H} Z`, end: pts[n - 1] };
+};
 
 /**
- * La carte « Match » sous les blocs du Planning (15/12/2026) : visible à partir de 2 blocs dans la semaine.
- * Elle annonce les deux blocs qui s'affronteront (ceux du jour d'abord) et ouvre la page « Match des blocs »
- * (app/block-match.js). Rien de calculé ici : deux noms, une phrase, un lien. Aucune animation à elle.
+ * La carte « Match des blocs » sous les blocs du Planning (refaite le 16/12/2026) : dès 2 blocs, un gros chiffre
+ * (de combien le total de leurs charges a monté), sa mini-courbe, et la charge la plus lourde des 2 blocs. Elle ouvre
+ * la page app/block-match.js. Gratuite. Elle lit elle-même les charges rangées par bloc, à chaque retour sur la page.
+ * `a` et `b` : deux blocs de `listMatchBlocks` (id, nom, étiquettes).
  */
 function BlockMatchCard({ a, b, onPress }) {
+  const [index, setIndex] = useState(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      ensureBlockLoadsBackfilled()
+        .then(loadBlockLoads)
+        .then((rows) => {
+          if (!cancelled) setIndex(indexSeries(rows));
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }, [])
+  );
+
+  const view = useMemo(() => {
+    if (!a || !b || !index) return null;
+    const total = matchTotal([a, b], index);
+    const text = cardText(total, 2);
+    const top = matchMaxima([a, b], index).top;
+    return { total, text, top, spark: total.kind === 'series' ? sparkPaths(total.points) : null };
+  }, [a, b, index]);
+
   if (!a || !b) return null;
   return (
     <PressTap
       onPress={onPress}
       onHapticIn={haptic.light}
       tapScale={0.98}
-      accessibilityLabel={`Match des blocs : ${a.name} contre ${b.name}`}
+      accessibilityLabel={`Match des blocs : ${a.name} et ${b.name}`}
       style={styles.card}
     >
-      <SoftFill level={1} />
-      <View style={styles.kickerRow}>
-        <AppIcon name="chart" size={14} color="rgba(255,255,255,0.55)" />
-        <Text style={styles.kicker}>MATCH DES BLOCS</Text>
-      </View>
-      <View style={styles.names}>
-        <Text style={[styles.name, { color: colorOf(a) }]} numberOfLines={1}>
-          {a.name}
-        </Text>
-        <Text style={styles.vs}>VS</Text>
-        <Text style={[styles.name, styles.nameRight, { color: colorOf(b) }]} numberOfLines={1}>
-          {b.name}
-        </Text>
-      </View>
-      <View style={styles.footer}>
-        <Text style={styles.caption}>Le corps, la progression, le volume</Text>
+      <View style={styles.kickRow}>
+        <View style={styles.kickLeft}>
+          <View style={styles.kickBar} />
+          <Text style={styles.kick}>MATCH DES BLOCS</Text>
+        </View>
         <Text style={styles.open}>Voir ›</Text>
       </View>
+
+      {view && view.text ? (
+        <>
+          <View style={styles.heroRow}>
+            <View style={styles.heroLeft}>
+              <Text style={styles.hero} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+                {view.text.big.toUpperCase()}
+              </Text>
+              <Text style={styles.unit} numberOfLines={2}>
+                {view.text.caption.toUpperCase()}
+              </Text>
+            </View>
+            {view.spark ? (
+              <Svg width={SPARK_W} height={SPARK_H}>
+                <Defs>
+                  <SvgGradient id="matchSpark" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0" stopColor={GOLD} stopOpacity={0.3} />
+                    <Stop offset="1" stopColor={GOLD} stopOpacity={0} />
+                  </SvgGradient>
+                </Defs>
+                <Path d={view.spark.area} fill="url(#matchSpark)" />
+                <Path d={view.spark.d} stroke={GOLD} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+              </Svg>
+            ) : null}
+          </View>
+          {view.top ? (
+            <>
+              <Sep />
+              <View style={styles.topRow}>
+                <Text style={styles.topLabel} numberOfLines={1}>
+                  Ton {view.top.label.toLocaleLowerCase('fr-FR')} le plus lourd
+                </Text>
+                <Text style={styles.topValue}>{formatLoad(view.top.max)} kg</Text>
+              </View>
+            </>
+          ) : null}
+        </>
+      ) : (
+        <Text style={styles.hint}>
+          {index
+            ? 'Lance ces blocs en MIX depuis le Planning : le total de tes charges se dessine dès la première séance notée.'
+            : ' '}
+        </Text>
+      )}
     </PressTap>
   );
 }
@@ -53,56 +130,27 @@ export default memo(BlockMatchCard);
 
 const styles = StyleSheet.create({
   card: {
-    marginTop: SPACE.lg,
-    borderRadius: 24,
-    padding: SPACE.xl,
+    marginTop: 16,
+    borderRadius: CARD.radius,
+    backgroundColor: CARD.background,
+    paddingTop: 22,
+    paddingHorizontal: 22,
+    paddingBottom: 20,
     overflow: 'hidden',
-    boxShadow: SURFACE_HIGHLIGHT,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.07)',
   },
-  kickerRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
-  kicker: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.60)',
-  },
-  names: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.md,
-    marginTop: SPACE.lg,
-  },
-  name: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 22,
-    lineHeight: 27,
-    letterSpacing: -0.4,
-  },
-  nameRight: { textAlign: 'right' },
-  vs: {
-    fontFamily: fonts.display,
-    fontSize: 20,
-    lineHeight: 24,
-    color: 'rgba(255,255,255,0.35)',
-  },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACE.md,
-    marginTop: SPACE.lg,
-  },
-  caption: {
-    flex: 1,
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.50)',
-  },
-  open: {
-    fontFamily: fonts.sansBold,
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.60)',
-  },
+  kickRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
+  kickLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  kickBar: { width: 18, height: 2, borderRadius: 1, backgroundColor: GOLD },
+  kick: { fontFamily: fonts.monoBold, fontSize: 10.5, lineHeight: 14, letterSpacing: 2.5, color: GOLD },
+  open: { fontFamily: fonts.sansBold, fontSize: 14, color: INK.soft },
+  heroRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
+  heroLeft: { flexShrink: 1, minWidth: 0 },
+  // Police des chiffres : lineHeight × 1,18 (piège n° 15).
+  hero: { fontFamily: fonts.display, fontSize: 56, lineHeight: 66, color: '#FFFFFF' },
+  unit: { marginTop: 2, fontFamily: fonts.monoBold, fontSize: 10, lineHeight: 14, letterSpacing: 1.8, color: INK.sub },
+  topRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 },
+  topLabel: { flex: 1, minWidth: 0, fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 20, color: INK.note },
+  topValue: { fontFamily: fonts.display, fontSize: 28, lineHeight: 33, color: GOLD },
+  hint: { fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 21, color: INK.soft },
 });
