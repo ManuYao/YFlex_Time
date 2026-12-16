@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -8,7 +9,8 @@ import AppIcon from '../components/common/AppIcon';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import PressTap from '../components/common/PressTap';
-import Reveal from '../components/common/Reveal';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import WipeReveal from '../components/common/WipeReveal';
 import { SkeletonBlock, SkeletonGroup, SkeletonLayer } from '../components/common/Skeleton';
 import { Key, LinesBig, Measured } from '../components/common/BigCharts';
@@ -85,6 +87,8 @@ export default function BlockMatch() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams();
+  // Les cartes qui entrent par le bas se révèlent au fil du doigt (components/common/ScrollReveal.js, effet E24).
+  const revealScroll = useScrollReveal();
   const { locked, deny, loaded: premiumLoaded } = usePremiumGate();
   const adviceLocked = locked(ADVICE_GATE);
 
@@ -184,65 +188,68 @@ export default function BlockMatch() {
           </View>
 
           <View style={styles.body}>
-            <ScrollView
+            <Animated.ScrollView
+              {...revealScroll.scrollProps}
               fadingEdgeLength={SOFT_EDGE}
               style={styles.list}
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
               scrollEnabled={ready}
             >
-              {ready && (
-                <WipeReveal wipe={wipe}>
-                  {!view || !intro ? (
-                    <Text style={styles.empty}>Ajoute un bloc à ce jour de ton planning pour voir ses données ici.</Text>
-                  ) : (
-                    <>
-                      <Reveal index={0}>
-                        <ChapterIntro kick={intro.kick} big={intro.big} lead={intro.lead} />
-                        {n > 1 ? <BlockLegend blocks={blocks} /> : null}
-                      </Reveal>
+              <ScrollRevealScope scroll={revealScroll}>
+                {ready && (
+                  <WipeReveal wipe={wipe}>
+                    {!view || !intro ? (
+                      <Text style={styles.empty}>Ajoute un bloc à ce jour de ton planning pour voir ses données ici.</Text>
+                    ) : (
+                      <ScrollRevealGroup>
+                        <RevealBox index={0}>
+                          <ChapterIntro kick={intro.kick} big={intro.big} lead={intro.lead} />
+                          {n > 1 ? <BlockLegend blocks={blocks} /> : null}
+                        </RevealBox>
 
-                      {/* Des blocs de formes variées, comme le Profil (16/12/2026) : jamais deux formes pareilles à la suite. */}
-                      <Reveal index={1} style={styles.cardGap}>
-                        <TotalCard view={view} />
-                      </Reveal>
+                        {/* Des blocs de formes variées, comme le Profil (16/12/2026) : jamais deux formes pareilles à la suite. */}
+                        <RevealBox index={1} style={styles.cardGap}>
+                          <TotalCard view={view} />
+                        </RevealBox>
 
-                      {view.maxima.rows.length ? (
-                        <Reveal index={2} style={styles.tileGap}>
-                          <KeyTiles view={view} n={n} />
-                        </Reveal>
-                      ) : null}
+                        {view.maxima.rows.length ? (
+                          <RevealBox index={2} style={styles.tileGap}>
+                            <KeyTiles view={view} n={n} />
+                          </RevealBox>
+                        ) : null}
 
-                      <Reveal index={3} style={styles.cardGap}>
-                        <MaximaCard view={view} blocks={blocks} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
-                      </Reveal>
+                        <RevealBox index={3} style={styles.cardGap}>
+                          <MaximaCard view={view} blocks={blocks} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
+                        </RevealBox>
 
-                      {view.body.hasSets ? (
-                        <Reveal index={4} style={styles.cardGap}>
-                          <BodyCard view={view} blocks={blocks} />
-                        </Reveal>
-                      ) : null}
+                        {view.body.hasSets ? (
+                          <RevealBox index={4} style={styles.cardGap}>
+                            <BodyCard view={view} blocks={blocks} />
+                          </RevealBox>
+                        ) : null}
 
-                      {view.shares ? (
-                        <Reveal index={5} style={styles.cardGap}>
-                          <SharesCard view={view} />
-                        </Reveal>
-                      ) : null}
+                        {view.shares ? (
+                          <RevealBox index={5} style={styles.cardGap}>
+                            <SharesCard view={view} />
+                          </RevealBox>
+                        ) : null}
 
-                      {view.weeks ? (
-                        <Reveal index={6} style={styles.cardGap}>
-                          <WeeksCard view={view} n={n} dayLong={blocks[0].dayLong} />
-                        </Reveal>
-                      ) : null}
+                        {view.weeks ? (
+                          <RevealBox index={6} style={styles.cardGap}>
+                            <WeeksCard view={view} n={n} dayLong={blocks[0].dayLong} />
+                          </RevealBox>
+                        ) : null}
 
-                      <Reveal index={7} style={styles.cardGap}>
-                        <AdviceCard view={view} n={n} locked={adviceLocked} onLocked={() => deny(ADVICE_GATE)} />
-                      </Reveal>
-                    </>
-                  )}
-                </WipeReveal>
-              )}
-            </ScrollView>
+                        <RevealBox index={7} style={styles.cardGap}>
+                          <AdviceCard view={view} n={n} locked={adviceLocked} onLocked={() => deny(ADVICE_GATE)} />
+                        </RevealBox>
+                      </ScrollRevealGroup>
+                    )}
+                  </WipeReveal>
+                )}
+              </ScrollRevealScope>
+            </Animated.ScrollView>
 
             {!skeletonGone && (
               <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>

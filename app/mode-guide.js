@@ -1,10 +1,13 @@
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
 import AppIcon from '../components/common/AppIcon';
 import IconButton from '../components/common/IconButton';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import { TIMERS, getModeGuide } from '../lib/timers-config';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
@@ -23,6 +26,7 @@ import { SOFT_EDGE } from '../lib/softEdge';
 export default function ModeGuide() {
   const router = useRouter();
   const haptic = useHaptic();
+  const revealScroll = useScrollReveal();
   const { id } = useLocalSearchParams();
   const timer = TIMERS.find((t) => t.id === id) ?? TIMERS[0];
   const tokens = getTokens(timer.textMode);
@@ -42,30 +46,39 @@ export default function ModeGuide() {
           <View style={styles.topBarGhost} />
         </View>
 
-        <ScrollView
+        <Animated.ScrollView
+          {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={[styles.iconBox, { backgroundColor: `${tokens.primary}1A` }]}>
-            <AppIcon name={timer.id} size={26} color={tokens.primary} />
-          </View>
-          <Text style={[styles.kicker, { color: tokens.tertiary }]}>{timer.tag}</Text>
-          <Text style={[styles.title, { color: tokens.primary }]}>{timer.name}</Text>
-          <Text style={[styles.subtitle, { color: tokens.secondary }]}>{timer.full}</Text>
+          <ScrollRevealScope scroll={revealScroll}>
+            <RevealBox index={0}>
+              <View style={[styles.iconBox, { backgroundColor: `${tokens.primary}1A` }]}>
+                <AppIcon name={timer.id} size={26} color={tokens.primary} />
+              </View>
+              <Text style={[styles.kicker, { color: tokens.tertiary }]}>{timer.tag}</Text>
+              <Text style={[styles.title, { color: tokens.primary }]}>{timer.name}</Text>
+              <Text style={[styles.subtitle, { color: tokens.secondary }]}>{timer.full}</Text>
+            </RevealBox>
 
-          {sections.map((section, i) => (
-            <View key={i} style={styles.section}>
-              <Text style={[styles.sectionTitle, { color: tokens.primary }]}>{section.title}</Text>
-              <Text style={[styles.sectionText, { color: tokens.secondary }]}>{section.text}</Text>
-            </View>
-          ))}
+            {sections.map((section, i) => (
+              <RevealBox key={i} index={i + 1}>
+                <View style={styles.section}>
+                  <Text style={[styles.sectionTitle, { color: tokens.primary }]}>{section.title}</Text>
+                  <Text style={[styles.sectionText, { color: tokens.secondary }]}>{section.text}</Text>
+                </View>
+              </RevealBox>
+            ))}
 
-          <Text style={[styles.footnote, { color: tokens.muted }]}>
-            Ce ne sont que des pistes — à toi de choisir les exercices qui te correspondent.
-          </Text>
-        </ScrollView>
+            <RevealBox index={sections.length + 1}>
+              <Text style={[styles.footnote, { color: tokens.muted }]}>
+                Ce ne sont que des pistes — à toi de choisir les exercices qui te correspondent.
+              </Text>
+            </RevealBox>
+          </ScrollRevealScope>
+        </Animated.ScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

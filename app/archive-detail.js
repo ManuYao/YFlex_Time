@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
-import Reveal from '../components/common/Reveal';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import { SoftFill } from '../components/common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
 import { SPACE } from '../lib/spacing';
@@ -22,6 +24,7 @@ import EmptyState from '../components/common/EmptyState';
 function ArchiveDetail() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
+  const revealScroll = useScrollReveal();
   // `loading` distingue « pas encore chargé » de « id inconnu » : sans ça
   // l'écran affiche « Archive introuvable » le temps du premier await.
   const [state, setState] = useState({ loading: true, entry: null });
@@ -72,24 +75,27 @@ function ArchiveDetail() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView
+        <Animated.ScrollView
+          {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
-          {loading ? null : !entry ? (
-            <EmptyState icon="question" title="Archive introuvable" hint="Cette archive a peut-être été supprimée" />
-          ) : entry.blocks.length === 0 ? (
-            <EmptyState icon="blocks" title="Aucun bloc" hint="Ce jour a été archivé sans exercice" />
-          ) : (
-            entry.blocks.map((block, i) => (
-              <Reveal key={block.id} index={i}>
-                <BlockCard block={block} />
-              </Reveal>
-            ))
-          )}
-        </ScrollView>
+          <ScrollRevealScope scroll={revealScroll}>
+            {loading ? null : !entry ? (
+              <EmptyState icon="question" title="Archive introuvable" hint="Cette archive a peut-être été supprimée" />
+            ) : entry.blocks.length === 0 ? (
+              <EmptyState icon="blocks" title="Aucun bloc" hint="Ce jour a été archivé sans exercice" />
+            ) : (
+              entry.blocks.map((block, i) => (
+                <RevealBox key={block.id} index={i}>
+                  <BlockCard block={block} />
+                </RevealBox>
+              ))
+            )}
+          </ScrollRevealScope>
+        </Animated.ScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

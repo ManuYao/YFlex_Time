@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -7,7 +8,8 @@ import Svg, { Path } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
-import Reveal from '../components/common/Reveal';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import PressTap from '../components/common/PressTap';
 import { SoftFill } from '../components/common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
@@ -33,6 +35,7 @@ function DayArchives() {
   const router = useRouter();
   const haptic = useHaptic();
   const { day } = useLocalSearchParams();
+  const revealScroll = useScrollReveal();
   const dayInfo = getDay(day);
   // null = pas encore lu : « Aucune archive » ne s'affiche qu'une fois la liste lue (avant, il clignotait un instant).
   const [archives, setArchives] = useState(null);
@@ -79,36 +82,39 @@ function DayArchives() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView
+        <Animated.ScrollView
+          {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
-          {entries === null ? null : entries.length === 0 ? (
-            <EmptyState
-              icon="calendar"
-              title="Aucune archive"
-              hint="Fais un appui long sur un jour du planning pour l'archiver"
-            />
-          ) : (
-            entries.map((entry, i) => (
-              <Reveal key={entry.id} index={i}>
-              <ArchiveRow
-                entry={entry}
-                haptic={haptic}
-                onPress={() => {
-                  router.push({
-                    pathname: '/archive-detail',
-                    params: { id: entry.id },
-                  });
-                }}
-                onDelete={() => handleDelete(entry.id)}
+          <ScrollRevealScope scroll={revealScroll}>
+            {entries === null ? null : entries.length === 0 ? (
+              <EmptyState
+                icon="calendar"
+                title="Aucune archive"
+                hint="Fais un appui long sur un jour du planning pour l'archiver"
               />
-              </Reveal>
-            ))
-          )}
-        </ScrollView>
+            ) : (
+              entries.map((entry, i) => (
+                <RevealBox key={entry.id} index={i}>
+                  <ArchiveRow
+                    entry={entry}
+                    haptic={haptic}
+                    onPress={() => {
+                      router.push({
+                        pathname: '/archive-detail',
+                        params: { id: entry.id },
+                      });
+                    }}
+                    onDelete={() => handleDelete(entry.id)}
+                  />
+                </RevealBox>
+              ))
+            )}
+          </ScrollRevealScope>
+        </Animated.ScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

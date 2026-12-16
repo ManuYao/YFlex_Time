@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -7,6 +8,8 @@ import GradientBackground from '../components/common/GradientBackground';
 import AppIcon from '../components/common/AppIcon';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import { usePremium } from '../hooks/usePremium';
 import { useHaptic } from '../hooks/useHaptic';
 import { goBackSafe } from '../lib/navigation';
@@ -23,6 +26,7 @@ const BENEFITS = PREMIUM_BENEFITS;
 export default function Premium() {
   const router = useRouter();
   const haptic = useHaptic();
+  const revealScroll = useScrollReveal();
   const { isPremium, setIsPremium } = usePremium();
   const [justUnlocked, setJustUnlocked] = useState(false);
 
@@ -52,69 +56,80 @@ export default function Premium() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView fadingEdgeLength={SOFT_EDGE} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={styles.hero}>
-            <AppIcon name="crown" size={52} color={GOLD} style={styles.crown} />
-            <Text style={styles.heroTitle}>Flex Timer PRO</Text>
-            <Text style={styles.heroSub}>
-              {isPremium || justUnlocked
-                ? 'Pro débloqué : le planning, plus de mix, plus de statistiques. Merci !'
-                : 'Le planning, plus de mix, plus de statistiques, pour aller plus loin.'}
-            </Text>
-          </View>
-
-          <View style={styles.benefits}>
-            {BENEFITS.map((b) => (
-              <View key={b.title} style={styles.benefitRow}>
-                <View style={styles.benefitIcon}>
-                  <AppIcon name={b.icon} size={22} color={GOLD} />
-                </View>
-                <View style={styles.benefitText}>
-                  <Text style={styles.benefitTitle}>{b.title}</Text>
-                  <Text style={styles.benefitDesc}>{b.desc}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-
-          <Text style={styles.freeNote}>
-            Tous les modes (AMRAP, BASIC, EMOM, TABATA, MIX) restent gratuits et
-            illimités, sans aucune pub.
-          </Text>
-
-          {isPremium ? (
-            <View style={styles.activeBox}>
-              <Text style={styles.activeText}>Tu es Pro ✓</Text>
-              <Pressable onPress={handleReset} hitSlop={8}>
-                <Text style={styles.resetLink}>Désactiver (test)</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <>
-              <View style={styles.priceBox}>
-                <Text style={styles.priceAmount}>2,99 €</Text>
-                <Text style={styles.priceNote}>Achat unique · le prix d'un café sportif</Text>
-              </View>
-
-              {/* Variante « premium » (or) du système de boutons : la lueur
-                  vient de son boxShadow — plus de wrapper d'ombre en
-                  elevation sans fond. La vibration vient de handleBuy. */}
-              <Button
-                variant="premium"
-                size="lg"
-                fullWidth
-                icon="crown"
-                label="Devenir Pro"
-                onPress={handleBuy}
-              />
-
-              <Text style={styles.disclaimer}>
-                Version de test : active Premium localement sur cet appareil. Le
-                vrai paiement Google Play arrivera avant la publication.
+        <Animated.ScrollView
+          {...revealScroll.scrollProps}
+          fadingEdgeLength={SOFT_EDGE}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+        >
+          <ScrollRevealScope scroll={revealScroll}>
+            <RevealBox index={0} style={styles.hero}>
+              <AppIcon name="crown" size={52} color={GOLD} style={styles.crown} />
+              <Text style={styles.heroTitle}>Flex Timer PRO</Text>
+              <Text style={styles.heroSub}>
+                {isPremium || justUnlocked
+                  ? 'Pro débloqué : le planning, plus de mix, plus de statistiques. Merci !'
+                  : 'Le planning, plus de mix, plus de statistiques, pour aller plus loin.'}
               </Text>
-            </>
-          )}
-        </ScrollView>
+            </RevealBox>
+
+            <ScrollRevealGroup style={styles.benefits}>
+              {BENEFITS.map((b, i) => (
+                <RevealBox key={b.title} index={i + 1}>
+                  <View style={styles.benefitRow}>
+                    <View style={styles.benefitIcon}>
+                      <AppIcon name={b.icon} size={22} color={GOLD} />
+                    </View>
+                    <View style={styles.benefitText}>
+                      <Text style={styles.benefitTitle}>{b.title}</Text>
+                      <Text style={styles.benefitDesc}>{b.desc}</Text>
+                    </View>
+                  </View>
+                </RevealBox>
+              ))}
+            </ScrollRevealGroup>
+
+            <RevealBox index={BENEFITS.length + 1}>
+              <Text style={styles.freeNote}>
+                Tous les modes (AMRAP, BASIC, EMOM, TABATA, MIX) restent gratuits et
+                illimités, sans aucune pub.
+              </Text>
+            </RevealBox>
+
+            {isPremium ? (
+              <RevealBox index={BENEFITS.length + 2} style={styles.activeBox}>
+                <Text style={styles.activeText}>Tu es Pro ✓</Text>
+                <Pressable onPress={handleReset} hitSlop={8}>
+                  <Text style={styles.resetLink}>Désactiver (test)</Text>
+                </Pressable>
+              </RevealBox>
+            ) : (
+              <RevealBox index={BENEFITS.length + 2} style={styles.fullBox}>
+                <View style={styles.priceBox}>
+                  <Text style={styles.priceAmount}>2,99 €</Text>
+                  <Text style={styles.priceNote}>Achat unique · le prix d'un café sportif</Text>
+                </View>
+
+                {/* Variante « premium » (or) du système de boutons : la lueur
+                    vient de son boxShadow — plus de wrapper d'ombre en
+                    elevation sans fond. La vibration vient de handleBuy. */}
+                <Button
+                  variant="premium"
+                  size="lg"
+                  fullWidth
+                  icon="crown"
+                  label="Devenir Pro"
+                  onPress={handleBuy}
+                />
+
+                <Text style={styles.disclaimer}>
+                  Version de test : active Premium localement sur cet appareil. Le
+                  vrai paiement Google Play arrivera avant la publication.
+                </Text>
+              </RevealBox>
+            )}
+          </ScrollRevealScope>
+        </Animated.ScrollView>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -146,6 +161,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
+  // Le bouton « Devenir Pro » est pleine largeur : sa boîte aussi.
+  fullBox: { width: '100%' },
   hero: {
     alignItems: 'center',
     marginTop: 12,
