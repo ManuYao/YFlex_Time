@@ -31,12 +31,12 @@ const sparkPaths = (points) => {
 };
 
 /**
- * La carte « Match des blocs » sous les blocs du Planning (refaite le 16/12/2026) : dès 2 blocs, un gros chiffre
- * (de combien le total de leurs charges a monté), sa mini-courbe, et la charge la plus lourde des 2 blocs. Elle ouvre
- * la page app/block-match.js. Gratuite. Elle lit elle-même les charges rangées par bloc, à chaque retour sur la page.
- * `a` et `b` : deux blocs de `listMatchBlocks` (id, nom, étiquettes).
+ * La carte « Match des blocs » sous les blocs du Planning (refaite le 16/12/2026) : dès qu'il y a un bloc ce jour-là,
+ * un gros chiffre (de combien le total des charges de TOUS les blocs du jour a monté), sa mini-courbe, et la charge
+ * la plus lourde. Elle ouvre la page app/block-match.js. Gratuite. Elle lit elle-même les charges rangées par bloc,
+ * à chaque retour sur la page. `blocks` : les blocs du jour (de `dayBlocks`).
  */
-function BlockMatchCard({ a, b, onPress }) {
+function BlockMatchCard({ blocks, onPress }) {
   const [index, setIndex] = useState(null);
 
   useFocusEffect(
@@ -55,20 +55,20 @@ function BlockMatchCard({ a, b, onPress }) {
   );
 
   const view = useMemo(() => {
-    if (!a || !b || !index) return null;
-    const total = matchTotal([a, b], index);
-    const text = cardText(total, 2);
-    const top = matchMaxima([a, b], index).top;
+    if (!blocks || !blocks.length || !index) return null;
+    const total = matchTotal(blocks, index);
+    const text = cardText(total, blocks.length);
+    const top = matchMaxima(blocks, index).top;
     return { total, text, top, spark: total.kind === 'series' ? sparkPaths(total.points) : null };
-  }, [a, b, index]);
+  }, [blocks, index]);
 
-  if (!a || !b) return null;
+  if (!blocks || !blocks.length) return null;
   return (
     <PressTap
       onPress={onPress}
       onHapticIn={haptic.light}
       tapScale={0.98}
-      accessibilityLabel={`Match des blocs : ${a.name} et ${b.name}`}
+      accessibilityLabel={`Match des blocs : ${blocks.map((x) => x.name).join(', ')}`}
       style={styles.card}
     >
       <View style={styles.kickRow}>
@@ -118,7 +118,7 @@ function BlockMatchCard({ a, b, onPress }) {
       ) : (
         <Text style={styles.hint}>
           {index
-            ? 'Lance ces blocs en MIX depuis le Planning : le total de tes charges se dessine dès la première séance notée.'
+            ? 'Lance ce jour en MIX depuis le Planning : le total de tes charges se dessine dès la première séance notée.'
             : ' '}
         </Text>
       )}

@@ -51,7 +51,7 @@ import { findProgressionAdvice } from '../../lib/progression';
 import BlockTagsSheet from '../common/BlockTagsSheet';
 import BlockEvolutionSheet from '../common/BlockEvolutionSheet';
 import BlockMatchCard from './BlockMatchCard';
-import { canShowMatch, listMatchBlocks, pickPair } from '../../lib/blockMatchShape';
+import { canShowMatch, dayBlocks } from '../../lib/blockMatchShape';
 import MiniCurve from '../common/MiniCurve';
 import { usePremiumGate } from '../../hooks/usePremiumGate';
 import { loadBlockLoads } from '../../lib/blockLoads';
@@ -472,13 +472,11 @@ function PlanningContent({
 
   const findBlock = (id) => dayState.blocks.find((b) => b.id === id);
 
-  // « Match des blocs » (16/12/2026) : seulement quand le JOUR affiché a au moins 2 blocs ; la carte sous les blocs
-  // ouvre la page qui compare ces 2 blocs du même jour (app/block-match.js). Un seul bloc ce jour-là : rien.
-  const matchPair = useMemo(() => {
-    const list = listMatchBlocks(planning, DAYS).filter((x) => x.dayKey === dayKey);
-    if (!canShowMatch(list)) return null;
-    const ids = pickPair(list, { dayKey });
-    return ids ? ids.map((id) => list.find((x) => x.id === id)) : null;
+  // « Match des blocs » (16/12/2026) : dès que le JOUR affiché a un bloc, une carte sous les blocs ouvre la page qui
+  // lit TOUS les blocs de ce jour ensemble, automatiquement (app/block-match.js) : 1 bloc, 2, 3… Aucun jour vide.
+  const matchBlocks = useMemo(() => {
+    const list = dayBlocks(planning, DAYS, dayKey);
+    return canShowMatch(list) ? list : null;
   }, [planning, dayKey]);
 
   const handleArchiveToggle = async (key) => {
@@ -685,17 +683,11 @@ function PlanningContent({
               </RevealBox>
             ))
           ))}
-          {planningLoaded && matchPair && (
+          {planningLoaded && matchBlocks && (
             <RevealBox index={dayState.blocks.length + 1}>
               <BlockMatchCard
-                a={matchPair[0]}
-                b={matchPair[1]}
-                onPress={() =>
-                  router.push({
-                    pathname: '/block-match',
-                    params: { a: matchPair[0].id, b: matchPair[1].id, day: dayKey },
-                  })
-                }
+                blocks={matchBlocks}
+                onPress={() => router.push({ pathname: '/block-match', params: { day: dayKey } })}
               />
             </RevealBox>
           )}
