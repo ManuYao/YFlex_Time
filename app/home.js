@@ -43,6 +43,7 @@ import { WIND_SPRING } from '../components/common/AmbianceHalo';
 import useAmbiance from '../hooks/useAmbiance';
 import useSeasonIcon from '../hooks/useSeasonIcon';
 import useHomeHints from '../hooks/useHomeHints';
+import { setHomePillGap } from '../lib/homePillAnchor';
 import { AMBIANCE_WIND_MAX, ambianceWind } from '../lib/ambianceMotion';
 import HomeSkeleton from '../components/screens/HomeSkeleton';
 import { SkeletonLayer } from '../components/common/Skeleton';
@@ -417,6 +418,38 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
     hintsFade.value = withTiming(homeHints.hints ? 1 : 0, { duration: 700, easing: Easing.out(Easing.cubic) });
     dotsFade.value = withTiming(homeHints.dots ? 1 : 0, { duration: 700, easing: Easing.out(Easing.cubic) });
   }, [homeHints.hints, homeHints.dots]);
+  // Place de l'épingle (pastille du bloc emporté) : espace libre entre le bas de l'anneau et le haut des
+  // cases Repos / Tours, mesuré en vrai (il change quand les aides s'effacent et que l'anneau grandit).
+  // On re-mesure jusqu'à ce que ça ne bouge plus (au plus ~3 s) ; rien n'est publié si une des deux zones
+  // n'est pas à l'écran, et la pastille retombe alors sur sa place de secours.
+  useEffect(() => {
+    let cancelled = false;
+    const read = (ref) =>
+      new Promise((resolve) => {
+        const node = ref.current;
+        if (!node?.measureInWindow) return resolve(null);
+        node.measureInWindow((x, y, w, h) => resolve(w > 0 && h > 0 ? { y, h } : null));
+      });
+    (async () => {
+      // 16 relevés sur ~2,4 s : le fondu des aides dure 0,75 s, puis l'anneau grandit.
+      for (let i = 0; i < 16 && !cancelled; i += 1) {
+        await new Promise((r) => setTimeout(r, 150));
+        const [ring, stats] = await Promise.all([read(ringRef), read(statsRef)]);
+        if (cancelled) return;
+        if (!ring || !stats) {
+          setHomePillGap(null);
+          return;
+        }
+        const cur = { top: ring.y + ring.h, bottom: stats.y };
+        setHomePillGap(cur);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [settledIndex, homeHints.hints, homeHints.dots, rootW, rootH]);
+  // En quittant l'accueil, on oublie la mesure (elle ne vaut plus rien ailleurs).
+  useEffect(() => () => setHomePillGap(null), []);
   const hintsStyle = useAnimatedStyle(() => ({ opacity: hintsFade.value }));
   const dotsStyle = useAnimatedStyle(() => ({ opacity: dotsFade.value }));
   const [picker, setPicker] = useState(null);
