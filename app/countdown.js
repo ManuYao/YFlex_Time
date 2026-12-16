@@ -19,6 +19,7 @@ import useArmed from '../hooks/useArmed';
 import { useTimers } from '../contexts/TimersContext';
 import { buildTutorialTimer } from '../lib/tutorialShape';
 import { goHomeClean } from '../lib/navigation';
+import { recordCarriedLoads } from '../lib/loadJournal';
 import { fonts } from '../lib/fonts';
 import { isMicroWindow, useLayoutLevel, useLayoutSize, useWindowSize } from '../lib/responsive';
 import { LAUNCH_GLOW_REST, burstParticles, launchRingSize, launchTone } from '../lib/launchVisuals';
@@ -92,6 +93,10 @@ export default function Countdown() {
     if (!isGo) return undefined;
     haptic.success();
     sound.playGo();
+    // Bloc du Planning emporté : le chrono démarre VRAIMENT, ses charges sont notées tout de suite (et le
+    // bloc est « armé » : les réglages suivants aussi). Si l'application est fermée pendant la séance,
+    // rien n'est perdu pour le Match des blocs. Jamais pour le chrono de test du tutoriel.
+    if (!isTutorial) recordCarriedLoads({});
     // Le quota gratuit n'est PAS consommé ici : il l'est 40 s après le début
     // réel du chrono (app/running.js).
     // 850ms : le temps que l'anneau plein s'élargisse et s'efface (visuels ci-dessous), puis le
