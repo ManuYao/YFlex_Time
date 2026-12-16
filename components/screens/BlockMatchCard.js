@@ -4,6 +4,8 @@ import { useFocusEffect } from 'expo-router';
 import Svg, { Defs, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 
 import PressTap from '../common/PressTap';
+import AppIcon from '../common/AppIcon';
+import { usePremium } from '../../hooks/usePremium';
 import { Sep } from './AnalysisKit';
 import { haptic } from '../../hooks/useHaptic';
 import { loadBlockLoads } from '../../lib/blockLoads';
@@ -38,6 +40,9 @@ const sparkPaths = (points) => {
  */
 function BlockMatchCard({ blocks, onPress }) {
   const [index, setIndex] = useState(null);
+  // Repère discret « freemium » en haut à droite : la carte est ouverte à tous (les données se
+  // remplissent pour tout le monde), seuls les conseils sont Premium. Jamais montré à un abonné.
+  const { isPremium, loaded } = usePremium();
 
   useFocusEffect(
     useCallback(() => {
@@ -76,7 +81,14 @@ function BlockMatchCard({ blocks, onPress }) {
           <View style={styles.kickBar} />
           <Text style={styles.kick}>MATCH DES BLOCS</Text>
         </View>
-        <Text style={styles.open}>Voir ›</Text>
+        <View style={styles.openRow}>
+          {loaded && !isPremium ? (
+            <View style={styles.freemium} accessibilityLabel="Ouvert à tous, conseils réservés à Premium">
+              <AppIcon name="crown" size={11} color="#F0C954" />
+            </View>
+          ) : null}
+          <Text style={styles.open}>Voir ›</Text>
+        </View>
       </View>
 
       {view && view.text ? (
@@ -118,7 +130,7 @@ function BlockMatchCard({ blocks, onPress }) {
       ) : (
         <Text style={styles.hint}>
           {index
-            ? 'Lance ce jour en MIX depuis le Planning : le total de tes charges se dessine dès la première séance notée.'
+            ? 'Lance ce jour en MIX depuis le Planning, ou emporte un bloc avec l\'épingle : le total de tes charges se dessine dès la première séance notée.'
             : ' '}
         </Text>
       )}
@@ -143,6 +155,15 @@ const styles = StyleSheet.create({
   kickLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   kickBar: { width: 18, height: 2, borderRadius: 1, backgroundColor: GOLD },
   kick: { fontFamily: fonts.monoBold, fontSize: 10.5, lineHeight: 14, letterSpacing: 2.5, color: GOLD },
+  openRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  freemium: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(240,201,84,0.10)',
+  },
   open: { fontFamily: fonts.sansBold, fontSize: 14, color: INK.soft },
   heroRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12 },
   heroLeft: { flexShrink: 1, minWidth: 0 },
