@@ -1,41 +1,43 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import AppIcon from '../components/common/AppIcon';
-import BottomSheet from '../components/common/BottomSheet';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import PressTap from '../components/common/PressTap';
 import Reveal from '../components/common/Reveal';
 import WipeReveal from '../components/common/WipeReveal';
 import { SkeletonBlock, SkeletonGroup, SkeletonLayer } from '../components/common/Skeleton';
-import { Key, Measured, LinesBig, RadarBig, TickRing } from '../components/common/BigCharts';
+import { Key, LinesBig, Measured } from '../components/common/BigCharts';
 import { BigCard, CardHead, ChapterIntro, DeltaPill, HeroNumber, Sep, ToneNote } from '../components/screens/AnalysisKit';
 import { haptic } from '../hooks/useHaptic';
 import { usePremiumGate } from '../hooks/usePremiumGate';
 import { useScreenReady } from '../hooks/useScreenReady';
 import { CARD, GOLD, INK, PAGE_GRADIENT } from '../lib/analysisLook';
-import { radarGeometry, ringTicks } from '../lib/analysisBig';
 import { loadBlockLoads } from '../lib/blockLoads';
 import { ensureBlockLoadsBackfilled } from '../lib/blockLoadsBackfill';
 import { indexSeries } from '../lib/blockCardShape';
 import {
+  blockColor,
   bodyNote,
+  dayBlocks,
   dayWords,
+  joinWords,
   listMatchBlocks,
   matchAdvice,
   matchBody,
   matchCurveGeometry,
   matchMaxima,
+  matchRadarGeometry,
   matchShares,
   matchTotal,
   matchWeeks,
   maximaNote,
-  pickPair,
+  ringSegments,
   sharesNote,
-  swapIn,
   totalText,
   weeksNote,
 } from '../lib/blockMatchShape';
@@ -45,7 +47,7 @@ import { formatLoad } from '../lib/loadSeriesShape';
 import { goBackSafe } from '../lib/navigation';
 import { DAYS, loadPlanning } from '../lib/planning';
 import { findProgressionAdvice } from '../lib/progression';
-import { SOFT_EDGE, SOFT_EDGE_SHEET } from '../lib/softEdge';
+import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
 
 // Les conseils sont réservés à Premium : la même porte que la courbe d'un bloc et celle du Profil
@@ -60,15 +62,14 @@ const DIM = 'rgba(255,255,255,0.22)';
 const clean = (s) => String(s ?? '').replace(/\*/g, '').trim() || 'Bloc';
 
 /**
- * « Match des blocs » (refait le 16/12/2026) : les 2 blocs choisis, lus ENSEMBLE. Le total de leurs charges, leurs
- * maximums, les muscles qu'ils travaillent, la part de chacun, les semaines notées, et des conseils (Premium).
- * Plus de VS ni de score. Ouverte par la carte sous les blocs du Planning. Calculs : lib/blockMatchShape.js (pur).
- * Données LOCALES seulement (Planning + charges par bloc) : rien n'est envoyé.
+ * « Match des blocs » (refait le 16/12/2026) : TOUS les blocs du jour de la carte du Planning, lus ensemble et
+ * automatiquement (1 bloc, 2, 3, 4…). Le total de leurs charges, leurs maximums, les muscles qu'ils travaillent, la
+ * part de chacun (dès 2 blocs), les semaines notées, et des conseils (Premium). Plus de VS, de score ni de choix de
+ * blocs. Calculs : lib/blockMatchShape.js (pur). Données LOCALES seulement (Planning + charges par bloc).
  */
 export default function BlockMatch() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { height: screenH } = useWindowDimensions();
   const params = useLocalSearchParams();
   const { locked, deny, loaded: premiumLoaded } = usePremiumGate();
   const adviceLocked = locked(ADVICE_GATE);
@@ -78,8 +79,6 @@ export default function BlockMatch() {
   const [loadsRead, setLoadsRead] = useState(false);
   const [adviceByTag, setAdviceByTag] = useState(NO_ADVICE);
   const [adviceRead, setAdviceRead] = useState(false);
-  const [pair, setPair] = useState(null);
-  const [picker, setPicker] = useState(null); // côté en cours de choix : 0, 1 ou null
   const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
@@ -102,16 +101,9 @@ export default function BlockMatch() {
     };
   }, []);
 
-  const list = useMemo(() => (planning ? listMatchBlocks(planning, DAYS) : []), [planning]);
-  // On compare les blocs d'UN MÊME JOUR (celui de la carte du Planning) : le choix d'un bloc ne propose que ceux-là.
-  const dayList = useMemo(() => {
-    const ofDay = params.day ? list.filter((x) => x.dayKey === params.day) : [];
-    return ofDay.length >= 2 ? ofDay : list;
-  }, [list, params.day]);
-  useEffect(() => {
-    if (!planning) return;
-    setPair((cur) => cur || pickPair(dayList, { a: params.a, b: params.b, dayKey: params.day }));
-  }, [planning, dayList]);
+  const all = useMemo(() => (planning ? listMatchBlocks(planning, DAYS) : []), [planning]);
+  // Les blocs du jour de la carte : tous, dans l'ordre du Planning.
+  const blocks = useMemo(() => (planning && params.day ? dayBlocks(planning, DAYS, params.day) : []), [planning, params.day]);
 
   // Le conseil de charge ne se lit que pour un abonné.
   useEffect(() => {
@@ -134,48 +126,40 @@ export default function BlockMatch() {
   const dataLoaded = !!planning && premiumLoaded && loadsRead && adviceRead;
   const { ready, skeletonGone, wipe } = useScreenReady({ dataReady: dataLoaded });
 
-  const blockA = pair ? dayList.find((x) => x.id === pair[0]) : null;
-  const blockB = pair ? dayList.find((x) => x.id === pair[1]) : null;
-  const both = !!blockA && !!blockB;
-
+  const n = blocks.length;
   const view = useMemo(() => {
-    if (!both) return null;
-    const blocks = [blockA, blockB];
+    if (!n) return null;
     const total = matchTotal(blocks, index);
     const maxima = matchMaxima(blocks, index);
-    const body = matchBody(blockA, blockB);
+    const body = matchBody(blocks);
     return {
       total,
       totalWords: totalText(total),
       maxima,
-      maximaNote: maximaNote(maxima),
+      maximaNote: maximaNote(maxima, n),
       body,
-      bodyNote: bodyNote(body, blockA.name, blockB.name),
+      bodyNote: bodyNote(body, blocks),
       shares: matchShares(total, blocks),
       weeks: matchWeeks(blocks, index),
-      advice: adviceLocked ? null : matchAdvice(blocks, adviceByTag, list),
+      advice: adviceLocked ? null : matchAdvice(blocks, adviceByTag, all),
     };
-  }, [both, blockA, blockB, index, adviceByTag, adviceLocked, list]);
+  }, [n, blocks, index, adviceByTag, adviceLocked, all]);
 
-  const nameA = blockA ? clean(blockA.name) : '';
-  const nameB = blockB ? clean(blockB.name) : '';
-  const sameDay = both && blockA.dayKey === blockB.dayKey;
-
-  // La grande phrase du haut : ce que les 2 blocs ont pris ensemble, sinon leurs noms.
+  // La grande phrase du haut : ce que les blocs ont pris ensemble, sinon leurs noms.
   const intro = useMemo(() => {
-    if (!both || !view) return null;
+    if (!n || !view) return null;
+    const dayLong = blocks[0].dayLong;
     const gain = view.total.kind === 'series' && view.total.gain > 0 ? view.total.gain : 0;
-    const names = `${nameA} ET ${nameB}`.toLocaleUpperCase('fr-FR');
-    const lead =
-      view.total.kind === 'series'
-        ? `Tes 2 blocs${sameDay ? ` du ${blockA.dayLong.toLocaleLowerCase('fr-FR')}` : ''}, ensemble. **${view.total.points.length} séances** notées depuis le ${dayWords(view.total.since)}.`
-        : `Tes 2 blocs${sameDay ? ` du ${blockA.dayLong.toLocaleLowerCase('fr-FR')}` : ''}, ensemble.`;
+    const names = joinWords(blocks.map((b) => clean(b.name))).toLocaleUpperCase('fr-FR');
+    const day = dayLong.toLocaleLowerCase('fr-FR');
+    const who = n > 1 ? `Tes ${n} blocs du ${day}, ensemble.` : `Ton bloc du ${day}.`;
+    const lead = view.total.kind === 'series' ? `${who} **${view.total.points.length} séances** notées depuis le ${dayWords(view.total.since)}.` : who;
     return {
-      kick: sameDay ? `MATCH DES BLOCS · ${blockA.dayLong.toLocaleUpperCase('fr-FR')}` : 'MATCH DES BLOCS',
-      big: gain ? `${names} ONT PRIS ${formatLoad(gain).toUpperCase()} KG` : names,
+      kick: `MATCH DES BLOCS · ${dayLong.toLocaleUpperCase('fr-FR')}`,
+      big: gain ? `${names} ${n > 1 ? 'ONT' : 'A'} PRIS ${formatLoad(gain).toUpperCase()} KG` : names,
       lead,
     };
-  }, [both, view, nameA, nameB, sameDay, blockA]);
+  }, [n, blocks, view]);
 
   return (
     <View style={styles.root}>
@@ -196,12 +180,12 @@ export default function BlockMatch() {
               {ready && (
                 <WipeReveal wipe={wipe}>
                   {!view || !intro ? (
-                    <Text style={styles.empty}>Il faut au moins deux blocs dans ton planning pour les lire ensemble.</Text>
+                    <Text style={styles.empty}>Ajoute un bloc à ce jour de ton planning pour voir ses données ici.</Text>
                   ) : (
                     <>
                       <Reveal index={0}>
                         <ChapterIntro kick={intro.kick} big={intro.big} lead={intro.lead} />
-                        <PairPicker nameA={nameA} nameB={nameB} onPick={setPicker} />
+                        {n > 1 ? <BlockLegend blocks={blocks} /> : null}
                       </Reveal>
 
                       <Reveal index={1} style={styles.cardGap}>
@@ -209,12 +193,12 @@ export default function BlockMatch() {
                       </Reveal>
 
                       <Reveal index={2} style={styles.cardGap}>
-                        <MaximaCard view={view} blocks={[blockA, blockB]} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
+                        <MaximaCard view={view} blocks={blocks} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
                       </Reveal>
 
                       {view.body.hasSets ? (
                         <Reveal index={3} style={styles.cardGap}>
-                          <BodyCard view={view} nameA={nameA} nameB={nameB} />
+                          <BodyCard view={view} blocks={blocks} />
                         </Reveal>
                       ) : null}
 
@@ -231,7 +215,7 @@ export default function BlockMatch() {
                       ) : null}
 
                       <Reveal index={6} style={styles.cardGap}>
-                        <AdviceCard view={view} locked={adviceLocked} onLocked={() => deny(ADVICE_GATE)} />
+                        <AdviceCard view={view} n={n} locked={adviceLocked} onLocked={() => deny(ADVICE_GATE)} />
                       </Reveal>
                     </>
                   )}
@@ -243,7 +227,6 @@ export default function BlockMatch() {
               <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
                 <SkeletonGroup style={styles.skeleton}>
                   <SkeletonBlock height={190} radius={28} />
-                  <SkeletonBlock height={52} radius={26} style={styles.skeletonGap} />
                   <SkeletonBlock height={380} radius={28} style={styles.skeletonGap} />
                   <SkeletonBlock height={300} radius={28} style={styles.skeletonGap} />
                 </SkeletonGroup>
@@ -252,57 +235,24 @@ export default function BlockMatch() {
           </View>
         </View>
       </GradientBackground>
-
-      {picker != null && both && (
-        <BottomSheet screenH={screenH} onClose={() => setPicker(null)}>
-          {({ close }) => (
-            <PickerList
-              list={dayList}
-              side={picker}
-              pair={pair}
-              onPick={(id) => {
-                if (id !== pair[picker]) setPair((cur) => swapIn(cur, picker, id));
-                close();
-              }}
-            />
-          )}
-        </BottomSheet>
-      )}
     </View>
   );
 }
 
 /* ------------------------------------------------------------------ cartes -- */
 
-// Les 2 blocs lus ensemble : le premier plein (or), le second en pointillé. Un toucher change le bloc.
-function PairPicker({ nameA, nameB, onPick }) {
+// Les blocs lus ensemble, chacun avec sa couleur (celle de son tracé et de sa part). Rien à toucher.
+function BlockLegend({ blocks }) {
   return (
-    <View style={styles.pairRow}>
-      <PressTap
-        onPress={() => onPick(0)}
-        onHapticIn={haptic.light}
-        tapScale={0.97}
-        accessibilityLabel={`${nameA}. Changer de bloc`}
-        containerStyle={styles.pairWrap}
-        style={[styles.pair, styles.pairA]}
-      >
-        <Text style={styles.pairTextA} numberOfLines={1}>
-          {nameA}
-        </Text>
-      </PressTap>
-      <Text style={styles.plus}>+</Text>
-      <PressTap
-        onPress={() => onPick(1)}
-        onHapticIn={haptic.light}
-        tapScale={0.97}
-        accessibilityLabel={`${nameB}. Changer de bloc`}
-        containerStyle={styles.pairWrap}
-        style={[styles.pair, styles.pairB]}
-      >
-        <Text style={styles.pairTextB} numberOfLines={1}>
-          {nameB}
-        </Text>
-      </PressTap>
+    <View style={styles.legend}>
+      {blocks.map((b, i) => (
+        <View key={b.id} style={styles.legendItem}>
+          <View style={[styles.dot, { backgroundColor: blockColor(i) }]} />
+          <Text style={styles.legendText} numberOfLines={1}>
+            {clean(b.name)}
+          </Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -334,7 +284,7 @@ function TotalCard({ view }) {
         </>
       ) : (
         <Text style={styles.hint}>
-          Lance ces blocs en MIX depuis le Planning : chaque séance est notée, et le total de tes charges se dessine ici.
+          Lance ce jour en MIX depuis le Planning : chaque séance est notée, et le total de tes charges se dessine ici.
         </Text>
       )}
     </BigCard>
@@ -343,20 +293,22 @@ function TotalCard({ view }) {
 
 function MaximaCard({ view, blocks, showAll, onToggle }) {
   const m = view.maxima;
+  const many = blocks.length > 1;
+  const subtitle = many ? 'Tous tes blocs confondus' : 'Les charges les plus lourdes';
   if (!m.rows.length) {
     return (
       <BigCard>
-        <CardHead title="Tes maximums" subtitle="Les 2 blocs confondus" />
+        <CardHead title="Tes maximums" subtitle={subtitle} />
         <Text style={styles.hint}>Dès la première séance notée, la charge la plus lourde de chaque exercice apparaît ici.</Text>
       </BigCard>
     );
   }
   const rows = showAll ? m.rows : m.rows.slice(0, MAXIMA_SHOWN);
   const scale = m.top.max || 1;
-  const nameOf = (id) => (id === 'both' ? null : clean(blocks.find((b) => b.id === id)?.name));
+  const nameOf = (id) => clean(blocks.find((b) => b.id === id)?.name);
   return (
     <BigCard>
-      <CardHead title="Tes maximums" subtitle="Les 2 blocs confondus" />
+      <CardHead title="Tes maximums" subtitle={subtitle} />
       <HeroNumber value={`${formatLoad(m.top.max)} KG`} unit={m.top.label.toUpperCase()} accent={GOLD} />
       <View style={styles.keys}>
         <Key color={DIM} label="Au départ" />
@@ -365,7 +317,7 @@ function MaximaCard({ view, blocks, showAll, onToggle }) {
       <View style={styles.maxRows}>
         {rows.map((r, i) => {
           const color = r.category ? getCategory(r.category).color : '#FFFFFF';
-          const origin = nameOf(r.origin);
+          const origin = r.origin === 'many' ? `DANS ${r.originCount} BLOCS` : many ? nameOf(r.origin).toUpperCase() : '';
           return (
             <View key={r.key}>
               <View style={styles.maxHead}>
@@ -378,8 +330,8 @@ function MaximaCard({ view, blocks, showAll, onToggle }) {
                 <Text style={[styles.maxValue, i === 0 && { color: GOLD }]}>{formatLoad(r.max)} kg</Text>
               </View>
               <View style={styles.maxSub}>
-                <Text style={r.origin === 'both' ? styles.originBoth : styles.origin} numberOfLines={1}>
-                  {r.origin === 'both' ? 'DANS TES 2 BLOCS' : origin.toUpperCase()}
+                <Text style={r.origin === 'many' ? styles.originBoth : styles.origin} numberOfLines={1}>
+                  {origin}
                 </Text>
                 {r.gain > 0 ? <Text style={styles.maxGain}>+{formatLoad(r.gain)} kg</Text> : null}
               </View>
@@ -406,17 +358,53 @@ function MaximaCard({ view, blocks, showAll, onToggle }) {
   );
 }
 
-function BodyCard({ view, nameA, nameB }) {
+// L'hexagone : un tracé par bloc (le 1ᵉʳ plein, le 2ᵉ en pointillé, les suivants en contour).
+function MatchRadar({ geo }) {
+  return (
+    <View style={{ width: geo.W, height: geo.H }}>
+      <Svg width={geo.W} height={geo.H}>
+        <Path d={geo.grid} stroke="#FFFFFF" strokeOpacity={0.1} strokeWidth={1} fill="none" />
+        <Path d={geo.spokes} stroke="#FFFFFF" strokeOpacity={0.08} strokeWidth={1} />
+        {geo.shapes.map((s, i) => [s, i]).reverse().map(([s, i]) => (
+          <Path
+            key={i}
+            d={s.d}
+            stroke={s.color}
+            strokeOpacity={s.fill ? 1 : 0.85}
+            strokeWidth={s.fill ? 2.4 : 1.6}
+            strokeDasharray={s.dashed ? '3 5' : undefined}
+            fill={s.fill ? s.color : 'none'}
+            fillOpacity={s.fill ? 0.2 : 0}
+            strokeLinejoin="round"
+          />
+        ))}
+      </Svg>
+      {geo.labels.map((l, i) => (
+        <Text key={i} style={[styles.radarLabel, { left: Number(l.left), top: Number(l.top), width: l.width, textAlign: l.align }]} numberOfLines={1}>
+          {l.text}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+function BodyCard({ view, blocks }) {
   const body = view.body;
+  const n = blocks.length;
   return (
     <BigCard>
-      <CardHead title="Ce que tes 2 blocs travaillent" subtitle="Séries prévues par groupe" />
+      <CardHead title={n > 1 ? `Ce que tes ${n} blocs travaillent` : 'Ce que ton bloc travaille'} subtitle="Séries prévues par groupe" />
       <HeroNumber value={`${body.worked} SUR ${body.total}`} unit="GROUPES TRAVAILLÉS" accent="#FFFFFF" />
-      <Measured height={270} style={styles.chart}>{(w) => <RadarBig geo={radarGeometry(body.radar, w, 270)} />}</Measured>
-      <View style={styles.keys}>
-        <Key color={GOLD} label={nameA} />
-        <Key color="#FFFFFF" label={nameB} kind="line" dashed />
-      </View>
+      <Measured height={270} style={styles.chart}>
+        {(w) => <MatchRadar geo={matchRadarGeometry(body.radar, w, 270)} />}
+      </Measured>
+      {n > 1 ? (
+        <View style={styles.keys}>
+          {blocks.map((b, i) => (
+            <Key key={b.id} color={blockColor(i)} label={clean(b.name)} kind={i === 0 ? 'dot' : 'line'} dashed={i === 1} />
+          ))}
+        </View>
+      ) : null}
       {view.bodyNote ? (
         <>
           <Sep />
@@ -429,21 +417,27 @@ function BodyCard({ view, nameA, nameB }) {
 
 function SharesCard({ view }) {
   const s = view.shares;
-  const ticks = useMemo(() => ringTicks(220, s.lit), [s.lit]);
+  const segs = useMemo(() => ringSegments(220, s.ticks), [s.ticks]);
   const note = sharesNote(s);
   return (
     <BigCard>
       <CardHead title="Chaque bloc, de son côté" subtitle="La part de chacun dans le total" />
       <View style={styles.ringWrap}>
-        <TickRing size={220} ticks={ticks}>
-          <Text style={styles.ringValue}>{formatLoad(s.total)}</Text>
-          <Text style={styles.ringUnit}>KG AU TOTAL</Text>
-        </TickRing>
+        <View style={styles.ring}>
+          <Svg width={220} height={220}>
+            <Path d={segs.map((x) => x.d).join(' ')} stroke="#FFFFFF" strokeOpacity={0.16} strokeWidth={3} strokeLinecap="round" fill="none" />
+            {segs.map((x, i) => (x.d ? <Path key={i} d={x.d} stroke={x.color} strokeWidth={3} strokeLinecap="round" fill="none" /> : null))}
+          </Svg>
+          <View style={styles.ringCenter} pointerEvents="none">
+            <Text style={styles.ringValue}>{formatLoad(s.total)}</Text>
+            <Text style={styles.ringUnit}>KG AU TOTAL</Text>
+          </View>
+        </View>
       </View>
       <View style={styles.shareRows}>
-        {s.rows.map((r, i) => (
+        {s.rows.map((r) => (
           <View key={r.id} style={styles.shareRow}>
-            <View style={[styles.dot, { backgroundColor: i === 0 ? GOLD : '#FFFFFF' }]} />
+            <View style={[styles.dot, { backgroundColor: r.color }]} />
             <Text style={styles.shareName} numberOfLines={1}>
               {r.name}
             </Text>
@@ -497,14 +491,15 @@ function WeeksCard({ view }) {
   );
 }
 
-function AdviceCard({ view, locked, onLocked }) {
+function AdviceCard({ view, n, locked, onLocked }) {
+  const subtitle = n > 1 ? `Pour tes ${n} blocs` : 'Pour ton bloc';
   if (locked) {
     return (
       <BigCard>
-        <CardHead title="Conseils" subtitle="Pour tes 2 blocs" />
+        <CardHead title="Conseils" subtitle={subtitle} />
         <PressTap onPress={onLocked} tapScale={0.98} accessibilityLabel="Conseils : Premium" style={styles.locked}>
           <AppIcon name="crown" size={18} color={GOLD} />
-          <Text style={styles.lockedText}>Le conseil de charge et ce que tes 2 blocs laissent de côté : réservé à Premium.</Text>
+          <Text style={styles.lockedText}>Le conseil de charge et ce que tes blocs laissent de côté : réservé à Premium.</Text>
         </PressTap>
       </BigCard>
     );
@@ -512,7 +507,7 @@ function AdviceCard({ view, locked, onLocked }) {
   const lines = view.advice ? view.advice.lines : [];
   return (
     <BigCard>
-      <CardHead title="Conseils" subtitle="Pour tes 2 blocs" />
+      <CardHead title="Conseils" subtitle={subtitle} />
       {lines.length ? (
         <View style={styles.adviceRows}>
           {lines.map((l, i) => (
@@ -524,46 +519,6 @@ function AdviceCard({ view, locked, onLocked }) {
       )}
       <Text style={styles.fine}>Conseil indicatif, pas un avis médical.</Text>
     </BigCard>
-  );
-}
-
-// La feuille pour changer un des deux blocs : tous les blocs vivants, dans l'ordre de la semaine.
-function PickerList({ list, side, pair, onPick }) {
-  const other = pair[side === 0 ? 1 : 0];
-  return (
-    <View>
-      <Text style={styles.sheetKicker}>{side === 0 ? 'PREMIER BLOC' : 'SECOND BLOC'}</Text>
-      <Text style={styles.sheetTitle}>Choisir un bloc</Text>
-      <ScrollView style={styles.sheetList} showsVerticalScrollIndicator={false} fadingEdgeLength={SOFT_EDGE_SHEET} nestedScrollEnabled>
-        {list.map((b) => {
-          const active = b.id === pair[side];
-          const color = b.accent ? getCategory(b.accent).text : '#FFFFFF';
-          return (
-            <PressTap
-              key={b.id}
-              selected={active}
-              onPress={() => onPick(b.id)}
-              onHapticIn={active ? undefined : haptic.selection}
-              tapScale={0.98}
-              accessibilityLabel={`${b.name}, ${b.dayLong}`}
-              style={styles.pickRow}
-            >
-              <View style={[styles.dot, { backgroundColor: color }]} />
-              <View style={styles.pickText}>
-                <Text style={[styles.pickName, active && styles.pickNameActive]} numberOfLines={1}>
-                  {b.name}
-                </Text>
-                <Text style={styles.pickDay}>
-                  {b.dayLong}
-                  {b.id === other ? ' · avec lui' : ''}
-                </Text>
-              </View>
-              {active ? <AppIcon name="check" size={16} color="#FFFFFF" /> : null}
-            </PressTap>
-          );
-        })}
-      </ScrollView>
-    </View>
   );
 }
 
@@ -592,15 +547,19 @@ const styles = StyleSheet.create({
   keys: { flexDirection: 'row', flexWrap: 'wrap', gap: 18, marginTop: 14 },
   dot: { width: 8, height: 8, borderRadius: 4 },
 
-  // Les 2 blocs
-  pairRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 22 },
-  pairWrap: { flex: 1, minWidth: 0 },
-  pair: { height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  pairA: { borderWidth: 1.5, borderColor: GOLD, backgroundColor: 'rgba(240,201,84,0.12)' },
-  pairB: { borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.45)', borderStyle: 'dashed' },
-  pairTextA: { fontFamily: fonts.sansBold, fontSize: 15, color: GOLD },
-  pairTextB: { fontFamily: fonts.sansBold, fontSize: 15, color: '#FFFFFF' },
-  plus: { fontFamily: fonts.sansBold, fontSize: 18, color: INK.sub },
+  // Les blocs lus ensemble
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 20 },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 34,
+    borderRadius: 17,
+    paddingHorizontal: 14,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    maxWidth: '100%',
+  },
+  legendText: { flexShrink: 1, fontFamily: fonts.sansSemibold, fontSize: 13.5, color: 'rgba(255,255,255,0.85)' },
 
   // Les maximums
   maxRows: { marginTop: 20, gap: 18 },
@@ -608,7 +567,7 @@ const styles = StyleSheet.create({
   maxName: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   maxLabel: { flexShrink: 1, fontFamily: fonts.sansSemibold, fontSize: 15, lineHeight: 20, color: '#FFFFFF' },
   maxValue: { fontFamily: fonts.monoBold, fontSize: 14, color: 'rgba(255,255,255,0.85)' },
-  maxSub: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 2, marginBottom: 8 },
+  maxSub: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 2, marginBottom: 8, minHeight: 16 },
   origin: { flexShrink: 1, fontFamily: fonts.monoBold, fontSize: 9.5, letterSpacing: 1.6, color: INK.faint },
   originBoth: { flexShrink: 1, fontFamily: fonts.monoBold, fontSize: 9.5, letterSpacing: 1.6, color: GOLD },
   maxGain: { fontFamily: fonts.monoBold, fontSize: 12, color: GREEN },
@@ -618,8 +577,13 @@ const styles = StyleSheet.create({
   more: { alignSelf: 'flex-start', marginTop: 20, paddingVertical: 6 },
   moreText: { fontFamily: fonts.sansBold, fontSize: 14, color: INK.lead },
 
+  // L'hexagone
+  radarLabel: { position: 'absolute', fontFamily: fonts.sansSemibold, fontSize: 12, lineHeight: 16, color: 'rgba(255,255,255,0.78)' },
+
   // L'anneau et les parts
   ringWrap: { alignItems: 'center', marginTop: 4 },
+  ring: { width: 220, height: 220 },
+  ringCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   ringValue: { fontFamily: fonts.display, fontSize: 52, lineHeight: 61, color: '#FFFFFF' },
   ringUnit: { fontFamily: fonts.monoBold, fontSize: 10, lineHeight: 14, letterSpacing: 1.8, color: INK.sub },
   shareRows: { marginTop: 22, gap: 14 },
@@ -641,14 +605,4 @@ const styles = StyleSheet.create({
   adviceRows: { gap: 18 },
   locked: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   lockedText: { flex: 1, fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 20, color: INK.note },
-
-  // Feuille de choix
-  sheetKicker: { fontFamily: fonts.sansBold, fontSize: 10, letterSpacing: 3, color: 'rgba(255,255,255,0.50)', marginBottom: 6 },
-  sheetTitle: { fontFamily: fonts.sansExtraBold, fontSize: 22, color: '#FFFFFF', letterSpacing: -0.5, marginBottom: SPACE.lg },
-  sheetList: { maxHeight: 420 },
-  pickRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, paddingVertical: SPACE.md, minHeight: 56 },
-  pickText: { flex: 1, minWidth: 0 },
-  pickName: { fontFamily: fonts.sansSemibold, fontSize: 16, color: 'rgba(255,255,255,0.85)' },
-  pickNameActive: { color: '#FFFFFF', fontFamily: fonts.sansBold },
-  pickDay: { fontFamily: fonts.sansMedium, fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 2 },
 });
