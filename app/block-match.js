@@ -12,7 +12,22 @@ import Reveal from '../components/common/Reveal';
 import WipeReveal from '../components/common/WipeReveal';
 import { SkeletonBlock, SkeletonGroup, SkeletonLayer } from '../components/common/Skeleton';
 import { Key, LinesBig, Measured } from '../components/common/BigCharts';
-import { BigCard, CardHead, ChapterIntro, DeltaPill, HeroNumber, Sep, ToneNote } from '../components/screens/AnalysisKit';
+import {
+  BigCard,
+  CardHead,
+  ChapterIntro,
+  ColorCard,
+  ColorTitle,
+  DeltaPill,
+  HeroNumber,
+  QuoteCard,
+  SectionTitle,
+  Sep,
+  ShortNote,
+  Tile,
+  TilePair,
+  ToneNote,
+} from '../components/screens/AnalysisKit';
 import { haptic } from '../hooks/useHaptic';
 import { usePremiumGate } from '../hooks/usePremiumGate';
 import { useScreenReady } from '../hooks/useScreenReady';
@@ -188,33 +203,40 @@ export default function BlockMatch() {
                         {n > 1 ? <BlockLegend blocks={blocks} /> : null}
                       </Reveal>
 
+                      {/* Des blocs de formes variées, comme le Profil (16/12/2026) : jamais deux formes pareilles à la suite. */}
                       <Reveal index={1} style={styles.cardGap}>
                         <TotalCard view={view} />
                       </Reveal>
 
-                      <Reveal index={2} style={styles.cardGap}>
+                      {view.maxima.rows.length ? (
+                        <Reveal index={2} style={styles.tileGap}>
+                          <KeyTiles view={view} n={n} />
+                        </Reveal>
+                      ) : null}
+
+                      <Reveal index={3} style={styles.cardGap}>
                         <MaximaCard view={view} blocks={blocks} showAll={showAll} onToggle={() => setShowAll((v) => !v)} />
                       </Reveal>
 
                       {view.body.hasSets ? (
-                        <Reveal index={3} style={styles.cardGap}>
+                        <Reveal index={4} style={styles.cardGap}>
                           <BodyCard view={view} blocks={blocks} />
                         </Reveal>
                       ) : null}
 
                       {view.shares ? (
-                        <Reveal index={4} style={styles.cardGap}>
+                        <Reveal index={5} style={styles.cardGap}>
                           <SharesCard view={view} />
                         </Reveal>
                       ) : null}
 
                       {view.weeks ? (
-                        <Reveal index={5} style={styles.cardGap}>
-                          <WeeksCard view={view} />
+                        <Reveal index={6} style={styles.cardGap}>
+                          <WeeksCard view={view} n={n} dayLong={blocks[0].dayLong} />
                         </Reveal>
                       ) : null}
 
-                      <Reveal index={6} style={styles.cardGap}>
+                      <Reveal index={7} style={styles.cardGap}>
                         <AdviceCard view={view} n={n} locked={adviceLocked} onLocked={() => deny(ADVICE_GATE)} />
                       </Reveal>
                     </>
@@ -257,27 +279,32 @@ function BlockLegend({ blocks }) {
   );
 }
 
+// Forme « Progression » du Profil : petit libellé, titre, gros chiffre + pastille, la courbe, une phrase courte.
 function TotalCard({ view }) {
   const t = view.total;
   const words = view.totalWords;
   return (
     <BigCard>
-      <CardHead title="Le total de tes charges" subtitle="Séance après séance" />
+      <CardHead label="Séance après séance" title="Le total de tes charges" />
       {words ? (
         <>
           <HeroNumber
             value={words.hero.toUpperCase()}
-            unit={words.unit}
             accent={GOLD}
-            right={words.gain ? <DeltaPill text={words.gain} tone="up" caption={`depuis le ${dayWords(t.since)}`} /> : null}
+            right={
+              words.gain ? (
+                <DeltaPill text={words.gain} tone="up" caption={`depuis le ${dayWords(t.since)}`} />
+              ) : t.kind === 'single' ? (
+                <DeltaPill text="1ʳᵉ séance" tone="flat" />
+              ) : null
+            }
           />
           {t.kind === 'series' ? (
             <Measured height={196} style={styles.chart}>
               {(w) => <LinesBig geo={matchCurveGeometry(t.points, w, 196)} />}
             </Measured>
           ) : null}
-          <Sep />
-          <ToneNote note={words.note} />
+          <ShortNote text={words.note.text} />
           <Text style={styles.fine}>
             Le total additionne la dernière charge notée de chaque exercice. Le poids du corps ne compte pas.
           </Text>
@@ -291,75 +318,92 @@ function TotalCard({ view }) {
   );
 }
 
+// Deux tuiles côte à côte (comme Série / Chronos du Profil) : la charge la plus lourde, les exercices suivis.
+function KeyTiles({ view, n }) {
+  const m = view.maxima;
+  const count = view.total && view.total.kind !== 'empty' ? view.total.count : m.rows.length;
+  return (
+    <TilePair>
+      <Tile label="Ton plus lourd" value={`${formatLoad(m.top.max)} kg`} sub={m.top.label} accent={GOLD} />
+      <Tile label="Exercices suivis" value={String(count)} sub={n > 1 ? `dans tes ${n} blocs` : 'dans ton bloc'} dim />
+    </TilePair>
+  );
+}
+
+// Un titre HORS de la carte (comme « Progression » du Profil), puis la liste classée, sans gros chiffre répété
+// (la charge la plus lourde est déjà dans la tuile au-dessus).
 function MaximaCard({ view, blocks, showAll, onToggle }) {
   const m = view.maxima;
   const many = blocks.length > 1;
-  const subtitle = many ? 'Tous tes blocs confondus' : 'Les charges les plus lourdes';
+  const sub = many ? 'Tous tes blocs confondus' : null;
   if (!m.rows.length) {
     return (
-      <BigCard>
-        <CardHead title="Tes maximums" subtitle={subtitle} />
-        <Text style={styles.hint}>Dès la première séance notée, la charge la plus lourde de chaque exercice apparaît ici.</Text>
-      </BigCard>
+      <View>
+        <SectionTitle title="Tes maximums" sub={sub} />
+        <BigCard>
+          <Text style={styles.hint}>Dès la première séance notée, la charge la plus lourde de chaque exercice apparaît ici.</Text>
+        </BigCard>
+      </View>
     );
   }
   const rows = showAll ? m.rows : m.rows.slice(0, MAXIMA_SHOWN);
   const scale = m.top.max || 1;
   const nameOf = (id) => clean(blocks.find((b) => b.id === id)?.name);
   return (
-    <BigCard>
-      <CardHead title="Tes maximums" subtitle={subtitle} />
-      <HeroNumber value={`${formatLoad(m.top.max)} KG`} unit={m.top.label.toUpperCase()} accent={GOLD} />
-      <View style={styles.keys}>
-        <Key color={DIM} label="Au départ" />
-        <Key color={GREEN} label="Ce que tu as pris" />
-      </View>
-      <View style={styles.maxRows}>
-        {rows.map((r, i) => {
-          const color = r.category ? getCategory(r.category).color : '#FFFFFF';
-          const origin = r.origin === 'many' ? `DANS ${r.originCount} BLOCS` : many ? nameOf(r.origin).toUpperCase() : '';
-          return (
-            <View key={r.key}>
-              <View style={styles.maxHead}>
-                <View style={styles.maxName}>
-                  <View style={[styles.dot, { backgroundColor: color }]} />
-                  <Text style={styles.maxLabel} numberOfLines={1}>
-                    {r.label}
-                  </Text>
+    <View>
+      <SectionTitle title="Tes maximums" right={`${m.rows.length} ${m.rows.length > 1 ? 'EXERCICES' : 'EXERCICE'}`} sub={sub} />
+      <BigCard>
+        <View style={styles.keysTop}>
+          <Key color={DIM} label="Au départ" />
+          <Key color={GREEN} label="Ce que tu as pris" />
+        </View>
+        <View style={styles.maxRows}>
+          {rows.map((r, i) => {
+            const color = r.category ? getCategory(r.category).color : '#FFFFFF';
+            const origin = r.origin === 'many' ? `DANS ${r.originCount} BLOCS` : many ? nameOf(r.origin).toUpperCase() : '';
+            return (
+              <View key={r.key}>
+                <View style={styles.maxHead}>
+                  <View style={styles.maxName}>
+                    <View style={[styles.dot, { backgroundColor: color }]} />
+                    <Text style={styles.maxLabel} numberOfLines={1}>
+                      {r.label}
+                    </Text>
+                  </View>
+                  <Text style={[styles.maxValue, i === 0 && { color: GOLD }]}>{formatLoad(r.max)} kg</Text>
                 </View>
-                <Text style={[styles.maxValue, i === 0 && { color: GOLD }]}>{formatLoad(r.max)} kg</Text>
+                <View style={styles.maxSub}>
+                  <Text style={r.origin === 'many' ? styles.originBoth : styles.origin} numberOfLines={1}>
+                    {origin}
+                  </Text>
+                  {r.gain > 0 ? <Text style={styles.maxGain}>+{formatLoad(r.gain)} kg</Text> : null}
+                </View>
+                <View style={styles.track}>
+                  <View style={[styles.trackStart, { width: `${Math.max(2, (Math.min(r.first, r.max) / scale) * 100)}%` }]} />
+                  {r.gain > 0 ? <View style={[styles.trackGain, { width: `${(r.gain / scale) * 100}%` }]} /> : null}
+                </View>
               </View>
-              <View style={styles.maxSub}>
-                <Text style={r.origin === 'many' ? styles.originBoth : styles.origin} numberOfLines={1}>
-                  {origin}
-                </Text>
-                {r.gain > 0 ? <Text style={styles.maxGain}>+{formatLoad(r.gain)} kg</Text> : null}
-              </View>
-              <View style={styles.track}>
-                <View style={[styles.trackStart, { width: `${Math.max(2, (Math.min(r.first, r.max) / scale) * 100)}%` }]} />
-                {r.gain > 0 ? <View style={[styles.trackGain, { width: `${(r.gain / scale) * 100}%` }]} /> : null}
-              </View>
-            </View>
-          );
-        })}
-      </View>
-      {m.rows.length > MAXIMA_SHOWN ? (
-        <PressTap onPress={onToggle} onHapticIn={haptic.light} tapScale={0.97} accessibilityRole="button" style={styles.more}>
-          <Text style={styles.moreText}>{showAll ? 'Voir moins ›' : `Voir les ${m.rows.length} exercices ›`}</Text>
-        </PressTap>
-      ) : null}
-      {view.maximaNote ? (
-        <>
-          <Sep />
-          <ToneNote note={view.maximaNote} />
-        </>
-      ) : null}
-    </BigCard>
+            );
+          })}
+        </View>
+        {m.rows.length > MAXIMA_SHOWN ? (
+          <PressTap onPress={onToggle} onHapticIn={haptic.light} tapScale={0.97} accessibilityRole="button" style={styles.more}>
+            <Text style={styles.moreText}>{showAll ? 'Voir moins ›' : `Voir les ${m.rows.length} exercices ›`}</Text>
+          </PressTap>
+        ) : null}
+        {view.maximaNote ? (
+          <>
+            <Sep />
+            <ToneNote note={view.maximaNote} />
+          </>
+        ) : null}
+      </BigCard>
+    </View>
   );
 }
 
 // L'hexagone : un tracé par bloc (le 1ᵉʳ plein, le 2ᵉ en pointillé, les suivants en contour).
-function MatchRadar({ geo }) {
+function MatchRadar({ geo, small = false }) {
   return (
     <View style={{ width: geo.W, height: geo.H }}>
       <Svg width={geo.W} height={geo.H}>
@@ -380,7 +424,11 @@ function MatchRadar({ geo }) {
         ))}
       </Svg>
       {geo.labels.map((l, i) => (
-        <Text key={i} style={[styles.radarLabel, { left: Number(l.left), top: Number(l.top), width: l.width, textAlign: l.align }]} numberOfLines={1}>
+        <Text
+          key={i}
+          style={[styles.radarLabel, small && styles.radarLabelSmall, { left: Number(l.left), top: Number(l.top), width: l.width, textAlign: l.align }]}
+          numberOfLines={1}
+        >
           {l.text}
         </Text>
       ))}
@@ -388,16 +436,24 @@ function MatchRadar({ geo }) {
   );
 }
 
+// Carte coupée en deux : le chiffre à gauche, l'hexagone à droite.
+const SPLIT_H = 172;
+const SPLIT_RADAR = { cy: 86, r: 50, labelW: 56 };
 function BodyCard({ view, blocks }) {
   const body = view.body;
   const n = blocks.length;
   return (
     <BigCard>
-      <CardHead title={n > 1 ? `Ce que tes ${n} blocs travaillent` : 'Ce que ton bloc travaille'} subtitle="Séries prévues par groupe" />
-      <HeroNumber value={`${body.worked} SUR ${body.total}`} unit="GROUPES TRAVAILLÉS" accent="#FFFFFF" />
-      <Measured height={270} style={styles.chart}>
-        {(w) => <MatchRadar geo={matchRadarGeometry(body.radar, w, 270)} />}
-      </Measured>
+      <View style={styles.split}>
+        <View style={styles.splitLeft}>
+          <Text style={styles.splitLabel}>{n > 1 ? `Ce que tes ${n} blocs travaillent` : 'Ce que ton bloc travaille'}</Text>
+          <Text style={styles.splitValue} numberOfLines={1}>{`${body.worked}/${body.total}`}</Text>
+          <Text style={styles.splitUnit}>GROUPES</Text>
+        </View>
+        <Measured height={SPLIT_H} style={styles.splitRight}>
+          {(w) => <MatchRadar small geo={matchRadarGeometry(body.radar, w, SPLIT_H, SPLIT_RADAR)} />}
+        </Measured>
+      </View>
       {n > 1 ? (
         <View style={styles.keys}>
           {blocks.map((b, i) => (
@@ -415,13 +471,14 @@ function BodyCard({ view, blocks }) {
   );
 }
 
+// La carte colorée (comme le bilan de saison du Profil) : la phrase en grand, puis l'anneau et les parts.
 function SharesCard({ view }) {
   const s = view.shares;
   const segs = useMemo(() => ringSegments(220, s.ticks), [s.ticks]);
   const note = sharesNote(s);
   return (
-    <BigCard>
-      <CardHead title="Chaque bloc, de son côté" subtitle="La part de chacun dans le total" />
+    <ColorCard>
+      <ColorTitle label="Chaque bloc, de son côté" text={note ? note.text : 'La part de chacun dans le total.'} />
       <View style={styles.ringWrap}>
         <View style={styles.ring}>
           <Svg width={220} height={220}>
@@ -447,50 +504,67 @@ function SharesCard({ view }) {
           </View>
         ))}
       </View>
-      {note ? (
-        <>
-          <Sep />
-          <ToneNote note={note} />
-        </>
-      ) : null}
-    </BigCard>
+    </ColorCard>
   );
 }
 
-function WeeksCard({ view }) {
+// Forme « Ta semaine » du Profil : une pastille par semaine. Pleine = séance notée (plus haute quand plusieurs blocs
+// l'ont été) ; pointillés = la semaine en cours, pas encore notée ; trait court = rien de noté.
+const PILL_H = 72;
+const pad2 = (x) => String(x).padStart(2, '0');
+const weekPills = (w, n) => {
+  const now = new Date();
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  return Array.from({ length: w.weeks }, (_, k) => {
+    const cells = w.rows.map((r) => r.cells[k]);
+    const done = cells.filter((c) => c === 'done').length;
+    const d = new Date(monday);
+    d.setDate(d.getDate() - 7 * (w.weeks - 1 - k));
+    const state = done > 0 ? 'done' : cells.includes('pending') ? 'pending' : cells.includes('miss') ? 'miss' : 'none';
+    return { key: k, state, h: done > 0 ? Math.max(22, Math.round((PILL_H * done) / Math.max(1, n))) : 0, label: `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`, last: k === w.weeks - 1 };
+  });
+};
+
+function WeeksCard({ view, n, dayLong }) {
   const w = view.weeks;
   const note = weeksNote(w);
+  const pills = useMemo(() => weekPills(w, n), [w, n]);
+  const day = String(dayLong || '').toLocaleLowerCase('fr-FR');
+  const showLabel = (p) => pills.length <= 6 || p.key === 0 || p.last;
   return (
     <BigCard>
-      <CardHead title="Tes semaines" subtitle={`Les ${w.weeks} dernières semaines`} />
-      <HeroNumber value={`${w.done} SUR ${w.possible}`} unit="SEMAINES NOTÉES" accent="#FFFFFF" />
-      <View style={styles.weekRows}>
-        {w.rows.map((r) => (
-          <View key={r.id}>
-            <Text style={styles.weekName} numberOfLines={1}>
-              {r.name.toLocaleUpperCase('fr-FR')}
-            </Text>
-            <View style={styles.cells}>
-              {r.cells.map((c, i) => (
-                <View
-                  key={i}
-                  style={[styles.cell, c === 'done' && styles.cellDone, c === 'miss' && styles.cellMiss, c === 'pending' && styles.cellPending]}
-                />
-              ))}
-            </View>
+      <View style={styles.weekHead}>
+        <Text style={styles.weekTitle} numberOfLines={1}>
+          {day ? `Tes ${day}s` : 'Tes semaines'}
+        </Text>
+        <Text style={styles.weekCount}>{`${w.done} sur ${w.possible}`}</Text>
+      </View>
+      <View style={styles.pills}>
+        {pills.map((p) => (
+          <View key={p.key} style={styles.pillCol}>
+            {p.state === 'done' ? (
+              <View style={[styles.pill, { height: p.h, backgroundColor: GOLD }]} />
+            ) : p.state === 'pending' ? (
+              <View style={[styles.pill, styles.pillPending]} />
+            ) : (
+              <View style={[styles.stub, p.state === 'none' && styles.stubNone]} />
+            )}
           </View>
         ))}
       </View>
-      {note ? (
-        <>
-          <Sep />
-          <ToneNote note={note} />
-        </>
-      ) : null}
+      <View style={styles.pillLabels}>
+        {pills.map((p) => (
+          <Text key={p.key} style={[styles.pillLabel, p.last && styles.pillLabelNow]} numberOfLines={1}>
+            {showLabel(p) ? p.label : ''}
+          </Text>
+        ))}
+      </View>
+      <ShortNote text={note ? note.text : null} />
     </BigCard>
   );
 }
 
+// La citation (comme « Ce que je remarque » du Profil) : le premier conseil en grand, les autres dessous.
 function AdviceCard({ view, n, locked, onLocked }) {
   const subtitle = n > 1 ? `Pour tes ${n} blocs` : 'Pour ton bloc';
   if (locked) {
@@ -505,20 +579,26 @@ function AdviceCard({ view, n, locked, onLocked }) {
     );
   }
   const lines = view.advice ? view.advice.lines : [];
+  if (!lines.length) {
+    return (
+      <BigCard>
+        <CardHead title="Conseils" subtitle={subtitle} />
+        <Text style={styles.hint}>Les conseils arrivent dès que tes blocs ont quelques séances notées.</Text>
+        <Text style={styles.fine}>Conseil indicatif, pas un avis médical.</Text>
+      </BigCard>
+    );
+  }
   return (
-    <BigCard>
-      <CardHead title="Conseils" subtitle={subtitle} />
-      {lines.length ? (
+    <QuoteCard note={lines[0]} foot={`Conseil · ${subtitle.toLocaleLowerCase('fr-FR')}`}>
+      {lines.length > 1 ? (
         <View style={styles.adviceRows}>
-          {lines.map((l, i) => (
+          {lines.slice(1).map((l, i) => (
             <ToneNote key={i} note={l} />
           ))}
         </View>
-      ) : (
-        <Text style={styles.hint}>Les conseils arrivent dès que tes blocs ont quelques séances notées.</Text>
-      )}
+      ) : null}
       <Text style={styles.fine}>Conseil indicatif, pas un avis médical.</Text>
-    </BigCard>
+    </QuoteCard>
   );
 }
 
@@ -592,17 +672,33 @@ const styles = StyleSheet.create({
   sharePct: { fontFamily: fonts.monoBold, fontSize: 13, color: INK.lead },
   shareKg: { fontFamily: fonts.monoBold, fontSize: 13, color: 'rgba(255,255,255,0.85)' },
 
-  // Les semaines
-  weekRows: { marginTop: 20, gap: 16 },
-  weekName: { fontFamily: fonts.monoBold, fontSize: 9.5, letterSpacing: 1.6, color: INK.faint, marginBottom: 8 },
-  cells: { flexDirection: 'row', gap: 4 },
-  cell: { flex: 1, maxWidth: 24, aspectRatio: 1, borderRadius: 6 },
-  cellDone: { backgroundColor: GOLD },
-  cellMiss: { borderWidth: 1.2, borderColor: 'rgba(255,255,255,0.28)', borderStyle: 'dashed' },
-  cellPending: { borderWidth: 1.2, borderColor: 'rgba(255,255,255,0.12)' },
+  // Les semaines, en pastilles (forme « Ta semaine » du Profil)
+  weekHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
+  weekTitle: { flexShrink: 1, fontFamily: fonts.sansSemibold, fontSize: 20, lineHeight: 26, color: '#FFFFFF', letterSpacing: -0.3 },
+  weekCount: { fontFamily: fonts.sansSemibold, fontSize: 14, color: 'rgba(255,255,255,0.65)' },
+  pills: { flexDirection: 'row', alignItems: 'flex-end', height: PILL_H, marginTop: 22, gap: 4 },
+  pillCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
+  pill: { width: '100%', maxWidth: 28, borderRadius: 14 },
+  pillPending: { height: 40, borderWidth: 1.5, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.45)' },
+  stub: { width: '100%', maxWidth: 28, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.14)' },
+  stubNone: { backgroundColor: 'rgba(255,255,255,0.06)' },
+  pillLabels: { flexDirection: 'row', gap: 4, marginTop: 8 },
+  pillLabel: { flex: 1, textAlign: 'center', fontFamily: fonts.monoRegular, fontSize: 9.5, color: 'rgba(255,255,255,0.45)' },
+  pillLabelNow: { color: '#FFFFFF', fontFamily: fonts.monoBold },
+
+  // Tuiles, liste classée, carte coupée en deux
+  tileGap: { marginTop: 14 },
+  keysTop: { flexDirection: 'row', flexWrap: 'wrap', gap: 18 },
+  split: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  splitLeft: { width: 116 },
+  splitLabel: { fontFamily: fonts.sansSemibold, fontSize: 14, lineHeight: 19, color: INK.sub },
+  splitValue: { marginTop: 10, fontFamily: fonts.display, fontSize: 54, lineHeight: 64, color: '#FFFFFF' },
+  splitUnit: { marginTop: 2, fontFamily: fonts.monoBold, fontSize: 10, lineHeight: 13, letterSpacing: 2, color: INK.sub },
+  splitRight: { flex: 1, minWidth: 0 },
+  radarLabelSmall: { fontSize: 11, lineHeight: 14 },
 
   // Conseils
-  adviceRows: { gap: 18 },
+  adviceRows: { gap: 18, marginTop: 18 },
   locked: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md },
   lockedText: { flex: 1, fontFamily: fonts.sansMedium, fontSize: 14, lineHeight: 20, color: INK.note },
 });
