@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Animated from 'react-native-reanimated';
@@ -7,6 +7,8 @@ import Animated from 'react-native-reanimated';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import PressTap from '../components/common/PressTap';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import { SoftFill } from '../components/common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
 import { SPACE } from '../lib/spacing';
@@ -36,6 +38,7 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 export default function UpdateHistory() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const [open, setOpen] = useState(() => (SEASONS[0] ? { [SEASONS[0].key]: true } : {}));
 
   const toggle = (key) => {
@@ -57,27 +60,33 @@ export default function UpdateHistory() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView
+        <Animated.ScrollView
+          {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.intro}>
-            {SEASONS.length > 0
-              ? 'Les nouveautés de Flex Timer, saison par saison.'
-              : "Aucune mise à jour à montrer pour l'instant."}
-          </Text>
+          <ScrollRevealScope scroll={revealScroll}>
+            <RevealBox index={0}>
+              <Text style={styles.intro}>
+                {SEASONS.length > 0
+                  ? 'Les nouveautés de Flex Timer, saison par saison.'
+                  : "Aucune mise à jour à montrer pour l'instant."}
+              </Text>
+            </RevealBox>
 
-          {SEASONS.map((season) => (
-            <SeasonBlock
-              key={season.key}
-              season={season}
-              open={!!open[season.key]}
-              onToggle={() => toggle(season.key)}
-            />
-          ))}
-        </ScrollView>
+            {SEASONS.map((season, i) => (
+              <RevealBox key={season.key} index={i + 1}>
+                <SeasonBlock
+                  season={season}
+                  open={!!open[season.key]}
+                  onToggle={() => toggle(season.key)}
+                />
+              </RevealBox>
+            ))}
+          </ScrollRevealScope>
+        </Animated.ScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

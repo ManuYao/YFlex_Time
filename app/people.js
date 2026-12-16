@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, TextInput, ScrollView, StyleSheet, Keyboard } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Keyboard } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 
@@ -8,6 +9,8 @@ import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import PersonRow from '../components/common/PersonRow';
 import Reveal from '../components/common/Reveal';
+import RevealBox from '../components/common/RevealBox';
+import ScrollReveal, { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
 import { useAuth } from '../contexts/AuthContext';
 import { searchProfiles, fetchProfileCards, discoverPeople } from '../lib/publicProfiles';
@@ -51,6 +54,7 @@ function PeopleSkeleton() {
 
 function People() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const { user } = useAuth();
   const [text, setText] = useState('');
   // idle | loading | done | unavailable | error
@@ -198,14 +202,16 @@ function People() {
             <Button variant="solid" label="Se connecter" haptic={haptic.medium} onPress={() => router.push('/login')} />
           </View>
         ) : (
-          <ScrollView
+          <Animated.ScrollView
+            {...revealScroll.scrollProps}
             fadingEdgeLength={SOFT_EDGE}
             style={styles.list}
             contentContainerStyle={styles.listContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Reveal index={0}>
+            <ScrollRevealScope scroll={revealScroll}>
+            <RevealBox index={0}>
             <TextInput
               value={text}
               onChangeText={setText}
@@ -219,13 +225,16 @@ function People() {
               style={styles.input}
               accessibilityLabel="Chercher un sportif par son pseudo"
             />
-            </Reveal>
+            </RevealBox>
 
             {/* Les listes arrivent d'un seul bloc, après le champ : elles se remplacent entre elles (recherche, retour)
-                sans rejouer l'effet, sinon elles resteraient invisibles à chaque retour à l'écran de départ. */}
+                sans rejouer l'effet, sinon elles resteraient invisibles à chaque retour à l'écran de départ. Chaque
+                section (Demandes, À découvrir…) se révèle ensuite au fil du doigt quand elle naît sous le bord du bas. */}
+            <ScrollRevealGroup>
             <Reveal index={1}>
+            <ScrollRevealGroup>
             {state === 'idle' && requests.length > 0 && (
-              <View style={styles.block}>
+              <ScrollReveal style={styles.block}>
                 <Text style={styles.blockTitle}>{`Demandes (${requests.length})`}</Text>
                 {requests.map((card) => (
                   <PersonRow
@@ -257,10 +266,10 @@ function People() {
                     }
                   />
                 ))}
-              </View>
+              </ScrollReveal>
             )}
             {state === 'idle' && (
-              <View style={styles.block}>
+              <ScrollReveal style={styles.block}>
                 <Text style={styles.blockTitle}>À découvrir</Text>
                 <View style={styles.modes}>
                   {DISCOVER_MODES.map((m) => (
@@ -295,10 +304,10 @@ function People() {
                     onPress={() => open(card)}
                   />
                 ))}
-              </View>
+              </ScrollReveal>
             )}
             {state === 'idle' && appreciated.length > 0 && (
-              <View style={styles.block}>
+              <ScrollReveal style={styles.block}>
                 <Text style={styles.blockTitle}>Sportifs appréciés</Text>
                 {appreciated.map(({ card, score, ratings }) => (
                   <PersonRow
@@ -312,10 +321,10 @@ function People() {
                     onPress={() => open(card)}
                   />
                 ))}
-              </View>
+              </ScrollReveal>
             )}
             {state === 'idle' && following.length > 0 && (
-              <View style={styles.block}>
+              <ScrollReveal style={styles.block}>
                 <Text style={styles.blockTitle}>{`Je suis (${following.length})`}</Text>
                 {following.map((card) => (
                   <PersonRow
@@ -327,7 +336,7 @@ function People() {
                     onPress={() => open(card)}
                   />
                 ))}
-              </View>
+              </ScrollReveal>
             )}
             {state === 'loading' && <Text style={styles.message}>Recherche…</Text>}
             {state === 'unavailable' && (
@@ -351,8 +360,11 @@ function People() {
                   onPress={() => open(card)}
                 />
               ))}
+            </ScrollRevealGroup>
             </Reveal>
-          </ScrollView>
+            </ScrollRevealGroup>
+            </ScrollRevealScope>
+          </Animated.ScrollView>
         )}
       </SafeAreaView>
     </GradientBackground>

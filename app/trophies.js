@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { BlurTargetView } from 'expo-blur';
 import WipeReveal from '../components/common/WipeReveal';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
@@ -38,6 +41,7 @@ import { SOFT_EDGE } from '../lib/softEdge';
  */
 function Trophies() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
   const { timers } = useTimers();
@@ -133,61 +137,75 @@ function Trophies() {
             </View>
 
             <View style={styles.body}>
-              <ScrollView
+              <Animated.ScrollView
+                {...revealScroll.scrollProps}
                 fadingEdgeLength={SOFT_EDGE}
                 style={styles.list}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
                 scrollEnabled={ready}
               >
+                <ScrollRevealScope scroll={revealScroll}>
                 {ready && evaluation && (
                   <WipeReveal wipe={wipe}>
-                    <View style={styles.hero}>
-                      <TrophyRing
-                        size={220}
-                        big
-                        counts={evaluation.counts}
-                        total={evaluation.total}
-                        unlocked={evaluation.unlockedCount}
-                      />
-                      <View style={styles.chipsWrap}>
-                        <TrophyChips counts={evaluation.counts} selected={filter} onSelect={toggleFilter} />
-                      </View>
-                      {!filter ? <Text style={styles.chipsHint}>Touche une pastille pour voir ce que tu as gagné.</Text> : null}
-                    </View>
-
-                    {filter && listFor === filter ? (
-                      <EarnedList evaluation={evaluation} filter={filter} onOpen={open} onClose={clearFilter} />
-                    ) : null}
-                    {filter && listFor !== filter ? (
-                      <EarnedSkeleton
-                        count={filter === 'unique' ? evaluation.counts.unique.got : filter === 'secret' ? evaluation.counts.secret.got : evaluation.counts[filter]}
-                        perRow={filter === 'secret' ? 4 : 3}
-                      />
-                    ) : null}
-
-                    {!filter && evaluation.next && !complete ? (
-                      <NextTrophy state={evaluation.next} onPress={open} />
-                    ) : null}
-                    {!filter && complete ? (
-                      <View style={styles.completeCard}>
-                        <BadgeMedal tier="or" size={64} value={evaluation.total} />
-                        <View style={styles.completeText}>
-                          <Text style={styles.completeKicker}>COLLECTION COMPLÈTE</Text>
-                          <Text style={styles.completeTitle}>Tous les trophées sont à toi.</Text>
-                          <Text style={styles.completeSub}>Les secrets aussi.</Text>
+                    {/* Le haut, la prochaine médaille et chaque famille arrivent en cascade à l'ouverture, puis se
+                        révèlent au fil du doigt quand elles entrent par le bas (components/common/ScrollReveal.js). */}
+                    <ScrollRevealGroup>
+                      <RevealBox index={0}>
+                        <View style={styles.hero}>
+                          <TrophyRing
+                            size={220}
+                            big
+                            counts={evaluation.counts}
+                            total={evaluation.total}
+                            unlocked={evaluation.unlockedCount}
+                          />
+                          <View style={styles.chipsWrap}>
+                            <TrophyChips counts={evaluation.counts} selected={filter} onSelect={toggleFilter} />
+                          </View>
+                          {!filter ? <Text style={styles.chipsHint}>Touche une pastille pour voir ce que tu as gagné.</Text> : null}
                         </View>
-                      </View>
-                    ) : null}
+                      </RevealBox>
 
-                    {!filter &&
-                      sections.map(({ family, states }) => (
-                        <FamilySection key={family.id} family={family} states={states} onOpen={open} now={data.now} />
-                      ))}
+                      {filter && listFor === filter ? (
+                        <EarnedList evaluation={evaluation} filter={filter} onOpen={open} onClose={clearFilter} />
+                      ) : null}
+                      {filter && listFor !== filter ? (
+                        <EarnedSkeleton
+                          count={filter === 'unique' ? evaluation.counts.unique.got : filter === 'secret' ? evaluation.counts.secret.got : evaluation.counts[filter]}
+                          perRow={filter === 'secret' ? 4 : 3}
+                        />
+                      ) : null}
 
+                      {!filter && evaluation.next && !complete ? (
+                        <RevealBox index={1}>
+                          <NextTrophy state={evaluation.next} onPress={open} />
+                        </RevealBox>
+                      ) : null}
+                      {!filter && complete ? (
+                        <RevealBox index={1}>
+                          <View style={styles.completeCard}>
+                            <BadgeMedal tier="or" size={64} value={evaluation.total} />
+                            <View style={styles.completeText}>
+                              <Text style={styles.completeKicker}>COLLECTION COMPLÈTE</Text>
+                              <Text style={styles.completeTitle}>Tous les trophées sont à toi.</Text>
+                              <Text style={styles.completeSub}>Les secrets aussi.</Text>
+                            </View>
+                          </View>
+                        </RevealBox>
+                      ) : null}
+
+                      {!filter &&
+                        sections.map(({ family, states }, i) => (
+                          <RevealBox key={family.id} index={i + 2}>
+                            <FamilySection family={family} states={states} onOpen={open} now={data.now} />
+                          </RevealBox>
+                        ))}
+                    </ScrollRevealGroup>
                   </WipeReveal>
                 )}
-              </ScrollView>
+                </ScrollRevealScope>
+              </Animated.ScrollView>
 
               {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
               {!skeletonGone && (

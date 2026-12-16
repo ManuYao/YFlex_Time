@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
@@ -9,7 +10,8 @@ import AppIcon from '../components/common/AppIcon';
 import { STAR_ON } from '../components/common/StarRating';
 import Button from '../components/common/Button';
 import { SkeletonLayer } from '../components/common/Skeleton';
-import Reveal from '../components/common/Reveal';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 import WipeReveal from '../components/common/WipeReveal';
 import ProfileTabs from '../components/screens/ProfileTabs';
 import VisitorSkeleton, { VisitorTabSkeleton } from '../components/screens/VisitorSkeleton';
@@ -58,6 +60,7 @@ const visitorTabs = (pseudo) => [
  */
 function UserProfile() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const { id } = useLocalSearchParams();
   const userId = Array.isArray(id) ? id[0] : id;
   const { user } = useAuth();
@@ -189,13 +192,15 @@ function UserProfile() {
         </View>
 
         <View style={styles.body}>
-          <ScrollView
+          <Animated.ScrollView
+            {...revealScroll.scrollProps}
             fadingEdgeLength={SOFT_EDGE}
             style={styles.list}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             scrollEnabled={ready}
           >
+            <ScrollRevealScope scroll={revealScroll}>
             {ready && (
               <WipeReveal wipe={wipe}>
                 {state === 'signedOut' && (
@@ -215,7 +220,7 @@ function UserProfile() {
                 )}
 
                 {state === 'ready' && card && (
-                  <View>
+                  <ScrollRevealGroup>
                     <View style={styles.head}>
                       <View style={styles.avatar}>
                         <Text style={styles.initials} numberOfLines={1}>{initialsOf(card.pseudo)}</Text>
@@ -253,22 +258,22 @@ function UserProfile() {
 
                     {/* Changement de rubrique en douceur (hooks/useTabSwap.js) : l'ancien contenu s'efface, un squelette
                         tient la place pendant que le nouveau se monte derrière, puis il apparaît. */}
-                    <View>
+                    <ScrollRevealGroup>
                       <WipeReveal wipe={swap.wipe} armed={swap.armed} fade={swap.fade}>
                         {!card.isPrivate && swap.shown === 'me' && (
                           <>
                             {card.level != null && (
-                              <Reveal index={0}>
+                              <RevealBox index={0}>
                                 <VisitorLevel level={card.level} pct={card.progressPct} />
-                              </Reveal>
+                              </RevealBox>
                             )}
                             {card.week && (
-                              <Reveal index={1}>
+                              <RevealBox index={1}>
                                 <VisitorWeek days={card.week.days} target={card.week.target} />
-                              </Reveal>
+                              </RevealBox>
                             )}
                             {card.disciplines.length > 0 && (
-                              <Reveal index={2} style={styles.section}>
+                              <RevealBox index={2} style={styles.section}>
                                 <Text style={styles.sectionTitle}>Disciplines</Text>
                                 <View style={styles.chips}>
                                   {card.disciplines.map((did, i) => (
@@ -279,10 +284,10 @@ function UserProfile() {
                                     </View>
                                   ))}
                                 </View>
-                              </Reveal>
+                              </RevealBox>
                             )}
                             {card.showcase.length > 0 && (
-                              <Reveal index={3} style={styles.section}>
+                              <RevealBox index={3} style={styles.section}>
                                 <Text style={styles.sectionTitle}>Vitrine</Text>
                                 <View style={styles.chips}>
                                   {card.showcase.map((tid) => (
@@ -291,7 +296,7 @@ function UserProfile() {
                                     </View>
                                   ))}
                                 </View>
-                              </Reveal>
+                              </RevealBox>
                             )}
                             {card.level == null && !card.week && !card.disciplines.length && !card.showcase.length && (
                               <Text style={styles.empty}>Rien à montrer ici.</Text>
@@ -301,13 +306,13 @@ function UserProfile() {
 
                         {!card.isPrivate && swap.shown === 'stats' && (
                           <>
-                            <Reveal index={0}>
+                            <RevealBox index={0}>
                               <VisitorTiles stats={card.stats.filter((s) => s.key !== 'progress')} />
-                            </Reveal>
+                            </RevealBox>
                             {card.activities.map((a, i) => (
-                              <Reveal key={a.id} index={i + 1}>
+                              <RevealBox key={a.id} index={i + 1}>
                                 <VisitorActivity activity={a} />
-                              </Reveal>
+                              </RevealBox>
                             ))}
                             {!card.stats.some((s) => s.key !== 'progress') && card.activities.length === 0 && (
                               <Text style={styles.empty}>Rien à montrer ici.</Text>
@@ -319,7 +324,7 @@ function UserProfile() {
                             continuer à chercher d'autres sportifs sans quitter ce menu. */}
                         {!card.isPrivate && swap.shown === 'community' && (
                           <>
-                            <Reveal index={0}>
+                            <RevealBox index={0}>
                               <ProfileLeaderboard
                                 meId={user?.id}
                                 sharesMyLevel={false}
@@ -327,19 +332,19 @@ function UserProfile() {
                                 shown={LEADERBOARD_SHOWN_VISIT}
                                 onOpenPerson={(c) => router.push({ pathname: '/user-profile', params: { id: c.userId } })}
                               />
-                            </Reveal>
-                            <Reveal index={2}>
+                            </RevealBox>
+                            <RevealBox index={2}>
                               <ProfileSharedMixes
                                 ownerId={userId}
                                 title={isMe ? 'Mes mix partagés' : `Mix partagés par ${card.pseudo}`}
                                 onOpen={() => setMixesSheet(true)}
                               />
-                            </Reveal>
+                            </RevealBox>
                           </>
                         )}
 
                         {(card.isPrivate || swap.shown === 'community') && followReady && !isMe && (
-                          <Reveal index={card.isPrivate ? 0 : 4} style={styles.followBox}>
+                          <RevealBox index={card.isPrivate ? 0 : 4} style={styles.followBox}>
                             {follow.followsMe && <Text style={styles.followsMe}>TE SUIT</Text>}
                             {follow.state === 'incoming' ? (
                               <>
@@ -376,7 +381,7 @@ function UserProfile() {
                               />
                             )}
                             {!!followError && <Text style={styles.followError}>{followError}</Text>}
-                          </Reveal>
+                          </RevealBox>
                         )}
                         {!card.isPrivate && swap.shown === 'community' && (isMe || !followReady) && (
                           <Text style={styles.empty}>{isMe ? 'Les autres peuvent te suivre depuis ta fiche.' : 'Suivre n’est pas disponible pour le moment.'}</Text>
@@ -384,7 +389,7 @@ function UserProfile() {
 
                         {/* Petit bouton pour rester dans ce menu et chercher d'autres profils. */}
                         {(card.isPrivate || swap.shown === 'community') && (
-                          <Reveal index={card.isPrivate ? 1 : 5} style={styles.findBox}>
+                          <RevealBox index={card.isPrivate ? 1 : 5} style={styles.findBox}>
                             <Button
                               variant="glass"
                               size="md"
@@ -393,7 +398,7 @@ function UserProfile() {
                               haptic={haptic.light}
                               onPress={() => router.push('/people')}
                             />
-                          </Reveal>
+                          </RevealBox>
                         )}
                       </WipeReveal>
                       {swap.swapping && (
@@ -401,12 +406,13 @@ function UserProfile() {
                           <VisitorTabSkeleton />
                         </SkeletonLayer>
                       )}
-                    </View>
-                  </View>
+                    </ScrollRevealGroup>
+                  </ScrollRevealGroup>
                 )}
               </WipeReveal>
             )}
-          </ScrollView>
+            </ScrollRevealScope>
+          </Animated.ScrollView>
 
           {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
           {!skeletonGone && (
