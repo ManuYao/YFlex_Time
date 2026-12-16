@@ -1,29 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
-
-import TutorialFrame from '../components/screens/TutorialFrame';
-import {
-  EndCard,
-  ExercisesCard,
-  GamesCard,
-  IntroCard,
-  LoadsCard,
-  LockedCard,
-  ModeCard,
-  NumbersCard,
-  RegularityCard,
-  RhythmCard,
-  TensionCard,
-  TrophiesCard,
-} from '../components/screens/SeasonRecapCards';
+import AppIcon from '../components/common/AppIcon';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
-import useFingerTrail from '../components/common/FingerTrail';
+import PressTap from '../components/common/PressTap';
+import {
+  EndScreen,
+  EvolutionScreen,
+  ExercisesScreen,
+  GridScreen,
+  GuessScreen,
+  MoreScreen,
+  ModeScreen,
+  OpenScreen,
+  RhythmScreen,
+  StyleScreen,
+  TensionScreen,
+  UnlockScreen,
+} from '../components/screens/SeasonStoryScreens';
+import { INK, STORY, StoryTapProvider } from '../components/screens/SeasonStoryKit';
 import { AMBIANCES } from '../lib/ambiance';
+import { fonts } from '../lib/fonts';
 import { loadHistory } from '../lib/history';
 import { loadArchives } from '../lib/planning';
 import { loadScores } from '../lib/gameScores';
@@ -32,46 +34,21 @@ import { loadComboScores } from '../lib/gameComboStore';
 import { loadProfile } from '../lib/profile';
 import { computeSeasonRecap, seasonRangeByKey } from '../lib/seasonRecap';
 import { markSeasonSeen } from '../lib/seasonRecapState';
+import { guessChoices, seedOf, storyScreenIds } from '../lib/seasonStoryShape';
 import { loadTrophyEvaluation } from '../lib/trophyLoader';
 import { playSound } from '../lib/sounds';
 import { TIMERS } from '../lib/timers-config';
-import { getTokens } from '../lib/tokens';
 import { usePremium } from '../hooks/usePremium';
 import { useHaptic } from '../hooks/useHaptic';
 
-// Bilan de saison : des cartes qui défilent (« Suivant »), pas de scroll.
-// Ouvert automatiquement au premier lancement après la fin d'une saison
-// (app/home.js, une seule fois par saison) et rouvrable depuis le Profil.
+// Bilan de saison « en histoires » (maquette 2 validée le 16/12/2026) : des écrans qui défilent comme les
+// histoires d'un réseau social. On avance de DEUX façons : en touchant à droite (précédent : à gauche), ou avec
+// les boutons du bas. Chaque écran a une petite interaction (maintenir l'anneau, deviner, toucher une case…).
+// Ouvert automatiquement au premier lancement après la fin d'une saison (app/home.js, une seule fois par saison)
+// et rouvrable depuis le Profil. Toutes les règles et les phrases : lib/seasonStoryShape.js.
 //
-// Gratuit : ouverture, chiffres, mode, régularité, trophées, jeux (si on a joué), fin.
-// Premium : temps sous tension, exercices, rythme, charges. Les non-Premium
-// voient ces cartes verrouillées (aucune vraie donnée derrière).
-
-const NEXT_SEASON = { spring: 'summer', summer: 'autumn', autumn: 'winter', winter: 'spring' };
-
-// Décor du bilan : part de l'ambiance de la saison racontée, puis laisse
-// monter peu à peu celle de la saison suivante au fil des cartes.
-function SeasonBackdrop({ seasonId, progress }) {
-  const mix = useSharedValue(0);
-  useEffect(() => {
-    // Fondu long et doux (courbe en sinus) : la saison suivante monte sans qu'on
-    // voie le moment du changement. Les deux décors sont montés dès l'ouverture,
-    // rien ne se construit pendant le fondu.
-    mix.value = withTiming(progress, { duration: 2200, easing: Easing.inOut(Easing.sin) });
-  }, [progress]);
-  const nextStyle = useAnimatedStyle(() => ({ opacity: mix.value }));
-  const nextId = NEXT_SEASON[seasonId];
-  return (
-    <>
-      <AmbianceBackdrop tone="light" ambianceId={seasonId} />
-      {nextId ? (
-        <Animated.View style={[StyleSheet.absoluteFill, nextStyle]} pointerEvents="none">
-          <AmbianceBackdrop tone="light" ambianceId={nextId} />
-        </Animated.View>
-      ) : null}
-    </>
-  );
-}
+// Gratuit : ouverture, devinettes, régularité, évolution, débloqué, style, une carte « Pour aller plus loin », fin.
+// Premium : à la place de cette carte, temps sous tension, exercices et charges, rythme.
 
 const darken = (hex, f) => {
   const n = parseInt(hex.slice(1), 16);
@@ -80,16 +57,26 @@ const darken = (hex, f) => {
     .map((v) => c(v).toString(16).padStart(2, '0'))
     .join('')}`;
 };
-const seasonColors = (accent) => [darken(accent, 0.55), darken(accent, 0.82), '#050505'];
-const PREMIUM_COLORS = ['#3F3210', '#1D1706', '#050505'];
+// Le fond : la couleur de la saison, assombrie, qui descend vers le noir. Même règle pour la couleur d'un mode.
+const fade3 = (accent) => [darken(accent, 0.55), darken(accent, 0.82), '#050505'];
+const FADE_STOPS = [0, 0.46, 1];
+
+// Ce qui compte comme un toucher (et pas un glissement ni un appui long) pour changer d'écran.
+const TAP_MAX_MOVE = 14;
+const TAP_MAX_MS = 450;
+const BACK_ZONE = 0.3; // le tiers gauche de l'écran revient en arrière, le reste avance
 
 function SeasonRecap() {
   const router = useRouter();
   const haptic = useHaptic();
+  const { width } = useWindowDimensions();
   const { key } = useLocalSearchParams();
   const { isPremium, loaded: premiumLoaded } = usePremium();
   const [data, setData] = useState(null);
   const [index, setIndex] = useState(0);
+  const [opened, setOpened] = useState(false);
+  const [guessAnswer, setGuessAnswer] = useState(null);
+  const [modeAnswer, setModeAnswer] = useState(null);
   const leavingRef = useRef(false);
 
   useEffect(() => {
@@ -141,92 +128,55 @@ function SeasonRecap() {
 
   const goPremium = useCallback(() => router.push('/premium'), [router]);
 
-  // Liste des cartes, selon ce que la saison contient et le statut Premium.
-  const cards = useMemo(() => {
-    if (!data?.recap || !premiumLoaded) return [];
-    const { recap } = data;
-    const season = AMBIANCES[recap.seasonId];
-    const sc = seasonColors(season.accent);
-    const mode = TIMERS.find((t) => t.id === recap.topMode?.id);
-    const list = [];
-    list.push({ id: 'intro', colors: sc, textMode: 'light', Card: IntroCard });
-    list.push({ id: 'numbers', colors: sc, textMode: 'light', Card: NumbersCard });
-    if (mode) list.push({ id: 'mode', colors: mode.bgColors, textMode: mode.textMode, Card: ModeCard });
-    list.push({ id: 'regularity', colors: sc, textMode: 'light', Card: RegularityCard });
-    if (recap.trophies.length) list.push({ id: 'trophies', colors: sc, textMode: 'light', Card: TrophiesCard });
-    // Gratuite et identique pour tous : une seule carte, jamais de version verrouillée.
-    if (recap.games) list.push({ id: 'games', colors: sc, textMode: 'light', Card: GamesCard });
+  const recap = data?.recap || null;
+  const ids = useMemo(() => (recap && premiumLoaded ? storyScreenIds(recap, isPremium) : []), [recap, premiumLoaded, isPremium]);
+  // Trop peu de chronos pour une devinette : l'écran montre directement le total.
+  const choices = useMemo(() => (recap ? guessChoices(recap.sessionCount, seedOf(recap.key)) : null), [recap]);
+  const last = ids.length - 1;
+  const id = ids[Math.min(index, Math.max(0, last))];
 
-    const premiumCards = [];
-    if (recap.tension.seconds > 0) {
-      premiumCards.push({
-        id: 'tension',
-        Card: TensionCard,
-        title: 'TEMPS SOUS TENSION',
-        teaser: 'Ton effort réel pendant la saison et ta progression face à la saison d’avant.',
-      });
-    }
-    if (recap.topExercises.length) {
-      premiumCards.push({
-        id: 'exercises',
-        Card: ExercisesCard,
-        title: 'TES EXERCICES',
-        teaser: 'Les exercices que tu as le plus travaillés pendant la saison.',
-      });
-    }
-    if (recap.rhythm.bestWeek) {
-      premiumCards.push({
-        id: 'rhythm',
-        Card: RhythmCard,
-        title: 'TON RYTHME',
-        teaser: 'Ta meilleure semaine, ton jour favori et ton moment habituel.',
-      });
-    }
-    if (recap.loads.length) {
-      premiumCards.push({
-        id: 'loads',
-        Card: LoadsCard,
-        title: 'TES CHARGES',
-        teaser: 'Les charges que tu as montées pendant la saison.',
-      });
-    }
-    for (const p of premiumCards) {
-      list.push({ ...p, colors: PREMIUM_COLORS, textMode: 'light', premium: true });
-    }
-    list.push({ id: 'end', colors: sc, textMode: 'light', Card: EndCard });
-    return list;
-  }, [data, premiumLoaded]);
+  const open = useCallback(() => {
+    setOpened(true);
+    playSound('seasonRecap');
+    haptic.success();
+  }, [haptic]);
 
-  // Ouverture : son + vibration, une seule fois.
-  const openedRef = useRef(false);
-  useEffect(() => {
-    if (cards.length && !openedRef.current) {
-      openedRef.current = true;
-      playSound('seasonRecap');
-      haptic.success();
-    }
-  }, [cards.length, haptic]);
+  const go = useCallback(
+    (to) => {
+      if (to < 0 || to > last) return;
+      if (to === last) {
+        playSound('seasonRecapEnd');
+        haptic.success();
+      } else {
+        haptic.light();
+      }
+      setIndex(to);
+    },
+    [last, haptic]
+  );
 
-  const last = cards.length - 1;
+  // « Suivant » (bouton ou toucher à droite) : d'abord, il termine ce que l'écran attend (ouvrir l'anneau,
+  // montrer la réponse d'une devinette), puis il passe à l'écran d'après.
   const next = useCallback(() => {
-    if (index >= last) return;
-    const to = index + 1;
-    if (to === last) {
-      playSound('seasonRecapEnd');
-      haptic.success();
-    } else {
-      haptic.light();
+    if (!ids.length) return;
+    if (id === 'open' && !opened) {
+      open();
+      return;
     }
-    setIndex(to);
-  }, [index, last, haptic]);
+    if (id === 'guess' && choices && guessAnswer === null) {
+      setGuessAnswer('skip');
+      return;
+    }
+    if (id === 'mode' && modeAnswer === null) {
+      setModeAnswer('skip');
+      return;
+    }
+    go(index + 1);
+  }, [ids.length, id, opened, open, choices, guessAnswer, modeAnswer, go, index]);
 
-  const prev = useCallback(() => {
-    if (index <= 0) return;
-    haptic.light();
-    setIndex(index - 1);
-  }, [index, haptic]);
+  const prev = useCallback(() => go(index - 1), [go, index]);
 
-  // Retour Android : carte précédente, puis fermeture.
+  // Retour Android : écran précédent, puis fermeture.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (index > 0) prev();
@@ -236,94 +186,150 @@ function SeasonRecap() {
     return () => sub.remove();
   }, [index, prev, leave]);
 
-  // Traînée du doigt (E29) + balayage : vers la gauche = carte suivante, vers la droite = précédente. Les taches sont un
-  // décor DERRIÈRE le contenu (dans le fond de l'écran) ; les écouteurs ne prennent pas le geste, les boutons restent touchables.
-  const trailSeason = data?.recap ? AMBIANCES[data.recap.seasonId] : null;
-  const trail = useFingerTrail({
-    colors: trailSeason ? [trailSeason.accent, trailSeason.accent2, trailSeason.accent, '#FFFFFF'] : [],
-    onSwipe: (dir) => (dir === 'next' ? next() : prev()),
-  });
+  // Toucher à droite ou à gauche pour changer d'écran. Les écouteurs ne prennent pas le geste : les boutons, les
+  // cases et les médailles restent touchables, et un élément touchable prévient le cadre (`Hit`, SeasonStoryKit.js)
+  // pour que son toucher ne fasse pas avancer l'écran.
+  const startRef = useRef(null);
+  const hitRef = useRef(false);
+  const markHit = useCallback(() => {
+    hitRef.current = true;
+  }, []);
+  const onTouchStart = useCallback((e) => {
+    const n = e.nativeEvent;
+    startRef.current = { x: n.pageX, y: n.pageY, t: Date.now(), blocked: hitRef.current };
+    hitRef.current = false;
+  }, []);
+  const onTouchEnd = useCallback(
+    (e) => {
+      const s = startRef.current;
+      startRef.current = null;
+      if (!s || s.blocked) return;
+      const n = e.nativeEvent;
+      if (Math.abs(n.pageX - s.x) > TAP_MAX_MOVE || Math.abs(n.pageY - s.y) > TAP_MAX_MOVE || Date.now() - s.t > TAP_MAX_MS) return;
+      if (s.x < width * BACK_ZONE) prev();
+      else next();
+    },
+    [width, prev, next]
+  );
 
-  if (!cards.length) return <View style={styles.blank} />;
+  // Sur l'écran du mode, une fois la réponse donnée, le fond prend la couleur du mode (en fondu long).
+  const mode = recap?.topMode ? TIMERS.find((t) => t.id === recap.topMode.id) : null;
+  const modeOn = id === 'mode' && modeAnswer !== null && !!mode;
+  const modeLayer = useSharedValue(0);
+  useEffect(() => {
+    modeLayer.value = withTiming(modeOn ? 1 : 0, { duration: 1400, easing: Easing.out(Easing.cubic) });
+  }, [modeOn, modeLayer]);
+  const modeLayerStyle = useAnimatedStyle(() => ({ opacity: modeLayer.value }));
 
-  const card = cards[Math.min(index, last)];
-  const ink = getTokens(card.textMode);
-  const season = AMBIANCES[data.recap.seasonId];
-  const isLast = index === last;
-  const locked = card.premium && !isPremium;
+  if (!ids.length) return <View style={styles.blank} />;
+
+  const season = AMBIANCES[recap.seasonId];
+  const isLast = index >= last;
+  // Le mode jaune (TABATA) a un texte noir dans l'app ; ici le texte reste blanc, donc on assombrit sa couleur.
+  const modeColors = mode ? (mode.textMode === 'dark' ? fade3(mode.color) : mode.bgColors) : null;
+  const guessValue = choices ? guessAnswer : 'skip';
+
+  let screen = null;
+  switch (id) {
+    case 'open':
+      screen = <OpenScreen recap={recap} season={season} pseudo={data.pseudo} opened={opened} onOpen={open} />;
+      break;
+    case 'guess':
+      screen = <GuessScreen recap={recap} choices={choices} answer={guessValue} onAnswer={setGuessAnswer} />;
+      break;
+    case 'mode':
+      screen = <ModeScreen recap={recap} answer={modeAnswer} onAnswer={setModeAnswer} />;
+      break;
+    case 'grid':
+      screen = <GridScreen recap={recap} season={season} />;
+      break;
+    case 'evo':
+      screen = <EvolutionScreen recap={recap} season={season} />;
+      break;
+    case 'unlock':
+      screen = <UnlockScreen recap={recap} season={season} />;
+      break;
+    case 'style':
+      screen = <StyleScreen recap={recap} season={season} />;
+      break;
+    case 'more':
+      screen = <MoreScreen onPremium={goPremium} />;
+      break;
+    case 'tension':
+      screen = <TensionScreen recap={recap} season={season} />;
+      break;
+    case 'exos':
+      screen = <ExercisesScreen recap={recap} season={season} />;
+      break;
+    case 'rhythm':
+      screen = <RhythmScreen recap={recap} season={season} />;
+      break;
+    default:
+      screen = <EndScreen recap={recap} season={season} pseudo={data.pseudo} />;
+  }
 
   return (
-    <View style={styles.root} collapsable={false} {...trail.touchProps}>
-      <TutorialFrame
-        colors={card.colors}
-        textMode={card.textMode}
-        backdrop={
-          <>
-            <SeasonBackdrop
-              seasonId={data.recap.seasonId}
-              progress={last > 0 ? (index / last) * 0.9 : 0}
-            />
-            {trail.layer}
-          </>
-        }
-        eyebrow={`BILAN · ${data.recap.label} ${data.recap.yearLabel}`}
-        index={index}
-        total={cards.length}
-        onQuit={leave}
-        quitLabel="Fermer"
-        footer={
+    <View style={styles.root} collapsable={false}>
+      <LinearGradient colors={fade3(season.accent)} locations={FADE_STOPS} style={StyleSheet.absoluteFill} />
+      {modeColors ? (
+        <Animated.View style={[StyleSheet.absoluteFill, modeLayerStyle]} pointerEvents="none">
+          <LinearGradient colors={modeColors} locations={FADE_STOPS} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      ) : null}
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <View style={styles.segments}>
+          {ids.map((sid, k) => (
+            <View key={sid} style={[styles.segment, { backgroundColor: k <= index ? INK.primary : STORY.bar }]} />
+          ))}
+        </View>
+        <View style={styles.topBar}>
+          <Text style={styles.topLabel} numberOfLines={1}>
+            {`BILAN · ${recap.label.toUpperCase()} ${recap.yearLabel}`}
+          </Text>
+          <PressTap onPress={leave} onHapticIn={haptic.light} tapScale={0.92} accessibilityLabel="Fermer le bilan" style={styles.closeBtn}>
+            <AppIcon name="close" size={18} color={INK.secondary} />
+          </PressTap>
+        </View>
+
+        <StoryTapProvider value={markHit}>
+          <View style={styles.content} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+            <View key={id} style={styles.flex}>
+              {screen}
+            </View>
+          </View>
+        </StoryTapProvider>
+
+        <View style={styles.footer}>
+          {index <= 1 && !isLast ? <Text style={styles.hint}>‹ TOUCHE À GAUCHE · À DROITE ›</Text> : null}
           <View style={styles.footerRow}>
-            {index > 0 ? (
-              <IconButton icon="back" size={56} tone={card.textMode} onPress={prev} accessibilityLabel="Précédent" />
-            ) : null}
+            {index > 0 ? <IconButton icon="back" size={56} tone="light" onPress={prev} accessibilityLabel="Écran précédent" /> : null}
             {isLast ? (
-              <Button
-                variant="solid"
-                size="lg"
-                tone={card.textMode}
-                label="Terminer"
-                onPress={leave}
-                style={styles.grow}
-              />
+              <Button variant="solid" size="lg" tone="light" label="Terminer" onPress={leave} style={styles.grow} />
             ) : (
-              <Button
-                variant="solid"
-                size="lg"
-                tone={card.textMode}
-                label="Suivant"
-                onPress={next}
-                haptic={null}
-                style={styles.grow}
-              />
+              <Button variant="solid" size="lg" tone="light" label="Suivant" onPress={next} haptic={null} style={styles.grow} />
             )}
           </View>
-        }
-      >
-        <View key={card.id} style={styles.cardWrap}>
-          {locked ? (
-            <LockedCard title={card.title} teaser={card.teaser} ink={ink} onPremium={goPremium} />
-          ) : (
-            <card.Card
-              recap={data.recap}
-              ink={ink}
-              season={season}
-              isPremium={isPremium}
-              onPremium={goPremium}
-              pseudo={data.pseudo}
-            />
-          )}
         </View>
-      </TutorialFrame>
+      </SafeAreaView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, backgroundColor: '#050505' },
   blank: { flex: 1, backgroundColor: '#000000' },
-  cardWrap: { flex: 1 },
+  safe: { flex: 1 },
+  flex: { flex: 1 },
+  segments: { flexDirection: 'row', gap: 4, marginHorizontal: 14, marginTop: 8 },
+  segment: { flex: 1, height: 3, borderRadius: 2 },
+  topBar: { height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 24, paddingRight: 8 },
+  topLabel: { flex: 1, fontFamily: fonts.monoRegular, fontSize: 10, letterSpacing: 2.5, color: INK.tertiary, marginRight: 12 },
+  closeBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  content: { flex: 1, paddingHorizontal: 24 },
+  footer: { paddingHorizontal: 24, paddingBottom: 16, paddingTop: 8, gap: 10 },
   footerRow: { flexDirection: 'row', gap: 10 },
   grow: { flex: 1 },
+  hint: { fontFamily: fonts.monoRegular, fontSize: 10, letterSpacing: 2, color: STORY.text50, textAlign: 'center' },
 });
 
 export default SeasonRecap;
