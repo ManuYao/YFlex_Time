@@ -11,6 +11,7 @@ import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { useCarriedBlock } from '../../hooks/useCarriedBlock';
 import { refreshCarried } from '../../lib/carriedBlock';
+import { getHomePillGap, pillBottomInGap, subscribeHomePillGap } from '../../lib/homePillAnchor';
 import {
   DOT_DIM_MS,
   LABEL_AFTER_CLOSE_MS,
@@ -45,6 +46,12 @@ export default function CarriedBlockPill() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { width: winW, height: winH } = useWindowDimensions();
+
+  const [homeGap, setHomeGap] = useState(getHomePillGap());
+  useEffect(() => {
+    setHomeGap(getHomePillGap());
+    return subscribeHomePillGap(setHomeGap);
+  }, []);
 
   const [stage, setStage] = useState('dot');
   const [dim, setDim] = useState(false);
@@ -124,8 +131,17 @@ export default function CarriedBlockPill() {
   if (!visible || !carried) return null;
 
   // Sur l'écran de séance : centrée, au-dessus des commandes ; ailleurs : en bas à droite.
+  // Sur l'accueil : au milieu de l'espace libre MESURÉ entre l'anneau et les cases Repos / Tours (il change
+  // quand les aides s'effacent), sinon la place de secours en pourcentage.
+  const isHome = pathname === '/home' || pathname === '/';
+  const homeBottom = isHome ? pillBottomInGap(homeGap, winH, PILL_DOT_SIZE) : null;
   const layerPlace = isPillRaisedRoute(pathname)
-    ? { left: 0, right: 0, alignItems: 'center', bottom: Math.round(winH * pillRaisedFraction(pathname)) }
+    ? {
+        left: 0,
+        right: 0,
+        alignItems: 'center',
+        bottom: homeBottom != null ? homeBottom : Math.round(winH * pillRaisedFraction(pathname)),
+      }
     : { bottom: insets.bottom + 28 };
 
   return (
