@@ -40,7 +40,6 @@ import {
   bodyNote,
   dayBlocks,
   dayWords,
-  joinWords,
   listMatchBlocks,
   matchAdvice,
   matchBody,
@@ -160,18 +159,18 @@ export default function BlockMatch() {
     };
   }, [n, blocks, index, adviceByTag, adviceLocked, all]);
 
-  // La grande phrase du haut : ce que les blocs ont pris ensemble, sinon leurs noms.
+  // La grande phrase du haut : courte, sans les noms des blocs (ils sont dans la légende juste dessous).
   const intro = useMemo(() => {
     if (!n || !view) return null;
     const dayLong = blocks[0].dayLong;
     const gain = view.total.kind === 'series' && view.total.gain > 0 ? view.total.gain : 0;
-    const names = joinWords(blocks.map((b) => clean(b.name))).toLocaleUpperCase('fr-FR');
     const day = dayLong.toLocaleLowerCase('fr-FR');
-    const who = n > 1 ? `Tes ${n} blocs du ${day}, ensemble.` : `Ton bloc du ${day}.`;
+    const who = n > 1 ? `Tes ${n} blocs du ${day}, lus ensemble.` : `Ton bloc du ${day}.`;
     const lead = view.total.kind === 'series' ? `${who} **${view.total.points.length} séances** notées depuis le ${dayWords(view.total.since)}.` : who;
+    const subject = n > 1 ? `TES ${n} BLOCS` : 'TON BLOC';
     return {
       kick: `MATCH DES BLOCS · ${dayLong.toLocaleUpperCase('fr-FR')}`,
-      big: gain ? `${names} ${n > 1 ? 'ONT' : 'A'} PRIS ${formatLoad(gain).toUpperCase()} KG` : names,
+      big: gain ? `${subject} ${n > 1 ? 'ONT' : 'A'} PRIS ${formatLoad(gain).toUpperCase()} KG` : `${subject}, ENSEMBLE`,
       lead,
     };
   }, [n, blocks, view]);
