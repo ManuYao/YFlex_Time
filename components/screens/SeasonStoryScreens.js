@@ -1059,7 +1059,7 @@ const styles = StyleSheet.create({
   segTouch: { height: 44, justifyContent: 'center' },
   segFill: { height: 14, borderRadius: 7 },
   splitCaption: { fontFamily: fonts.monoRegular, fontSize: 11, letterSpacing: 1.5, color: STORY.text80, textAlign: 'center' },
-  streakRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
+  streakRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 12 },
   gridRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 6 },
   gridLetter: { fontFamily: fonts.monoRegular, fontSize: 9, color: STORY.text50, width: 12, textAlign: 'center' },
   monthRow: { height: 14 },
