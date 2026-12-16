@@ -103,10 +103,15 @@ export default function BlockMatch() {
   }, []);
 
   const list = useMemo(() => (planning ? listMatchBlocks(planning, DAYS) : []), [planning]);
+  // On compare les blocs d'UN MÊME JOUR (celui de la carte du Planning) : le choix d'un bloc ne propose que ceux-là.
+  const dayList = useMemo(() => {
+    const ofDay = params.day ? list.filter((x) => x.dayKey === params.day) : [];
+    return ofDay.length >= 2 ? ofDay : list;
+  }, [list, params.day]);
   useEffect(() => {
     if (!planning) return;
-    setPair((cur) => cur || pickPair(list, { a: params.a, b: params.b, dayKey: params.day }));
-  }, [planning, list]);
+    setPair((cur) => cur || pickPair(dayList, { a: params.a, b: params.b, dayKey: params.day }));
+  }, [planning, dayList]);
 
   // Le conseil de charge ne se lit que pour un abonné.
   useEffect(() => {
@@ -129,8 +134,8 @@ export default function BlockMatch() {
   const dataLoaded = !!planning && premiumLoaded && loadsRead && adviceRead;
   const { ready, skeletonGone, wipe } = useScreenReady({ dataReady: dataLoaded });
 
-  const blockA = pair ? list.find((x) => x.id === pair[0]) : null;
-  const blockB = pair ? list.find((x) => x.id === pair[1]) : null;
+  const blockA = pair ? dayList.find((x) => x.id === pair[0]) : null;
+  const blockB = pair ? dayList.find((x) => x.id === pair[1]) : null;
   const both = !!blockA && !!blockB;
 
   const view = useMemo(() => {
@@ -252,7 +257,7 @@ export default function BlockMatch() {
         <BottomSheet screenH={screenH} onClose={() => setPicker(null)}>
           {({ close }) => (
             <PickerList
-              list={list}
+              list={dayList}
               side={picker}
               pair={pair}
               onPick={(id) => {

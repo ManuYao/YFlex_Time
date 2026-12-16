@@ -472,10 +472,10 @@ function PlanningContent({
 
   const findBlock = (id) => dayState.blocks.find((b) => b.id === id);
 
-  // « Match des blocs » (15/12/2026) : dès 2 blocs dans la semaine, une carte sous les blocs ouvre la page qui
-  // les compare (app/block-match.js). Les deux blocs annoncés : ceux du jour affiché d'abord.
+  // « Match des blocs » (16/12/2026) : seulement quand le JOUR affiché a au moins 2 blocs ; la carte sous les blocs
+  // ouvre la page qui compare ces 2 blocs du même jour (app/block-match.js). Un seul bloc ce jour-là : rien.
   const matchPair = useMemo(() => {
-    const list = listMatchBlocks(planning, DAYS);
+    const list = listMatchBlocks(planning, DAYS).filter((x) => x.dayKey === dayKey);
     if (!canShowMatch(list)) return null;
     const ids = pickPair(list, { dayKey });
     return ids ? ids.map((id) => list.find((x) => x.id === id)) : null;
