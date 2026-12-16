@@ -5,6 +5,7 @@ import Button from '../common/Button';
 import Chip from '../common/Chip';
 import PremiumTag from '../common/PremiumTag';
 import PressTap from '../common/PressTap';
+import RollText from '../common/RollText';
 import { usePremiumGate } from '../../hooks/usePremiumGate';
 import ChipRow from '../common/ChipRow';
 import LoadChart from '../common/LoadChart';
@@ -249,10 +250,11 @@ function Explorer({ entries }) {
 
           <View style={styles.valueRow}>
             <View style={styles.valueLeft}>
-              <Text style={styles.value} numberOfLines={1}>
-                {summary ? formatLoad(summary.last.weight) : '—'}
+              {/* Changer d'exercice ou passer Charge / Force fait ROULER la charge (compteur à rouleau E26). */}
+              <View style={styles.valueLine}>
+                <RollText text={summary ? formatLoad(summary.last.weight) : '—'} style={styles.value} />
                 <Text style={styles.unit}> kg</Text>
-              </Text>
+              </View>
             </View>
             {gain > 0 ? (
               <View style={styles.trendChip}>
@@ -329,6 +331,7 @@ const styles = StyleSheet.create({
   modeRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
   valueRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 14, marginBottom: 6 },
   valueLeft: { flexGrow: 1, flexShrink: 1 },
+  valueLine: { flexDirection: 'row', alignItems: 'baseline' },
   value: { fontFamily: fonts.display, fontSize: 38, color: '#FFFFFF', includeFontPadding: false },
   unit: { fontFamily: fonts.sansSemibold, fontSize: 16, color: 'rgba(255,255,255,0.5)' },
   trendChip: {

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useState, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +24,9 @@ import { SoftFill } from '../common/SoftSurface';
 import { SPACE } from '../../lib/spacing';
 import { ROUND_SIZE } from '../../lib/buttonTokens';
 import MixPill from '../common/MixPill';
+import RollingNumber from '../common/RollingNumber';
+import RollText from '../common/RollText';
+import { fitFontSize } from '../../lib/rollingNumberShape';
 import ScrollReveal, { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../common/ScrollReveal';
 import { goBackSafe } from '../../lib/navigation';
 import { TIMERS } from '../../lib/timers-config';
@@ -257,6 +260,7 @@ function HistoryPage({
         <HeroStat
           label="CHRONOS"
           value={loaded ? String(countTotals.count) : '–'}
+          count={loaded ? countTotals.count : null}
           caption={SCOPE_CAPTION[countScope]}
           color="#FFFFFF"
           shimmerKey={shimmerTick}
@@ -275,6 +279,7 @@ function HistoryPage({
         <HeroStat
           label="STREAK"
           value={loaded ? String(streak) : '–'}
+          count={loaded ? streak : null}
           unit={loaded ? 'j' : undefined}
           caption={loaded && streak > 0 ? `IL TE RESTE ${streakLeft} J` : "D'AFFILÉE"}
           color="#FFC933"
@@ -399,9 +404,29 @@ function HistoryPage({
   );
 }
 
-function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, onLongPress }) {
+// Taille maxi du grand chiffre des cartes du haut ; place gardée pour l'unité (« j ») à côté du chiffre.
+const HERO_VALUE_MAX = 36;
+const HERO_UNIT_ROOM = 12;
+
+function HeroStat({ label, value, count = null, unit, color, caption, shimmerKey, pulseKey, onLongPress }) {
   const [cardW, setCardW] = useState(0);
   const { isPressing, progress, start, cancel } = useLongPress(onLongPress, SCOPE_HOLD_MS);
+
+  // Compteur à rouleau (E26, 16/12/2026) : pendant le carrousel jour → semaine → total, le chiffre ROULE vers sa
+  // nouvelle valeur (l'ancien monte et s'efface, le nouveau arrive du bas). Plus d'`adjustsFontSizeToFit` (il se figeait
+  // sur une taille fausse quand le texte bouge, voir plus bas) : la taille est calculée pour tenir dans la carte, et la
+  // hauteur de ligne suit la règle ×1,18 (piège n° 15 : le chiffre n'est plus rogné).
+  const valueSize = fitFontSize({
+    text: value,
+    width: Math.max(0, cardW - 2 * SPACE.sm - (unit ? HERO_UNIT_ROOM : 0)),
+    max: HERO_VALUE_MAX,
+    spacing: styles.heroValue.letterSpacing,
+  });
+  const valueStyle = useMemo(
+    () => [styles.heroValue, { color, fontSize: valueSize, lineHeight: Math.ceil(valueSize * 1.18) }],
+    [color, valueSize]
+  );
+  const rolls = value !== '–';
 
   // Signal de changement à chaque bascule jour → semaine → total : PAS sur le
   // texte lui-même (deux essais précédents — scale au montage, puis
@@ -409,8 +434,8 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
   // `adjustsFontSizeToFit` mesure le texte pendant qu'une transform lui est
   // appliquée et se fige sur une taille fausse une fois l'animation finie).
   // On pulse à la place le halo coloré déjà présent derrière la carte —
-  // seule l'opacité bouge, aucun risque sur la mise en page du texte, qui
-  // reste maintenant totalement statique.
+  // seule l'opacité bouge. (16/12/2026 : le chiffre roule maintenant
+  // colonne par colonne, sans `adjustsFontSizeToFit`, donc sans ce piège.)
   // `pulseKey` (la portée courante) en plus de value/caption : Streak affiche
   // le même nombre de jours quelle que soit la portée, donc sans lui sa carte
   // resterait inerte pendant que les deux autres pulsent — l'incohérence que
@@ -477,13 +502,20 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
       )}
 
       <Text style={styles.heroLabel}>{label}</Text>
-      {/* Le texte reste statique — jamais de transform ni de remontage
-          dessus (voir le commentaire sur blobPulse plus haut). Le halo
-          derrière la carte porte seul le signal de changement. */}
+      {/* Le chiffre roule colonne par colonne (compteur à rouleau) ; jamais de transform sur toute la ligne ni
+          d'`adjustsFontSizeToFit` (voir le commentaire sur blobPulse plus haut). Le halo derrière la carte
+          pulse en même temps. Un nombre entier (chronos, série) roule dans le bon sens ; le temps (« 3h20 »)
+          roule comme un texte. */}
       <View style={styles.heroValueRow}>
-        <Text style={[styles.heroValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
-          {value}
-        </Text>
+        {!rolls ? (
+          <Text style={valueStyle} numberOfLines={1}>
+            {value}
+          </Text>
+        ) : count != null ? (
+          <RollingNumber value={count} style={valueStyle} />
+        ) : (
+          <RollText text={value} style={valueStyle} />
+        )}
         {unit && <Text style={styles.heroUnit}>{unit}</Text>}
       </View>
       {!!caption && (
@@ -759,11 +791,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
   },
+  // Taille et hauteur de ligne posées par HeroStat (`valueStyle` : taille qui tient dans la carte, ligne ×1,18).
   heroValue: {
     fontFamily: fonts.display,
-    fontSize: 36,
+    fontSize: HERO_VALUE_MAX,
     letterSpacing: -1,
-    lineHeight: 36,
+    lineHeight: Math.ceil(HERO_VALUE_MAX * 1.18),
     includeFontPadding: false,
   },
   heroUnit: {
