@@ -88,8 +88,19 @@ export default function BlockSheet({
     }
   }, []);
 
+  // Nom, copie, déplacement : on revient au menu du bloc (flèche de la feuille ou retour d'Android).
+  const backToMenu = () => {
+    setName(initialName);
+    setView('menu');
+  };
+  const stepBack = () => {
+    if (!isEdit || archived || view === 'menu') return false;
+    if (!guard.locked) backToMenu();
+    return true;
+  };
+
   return (
-    <BottomSheet screenH={screenH} onClose={onClose} zIndex={90} keyboardAware>
+    <BottomSheet screenH={screenH} onClose={onClose} onBack={stepBack} zIndex={90} keyboardAware>
       {({ close }) => {
         const submitName = () => {
           if (!trimmed) return;
@@ -118,12 +129,6 @@ export default function BlockSheet({
             },
             haptic.success
           );
-        };
-
-        const backToMenu = () => {
-          haptic.light();
-          setName(initialName);
-          setView('menu');
         };
 
         return (
@@ -197,10 +202,10 @@ export default function BlockSheet({
               <>
                 {isEdit ? (
                   <View style={styles.subHeader}>
-                    {/* La vibration est déjà dans le handler : pas de prop `haptic`. */}
                     <IconButton
                       icon="back"
                       size={ROUND_SIZE.sheet}
+                      haptic={haptic.light}
                       onPress={backToMenu}
                       accessibilityLabel="Retour"
                     />
@@ -258,6 +263,7 @@ export default function BlockSheet({
                   <IconButton
                     icon="back"
                     size={ROUND_SIZE.sheet}
+                    haptic={haptic.light}
                     onPress={backToMenu}
                     accessibilityLabel="Retour"
                   />

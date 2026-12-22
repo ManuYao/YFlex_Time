@@ -429,8 +429,16 @@ export default function MixLibrarySheet({
     );
   };
 
+  // Une étape à la fois : choix du jour ou question de suppression → la liste.
+  const stepBack = () => {
+    if (pickFor) setPickFor(null);
+    else if (askDeleteId) setAskDeleteId(null);
+    else return false;
+    return true;
+  };
+
   return (
-    <BottomSheet screenH={screenH} onClose={handleClosed}>
+    <BottomSheet screenH={screenH} onClose={handleClosed} onBack={stepBack}>
       {({ close: sheetClose }) => {
         close.current = sheetClose;
         return (

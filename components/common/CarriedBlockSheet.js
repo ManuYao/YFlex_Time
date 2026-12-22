@@ -622,10 +622,18 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
       />
     );
   }
+  // Une étape à la fois : nom → déplacement → réglage ouvert → la fiche se ferme.
+  const stepBack = () => {
+    if (editor) setEditor(null);
+    else if (moveId) setMoveId(null);
+    else if (activeId) setActiveId(null);
+    else return false;
+    return true;
+  };
   // keyboardAware seulement pendant le renommage : il enveloppe la feuille dans un défilement qui gênait
   // l'appui long de la liste.
   return (
-    <BottomSheet screenH={screenH} onClose={onClose} zIndex={95} keyboardAware={!!editor}>
+    <BottomSheet screenH={screenH} onClose={onClose} onBack={stepBack} zIndex={95} keyboardAware={!!editor}>
       {({ close }) => (
         <View>
           <View style={styles.headRow}>

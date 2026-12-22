@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedRef } from 'react-native-reanimated';
 import {
   View,
   Text,
@@ -120,7 +120,22 @@ export default function Settings() {
   const [updateSheet, setUpdateSheet] = useState(null);
   const [contactSheet, setContactSheet] = useState(false);
   // Ligne « Tutoriel » dépliante (À propos) : repliée par défaut.
-  const [tutorialsOpen, setTutorialsOpen] = useState(false);
+  // `open=tutorials` : retour d'un tutoriel joué sur l'accueil (lib/navigation.js, openTutorialSettings) :
+  // la ligne est déjà dépliée et la liste descend jusqu'à elle.
+  const backToTutorials = params.open === 'tutorials';
+  const [tutorialsOpen, setTutorialsOpen] = useState(backToTutorials);
+  const listRef = useAnimatedRef();
+  const tutorialsRef = useRef(null);
+  useEffect(() => {
+    if (!backToTutorials) return undefined;
+    const t = setTimeout(() => {
+      tutorialsRef.current?.measureInWindow((x, y) => {
+        if (y > 0) listRef.current?.scrollTo({ y: Math.max(0, y - 180), animated: true });
+      });
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [resetConfirm, setResetConfirm] = useState(false);
   // Suppression du compte en ligne (section « Compte », visible seulement si
   // on est connecté).
@@ -446,6 +461,7 @@ export default function Settings() {
         </View>
 
         <Animated.ScrollView
+          ref={listRef}
           {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
@@ -679,6 +695,7 @@ export default function Settings() {
             {/* Tutoriel : une seule ligne qui se déplie, pour ne pas allonger l'écran. Chaque entrée
                 relance À LA MAIN un tutoriel ou une astuce, sans rien enregistrer (les vraies
                 propositions viendront encore). Les aperçus passent par `preview` de app/home.js. */}
+            <View ref={tutorialsRef} collapsable={false}>
             <ExpandRow
               label="Tutoriel"
               sub="Revoir les tours et les astuces"
@@ -687,6 +704,7 @@ export default function Settings() {
                 setTutorialsOpen((v) => !v);
               }}
             />
+            </View>
             {tutorialsOpen && (
               <>
                 <LinkRow
@@ -694,7 +712,7 @@ export default function Settings() {
                   label="Le tour de l'accueil"
                   sub="Les bases, en une minute"
                   onPress={() => {
-                    router.push({ pathname: '/tutorial', params: { step: 'menu' } });
+                    router.push({ pathname: '/tutorial', params: { step: 'menu', from: 'settings' } });
                   }}
                 />
                 <LinkRow

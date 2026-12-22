@@ -71,6 +71,8 @@ import {
   useLayoutLevel,
   useLayoutSize,
   useWindowSize,
+  useUsableHeight,
+  runRing,
   runTier,
   isSlimTopBar,
   controlsScale,
@@ -190,8 +192,15 @@ export default function Running() {
   const isReduced = level !== 'full';
   // Fenêtre basse : la barre du haut perd le libellé « Retour » (place pour l'anneau).
   const slim = !isMix && isSlimTopBar(availH);
-  const ring = scaled(level === 'full' ? 320 : 260, ui);
-  const bigTimeSize = isMini ? scaled(64, ui) : scaled(level === 'full' ? 76 : 62, ui);
+  // Mise en page complète : l'anneau suit la hauteur utile, de 320 à 260 (lib/phoneFit.js) ; le chiffre
+  // le suit, de 76 à 62.
+  const usableH = useUsableHeight();
+  const ring = level === 'full' ? runRing(usableH, isMix) : scaled(260, ui);
+  const bigTimeSize = isMini
+    ? scaled(64, ui)
+    : level === 'full'
+    ? Math.round(62 + (14 * (ring - 260)) / 60)
+    : scaled(62, ui);
 
   const [restTriggers, setRestTriggers] = useState([]);
   // Un bloc BASIC dans un MIX est manuel comme le BASIC autonome, mais
