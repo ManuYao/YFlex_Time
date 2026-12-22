@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import Svg, { ClipPath, Defs, LinearGradient as SvgGradient, Line, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient as SvgGradient, Line, Path, Rect, Stop } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { BAR, GOLD, GRID, TONES } from '../../lib/analysisLook';
+import { BAR, GOLD, GRID } from '../../lib/analysisLook';
 import { barHeight } from '../../lib/analysisBig';
 import { fonts } from '../../lib/fonts';
 import { withAlpha } from '../../lib/phase-colors';
@@ -14,8 +14,6 @@ import { withAlpha } from '../../lib/phase-colors';
 // lib/analysisLook.js. La géométrie vient de lib/analysisBig.js (pure, testée) : ici on ne fait que dessiner.
 
 const WHITE = '#FFFFFF';
-// Une baisse se dessine en orange (le ton « − » de l'Analyse avancée, lib/analysisLook.js TONES.down), jamais en rouge.
-const DROP = TONES.down.fg;
 const TICK = { fontFamily: fonts.monoRegular, fontSize: 10, color: 'rgba(255,255,255,0.4)' };
 
 /** Donne sa largeur réelle au dessin (`children(width)`), sans jamais lire la taille de l'écran en constante. */
@@ -214,21 +212,6 @@ export function LinesBig({ geo }) {
         ))}
         <Path d={a.area} fill="url(#lineArea)" />
         <Path d={a.d} stroke={a.color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-        {/* Les passages où ça baisse : la même courbe, en orange, coupée aux bornes de chaque baisse (a.drops : x0 → x1). */}
-        {a.drops && a.drops.length ? (
-          <>
-            <Defs>
-              {a.drops.map((r, i) => (
-                <ClipPath key={`c${i}`} id={`linesDrop${i}`}>
-                  <Rect x={Number(r.x0)} y={0} width={Math.max(0, Number(r.x1) - Number(r.x0))} height={geo.H} />
-                </ClipPath>
-              ))}
-            </Defs>
-            {a.drops.map((r, i) => (
-              <Path key={`p${i}`} d={a.d} clipPath={`url(#linesDrop${i})`} stroke={DROP} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" fill="none" />
-            ))}
-          </>
-        ) : null}
         <Path d={a.halo} fill={a.color} fillOpacity={0.24} />
         <Path d={a.peak} fill={WHITE} />
       </Svg>

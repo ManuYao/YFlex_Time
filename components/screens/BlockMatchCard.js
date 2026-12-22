@@ -13,7 +13,7 @@ import { ensureBlockLoadsBackfilled } from '../../lib/blockLoadsBackfill';
 import { indexSeries } from '../../lib/blockCardShape';
 import { cardText, matchMaxima, matchTotal } from '../../lib/blockMatchShape';
 import { monotonePath } from '../../lib/curvePaths';
-import { CARD, GOLD, INK, TONES } from '../../lib/analysisLook';
+import { CARD, GOLD, INK } from '../../lib/analysisLook';
 import { formatLoad } from '../../lib/loadSeriesShape';
 import { fonts } from '../../lib/fonts';
 
@@ -101,7 +101,7 @@ function BlockMatchCard({ blocks, onPress }) {
         <>
           <View style={styles.heroRow}>
             <View style={styles.heroLeft}>
-              <Text style={[styles.hero, view.text.tone === 'down' && { color: TONES.down.fg }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+              <Text style={styles.hero} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
                 {view.text.big.toUpperCase()}
               </Text>
               <Text style={styles.unit} numberOfLines={2}>
@@ -117,7 +117,7 @@ function BlockMatchCard({ blocks, onPress }) {
                   </SvgGradient>
                 </Defs>
                 <Path d={view.spark.area} fill="url(#matchSpark)" />
-                <Path d={view.spark.d} stroke={view.text.tone === 'down' ? TONES.down.fg : GOLD} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+                <Path d={view.spark.d} stroke={GOLD} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
               </Svg>
             ) : null}
           </View>
