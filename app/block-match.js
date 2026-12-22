@@ -180,7 +180,7 @@ export default function BlockMatch() {
     const gain = view.total.kind === 'series' && view.total.gain > 0 ? view.total.gain : 0;
     const day = dayLong.toLocaleLowerCase('fr-FR');
     const who = n > 1 ? `Tes ${n} blocs du ${day}, lus ensemble.` : `Ton bloc du ${day}.`;
-    const lead = view.total.kind === 'series' ? `${who} **${view.total.points.length} séances** notées depuis le ${dayWords(view.total.since)}.` : who;
+    const lead = view.total.kind === 'series' ? `${who} **${view.total.sessions} ${view.total.sessions > 1 ? 'séances** notées' : 'séance** notée'} depuis le ${dayWords(view.total.since)}.` : who;
     const subject = n > 1 ? `TES ${n} BLOCS` : 'TON BLOC';
     return {
       kick: `MATCH DES BLOCS · ${dayLong.toLocaleUpperCase('fr-FR')}`,
@@ -322,26 +322,31 @@ function TotalCard({ view }) {
           ) : null}
           <ShortNote text={words.note.text} />
           <Text style={styles.fine}>
-            Le total additionne la charge actuelle de chaque exercice. {t.shared > 0 ? 'Présent dans plusieurs blocs, un exercice compte une seule fois, avec sa plus grande charge. ' : ''}Le poids du corps ne compte pas.
+            Le total additionne la charge de chaque exercice, même jamais lancé. {t.shared > 0 ? 'Présent dans plusieurs blocs, un exercice compte une seule fois, avec sa plus grande charge. ' : ''}{t.noLoad > 0 ? `${t.noLoad} ${t.noLoad > 1 ? 'exercices sans charge ne comptent' : 'exercice sans charge ne compte'} pas.` : ''}
           </Text>
         </>
       ) : (
         <Text style={styles.hint}>
-          Lance ce jour en MIX depuis le Planning : chaque séance est notée, et le total de tes charges se dessine ici.
+          Règle une charge sur un exercice de ce jour : le total de tes charges s'affiche ici.
         </Text>
       )}
     </BigCard>
   );
 }
 
-// Deux tuiles côte à côte (comme Série / Chronos du Profil) : la charge la plus lourde, les exercices suivis.
+// Deux tuiles côte à côte (comme Série / Chronos du Profil) : la charge la plus lourde, les exercices comptés.
 function KeyTiles({ view, n }) {
   const m = view.maxima;
   const count = view.total && view.total.kind !== 'empty' ? view.total.count : m.rows.length;
   return (
     <TilePair>
       <Tile label="Ton plus lourd" value={`${formatLoad(m.top.max)} kg`} sub={m.top.label} accent={GOLD} />
-      <Tile label="Exercices suivis" value={String(count)} sub={n > 1 ? `dans tes ${n} blocs` : 'dans ton bloc'} dim />
+      <Tile
+        label="Exercices comptés"
+        value={String(count)}
+        sub={view.total.shared > 0 ? `dont ${view.total.shared} en double, 1 fois` : n > 1 ? `dans tes ${n} blocs` : 'dans ton bloc'}
+        dim
+      />
     </TilePair>
   );
 }
@@ -357,7 +362,7 @@ function MaximaCard({ view, blocks, showAll, onToggle }) {
       <View>
         <SectionTitle title="Tes maximums" sub={sub} />
         <BigCard>
-          <Text style={styles.hint}>Dès la première séance notée, la charge la plus lourde de chaque exercice apparaît ici.</Text>
+          <Text style={styles.hint}>Règle une charge sur un exercice : la plus lourde de chacun apparaît ici.</Text>
         </BigCard>
       </View>
     );
