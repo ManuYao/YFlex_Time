@@ -29,8 +29,9 @@ const bodyHeightFor = (screenH) => Math.round(Math.min(300, Math.max(190, screen
  *  - menu d'un bloc existant (le ⋮ de sa carte) : Modifier le nom, Déplacer,
  *    Dupliquer (sous un autre nom), Supprimer. « Modifier le nom » et « Déplacer » ouvrent une vue
  *    dans la même feuille (jamais une feuille empilée sur une autre). Plus d'« Ordre des
- *    exercices » ici : l'ordre se règle dans le constructeur de MIX, dont l'enregistrement
- *    remet le bloc à jour (lib/planningLink.js) ;
+ *    exercices » ici : l'ordre se règle en maintenant un exercice dans la liste du bloc
+ *    (BlockTagsSheet), ou dans le constructeur de MIX, dont l'enregistrement remet le
+ *    bloc à jour (lib/planningLink.js) ;
  *  - bloc archivé : lecture seule, on peut seulement le rouvrir ou le supprimer.
  *
  * `moveTargets` : les autres jours, `{ key, long, count, archived }` — un jour
