@@ -136,7 +136,7 @@ function BlockMatchCard({ blocks, onPress }) {
       ) : (
         <Text style={styles.hint}>
           {index
-            ? 'Lance ce jour en MIX depuis le Planning, ou emporte un bloc avec l\'épingle : le total de tes charges se dessine dès la première séance notée.'
+            ? 'Règle une charge sur un exercice de ce jour : le total de tes charges s\'affiche ici.'
             : ' '}
         </Text>
       )}
