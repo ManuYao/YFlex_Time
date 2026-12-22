@@ -42,7 +42,7 @@ import { goHomeClean } from '../lib/navigation';
 import { formatClock } from '../lib/formatters';
 import { fonts } from '../lib/fonts';
 import { BOTTOM_GAP, PAIR_GAP, SIDE_GAP } from '../lib/buttonTokens';
-import { useUiScale, scaled, useLayoutLevel } from '../lib/responsive';
+import { useUiScale, scaled, useLayoutLevel, useUsableHeight, endFit } from '../lib/responsive';
 import { haptic } from '../hooks/useHaptic';
 import { loadCooldownMap, getCooldownStatus } from '../lib/cooldown';
 import { loadIsPremium } from '../lib/premium';
@@ -85,8 +85,10 @@ export default function EndSession() {
   const level = useLayoutLevel();
   const isMini = level === 'mini';
   const isReduced = isMini || level === 'compact';
-  const ring = scaled(isMini ? 150 : level === 'compact' ? 200 : 260, ui);
-  const bravoSize = scaled(isMini ? 44 : level === 'compact' ? 66 : 92, ui);
+  // Mise en page complète : anneau et BRAVO suivent la hauteur utile (lib/phoneFit.js).
+  const fit = endFit(useUsableHeight());
+  const ring = isReduced ? scaled(isMini ? 150 : 200, ui) : fit.ring;
+  const bravoSize = isReduced ? scaled(isMini ? 44 : 66, ui) : fit.bravo;
 
   // (V) Le temps au centre de l'anneau était figé à 56 px quelle que soit la
   // taille de l'anneau : dans un anneau réduit, "00:12" ne tenait plus sur
@@ -395,7 +397,7 @@ export default function EndSession() {
           </Animated.Text>
         </View>
 
-        <BodyContainer isReduced={isReduced}>
+        <BodyContainer scrolls={isReduced || fit.scrolls}>
           <Animated.View style={[styles.badge, badgeStyle]}>
           <Animated.View style={[styles.badgeDot, { backgroundColor: timer.color }, dotStyle]} />
           <Text style={[styles.badgeName, { color: timer.color }]}>
@@ -692,8 +694,8 @@ function StreakUp({ days }) {
    figé quand tout rentre (c'est un écran de récompense, il doit se poser),
    défilant dès que la hauteur manque — sinon l'anneau et les stats passent
    sous les boutons d'action, qui eux restent fixes en bas. */
-function BodyContainer({ isReduced, children }) {
-  if (!isReduced) return <View style={styles.body}>{children}</View>;
+function BodyContainer({ scrolls, children }) {
+  if (!scrolls) return <View style={styles.body}>{children}</View>;
   return (
     <ScrollView fadingEdgeLength={SOFT_EDGE} style={styles.bodyScroll} contentContainerStyle={styles.bodyScrollContent}>
       {children}

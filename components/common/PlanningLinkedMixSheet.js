@@ -15,9 +15,10 @@ import { useHaptic } from '../../hooks/useHaptic';
  *  - « Tout supprimer » : le bloc ET le mix disparaissent (et le mix du fil public s'il y était) ;
  *  - « Annuler » : rien ne bouge.
  * Le premier choix est grisé, avec la raison, quand les créations gratuites sont pleines.
+ * `onReturn` : « Annuler » et le retour ramènent à la feuille d'où l'on vient (celle du bloc).
  * `onKeep` / `onDeleteAll` font le travail (et suppriment le bloc) ; la feuille se referme ensuite.
  */
-export default function PlanningLinkedMixSheet({ screenH, blockName, mix, canKeep, onKeep, onDeleteAll, onClose }) {
+export default function PlanningLinkedMixSheet({ screenH, blockName, mix, canKeep, onKeep, onDeleteAll, onClose, onReturn }) {
   const haptic = useHaptic();
   const busyRef = useRef(false);
   // Les textes sont figés à l'ouverture : pendant la fermeture le bloc et le mix n'existent déjà plus.
@@ -38,8 +39,13 @@ export default function PlanningLinkedMixSheet({ screenH, blockName, mix, canKee
     }
   };
 
+  const stepBack = () => {
+    if (!busyRef.current) onReturn?.();
+    return false;
+  };
+
   return (
-    <BottomSheet screenH={screenH} onClose={onClose} zIndex={95}>
+    <BottomSheet screenH={screenH} onClose={onClose} onBack={stepBack} zIndex={95}>
       {({ close }) => (
         <View>
           <Text style={styles.kicker}>SUPPRIMER LE BLOC</Text>
@@ -68,7 +74,10 @@ export default function PlanningLinkedMixSheet({ screenH, blockName, mix, canKee
             onPress={() => run(onDeleteAll, close)}
             style={styles.button}
           />
-          <Button variant="ghost" size="md" fullWidth label="Annuler" haptic={haptic.light} onPress={close} />
+          <Button variant="ghost" size="md" fullWidth label="Annuler" haptic={haptic.light} onPress={() => {
+              stepBack();
+              close();
+            }} />
         </View>
       )}
     </BottomSheet>

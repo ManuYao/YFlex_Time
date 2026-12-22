@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import BottomSheet from './BottomSheet';
+import BottomSheet, { useSheetBack } from './BottomSheet';
 import Button from './Button';
 import IconButton from './IconButton';
 import MiniToast from './MiniToast';
@@ -367,6 +367,12 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
   // Mix dont on lit les commentaires : la vue remplace la liste (jamais une
   // deuxième feuille par-dessus celle-ci).
   const [commentsItem, setCommentsItem] = useState(null);
+  // Le retour quitte d'abord les commentaires, puis le signalement ou le blocage ouvert, puis la feuille.
+  useSheetBack(!!(reportingId || blockingId), () => {
+    setReportingId(null);
+    setBlockingId(null);
+  });
+  useSheetBack(!!commentsItem, () => setCommentsItem(null));
   const [commentCounts, setCommentCounts] = useState({});
   // Combien de sportifs ont enregistré chaque séance (lib/mixUsage.js) : jamais bloquant.
   const [usageCounts, setUsageCounts] = useState({});

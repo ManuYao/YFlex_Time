@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef } from 'react';
 import { View, Pressable, StyleSheet, BackHandler, ScrollView, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -29,6 +29,27 @@ const KEYBOARD_GAP = 12;
 // La feuille ne monte jamais plus haut que la barre d'état + cette marge.
 const TOP_GAP = 12;
 
+const SheetBackContext = createContext(null);
+
+/**
+ * Retour d'Android dans une feuille à plusieurs étapes, pour un contenu écrit dans son propre composant
+ * (sinon : la prop `onBack` de BottomSheet). Tant que `active` est vrai, le retour appelle `onStepBack`
+ * au lieu de fermer la feuille.
+ */
+export function useSheetBack(active, onStepBack) {
+  const steps = useContext(SheetBackContext);
+  const fnRef = useRef(onStepBack);
+  fnRef.current = onStepBack;
+  useEffect(() => {
+    if (!active || !steps) return undefined;
+    const run = () => fnRef.current();
+    steps.current.push(run);
+    return () => {
+      steps.current = steps.current.filter((x) => x !== run);
+    };
+  }, [active, steps]);
+}
+
 /**
  * Coquille commune aux feuilles du planning. Reprend à l'identique la
  * mécanique de PickerSheet / ModeStatsSheet (translateY + voile + Pressable
@@ -46,8 +67,12 @@ const TOP_GAP = 12;
  * l'écran (son contenu défile alors), et fait défiler jusqu'au champ en cours
  * de saisie. Sans lui, l'app étant bord à bord, le clavier recouvre le bas
  * de la feuille : champ et boutons cachés.
+ *
+ * `onBack` : OBLIGATOIRE pour toute feuille qui a plusieurs étapes (menu → nom, fiche → roue…). Le retour
+ * d'Android l'appelle d'abord : elle revient UNE étape en arrière et rend `true` ; elle rend `false` à la
+ * première étape, et la feuille se ferme (règle du 22/12/2026 : le retour ne saute jamais d'étape).
  */
-export default function BottomSheet({ screenH, onClose, children, zIndex = 90, keyboardAware = false }) {
+export default function BottomSheet({ screenH, onClose, onBack, children, zIndex = 90, keyboardAware = false }) {
   const insets = useSafeAreaInsets();
   const still = useStill();
   const translateY = useSharedValue(screenH);
@@ -90,12 +115,27 @@ export default function BottomSheet({ screenH, onClose, children, zIndex = 90, k
     });
   }, [screenH, onClose, keyboardAware]);
 
+  // L'écouteur n'est posé qu'une fois (l'ordre entre deux feuilles en dépend) : il lit la dernière version.
+  const steps = useRef([]);
+  const backRef = useRef(null);
+  backRef.current = () => {
+    const inner = steps.current[steps.current.length - 1];
+    if (inner) {
+      Keyboard.dismiss();
+      inner();
+    } else if (onBack?.() === true) {
+      Keyboard.dismiss();
+    } else {
+      close();
+    }
+  };
+
   useEffect(() => {
     backdropOpacity.value = withTiming(1, { duration: D.base, easing: easeImpact });
     translateY.value = withSpring(0, still ? springStill : springOpen);
 
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      close();
+      backRef.current();
       return true;
     });
     return () => sub.remove();
@@ -119,6 +159,7 @@ export default function BottomSheet({ screenH, onClose, children, zIndex = 90, k
   }));
 
   return (
+    <SheetBackContext.Provider value={steps}>
     <View ref={rootRef} onLayout={onRootLayout} style={[styles.root, { zIndex }]}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, backdropStyle]} />
       <Pressable style={styles.tap} onPress={close} />
@@ -147,6 +188,7 @@ export default function BottomSheet({ screenH, onClose, children, zIndex = 90, k
         )}
       </Animated.View>
     </View>
+    </SheetBackContext.Provider>
   );
 }
 
