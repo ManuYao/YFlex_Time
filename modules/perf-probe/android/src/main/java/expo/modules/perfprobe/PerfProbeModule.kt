@@ -51,6 +51,14 @@ class PerfProbeModule : Module() {
     AsyncFunction("getThreadCpu") {
       collectThreadCpu()
     }
+
+    // Les dernières fins de processus de l'application, telles que les garde Android (API 30+) :
+    // date, raison (plantage Java, plantage natif, téléphone à court de mémoire, tuée par le
+    // système…) et mémoire au moment de l'arrêt. Couvre aussi les arrêts qui ne laissent AUCUNE
+    // trace côté JavaScript (23/12/2026 : boucle de démarrages coupés sans rapport d'erreur).
+    AsyncFunction("getExitReasons") {
+      collectExitReasons()
+    }
   }
 
   private var receiver: BroadcastReceiver? = null
@@ -304,6 +312,62 @@ class PerfProbeModule : Module() {
       // Illisible : liste vide.
     }
     return result
+  }
+
+  // Jusqu'à 16 dernières fins de processus du plus récent au plus ancien :
+  // [{ timestamp (ms), reason, reasonName, status, importance, pssKb, rssKb, description? }].
+  // Liste vide avant Android 11 ou si le système refuse : jamais d'exception vers JavaScript.
+  private fun collectExitReasons(): List<Map<String, Any>> {
+    val result = ArrayList<Map<String, Any>>()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return result
+    try {
+      val ctx = appContext.reactContext ?: return result
+      val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return result
+      val infos = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 16)
+      for (info in infos) {
+        try {
+          val row = LinkedHashMap<String, Any>()
+          row["timestamp"] = info.timestamp.toDouble()
+          row["reason"] = info.reason.toDouble()
+          row["reasonName"] = exitReasonName(info.reason)
+          row["status"] = info.status.toDouble()
+          row["importance"] = info.importance.toDouble()
+          row["pssKb"] = info.pss.toDouble()
+          row["rssKb"] = info.rss.toDouble()
+          val text = info.description
+          if (text != null) row["description"] = text
+          result.add(row)
+        } catch (e: Throwable) {
+          // Une ligne illisible est sautée.
+        }
+      }
+    } catch (e: Throwable) {
+      // Illisible : liste vide.
+    }
+    return result
+  }
+
+  // Valeurs de ApplicationExitInfo.REASON_* (en nombres : certaines n'existent qu'à partir d'Android 13).
+  private fun exitReasonName(reason: Int): String {
+    return when (reason) {
+      1 -> "EXIT_SELF (l'app s'est fermée elle-même)"
+      2 -> "SIGNALED (tuée par un signal)"
+      3 -> "LOW_MEMORY (téléphone à court de mémoire)"
+      4 -> "CRASH (plantage Java/Kotlin, y compris manque de mémoire Java)"
+      5 -> "CRASH_NATIVE (plantage natif)"
+      6 -> "ANR (app figée)"
+      7 -> "INITIALIZATION_FAILURE"
+      8 -> "PERMISSION_CHANGE"
+      9 -> "EXCESSIVE_RESOURCE_USAGE (trop de ressources)"
+      10 -> "USER_REQUESTED (arrêt demandé par la personne)"
+      11 -> "USER_STOPPED"
+      12 -> "DEPENDENCY_DIED"
+      13 -> "OTHER"
+      14 -> "FREEZER"
+      15 -> "PACKAGE_STATE_CHANGE"
+      16 -> "PACKAGE_UPDATED"
+      else -> "UNKNOWN ($reason)"
+    }
   }
 
   // Un « tic » de /proc vaut 1/100 s sur Android (CLK_TCK), sauf surprise.
