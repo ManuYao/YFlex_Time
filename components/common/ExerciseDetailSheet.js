@@ -15,7 +15,7 @@ import { formatValue, formatSecondsCompact } from '../../lib/formatters';
 import { getCategory } from '../../lib/exercises';
 import { BLOCK_TYPES, getBlockType, getRangesForType } from '../../lib/mix-blocks';
 import { PLANNING_TIMER_TYPES, carryTimerParams } from '../../lib/planningMix';
-import { useLayoutLevel } from '../../lib/responsive';
+import { useTallSheet } from '../../lib/responsive';
 import { DANGER, ROUND_SIZE } from '../../lib/buttonTokens';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { SPACE } from '../../lib/spacing';
@@ -97,8 +97,7 @@ export default function ExerciseDetailSheet({
 }) {
   // (V) Même contrainte que PickerSheet : en fenêtre réduite la roue passe
   // à 3 valeurs, sinon la feuille dépasse par le haut (voir lib/responsive.js).
-  const level = useLayoutLevel();
-  const wheelItems = level === 'full' ? 5 : 3;
+  const wheelItems = useTallSheet() ? 5 : 3;
 
   // Copie figée à l'ouverture : "Retirer cet exercice" supprime l'étiquette du
   // planning avant la fin de l'animation de fermeture, donc la prop `tag`

@@ -16,7 +16,7 @@ import Animated, {
 
 import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
 import { BOTTOM_GAP, BUTTON_HEIGHT, ROUND_SIZE, SIDE_GAP } from '../../lib/buttonTokens';
-import { scaled, useLayoutLevel, useUiScale } from '../../lib/responsive';
+import { homeFit, scaled, useLayoutLevel, useUiScale, useUsableHeight } from '../../lib/responsive';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 
 // Fond : le gris du timer BASIC (lib/timers-config.js) — un gris d'atelier, pas
@@ -211,7 +211,8 @@ export default function HomeSkeleton() {
   const reduceMotion = useReducedMotion();
   const isMini = level === 'mini';
   const isCompact = level === 'compact';
-  const ring = scaled(isCompact ? 260 : 320, ui);
+  const fit = homeFit({ usable: useUsableHeight() });
+  const ring = level === 'full' ? fit.ring : scaled(isCompact ? 260 : 320, ui);
   const [ctaW, setCtaW] = useState(0);
 
   return (

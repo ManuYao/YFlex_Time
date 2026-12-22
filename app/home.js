@@ -11,6 +11,7 @@ import {
   Dimensions,
   StyleSheet,
   AppState,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
@@ -120,7 +121,7 @@ import { getTimeRange } from '../lib/timeRanges';
 import { getTokens } from '../lib/tokens';
 import { fonts } from '../lib/fonts';
 import { BOTTOM_GAP, buttonRecipe } from '../lib/buttonTokens';
-import { useUiScale, scaled, useLayoutLevel, useLayoutSize, useWindowSize, homeStatsMode } from '../lib/responsive';
+import { useUiScale, scaled, useLayoutLevel, useLayoutSize, useWindowSize, useUsableHeight, homeFit, homeStatsMode } from '../lib/responsive';
 import { createLatestThrottle, RESIZE_THROTTLE_MS } from '../lib/throttleLatest';
 import { useTimers } from '../contexts/TimersContext';
 import { useSettings } from '../contexts/SettingsContext';
@@ -1462,9 +1463,10 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
         isCarouselBusy={isCarouselBusy}
         hintsStyle={hintsStyle}
         roomy={homeHints.hintsGone}
+        dotsGone={homeHints.dotsGone}
       />
     ),
-    [settledIndex, rootW, heatMap, getCooldownStatus, handleStatPress, handleMixEdit, haptic, handleOpenStats, handleGoPremium, isCarouselBusy, hintsStyle, homeHints.hintsGone]
+    [settledIndex, rootW, heatMap, getCooldownStatus, handleStatPress, handleMixEdit, haptic, handleOpenStats, handleGoPremium, isCarouselBusy, hintsStyle, homeHints.hintsGone, homeHints.dotsGone]
   );
 
   if (!hydrated) {
@@ -1997,7 +1999,7 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
 // (phrase du mode, « Glisse ou tape », points) ; le reste sert à centrer le contenu.
 const ROOMY_RING_GROW = 56;
 
-const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, heatCount, cooldown, ringRef, statsRef, onStatPress, onMixEdit, onStatHaptic, onOpenStats, onGoPremium, holdBus, isCarouselBusy, hintsStyle, roomy }) {
+const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, heatCount, cooldown, ringRef, statsRef, onStatPress, onMixEdit, onStatHaptic, onOpenStats, onGoPremium, holdBus, isCarouselBusy, hintsStyle, roomy, dotsGone }) {
   const t = getTokens(timer.textMode);
   const hero = getTimerHero(timer);
   const description = getTimerDescription(timer);
@@ -2080,8 +2082,20 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
   // Jamais en fenêtre réduite (la place y manque déjà).
   const roomyOn = !!roomy && !isReduced;
   const roomyBonus = roomyOn ? Math.max(0, Math.min(ROOMY_RING_GROW, cardWidth - 40 - scaled(320, ui))) : 0;
-  const roomyScale = 1 + roomyBonus / 320;
-  const ring = scaled(isCompact ? 260 : 320, ui) + roomyBonus;
+  // Mise en page complète : l'anneau et les espaces suivent la hauteur utile (lib/phoneFit.js). Avec
+  // assez de hauteur : 320 + roomyBonus et les espaces d'origine.
+  const usableH = useUsableHeight();
+  const { fontScale } = useWindowDimensions();
+  const fit = homeFit({
+    usable: usableH,
+    bonus: roomyBonus,
+    hints: !roomyOn,
+    dots: !dotsGone,
+    slotUsed: !!cooldown?.limited,
+    fontScale,
+  });
+  const ring = isReduced ? scaled(isCompact ? 260 : 320, ui) : fit.ring;
+  const heroScale = isReduced ? 1 : ring / 320;
   // HH:MM:SS (TABATA de plus d'une heure) ne tient pas dans l'anneau à 110.
   const heroBase = hero.number.length > 5 ? 76 : hero.number.length > 3 ? 110 : 140;
   // Garde-fou : la taille est plafonnée pour que le chiffre tienne sur UNE
@@ -2092,9 +2106,12 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
     0,
   );
   const heroFontSize = Math.min(
-    scaled(isCompact ? Math.round(heroBase * 0.62) : heroBase, ui) * roomyScale,
+    scaled(isCompact ? Math.round(heroBase * 0.62) : heroBase, ui) * heroScale,
     Math.floor((ring * 0.84) / Math.max(heroEm, 1)),
   );
+  // Resserrement des chiffres : -5 à la taille d'origine (110) ; figé, il les faisait se chevaucher
+  // dès que le chiffre rapetissait.
+  const heroTracking = -Math.min(5, heroFontSize / 22);
 
   // (V) Réglages : sous ce seuil de largeur par chip, le label/la valeur
   // (ex: "01:30 min") n'a plus la place de rester lisible en row — bascule
@@ -2214,7 +2231,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
         t={t}
         timerId={timer.id}
         size={ring}
-        gap={scaled(24, ui)}
+        gap={isReduced ? scaled(24, ui) : fit.ringGap}
         innerRef={isActive ? ringRef : undefined}
       >
         <View style={styles.ringCenter} pointerEvents="none">
@@ -2242,7 +2259,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
               exiting={popOut(1.4, D.base)}
               style={[
                 styles.heroNumber,
-                { color: t.primary, fontSize: heroFontSize, lineHeight: heroFontSize },
+                { color: t.primary, fontSize: heroFontSize, lineHeight: heroFontSize, letterSpacing: heroTracking },
               ]}
             >
               {hero.number}
@@ -2253,7 +2270,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
               numberOfLines={1}
               style={[
                 styles.heroNumber,
-                { color: t.primary, fontSize: heroFontSize, lineHeight: heroFontSize },
+                { color: t.primary, fontSize: heroFontSize, lineHeight: heroFontSize, letterSpacing: heroTracking },
               ]}
             >
               {hero.number}
@@ -2323,7 +2340,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
           ou bandeau "Premium requis" une fois verrouillé */}
       {/* Mise en page complète : emplacement de hauteur fixe, occupé ou non —
           TABATA et MIX (places gratuites) ne décalent plus les autres. */}
-      <View style={isReduced ? null : styles.cooldownSlot}>
+      <View style={isReduced ? null : [styles.cooldownSlot, { height: fit.slot }]}>
         <CooldownPips
           cooldown={cooldown}
           t={t}
@@ -2345,7 +2362,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
         collapsable={false}
         style={[
           statsCompact ? styles.statsRowCompact : styles.statsRow,
-          isReduced && styles.statsRowReduced,
+          isReduced ? styles.statsRowReduced : { marginBottom: fit.statsGap },
           isSingleStat && !statsCompact && styles.statsRowSingle,
         ]}
       >
@@ -2432,7 +2449,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
             key={`phases-bar-${timer.id}`}
             entering={animateEnter ? FadeIn.delay(650).duration(D.base) : undefined}
             exiting={FadeOut.duration(D.fast)}
-            style={styles.phasesBarWrap}
+            style={[styles.phasesBarWrap, { height: fit.phasesBar }]}
           >
             <PhaseBar segments={phaseBar} active={t.muted} inactive={t.ringInactive} />
           </Animated.View>
@@ -2440,7 +2457,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
       ) : (
         <>
           <Text style={[styles.phasesLabel, { color: t.muted }]}>Déroulé</Text>
-          <View style={styles.phasesBarWrap}>
+          <View style={[styles.phasesBarWrap, { height: fit.phasesBar }]}>
             <PhaseBar segments={phaseBar} active={t.muted} inactive={t.ringInactive} />
           </View>
         </>

@@ -92,7 +92,7 @@ import {
   TAP_SCALE,
   buttonRecipe,
 } from '../lib/buttonTokens';
-import { useLayoutLevel } from '../lib/responsive';
+import { useTallSheet } from '../lib/responsive';
 import { useTimers } from '../contexts/TimersContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useHoldProgress } from '../hooks/useHoldProgress';
@@ -1996,10 +1996,10 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
   // (V) Même contrainte que PickerSheet : en fenêtre réduite les roues
   // passent à 3 valeurs, sinon la feuille dépasse par le haut. Les trois
   // sont côte à côte, donc c'est bien la hauteur d'une seule qui compte.
-  const level = useLayoutLevel();
-  const wheelItems = level === 'full' ? 5 : 3;
+  const tall = useTallSheet();
+  const wheelItems = tall ? 5 : 3;
   // En réduit, une seule rangée qui défile : trois rangées de chips feraient déborder la feuille.
-  const rolesInline = level !== 'full';
+  const rolesInline = !tall;
   // Hauteur fixe de la zone des onglets = celle des roues (52 dp par valeur, voir WheelPicker) + leur titre :
   // la feuille ne saute pas quand on change d'onglet.
   const bodyMin = wheelItems * 52 + 28;
