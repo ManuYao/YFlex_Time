@@ -387,9 +387,25 @@ function PlanningContent({
     setSheet(next);
     onSheetChange?.(!!next);
   };
+  // Feuille à rouvrir quand celle du dessus se referme par un RETOUR (retour d'Android, flèche, Enregistrer) :
+  // la liste du bloc derrière la fiche d'un exercice ou la bibliothèque, le menu du bloc derrière la question de
+  // suppression. Un toucher à côté de la feuille ferme tout, lui.
+  const returnRef = useRef(null);
+  const returnTo = (target) => (target ? () => { returnRef.current = target; } : undefined);
   const closeSheet = () => {
-    setSheet(null);
-    onSheetChange?.(false);
+    const back = returnRef.current;
+    returnRef.current = null;
+    setSheet(back);
+    onSheetChange?.(!!back);
+  };
+  // Exercice retiré depuis sa fiche : on l'enlève APRÈS la fermeture. Avant, la fiche disparaissait pendant
+  // son animation et sa fermeture pouvait ne jamais être signalée.
+  const pendingRemoveRef = useRef(null);
+  const closeDetailSheet = async () => {
+    const gone = pendingRemoveRef.current;
+    pendingRemoveRef.current = null;
+    if (gone) setPlanning(await removeTag(planningRef.current, gone.dayKey, gone.blockId, gone.tagId));
+    closeSheet();
   };
   // Fermeture de la bibliothèque : si un exercice vient d'être choisi, on
   // enchaîne sur sa fiche au lieu de revenir au planning. Les
@@ -403,7 +419,7 @@ function PlanningContent({
       return;
     }
     const detail = await pending;
-    if (detail) openSheet(detail);
+    if (detail) openSheet({ ...detail, back: sheet?.back });
     else closeSheet();
   };
   // Fermeture de la feuille « Étiquettes » : si une étiquette ou « Ajouter » vient d'être touché, on enchaîne
@@ -446,7 +462,13 @@ function PlanningContent({
       await deleteBlockNow(dayKey, blockId);
       return;
     }
-    const ask = { type: 'linkedMix', blockId, dayKey, mixId: mix.id };
+    const ask = {
+      type: 'linkedMix',
+      blockId,
+      dayKey,
+      mixId: mix.id,
+      back: fromSheet ? { type: 'block', blockId } : null,
+    };
     if (fromSheet) pendingLinkedRef.current = ask;
     else openSheet(ask);
   };
@@ -829,6 +851,7 @@ function PlanningContent({
             if (mix) await planningMixLink.deleteCompletely(mix);
             await deleteBlockNow(sheet.dayKey, sheet.blockId);
           }}
+          onReturn={returnTo(sheet.back)}
           onClose={closeSheet}
         />
       )}
@@ -857,6 +880,7 @@ function PlanningContent({
           preferredCategory={findBlock(sheet.blockId)?.groups?.[0] ?? null}
           highlightCategories={findBlock(sheet.blockId)?.groups ?? []}
           onClose={closeLibrarySheet}
+          onReturn={returnTo(sheet.back)}
           onPick={(exercise) => {
             const blockId = sheet.blockId;
             pendingDetailRef.current = (async () => {
@@ -892,10 +916,10 @@ function PlanningContent({
             },
           }}
           onPickTag={(tagId) => {
-            afterListRef.current = { type: 'detail', blockId: sheet.blockId, tagId };
+            afterListRef.current = { type: 'detail', blockId: sheet.blockId, tagId, back: sheet };
           }}
           onAdd={() => {
-            afterListRef.current = { type: 'library', blockId: sheet.blockId };
+            afterListRef.current = { type: 'library', blockId: sheet.blockId, back: sheet };
           }}
           onClose={closeListSheet}
         />
@@ -919,12 +943,13 @@ function PlanningContent({
           blockName={findBlock(sheet.blockId)?.name}
           dayLabel={day.long}
           advice={adviceByTag[sheet.tagId] || null}
-          onClose={closeSheet}
+          onReturn={returnTo(sheet.back)}
+          onClose={closeDetailSheet}
           onSave={async (values) => {
             setPlanning(await updateTag(planning, dayKey, sheet.blockId, sheet.tagId, values));
           }}
-          onRemove={async () => {
-            setPlanning(await removeTag(planning, dayKey, sheet.blockId, sheet.tagId));
+          onRemove={() => {
+            pendingRemoveRef.current = { dayKey, blockId: sheet.blockId, tagId: sheet.tagId };
           }}
         />
       )}

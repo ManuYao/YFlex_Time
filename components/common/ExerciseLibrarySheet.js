@@ -56,6 +56,8 @@ export default function ExerciseLibrarySheet({
   highlightCategories = [],
   onClose,
   onPick,
+  // Appelé juste avant la fermeture par un retour : la page rouvre ce qui était ouvert avant.
+  onReturn,
 }) {
   const [allCategories, setCategories] = useState(getAllCategories);
   // Les groupes choisis pour le bloc passent en tête de la rangée, côte à côte
@@ -256,9 +258,19 @@ export default function ExerciseLibrarySheet({
     setView('list');
   };
 
+  // Créer un exercice ou un groupe : le retour ramène à la liste, puis (de la liste) à ce qui était ouvert avant.
+  const stepBack = () => {
+    if (view !== 'list') {
+      backToList();
+      return true;
+    }
+    onReturn?.();
+    return false;
+  };
+
   return (
     <>
-    <BottomSheet screenH={screenH} onClose={onClose} zIndex={92} keyboardAware>
+    <BottomSheet screenH={screenH} onClose={onClose} onBack={stepBack} zIndex={92} keyboardAware>
       {({ close }) => (
         <View>
           <Text style={styles.title}>

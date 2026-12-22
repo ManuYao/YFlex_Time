@@ -73,6 +73,7 @@ import { shouldShowGamesNudge } from '../lib/gamesNudgeShape';
 import { isGameSession } from '../lib/gameHistoryShape';
 import { loadHoldTip, markHoldTipSeen } from '../lib/holdTip';
 import { HOLD_TOUR_STEPS, shouldShowHoldTip } from '../lib/holdTipShape';
+import { openTutorialSettings } from '../lib/navigation';
 import TutorialInviteSheet from '../components/common/TutorialInviteSheet';
 import ModePickerSheet from '../components/common/ModePickerSheet';
 import '../components/common/ConfirmSheet';
@@ -514,7 +515,9 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   // régler, lancer), sans rien lancer. 'off' | 'wait' (on laisse les animations
   // d'entrée finir) | 'on'. Déclenché par « C'est parti » du pop-up ci-dessus ou
   // par le paramètre `tour=1` (Paramètres › Revoir le tutoriel, via /tutorial).
-  const { tour: tourParam, preview: previewParam } = useLocalSearchParams();
+  const { tour: tourParam, preview: previewParam, from: fromParam } = useLocalSearchParams();
+  // Tutoriel ou aperçu lancé depuis Paramètres : à la fin, on y retourne (lib/navigation.js).
+  const tourFromSettings = tourParam === '1' && fromParam === 'settings';
   const [tourPhase, setTourPhase] = useState(tourParam === '1' ? 'wait' : 'off');
   // Quelle visite en bulles : 'intro' = le tutoriel de démarrage, 'hold' = l'astuce du maintien
   // (lib/holdTipShape.js : maintenir le cercle d'un chrono pour voir ses trophées).
@@ -967,22 +970,29 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
       // plus — sauf en aperçu depuis les Paramètres, où rien n'est enregistré.
       if (tourKind === 'hold') {
         setTourKind('intro');
-        if (previewRef.current) previewRef.current = false;
-        else markHoldTipSeen();
+        if (previewRef.current) {
+          previewRef.current = false;
+          openTutorialSettings(router);
+        } else markHoldTipSeen();
         return;
       }
       // Le paramètre est retiré pour qu'un prochain « Revoir le tutoriel » rejoue les bulles.
-      if (tourParam === '1') router.setParams({ tour: undefined });
+      if (tourParam === '1') router.setParams({ tour: undefined, from: undefined });
       if (reason === 'skip' && index === 0) {
         markTutorialOutcome('declined');
       } else if (reason === 'more') {
         markTutorialOutcome('done1');
-        router.replace({ pathname: '/tutorial', params: { step: 'tour' } });
+        router.replace({
+          pathname: '/tutorial',
+          params: { step: 'tour', ...(tourFromSettings ? { from: 'settings' } : null) },
+        });
+        return;
       } else {
         markTutorialOutcome('done1');
       }
+      if (tourFromSettings) openTutorialSettings(router);
     },
-    [router, tourParam, tourKind, stopTourCycle]
+    [router, tourParam, tourFromSettings, tourKind, stopTourCycle]
   );
 
   // Rectangle d'une zone du tour, en coordonnées de fenêtre ; null si elle n'est
@@ -1057,11 +1067,19 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
     // Aperçu depuis les Paramètres : rien n'est enregistré, la vraie proposition viendra encore.
     if (previewRef.current) {
       previewRef.current = false;
+      if (!gamesOpenedRef.current) openTutorialSettings(router);
+      gamesOpenedRef.current = false;
       return;
     }
     markGamesNudgeSeen();
-  }, []);
+  }, [router]);
+  const gamesOpenedRef = useRef(false);
   const handleGamesNudgeOpen = useCallback(() => {
+    // En aperçu, Paramètres se glisse sous les jeux : leur retour y ramène.
+    if (previewRef.current) {
+      gamesOpenedRef.current = true;
+      openTutorialSettings(router);
+    }
     router.push('/games');
   }, [router]);
 
@@ -3035,9 +3053,22 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
   const translateY = useSharedValue(screenH);
   const backdropOpacity = useSharedValue(0);
 
+  // Retour d'Android : du clavier à la roue, puis la feuille se ferme (il quittait l'application).
+  const backRef = useRef(null);
+  backRef.current = () => {
+    if (typing) {
+      Keyboard.dismiss();
+      setTyping(false);
+    } else handleClose();
+  };
   useEffect(() => {
     backdropOpacity.value = withTiming(1, { duration: D.big, easing: easeImpact });
     translateY.value = withSpring(0, springSheet);
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      backRef.current();
+      return true;
+    });
+    return () => sub.remove();
   }, []);
 
   const handleClose = () => {

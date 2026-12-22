@@ -2015,6 +2015,13 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
 
   if (!block) return null;
   const type = getBlockType(block.type);
+  // Le retour referme d'abord ce qui est ouvert DANS la feuille (clavier d'un réglage, liste d'import).
+  const stepBack = () => {
+    if (typingField) setTypingField(null);
+    else if (importOpen) setImportOpen(false);
+    else return false;
+    return true;
+  };
 
   const ranges = getRangesForType(block.type, block);
   // BASIC se règle comme le BASIC normal : travail libre, donc pas de roue
@@ -2048,7 +2055,7 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
   ));
 
   return (
-    <BottomSheet screenH={screenH} onClose={onClose} keyboardAware>
+    <BottomSheet screenH={screenH} onClose={onClose} onBack={stepBack} keyboardAware>
       {({ close }) => (
         <View>
           <View style={[sheetStyles.headerRow, { alignItems: 'center' }]}>

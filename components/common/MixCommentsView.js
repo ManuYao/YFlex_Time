@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { useSheetBack } from './BottomSheet';
 import Button from './Button';
 import IconButton from './IconButton';
 import PressTap from './PressTap';
@@ -84,6 +85,11 @@ export default function MixCommentsView({ item, screenH, onBack, goLogin }) {
   // Modération : retirer un commentaire sur MON mix, bloquer un auteur.
   const [ownerRemovingId, setOwnerRemovingId] = useState(null);
   const [blockingId, setBlockingId] = useState(null);
+  // Le retour referme d'abord ce qui est ouvert ici (réponse, modification, question), puis les commentaires.
+  useSheetBack(mode.type !== 'root' || !!(deletingId || reportingId || ownerRemovingId || blockingId), () => {
+    if (mode.type !== 'root') resetComposer();
+    else clearAsks();
+  });
   // Mes likes (cœur plein) ; `likeBusy` évite qu'un double appui envoie deux fois.
   const [likedIds, setLikedIds] = useState([]);
   const likeBusy = useRef(new Set());

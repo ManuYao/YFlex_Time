@@ -92,6 +92,9 @@ export default function ExerciseDetailSheet({
   onClose,
   onSave,
   onRemove,
+  // Appelé juste avant la fermeture quand on REVIENT à ce qui était ouvert avant (retour, Enregistrer,
+  // Retirer) — pas quand on touche à côté de la feuille, qui ferme tout.
+  onReturn,
   // Conseil « tu peux monter » (lib/loadAdviceShape.js), seulement pour un Premium ; null sinon.
   advice = null,
 }) {
@@ -225,15 +228,40 @@ export default function ExerciseDetailSheet({
   const showTimerRounds = hasRounds(timerType);
   const timerRanges = timerType ? getRangesForType(timerType, timerParams) : null;
 
+  // Une étape à la fois : roue ou nom → fiche → ce qui était ouvert avant.
+  const stepBack = () => {
+    if (renaming || editing || timerEditing) {
+      setRenaming(false);
+      setEditing(null);
+      setTimerEditing(null);
+      return true;
+    }
+    onReturn?.();
+    return false;
+  };
+
   return (
     // keyboardAware : la feuille contient désormais un champ texte (nom de
     // l'exercice) — obligatoire, sinon le clavier recouvre le champ et le bouton.
-    <BottomSheet screenH={screenH} onClose={handleClose} zIndex={94} keyboardAware>
+    <BottomSheet screenH={screenH} onClose={handleClose} onBack={stepBack} zIndex={94} keyboardAware>
       {({ close }) => (
         <View>
           <View style={styles.header}>
             <View style={styles.titleRow}>
-              <Text style={styles.title} numberOfLines={1}>{draft.label}</Text>
+              {/* Ouverte depuis la liste du bloc : une flèche pour y revenir. */}
+              {!!onReturn && !field && !timerEditing && !renaming && (
+                <IconButton
+                  icon="back"
+                  size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
+                  accessibilityLabel="Retour à la liste"
+                  onPress={() => {
+                    onReturn();
+                    close();
+                  }}
+                />
+              )}
+              <Text style={[styles.title, !!onReturn && styles.titleFill]} numberOfLines={1}>{draft.label}</Text>
               {/* Renommer : visible sur la fiche principale seulement, pas
                   pendant le réglage d'une roue. */}
               {!field && !timerEditing && !renaming && (
@@ -426,6 +454,7 @@ export default function ExerciseDetailSheet({
                         weight: w,
                         timerConfig: timerType ? { type: timerType, ...timerParams } : null,
                       });
+                      onReturn?.();
                       close();
                     })
                   }
@@ -572,6 +601,7 @@ export default function ExerciseDetailSheet({
                         ...draft,
                         timerConfig: timerType ? { type: timerType, ...timerParams } : null,
                       });
+                      onReturn?.();
                       close();
                     },
                     haptic.medium
@@ -588,6 +618,7 @@ export default function ExerciseDetailSheet({
                 haptic={haptic.warning}
                 onPress={() => {
                   onRemove();
+                  onReturn?.();
                   close();
                 }}
                 style={styles.removeLink}
@@ -621,6 +652,7 @@ const styles = StyleSheet.create({
   renameBtn: {
     marginVertical: -6,
   },
+  titleFill: { flex: 1 },
   title: {
     flexShrink: 1,
     fontFamily: fonts.sansBold,
