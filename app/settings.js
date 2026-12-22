@@ -298,8 +298,9 @@ export default function Settings() {
         // Validation juridique (conseils sportifs / exclusion médicale) :
         // un utilisateur qui repart de zéro doit relire et réaccepter.
         'flexTimer_legalAccepted',
-        // Conseils de surcharge progressive déjà montrés (lib/progression.js) :
-        // après un reset, un conseil déjà vu redevient à proposer.
+        // Pause de 7 jours des charges proposées (lib/progression.js), et son ancienne clé
+        // (conseils refusés un par un, plus lue depuis le 22/12/2026).
+        'flexTimer_progressionPause',
         'flexTimer_progressionSeen',
         // Proposition d'exclusion de l'optimisation batterie (fin de la
         // première séance) : redemandée après un reset.
