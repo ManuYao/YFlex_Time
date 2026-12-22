@@ -15,8 +15,14 @@ import {
   isNativeMemoryAvailable,
   subscribeNativeMemory,
   resetNativeBaseline,
+  getNativeExitReasons,
 } from '../lib/nativeMemory';
-import { describeNative, diagnoseNative } from '../lib/nativeMemoryShape';
+import {
+  describeNative,
+  diagnoseNative,
+  formatExitReasons,
+  formatExitTime,
+} from '../lib/nativeMemoryShape';
 import { getEcoDebug, subscribeEcoDebug, setEcoSimulation } from '../lib/batteryEco';
 import { getLightDebug, subscribeLightDebug, setHeatSimulation } from '../lib/lightMode';
 import {
@@ -61,6 +67,10 @@ export default function Diagnostic() {
   const [light, setLight] = useState(getLightDebug());
   const [gameLog, setGameLog] = useState(getGameAudioEvents());
   const [logCopied, setLogCopied] = useState(false);
+  // Derniers arrêts de l'app notés par Android (null = pas encore lu). Outil de TEST (23/12/2026) :
+  // dit POURQUOI l'app s'est coupée, même quand aucun rapport d'erreur n'apparaît.
+  const [exits, setExits] = useState(null);
+  const [exitsCopied, setExitsCopied] = useState(false);
   // Contrôle de l'enregistrement des groupes musculaires (outil de TEST, à retirer
   // avant la 30.0.0 avec les autres outils de cet écran).
   const [muscle, setMuscle] = useState(null);
@@ -72,6 +82,15 @@ export default function Diagnostic() {
   useEffect(() => subscribeMemory(setStats), []);
   useEffect(() => (nativeOn ? subscribeNativeMemory(setTrack) : undefined), [nativeOn]);
   useEffect(() => subscribePerf(setPerf), []);
+  useEffect(() => {
+    let alive = true;
+    getNativeExitReasons().then((list) => {
+      if (alive) setExits(list);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   useEffect(() => {
     setEco(getEcoDebug());
     return subscribeEcoDebug(() => setEco(getEcoDebug()));
@@ -362,6 +381,42 @@ export default function Diagnostic() {
                     clearGameAudioLog();
                   }}
                   style={[styles.cta, { marginTop: 8 }]}
+                />
+              </>
+            )}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardKicker}>DERNIERS ARRÊTS DE L'APP (TEST)</Text>
+            {exits === null ? (
+              <Text style={styles.eventRow}>Lecture…</Text>
+            ) : exits.length === 0 ? (
+              <Text style={styles.eventRow}>
+                Aucun arrêt lisible (ancien APK ou Android 10 et moins). Ce relevé demande l'APK récent.
+              </Text>
+            ) : (
+              <>
+                {exits.slice(0, 8).map((r, i) => (
+                  <Text
+                    key={`${r.timestamp}-${i}`}
+                    style={[styles.eventRow, r.reason === 4 || r.reason === 5 || r.reason === 3 ? styles.eventWarn : null]}
+                  >
+                    {`${formatExitTime(r.timestamp)}  ${r.reasonName}${r.pssKb ? `  ${Math.round(r.pssKb / 1024)} Mo` : ''}`}
+                  </Text>
+                ))}
+                <Button
+                  variant="glass"
+                  size="md"
+                  label={exitsCopied ? 'Arrêts copiés' : 'Copier les arrêts'}
+                  onPress={async () => {
+                    haptic.light();
+                    const ok = await copyToClipboard(formatExitReasons(exits));
+                    if (ok) {
+                      setExitsCopied(true);
+                      setTimeout(() => setExitsCopied(false), 2000);
+                    }
+                  }}
+                  style={[styles.cta, { marginTop: 14 }]}
                 />
               </>
             )}
