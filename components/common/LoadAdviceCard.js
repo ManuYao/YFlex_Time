@@ -4,6 +4,7 @@ import AppIcon from './AppIcon';
 import Button from './Button';
 import { SoftFill } from './SoftSurface';
 import { fonts } from '../../lib/fonts';
+import { aboutLoad } from '../../lib/loadSeriesShape';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { useHaptic } from '../../hooks/useHaptic';
 import { recordTrophyFlag } from '../../lib/trophyFacts';
@@ -25,7 +26,8 @@ export const adviceSummary = ({ count, weight }) =>
 export default function LoadAdviceCard({ advice, color = '#FFFFFF', onApply, style }) {
   const haptic = useHaptic();
   if (!advice) return null;
-  const target = kgText(advice.suggested);
+  // « ~7,5 » : à peu près, la charge reste au choix de la personne.
+  const target = aboutLoad(advice.suggested);
 
   return (
     <View style={[styles.card, style]}>

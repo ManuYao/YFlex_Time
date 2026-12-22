@@ -79,7 +79,7 @@ import ModePickerSheet from '../components/common/ModePickerSheet';
 import '../components/common/ConfirmSheet';
 import PermissionPrimer from '../components/common/PermissionPrimer';
 import { shouldShowPermissionPrimer } from '../lib/permissionPrimer';
-import { pendingBadges, markBadgeSeen } from '../lib/badgeCelebration';
+import { announceTrophies, pendingBadges, markBadgeSeen } from '../lib/badgeCelebration';
 import { loadHistory, countSessionsByTimer } from '../lib/history';
 import { ensureSessionRecovered, takeRecoveredNotice } from '../lib/sessionDraft';
 import { whenCalmAsync } from '../lib/calmAsync';
@@ -87,16 +87,12 @@ import MiniToast from '../components/common/MiniToast';
 import { formatDuration } from '../lib/formatters';
 import { getTimerHero, getTimerDescription, getTimerBar } from '../lib/timers-config';
 import PhaseBar from '../components/common/PhaseBar';
-import { loadArchives, loadPlanning } from '../lib/planning';
+import { loadArchives } from '../lib/planning';
 import { setCarriedLaunching } from '../lib/carriedBlock';
 import { loadIsPremium } from '../lib/premium';
 import { denyCooldown } from '../hooks/usePremiumGate';
-import {
-  findProgressionAdvice,
-  loadProgressionSeen,
-  locateExerciseInPlanning,
-  markProgressionSuggested,
-} from '../lib/progression';
+import { applyLoadChoices, findProgressionAdvice, pauseProgression } from '../lib/progression';
+import { recordTrophyFlag } from '../lib/trophyFacts';
 import {
   loadCoachNudgeState,
   shouldShowCoachNudge,
@@ -730,17 +726,15 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
           return;
         }
 
-        const [archives, seen, premium] = await Promise.all([
-          loadArchives(),
-          loadProgressionSeen(),
-          loadIsPremium(),
-        ]);
+        const [archives, premium] = await Promise.all([loadArchives(), loadIsPremium()]);
         if (cancelled || overlayBusyRef.current) return;
         // Le conseil de charge s'appuie sur le planning, réservé à Premium : sans
         // lui il enverrait vers une page verrouillée.
         // Règle et journal des charges : lib/loadAdviceShape.js, lib/loadJournal.js.
-        const found = premium ? (await findProgressionAdvice({ archives, seen })).best : null;
-        if (found) {
+        // Une seule fenêtre avec TOUS les exercices prêts à monter, une fois par semaine au plus.
+        const found = premium ? (await findProgressionAdvice({ archives })).all : [];
+        if (cancelled || overlayBusyRef.current) return;
+        if (found.length) {
           setProgression(found);
           return;
         }
@@ -830,23 +824,22 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
     }, [hydrated, router])
   );
 
-  // « Pas maintenant », voile ou retour Android : on note la charge du moment,
-  // le conseil ne revient que si elle n'a pas bougé après deux semaines
-  // (lib/progression.js). Appelé aussi après « Ajuster » (la feuille se ferme).
-  const handleProgressionClose = useCallback(() => {
-    if (progression) markProgressionSuggested(progression.key, progression.weight);
-    setProgression(null);
-  }, [progression]);
+  // Charges choisies dans la fenêtre « Et si tu montais un peu ? » : notées tout de suite dans le
+  // Planning (la fenêtre le confirme). La pause de 7 jours commence là aussi : une app fermée sur la
+  // confirmation ne doit pas reproposer le reste au prochain lancement.
+  const handleProgressionApply = useCallback((choices) => {
+    applyLoadChoices(choices);
+    pauseProgression();
+    // Trophée « Surcharge acceptée » : on a suivi le conseil (annoncé à la fermeture de la fenêtre).
+    if (choices.some((c) => c.to > c.from)) recordTrophyFlag('overload');
+  }, []);
 
-  // Téléportation vers l'étiquette vivante du planning (2ᵉ page de /history).
-  // Si elle a été retirée du planning entre-temps, on ouvre quand même le
-  // planning : l'utilisateur voit où la remettre.
-  const handleProgressionAdjust = useCallback(async () => {
-    if (!progression) return;
-    const planning = await loadPlanning();
-    const target = locateExerciseInPlanning(planning, progression);
-    router.push({ pathname: '/history', params: { page: 'planning', ...(target || {}) } });
-  }, [progression, router]);
+  // « Pas maintenant », voile ou retour Android : plus aucune proposition pendant 7 jours, nulle part.
+  const handleProgressionClose = useCallback((applied) => {
+    setProgression(null);
+    if (applied) announceTrophies('any');
+    else pauseProgression();
+  }, []);
 
   // Fin de l'animation de fermeture du pop-up du tutoriel (voir
   // TutorialInviteSheet) : « C'est parti » lance le tour (replace, comme le
@@ -1653,8 +1646,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
       {progression && (
         <ProgressionSheet
           screenH={rootH}
-          suggestion={progression}
-          onAdjust={handleProgressionAdjust}
+          items={progression}
+          onApply={handleProgressionApply}
           onClose={handleProgressionClose}
         />
       )}
