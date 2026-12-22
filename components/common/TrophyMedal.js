@@ -5,6 +5,8 @@ import Svg, { Circle, Defs, G, LinearGradient, Path, RadialGradient, Rect, Stop 
 import AppIcon from './AppIcon';
 import BadgeMedal from './BadgeMedal';
 import { TICKS, buildTickPaths, orEmpty, shadeHex } from '../../lib/medalGeometry';
+import TrophyBadge from './TrophyBadge';
+import { badgeFor } from '../../lib/trophyCatalog';
 
 // Médaille d'un EXPLOIT ou d'un SECRET (trophées v2, 18.16.0). Même anneau à 60 graduations
 // que les paliers (components/common/BadgeMedal.js), seul le centre change :
@@ -210,34 +212,28 @@ export default React.memo(TrophyMedal);
  * La médaille qui correspond à un trophée évalué (lib/trophies.js) : pour un trophée à
  * paliers, celle du palier `tierIndex` ; sinon la médaille de l'exploit ou du secret.
  */
+// Un trophée tel qu'il est (gagné ou non), dessiné en « B rond » (refonte du 22/12/2026) : son
+// dessin, son métal, son chiffre. `ringRatio` < 1 laisse une marge autour (couronne d'une annonce).
+// Un secret pas trouvé reste un rond éteint avec un « ? ».
 function TrophyStateMedalBase({ state, tierIndex = 0, size, glow = false, ringRatio = 1 }) {
   if (!state) return null;
+  const def = state.def;
+  let badge;
+  let locked;
   if (state.kind === 'tier') {
     const tier = state.tiers[Math.max(0, Math.min(state.tiers.length - 1, tierIndex))];
-    return (
-      <BadgeMedal
-        tier={tier.key}
-        size={size}
-        locked={!tier.unlocked}
-        progress={tier.progress}
-        value={tier.short}
-        glow={glow}
-        ringRatio={ringRatio}
-      />
-    );
+    badge = badgeFor(def, tier.key);
+    locked = !tier.unlocked;
+  } else {
+    badge = badgeFor(def, state.kind === 'platine' ? 'platine' : 'done');
+    locked = !state.unlocked;
   }
+  const metal = state.kind === 'secret' && locked ? 'secret' : badge.metal;
+  const inner = Math.round(size * ringRatio);
   return (
-    <TrophyMedal
-      kind={state.kind}
-      size={size}
-      locked={!state.unlocked}
-      progress={state.progress}
-      icon={state.def.icon}
-      colors={state.def.colors}
-      revealed={state.unlocked}
-      glow={glow}
-      ringRatio={ringRatio}
-    />
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <TrophyBadge art={badge.art} metal={metal} num={badge.num} locked={locked} size={inner} glow={glow} />
+    </View>
   );
 }
 export const TrophyStateMedal = React.memo(TrophyStateMedalBase);

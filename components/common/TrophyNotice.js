@@ -3,17 +3,16 @@ import { Animated, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import BadgeMedal from './BadgeMedal';
 import Button from './Button';
 import IconButton from './IconButton';
 import { SoftFill } from './SoftSurface';
-import TrophyMedal from './TrophyMedal';
+import TrophyBadge from './TrophyBadge';
 import { fonts } from '../../lib/fonts';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 import { SPACE } from '../../lib/spacing';
 import { haptic } from '../../hooks/useHaptic';
 import { BADGE_TIERS } from '../../lib/badges';
-import { getTrophy, medalLabel } from '../../lib/trophyCatalog';
+import { getTrophy, badgeFor } from '../../lib/trophyCatalog';
 import {
   clearTrophyNotices,
   isTrophyNoticesHeld,
@@ -32,7 +31,7 @@ import {
 // Jamais pendant un effort (chrono, décompte), l'introduction ou un bilan : elle attend. Jamais
 // non plus par-dessus une grande annonce (holdTrophyNotices) : elle arrive après sa fermeture.
 const HIDDEN_ROUTES = new Set([
-  '/', '/index', '/onboarding', '/tutorial', '/season-recap', '/countdown', '/running', '/trophies',
+  '/', '/index', '/onboarding', '/tutorial', '/season-recap', '/countdown', '/running', '/trophies', '/trophy-category',
 ]);
 const SHOW_DELAY_MS = 450;
 const AUTO_HIDE_MS = 7000;
@@ -174,6 +173,7 @@ export default function TrophyNotice() {
 
   const isTier = def.kind === 'tier' && current.tier !== 'done';
   const tierIndex = Math.max(0, BADGE_TIERS.findIndex((t) => t.key === current.tier));
+  const badge = badgeFor(def, current.tier);
   const tierWord = isTier ? BADGE_TIERS[tierIndex].label.charAt(0) + BADGE_TIERS[tierIndex].label.slice(1).toLowerCase() : '';
   const extra = Math.max(0, trophyNoticeCount() - 1);
 
@@ -200,11 +200,7 @@ export default function TrophyNotice() {
         accessibilityLabel={`Nouveau trophée : ${def.name}`}
       >
         <SoftFill level={3} />
-        {isTier ? (
-          <BadgeMedal tier={current.tier} size={46} value={medalLabel(def, tierIndex)} />
-        ) : (
-          <TrophyMedal kind={def.kind} size={46} icon={def.icon} colors={def.colors || ['#FFFFFF']} revealed />
-        )}
+        <TrophyBadge art={badge.art} metal={badge.metal} num={badge.num} size={46} />
         <View style={styles.texts}>
           <Text style={styles.kicker} numberOfLines={1}>
             {extra > 0 ? `NOUVEAU TROPHÉE · +${extra}` : 'NOUVEAU TROPHÉE'}

@@ -4,15 +4,15 @@ import BottomSheet from './BottomSheet';
 import Button from './Button';
 import AppIcon from './AppIcon';
 import { TIER_PALETTE } from './BadgeMedal';
+import { METAL_COLORS } from './TrophyBadge';
 import { TrophyStateMedal } from './TrophyMedal';
 import { fonts } from '../../lib/fonts';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 import { GOLD } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
-import { formatDuration, formatLeft, formatMonths, formatProgress } from '../../lib/trophyCatalog';
+import { formatDuration, formatLeft, formatMonths, formatProgress, getCategory } from '../../lib/trophyCatalog';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
-const WHITE = '#FFFFFF';
 
 // Le but d'un palier en quelques caractères (« 2 h », « 10 », « 3 mois »).
 const thresholdText = (def, threshold) =>
@@ -35,8 +35,9 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
   }
   const tier = isTier ? state.tiers[focus] : null;
 
-  const colors = def.colors || [WHITE];
-  const main = isTier ? TIER_PALETTE[tier.key].hi : colors.length > 1 ? WHITE : colors[0];
+  // La couleur de la fiche = le métal du trophée (refonte du 22/12/2026 : chaque trophée a son niveau).
+  const metal = isTier ? tier.key : state.kind === 'platine' ? 'platine' : def.metal;
+  const main = (METAL_COLORS[metal] || METAL_COLORS.or)[1];
   const done = isTier ? tier.unlocked : state.unlocked;
 
   // Titre, sous-titre, et la ligne d'état (une seule).
@@ -46,11 +47,12 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
   if (done) status = 'Obtenu';
   else if (isTier) status = formatLeft(def, tier.threshold - state.value);
   else if (state.hasProgress && state.value > 0) status = `${state.value} sur ${state.target}`;
-  else if (hidden) status = 'Aucun indice';
+  // Un secret garde un indice VAGUE : la catégorie où chercher, rien de plus (décision du 22/12/2026).
+  else if (hidden) status = `Indice : cherche du côté ${getCategory(def.category)?.title || 'des chronos'}`;
 
   // Un texte d'explication seulement pour un trophée à paliers (ce qui est compté) : pour un exploit,
   // la description sous le nom suffit.
-  const paragraph = isTier ? def.detail : null;
+  const paragraph = isTier || state.kind === 'platine' ? def.detail : null;
 
   const showBar = isTier || (state.hasProgress && !state.unlocked);
   const barPct = Math.round((isTier ? tier.progress : state.progress) * 100);

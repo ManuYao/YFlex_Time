@@ -12,12 +12,11 @@ import Animated, {
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import AppIcon from '../common/AppIcon';
-import BadgeMedal from '../common/BadgeMedal';
 import Button from '../common/Button';
 import PressTap from '../common/PressTap';
 import RollingNumber from '../common/RollingNumber';
 import TickRing from '../common/TickRing';
-import TrophyMedal from '../common/TrophyMedal';
+import TrophyBadge from '../common/TrophyBadge';
 import Typewriter from '../common/Typewriter';
 import ProfileTabs from './ProfileTabs';
 import {
@@ -606,11 +605,13 @@ function FlipMedal({ medal, flipped, onPress, delay }) {
             <Text style={styles.faceTag}>À DÉCOUVRIR</Text>
           </Animated.View>
           <Animated.View style={[styles.face, styles.faceBack, back]}>
-            {t.tier ? (
-              <BadgeMedal tier={t.tier} size={76} value={t.short} glow />
-            ) : (
-              <TrophyMedal kind={t.kind} size={76} icon={t.icon} colors={t.colors || ['#FFFFFF']} revealed glow />
-            )}
+            <TrophyBadge
+              art={t.badge?.art}
+              metal={t.badge?.metal || 'or'}
+              num={t.badge?.num ?? t.short}
+              size={76}
+              glow
+            />
             <Text style={styles.medalName} numberOfLines={1}>
               {medal.name}
             </Text>
