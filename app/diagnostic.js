@@ -17,6 +17,7 @@ import {
   resetNativeBaseline,
   getNativeExitReasons,
   getNativeJavaCrashes,
+  getNativeAnimationFailures,
 } from '../lib/nativeMemory';
 import {
   describeNative,
@@ -79,6 +80,8 @@ export default function Diagnostic() {
   // Pile complète des derniers plantages Java ('' = aucun, null = pas encore lu).
   const [crashes, setCrashes] = useState(null);
   const [crashesCopied, setCrashesCopied] = useState(false);
+  // Mises à jour d'animation échouées depuis le lancement (null = inconnu / ancien APK).
+  const [animFails, setAnimFails] = useState(null);
   // Taille des données stockées (null = pas mesurée : on ne lit tout qu'à la demande, pour ne pas charger le tas).
   const [storage, setStorage] = useState(null);
   const [storageBusy, setStorageBusy] = useState(false);
@@ -118,6 +121,9 @@ export default function Diagnostic() {
     });
     getNativeJavaCrashes().then((text) => {
       if (alive) setCrashes(text);
+    });
+    getNativeAnimationFailures().then((r) => {
+      if (alive) setAnimFails(r);
     });
     return () => {
       alive = false;
@@ -488,6 +494,11 @@ export default function Diagnostic() {
 
           <View style={styles.card}>
             <Text style={styles.cardKicker}>DERNIERS PLANTAGES JAVA · PILE COMPLÈTE (TEST)</Text>
+            {animFails ? (
+              <Text style={styles.eventRow}>
+                {`Mises à jour d'animation échouées depuis le lancement : ${animFails.count}${animFails.first ? ` (première : ${animFails.first})` : ''}`}
+              </Text>
+            ) : null}
             {crashes === null ? (
               <Text style={styles.eventRow}>Lecture…</Text>
             ) : crashes === '' ? (
