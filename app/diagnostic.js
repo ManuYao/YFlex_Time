@@ -23,7 +23,11 @@ import {
   diagnoseNative,
   formatExitReasons,
   formatExitTime,
+  summarizeStorage,
+  formatStorage,
 } from '../lib/nativeMemoryShape';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { describeTrail, readMemoryTrail } from '../lib/memoryTrail';
 import { getEcoDebug, subscribeEcoDebug, setEcoSimulation } from '../lib/batteryEco';
 import { getLightDebug, subscribeLightDebug, setHeatSimulation } from '../lib/lightMode';
 import {
@@ -75,6 +79,27 @@ export default function Diagnostic() {
   // Pile complète des derniers plantages Java ('' = aucun, null = pas encore lu).
   const [crashes, setCrashes] = useState(null);
   const [crashesCopied, setCrashesCopied] = useState(false);
+  // Taille des données stockées (null = pas mesurée : on ne lit tout qu'à la demande, pour ne pas charger le tas).
+  const [storage, setStorage] = useState(null);
+  const [storageBusy, setStorageBusy] = useState(false);
+  const [storageCopied, setStorageCopied] = useState(false);
+  const measureStorage = async () => {
+    setStorageBusy(true);
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      const pairs = [];
+      for (const k of keys) {
+        const v = await AsyncStorage.getItem(k);
+        pairs.push([k, v]);
+      }
+      const trail = describeTrail(await readMemoryTrail());
+      setStorage({ text: `${formatStorage(summarizeStorage(pairs))}\n\nRelevés de mémoire Java :\n${trail}`, sum: summarizeStorage(pairs) });
+    } catch (e) {
+      setStorage({ text: `Mesure impossible : ${e && e.message ? e.message : e}`, sum: null });
+    } finally {
+      setStorageBusy(false);
+    }
+  };
   // Contrôle de l'enregistrement des groupes musculaires (outil de TEST, à retirer
   // avant la 30.0.0 avec les autres outils de cet écran).
   const [muscle, setMuscle] = useState(null);
@@ -427,6 +452,38 @@ export default function Diagnostic() {
                 />
               </>
             )}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardKicker}>TAILLE DES DONNÉES DE L'APP (TEST)</Text>
+            {storage ? (
+              <Text selectable style={styles.eventRow}>
+                {storage.text}
+              </Text>
+            ) : (
+              <Text style={styles.eventRow}>
+                Mesure les plus grosses données gardées par l'app (une énorme lue au démarrage peut remplir la mémoire Java).
+              </Text>
+            )}
+            <Button
+              variant="glass"
+              size="md"
+              label={storageBusy ? 'Mesure…' : storage ? (storageCopied ? 'Copié' : 'Copier le relevé') : 'Mesurer'}
+              onPress={async () => {
+                haptic.light();
+                if (storageBusy) return;
+                if (!storage) {
+                  await measureStorage();
+                  return;
+                }
+                const ok = await copyToClipboard(storage.text);
+                if (ok) {
+                  setStorageCopied(true);
+                  setTimeout(() => setStorageCopied(false), 2000);
+                }
+              }}
+              style={[styles.cta, { marginTop: 14 }]}
+            />
           </View>
 
           <View style={styles.card}>
