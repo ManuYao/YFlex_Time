@@ -16,6 +16,7 @@ import {
   subscribeNativeMemory,
   resetNativeBaseline,
   getNativeExitReasons,
+  getNativeJavaCrashes,
 } from '../lib/nativeMemory';
 import {
   describeNative,
@@ -71,6 +72,9 @@ export default function Diagnostic() {
   // dit POURQUOI l'app s'est coupée, même quand aucun rapport d'erreur n'apparaît.
   const [exits, setExits] = useState(null);
   const [exitsCopied, setExitsCopied] = useState(false);
+  // Pile complète des derniers plantages Java ('' = aucun, null = pas encore lu).
+  const [crashes, setCrashes] = useState(null);
+  const [crashesCopied, setCrashesCopied] = useState(false);
   // Contrôle de l'enregistrement des groupes musculaires (outil de TEST, à retirer
   // avant la 30.0.0 avec les autres outils de cet écran).
   const [muscle, setMuscle] = useState(null);
@@ -86,6 +90,9 @@ export default function Diagnostic() {
     let alive = true;
     getNativeExitReasons().then((list) => {
       if (alive) setExits(list);
+    });
+    getNativeJavaCrashes().then((text) => {
+      if (alive) setCrashes(text);
     });
     return () => {
       alive = false;
@@ -414,6 +421,37 @@ export default function Diagnostic() {
                     if (ok) {
                       setExitsCopied(true);
                       setTimeout(() => setExitsCopied(false), 2000);
+                    }
+                  }}
+                  style={[styles.cta, { marginTop: 14 }]}
+                />
+              </>
+            )}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardKicker}>DERNIERS PLANTAGES JAVA · PILE COMPLÈTE (TEST)</Text>
+            {crashes === null ? (
+              <Text style={styles.eventRow}>Lecture…</Text>
+            ) : crashes === '' ? (
+              <Text style={styles.eventRow}>
+                Aucun plantage noté depuis l'installation de cet APK (ou APK sans l'enregistreur).
+              </Text>
+            ) : (
+              <>
+                <Text selectable style={[styles.eventRow, styles.eventWarn]} numberOfLines={14}>
+                  {crashes}
+                </Text>
+                <Button
+                  variant="glass"
+                  size="md"
+                  label={crashesCopied ? 'Pile copiée' : 'Copier la pile'}
+                  onPress={async () => {
+                    haptic.light();
+                    const ok = await copyToClipboard(crashes);
+                    if (ok) {
+                      setCrashesCopied(true);
+                      setTimeout(() => setCrashesCopied(false), 2000);
                     }
                   }}
                   style={[styles.cta, { marginTop: 14 }]}
