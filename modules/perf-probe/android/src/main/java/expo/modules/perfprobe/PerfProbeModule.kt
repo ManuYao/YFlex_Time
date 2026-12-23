@@ -59,6 +59,80 @@ class PerfProbeModule : Module() {
     AsyncFunction("getExitReasons") {
       collectExitReasons()
     }
+
+    // Enregistreur de plantages Java (23/12/2026) : Android ne donne PAS la ligne qui a planté
+    // (la liste des arrêts dit seulement « CRASH »). Ici on note la pile complète dans un fichier,
+    // lue ensuite par Paramètres › Mémoire. Posé dès la création du module (démarrage de l'app).
+    OnCreate { installCrashRecorder() }
+
+    AsyncFunction("getJavaCrashes") {
+      readJavaCrashes()
+    }
+
+    AsyncFunction("clearJavaCrashes") {
+      safe { crashFile?.delete() }
+      true
+    }
+  }
+
+  private var crashFile: File? = null
+
+  // Entoure le gestionnaire d'erreurs du processus : on écrit d'abord, puis l'ancien gestionnaire
+  // agit comme avant (le plantage reste un plantage, rien n'est avalé). Écriture directe dans le
+  // fichier, sans fabriquer de gros textes (le tas Java peut être plein au moment d'un manque de mémoire).
+  private fun installCrashRecorder() {
+    safe {
+      val dir = appContext.reactContext?.filesDir ?: return@safe
+      val file = File(dir, "java_crashes.log")
+      crashFile = file
+      // Fichier jamais plus gros que ~60 Ko : au-delà, on repart de zéro.
+      if (file.exists() && file.length() > 60_000L) file.delete()
+      val previous = Thread.getDefaultUncaughtExceptionHandler()
+      if (previous is CrashRecorderHandler) return@safe
+      Thread.setDefaultUncaughtExceptionHandler(CrashRecorderHandler(file, previous))
+    }
+  }
+
+  // Les 3 derniers plantages (les plus récents d'abord), en texte.
+  private fun readJavaCrashes(): String {
+    return try {
+      val file = crashFile ?: return ""
+      if (!file.exists()) return ""
+      val parts = file.readText().split(CRASH_SEPARATOR).filter { it.isNotBlank() }
+      parts.takeLast(3).reversed().joinToString("\n\n") { it.trim() }
+    } catch (e: Throwable) {
+      ""
+    }
+  }
+
+  private class CrashRecorderHandler(
+    private val file: File,
+    private val previous: Thread.UncaughtExceptionHandler?
+  ) : Thread.UncaughtExceptionHandler {
+    override fun uncaughtException(thread: Thread, error: Throwable) {
+      try {
+        val rt = Runtime.getRuntime()
+        java.io.FileWriter(file, true).use { writer ->
+          writer.write(CRASH_SEPARATOR)
+          writer.write(
+            "${java.text.SimpleDateFormat("dd/MM HH:mm:ss", java.util.Locale.FRANCE).format(java.util.Date())}" +
+              " · fil « ${thread.name} » · mémoire Java ${(rt.totalMemory() - rt.freeMemory()) / 1048576L}/${rt.maxMemory() / 1048576L} Mo" +
+              " · app ouverte depuis ${(SystemClock.elapsedRealtime() - AndroidProcess.getStartElapsedRealtime()) / 1000L} s\n"
+          )
+          // Pile complète, avec les « causes » (une erreur JavaScript fatale arrive ici enveloppée).
+          val out = java.io.PrintWriter(writer)
+          error.printStackTrace(out)
+          out.flush()
+        }
+      } catch (e: Throwable) {
+        // Écrire ne doit jamais empêcher le comportement normal.
+      }
+      previous?.uncaughtException(thread, error)
+    }
+  }
+
+  private companion object {
+    const val CRASH_SEPARATOR = "\n=====PLANTAGE=====\n"
   }
 
   private var receiver: BroadcastReceiver? = null
