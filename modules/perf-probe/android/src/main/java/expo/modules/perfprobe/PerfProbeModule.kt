@@ -73,6 +73,25 @@ class PerfProbeModule : Module() {
       safe { crashFile?.delete() }
       true
     }
+
+    // Échecs de mises à jour d'animation de Reanimated depuis le lancement (voir le correctif
+    // patches/react-native-reanimated+4.5.1.patch) : { count, first }. Vide si le correctif est absent.
+    AsyncFunction("getReanimatedFailures") {
+      readReanimatedFailures()
+    }
+  }
+
+  private fun readReanimatedFailures(): Map<String, Any> {
+    val out = LinkedHashMap<String, Any>()
+    try {
+      val c = Class.forName("com.swmansion.reanimated.ReanimatedFailureStats")
+      out["count"] = c.getField("count").getLong(null).toDouble()
+      val first = c.getField("first").get(null) as? String
+      if (first != null) out["first"] = first
+    } catch (e: Throwable) {
+      // Correctif absent : rien à dire.
+    }
+    return out
   }
 
   private var crashFile: File? = null
@@ -119,6 +138,12 @@ class PerfProbeModule : Module() {
               " · fil « ${thread.name} » · mémoire Java ${(rt.totalMemory() - rt.freeMemory()) / 1048576L}/${rt.maxMemory() / 1048576L} Mo" +
               " · app ouverte depuis ${(SystemClock.elapsedRealtime() - AndroidProcess.getStartElapsedRealtime()) / 1000L} s\n"
           )
+          try {
+            val c = Class.forName("com.swmansion.reanimated.ReanimatedFailureStats")
+            writer.write("mises à jour d'animation échouées : ${c.getField("count").getLong(null)}, première : ${c.getField("first").get(null)}\n")
+          } catch (e: Throwable) {
+            // Correctif absent : rien.
+          }
           // Pile complète, avec les « causes » (une erreur JavaScript fatale arrive ici enveloppée).
           val out = java.io.PrintWriter(writer)
           error.printStackTrace(out)
