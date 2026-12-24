@@ -33,6 +33,7 @@ internal object UpdatesStorageGuard {
   // Un état sain pèse quelques dizaines de Mo (la dernière mise à jour + la précédente).
   private const val MAX_DIR_BYTES = 120L * 1024L * 1024L
   private const val MAX_DB_BYTES = 20L * 1024L * 1024L
+  private const val MAX_LOG_BYTES = 8L * 1024L * 1024L
 
   private const val MB = 1024L * 1024L
 
@@ -80,33 +81,65 @@ internal object UpdatesStorageGuard {
     return rows.take(5).joinToString(" ; ") { "${it.first} ${mo(it.second)}" }
   }
 
+  // Journaux internes d'expo-updates (expo-modules-core) : « dev.expo.modules.core.logging.<catégorie> » dans files/.
+  // Au démarrage expo-updates les RELIT EN ENTIER (readLines) pour retirer les lignes de plus d'un jour : un fichier
+  // de plusieurs centaines de Mo remplit le tas Java avant la fin et l'app plante à chaque lancement (24/12/2026 : 806 Mo).
+  private const val LOG_PREFIX = "dev.expo.modules.core.logging."
+
+  private fun logFiles(context: Context): List<File> {
+    return try {
+      (context.filesDir.listFiles() ?: emptyArray<File>()).filter { it.isFile && it.name.startsWith(LOG_PREFIX) }
+    } catch (e: Throwable) {
+      emptyList()
+    }
+  }
+
   fun run(context: Context) {
     try {
       val updatesDir = File(context.filesDir, ".expo-internal")
       val dbFiles = listOf("updates.db", "updates.db-wal", "updates.db-shm", "updates.db-journal")
         .map { context.getDatabasePath(it) }
+      val logs = logFiles(context)
 
       val dirBytes = sizeOf(updatesDir)
       var dbBytes = 0L
       for (f in dbFiles) if (f.exists()) dbBytes += f.length()
+      var logBytes = 0L
+      for (f in logs) logBytes += f.length()
 
-      var result = "aucun nettoyage"
+      val done = ArrayList<String>()
       var freed = 0L
+      var complete = true
+      val big = if (dirBytes > MAX_DIR_BYTES || dbBytes > MAX_DB_BYTES || logBytes > MAX_LOG_BYTES) biggest(context) else ""
+
+      if (logBytes > MAX_LOG_BYTES) {
+        var ok = true
+        for (f in logs) if (!f.delete()) ok = false
+        if (!ok) complete = false
+        freed += logBytes
+        done.add("journal ${mo(logBytes)}")
+      }
       if (dirBytes > MAX_DIR_BYTES || dbBytes > MAX_DB_BYTES) {
-        val big = biggest(context)
         val dirOk = if (updatesDir.exists()) updatesDir.deleteRecursively() else true
         var dbOk = true
         for (f in dbFiles) {
           if (f.exists() && !f.delete()) dbOk = false
         }
-        freed = dirBytes + dbBytes
-        result = if (dirOk && dbOk) "NETTOYÉ" else "nettoyage incomplet"
-        Log.w(TAG, "$result : dossier ${mo(dirBytes)}, base ${mo(dbBytes)} ($big)")
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (!dirOk || !dbOk) complete = false
+        freed += dirBytes + dbBytes
+        done.add("mises à jour ${mo(dirBytes + dbBytes)}")
+      }
+
+      var result = "aucun nettoyage"
+      if (done.isNotEmpty()) {
+        result = (if (complete) "NETTOYÉ" else "nettoyage incomplet") + " : " + done.joinToString(" + ")
+        Log.w(TAG, "$result ($big)")
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs.edit()
           .putLong("lastCleanAt", System.currentTimeMillis())
           .putLong("lastCleanFreed", freed)
           .putString("lastCleanBig", big)
-          .putInt("cleanCount", context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("cleanCount", 0) + 1)
+          .putInt("cleanCount", prefs.getInt("cleanCount", 0) + 1)
           .commit()
       }
 
@@ -114,6 +147,7 @@ internal object UpdatesStorageGuard {
         .putLong("checkedAt", System.currentTimeMillis())
         .putLong("dirBytes", dirBytes)
         .putLong("dbBytes", dbBytes)
+        .putLong("logBytes", logBytes)
         .putString("result", result)
         .commit()
     } catch (e: Throwable) {
@@ -127,7 +161,6 @@ internal object UpdatesStorageGuard {
       }
     }
   }
-
   // Texte lisible pour Paramètres › Mémoire (vide si le garde-fou n'a jamais tourné).
   fun summary(context: Context): String {
     return try {
@@ -136,7 +169,7 @@ internal object UpdatesStorageGuard {
       if (checkedAt == 0L) return ""
       val lines = ArrayList<String>()
       lines.add("Vérifié au démarrage : ${stamp(checkedAt)} · ${p.getString("result", "") ?: ""}")
-      lines.add("Dossier des mises à jour : ${mo(p.getLong("dirBytes", 0L))} (limite ${mo(MAX_DIR_BYTES)}) · base : ${mo(p.getLong("dbBytes", 0L))} (limite ${mo(MAX_DB_BYTES)})")
+      lines.add("Dossier des mises à jour : ${mo(p.getLong("dirBytes", 0L))} (limite ${mo(MAX_DIR_BYTES)}) · base : ${mo(p.getLong("dbBytes", 0L))} (limite ${mo(MAX_DB_BYTES)}) · journal interne : ${mo(p.getLong("logBytes", 0L))} (limite ${mo(MAX_LOG_BYTES)})")
       val cleanCount = p.getInt("cleanCount", 0)
       if (cleanCount > 0) {
         lines.add("Nettoyages faits : $cleanCount · dernier le ${stamp(p.getLong("lastCleanAt", 0L))} : ${mo(p.getLong("lastCleanFreed", 0L))} libérés")

@@ -1,5 +1,5 @@
 diff --git a/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt b/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt
-index fa3501d..07901ad 100644
+index fa3501d..39c30ca 100644
 --- a/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt
 +++ b/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt
 @@ -47,6 +47,12 @@ class UpdatesStateMachine(
@@ -15,10 +15,23 @@ index fa3501d..07901ad 100644
    /**
     * The current state
     */
-@@ -95,6 +101,15 @@ class UpdatesStateMachine(
+@@ -64,7 +70,8 @@ class UpdatesStateMachine(
+   private fun resetAndIncrementRestartCount() {
+     state = UpdatesStateValue.Idle
+     context = context.resetCopyWithIncrementedRestartCountAndSequenceNumber()
+-    logger.info("Updates state change: reset, context = ${context.json}")
++    // Flex Timer patch: ne plus écrire tout le contexte (manifeste ~300 Ko) dans le journal persistant.
++    logger.info("Updates state change: reset")
+     sendContextToJS()
+   }
+ 
+@@ -94,7 +101,17 @@ class UpdatesStateMachine(
+     if (transition(event)) {
        context = reduceContext(context, event)
        if (event !is UpdatesStateEvent.DownloadProgress) {
-         logger.info("Updates state change: ${event.type}, context = ${context.json}")
+-        logger.info("Updates state change: ${event.type}, context = ${context.json}")
++        // Flex Timer patch: ne plus écrire tout le contexte (manifeste ~300 Ko) dans le journal persistant.
++        logger.info("Updates state change: ${event.type}")
 +      } else {
 +        // Flex Timer patch: a progress event fired for every 8 KB read, and each one re-sent the whole context
 +        // (including the full manifest string, ~300 KB for 969 assets) to JS, flooding the Java heap and the JS
@@ -31,7 +44,7 @@ index fa3501d..07901ad 100644
        }
        UpdatesControllerRegistry.controller?.get()?.let {
          if (it is EnabledUpdatesController) {
-@@ -131,6 +146,9 @@ class UpdatesStateMachine(
+@@ -131,6 +148,9 @@ class UpdatesStateMachine(
    }
  
    companion object {
