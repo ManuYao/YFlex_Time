@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View, ScrollView } from 'react-native';
 
 import BottomSheet from './BottomSheet';
@@ -12,6 +13,11 @@ import { SPACE } from '../../lib/spacing';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 import { categoryChip } from '../../lib/exercises';
 import { tagDetailText } from '../../lib/blockCardShape';
+import { sortTagsByIds } from '../../lib/planning';
+
+// L'ordre s'écrit une fois, un instant après la dernière flèche (jamais à chaque appui), ou tout de suite dès
+// qu'on fait autre chose : terminer, ouvrir une fiche, ajouter, emporter, fermer.
+const ORDER_SAVE_MS = 600;
 
 /**
  * La feuille qui s'ouvre au toucher sur les étiquettes d'un bloc (fiche du Planning, demande du
@@ -26,15 +32,61 @@ import { tagDetailText } from '../../lib/blockCardShape';
  * `carry` : le bouton « Emporter » en haut à droite (demande du 11/12/2026, voir lib/carriedBlock.js) :
  * `{ on, onPress }` — `on` : ce bloc est déjà emporté. Gratuit pour tout le monde (décision du 11/12/2026).
  *
+ * Ordre des exercices (demande du 22/12/2026) : MAINTENIR une ligne la rend déplaçable (flèches haut / bas, puis ✓),
+ * le même geste que sur le bloc emporté, sans devoir l'emporter. Toucher une autre ligne pendant ce temps la choisit
+ * à son tour ; le retour quitte d'abord le déplacement. `onReorder(ids)` reçoit l'ordre complet.
+ *
  * En-tête (demande du 15/12/2026) : à droite d'« Emporter », le même petit « + » rond que la fiche du
  * bloc emporté (CarriedBlockSheet) : il ouvre la bibliothèque comme « Ajouter un exercice ». Tout est
  * CENTRÉ sur la même ligne (titre, « Emporter », « + » : deux boutons de 36, jamais l'un plus haut que
  * l'autre) ; seul le titre rétrécit (une ligne, points de suspension) quand le nom du bloc est long.
  */
-export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, readOnly, carry, onPickTag, onAdd, onClose }) {
-  const list = Array.isArray(tags) ? tags : [];
+export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, readOnly, carry, onPickTag, onAdd, onReorder, onClose }) {
+  // Ordre choisi ici (ids), affiché sans attendre l'écriture ; null tant que rien n'a bougé.
+  const [order, setOrder] = useState(null);
+  const [moveId, setMoveId] = useState(null);
+  const list = useMemo(() => {
+    const base = Array.isArray(tags) ? tags : [];
+    return order ? sortTagsByIds(base, order) : base;
+  }, [tags, order]);
+
+  const saveRef = useRef(onReorder);
+  saveRef.current = onReorder;
+  const pendingRef = useRef(null);
+  const timerRef = useRef(null);
+  const flush = useCallback(() => {
+    clearTimeout(timerRef.current);
+    const ids = pendingRef.current;
+    pendingRef.current = null;
+    if (ids) saveRef.current?.(ids);
+  }, []);
+  // Filet : la feuille se ferme (ou la page se quitte) avec un ordre pas encore écrit.
+  useEffect(() => flush, [flush]);
+
+  const move = (from, delta) => {
+    const to = from + delta;
+    if (to < 0 || to >= list.length) return;
+    const ids = list.map((t) => t.id);
+    const [id] = ids.splice(from, 1);
+    ids.splice(to, 0, id);
+    setOrder(ids);
+    pendingRef.current = ids;
+    clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(flush, ORDER_SAVE_MS);
+  };
+  const endMove = () => {
+    flush();
+    setMoveId(null);
+  };
+  const stepBack = () => {
+    if (!moveId) return false;
+    endMove();
+    return true;
+  };
+  const canOrder = !readOnly && !!onReorder && list.length > 1;
+
   return (
-    <BottomSheet screenH={screenH} onClose={onClose} zIndex={90}>
+    <BottomSheet screenH={screenH} onClose={onClose} onBack={stepBack} zIndex={90}>
       {({ close }) => (
         <View>
           <View style={styles.head}>
@@ -55,7 +107,10 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
                     accessibilityLabel={
                       carry.on ? 'Ne plus emporter ce bloc' : 'Emporter ce bloc : il te suit dans toute l\'application'
                     }
-                    onPress={carry.onPress}
+                    onPress={() => {
+                      endMove();
+                      carry.onPress();
+                    }}
                   />
                 )}
                 <IconButton
@@ -66,6 +121,7 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
                   haptic={haptic.light}
                   accessibilityLabel="Ajouter un exercice"
                   onPress={() => {
+                    flush();
                     onAdd();
                     close();
                   }}
@@ -85,25 +141,56 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
               const chip = categoryChip(tag.category, readOnly);
               const detail = tagDetailText(tag);
               const up = !!(adviceByTag && adviceByTag[tag.id]);
+              const moving = moveId === tag.id;
               return (
-                <PressTap
-                  key={tag.id}
-                  disabled={readOnly}
-                  tapScale={0.98}
-                  onPress={() => {
-                    onPickTag(tag.id);
-                    close();
-                  }}
-                  accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}`}
-                  style={[styles.row, i > 0 && styles.rowLine]}
-                >
-                  <View style={[styles.dot, { backgroundColor: chip.text }]} />
-                  <Text style={styles.label} numberOfLines={2}>
-                    {tag.label}
-                  </Text>
-                  {up ? <Text style={[styles.up, { color: chip.text }]}>↑</Text> : null}
-                  {detail ? <Text style={styles.detail}>{detail}</Text> : null}
-                </PressTap>
+                <View key={tag.id} style={[styles.rowOuter, i > 0 && styles.rowLine, moving && styles.rowMoving]}>
+                  <PressTap
+                    disabled={readOnly}
+                    tapScale={0.98}
+                    onHapticIn={moveId && !moving ? haptic.selection : undefined}
+                    onPress={() => {
+                      if (moving) {
+                        endMove();
+                        return;
+                      }
+                      if (moveId) {
+                        setMoveId(tag.id);
+                        return;
+                      }
+                      onPickTag(tag.id);
+                      close();
+                    }}
+                    // Reste posé pendant le déplacement : sans lui, relâcher le doigt compterait comme un toucher
+                    // et ferait disparaître les flèches aussitôt.
+                    onLongPress={
+                      canOrder
+                        ? () => {
+                            if (moving) return;
+                            haptic.medium();
+                            setMoveId(tag.id);
+                          }
+                        : undefined
+                    }
+                    delayLongPress={350}
+                    accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}`}
+                    containerStyle={styles.rowMain}
+                    style={styles.row}
+                  >
+                    <View style={[styles.dot, { backgroundColor: chip.text }]} />
+                    <Text style={styles.label} numberOfLines={2}>
+                      {tag.label}
+                    </Text>
+                    {up && !moving ? <Text style={[styles.up, { color: chip.text }]}>↑</Text> : null}
+                    {detail && !moving ? <Text style={styles.detail}>{detail}</Text> : null}
+                  </PressTap>
+                  {moving && (
+                    <View style={styles.moveBar}>
+                      <MoveButton icon="up" label="Monter l'exercice" off={i === 0} onPress={() => move(i, -1)} />
+                      <MoveButton icon="down" label="Descendre l'exercice" off={i === list.length - 1} onPress={() => move(i, 1)} />
+                      <MoveButton icon="check" label="Terminer le déplacement" onPress={endMove} />
+                    </View>
+                  )}
+                </View>
               );
             })}
 
@@ -111,6 +198,7 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
               <PressTap
                 tapScale={0.98}
                 onPress={() => {
+                  flush();
                   onAdd();
                   close();
                 }}
@@ -121,9 +209,31 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
               </PressTap>
             )}
           </ScrollView>
+          {canOrder && (
+            <Text style={styles.hint} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              {moveId ? 'Déplace-le avec les flèches, puis touche ✓' : 'Maintiens un exercice pour changer l\'ordre'}
+            </Text>
+          )}
         </View>
       )}
     </BottomSheet>
+  );
+}
+
+// Bouton rond du déplacement. `quietRepeat={false}` : répéter l'appui est le but (chaque cran vibre).
+function MoveButton({ icon, label, off = false, onPress }) {
+  return (
+    <PressTap
+      tapScale={0.9}
+      disabled={off}
+      onHapticIn={haptic.selection}
+      quietRepeat={false}
+      onPress={onPress}
+      accessibilityLabel={label}
+      style={[styles.moveBtn, off && styles.moveBtnOff]}
+    >
+      <AppIcon name={icon} size={16} color="#FFFFFF" />
+    </PressTap>
   );
 }
 
@@ -159,6 +269,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
+  },
+  rowOuter: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  rowMain: { flex: 1, minWidth: 0 },
+  rowMoving: { backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 14, paddingHorizontal: 10 },
+  moveBar: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+  moveBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.10)',
+  },
+  moveBtnOff: { opacity: 0.3 },
+  hint: {
+    marginTop: SPACE.md,
+    textAlign: 'center',
+    fontFamily: fonts.sansMedium,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.45)',
   },
   rowLine: {
     borderTopWidth: StyleSheet.hairlineWidth,

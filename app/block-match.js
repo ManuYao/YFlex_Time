@@ -33,7 +33,7 @@ import {
 import { haptic } from '../hooks/useHaptic';
 import { usePremiumGate } from '../hooks/usePremiumGate';
 import { useScreenReady } from '../hooks/useScreenReady';
-import { CARD, GOLD, INK, PAGE_GRADIENT, TONES } from '../lib/analysisLook';
+import { CARD, GOLD, INK, PAGE_GRADIENT } from '../lib/analysisLook';
 import { loadBlockLoads, onBlockLoadsChanged } from '../lib/blockLoads';
 import { ensureBlockLoadsBackfilled } from '../lib/blockLoadsBackfill';
 import { indexSeries } from '../lib/blockCardShape';
@@ -73,8 +73,6 @@ const NO_INDEX = new Map();
 const NO_ADVICE = {};
 const MAXIMA_SHOWN = 5;
 const GREEN = '#4FD08A';
-// Une baisse : orange, le ton « − » commun de l'Analyse avancée (jamais rouge, qui est la couleur du mode AMRAP).
-const DOWN = TONES.down.fg;
 const DIM = 'rgba(255,255,255,0.22)';
 
 const clean = (s) => String(s ?? '').replace(/\*/g, '').trim() || 'Bloc';
@@ -182,7 +180,7 @@ export default function BlockMatch() {
     const gain = view.total.kind === 'series' && view.total.gain > 0 ? view.total.gain : 0;
     const day = dayLong.toLocaleLowerCase('fr-FR');
     const who = n > 1 ? `Tes ${n} blocs du ${day}, lus ensemble.` : `Ton bloc du ${day}.`;
-    const lead = view.total.kind === 'series' ? `${who} **${view.total.points.length} séances** notées depuis le ${dayWords(view.total.since)}.` : who;
+    const lead = view.total.kind === 'series' ? `${who} **${view.total.sessions} ${view.total.sessions > 1 ? 'séances** notées' : 'séance** notée'} depuis le ${dayWords(view.total.since)}.` : who;
     const subject = n > 1 ? `TES ${n} BLOCS` : 'TON BLOC';
     return {
       kick: `MATCH DES BLOCS · ${dayLong.toLocaleUpperCase('fr-FR')}`,
@@ -312,8 +310,6 @@ function TotalCard({ view }) {
             right={
               words.gain ? (
                 <DeltaPill text={words.gain} tone="up" caption={`depuis le ${dayWords(t.since)}`} />
-              ) : words.loss ? (
-                <DeltaPill text={words.loss} tone="down" caption={`depuis le ${dayWords(t.since)}`} />
               ) : t.kind === 'single' ? (
                 <DeltaPill text="1ʳᵉ séance" tone="flat" />
               ) : null
@@ -326,26 +322,31 @@ function TotalCard({ view }) {
           ) : null}
           <ShortNote text={words.note.text} />
           <Text style={styles.fine}>
-            Le total additionne la dernière charge notée de chaque exercice. Le poids du corps ne compte pas.
+            Le total additionne la charge de chaque exercice, même jamais lancé. {t.shared > 0 ? 'Présent dans plusieurs blocs, un exercice compte une seule fois, avec sa plus grande charge. ' : ''}{t.noLoad > 0 ? `${t.noLoad} ${t.noLoad > 1 ? 'exercices sans charge ne comptent' : 'exercice sans charge ne compte'} pas.` : ''}
           </Text>
         </>
       ) : (
         <Text style={styles.hint}>
-          Lance ce jour en MIX depuis le Planning : chaque séance est notée, et le total de tes charges se dessine ici.
+          Règle une charge sur un exercice de ce jour : le total de tes charges s'affiche ici.
         </Text>
       )}
     </BigCard>
   );
 }
 
-// Deux tuiles côte à côte (comme Série / Chronos du Profil) : la charge la plus lourde, les exercices suivis.
+// Deux tuiles côte à côte (comme Série / Chronos du Profil) : la charge la plus lourde, les exercices comptés.
 function KeyTiles({ view, n }) {
   const m = view.maxima;
   const count = view.total && view.total.kind !== 'empty' ? view.total.count : m.rows.length;
   return (
     <TilePair>
       <Tile label="Ton plus lourd" value={`${formatLoad(m.top.max)} kg`} sub={m.top.label} accent={GOLD} />
-      <Tile label="Exercices suivis" value={String(count)} sub={n > 1 ? `dans tes ${n} blocs` : 'dans ton bloc'} dim />
+      <Tile
+        label="Exercices comptés"
+        value={String(count)}
+        sub={view.total.shared > 0 ? `dont ${view.total.shared} en double, 1 fois` : n > 1 ? `dans tes ${n} blocs` : 'dans ton bloc'}
+        dim
+      />
     </TilePair>
   );
 }
@@ -361,7 +362,7 @@ function MaximaCard({ view, blocks, showAll, onToggle }) {
       <View>
         <SectionTitle title="Tes maximums" sub={sub} />
         <BigCard>
-          <Text style={styles.hint}>Dès la première séance notée, la charge la plus lourde de chaque exercice apparaît ici.</Text>
+          <Text style={styles.hint}>Règle une charge sur un exercice : la plus lourde de chacun apparaît ici.</Text>
         </BigCard>
       </View>
     );
@@ -376,7 +377,6 @@ function MaximaCard({ view, blocks, showAll, onToggle }) {
         <View style={styles.keysTop}>
           <Key color={DIM} label="Au départ" />
           <Key kind="sign" glyph="+" color={GREEN} label="Pris" hint="Ce que tu as pris" />
-          <Key kind="sign" glyph="−" color={DOWN} label="Perdu" hint="Ce que tu as perdu" />
         </View>
         <View style={styles.maxRows}>
           {rows.map((r, i) => {
@@ -397,15 +397,11 @@ function MaximaCard({ view, blocks, showAll, onToggle }) {
                   <Text style={r.origin === 'many' ? styles.originBoth : styles.origin} numberOfLines={1}>
                     {origin}
                   </Text>
-                  <View style={styles.maxDeltas}>
-                    {r.bar.gain > 0 ? <Text style={styles.maxGain}>+{formatLoad(r.bar.gain)} kg</Text> : null}
-                    {r.bar.drop > 0 ? <Text style={styles.maxDrop}>−{formatLoad(r.bar.drop)} kg</Text> : null}
-                  </View>
+                  {r.gain > 0 ? <Text style={styles.maxGain}>+{formatLoad(r.gain)} kg</Text> : null}
                 </View>
                 <View style={styles.track}>
-                  <View style={[styles.trackStart, { width: `${Math.max(2, (r.bar.base / scale) * 100)}%` }]} />
-                  {r.bar.gain > 0 ? <View style={[styles.trackGain, { width: `${(r.bar.gain / scale) * 100}%` }]} /> : null}
-                  {r.bar.drop > 0 ? <View style={[styles.trackDrop, { width: `${(r.bar.drop / scale) * 100}%` }]} /> : null}
+                  <View style={[styles.trackStart, { width: `${Math.max(2, (r.first / scale) * 100)}%` }]} />
+                  {r.gain > 0 ? <View style={[styles.trackGain, { width: `${(r.gain / scale) * 100}%` }]} /> : null}
                 </View>
               </View>
             );
@@ -529,6 +525,7 @@ function SharesCard({ view }) {
           </View>
         ))}
       </View>
+      {s.shared > 0 ? <Text style={styles.fine}>Un exercice présent dans plusieurs blocs compte dans celui où il est le plus lourd.</Text> : null}
     </ColorCard>
   );
 }
@@ -676,12 +673,9 @@ const styles = StyleSheet.create({
   origin: { flexShrink: 1, fontFamily: fonts.monoBold, fontSize: 9.5, letterSpacing: 1.6, color: INK.faint },
   originBoth: { flexShrink: 1, fontFamily: fonts.monoBold, fontSize: 9.5, letterSpacing: 1.6, color: GOLD },
   maxGain: { fontFamily: fonts.monoBold, fontSize: 12, color: GREEN },
-  maxDrop: { fontFamily: fonts.monoBold, fontSize: 12, color: DOWN },
-  maxDeltas: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.06)', overflow: 'hidden', flexDirection: 'row' },
   trackStart: { height: 6, backgroundColor: DIM },
   trackGain: { height: 6, backgroundColor: GREEN },
-  trackDrop: { height: 6, backgroundColor: DOWN },
   more: { alignSelf: 'flex-start', marginTop: 20, paddingVertical: 6 },
   moreText: { fontFamily: fonts.sansBold, fontSize: 14, color: INK.lead },
 

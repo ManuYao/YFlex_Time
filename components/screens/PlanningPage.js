@@ -89,6 +89,8 @@ import {
   setDayNote,
   todayKey,
   updateTag,
+  withTagOrder,
+  writePlanning,
 } from '../../lib/planning';
 import { SOFT_EDGE } from '../../lib/softEdge';
 import EmptyState from '../common/EmptyState';
@@ -386,6 +388,15 @@ function PlanningContent({
   const openSheet = (next) => {
     setSheet(next);
     onSheetChange?.(!!next);
+  };
+  // Nouvel ordre des exercices d'un bloc : montré tout de suite (la fiche ou l'ajout qui suit part du bon ordre),
+  // puis écrit.
+  const reorderTags = (blockId, ids) => {
+    const next = withTagOrder(planningRef.current, dayKey, blockId, ids);
+    if (next === planningRef.current) return;
+    planningRef.current = next;
+    setPlanning(next);
+    writePlanning(next);
   };
   // Feuille à rouvrir quand celle du dessus se referme par un RETOUR (retour d'Android, flèche, Enregistrer) :
   // la liste du bloc derrière la fiche d'un exercice ou la bibliothèque, le menu du bloc derrière la question de
@@ -921,6 +932,7 @@ function PlanningContent({
           onAdd={() => {
             afterListRef.current = { type: 'library', blockId: sheet.blockId, back: sheet };
           }}
+          onReorder={(ids) => reorderTags(sheet.blockId, ids)}
           onClose={closeListSheet}
         />
       )}

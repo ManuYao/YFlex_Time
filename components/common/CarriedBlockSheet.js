@@ -261,7 +261,9 @@ const TagRow = memo(function TagRow({
         <PressTap
           tapScale={0.98}
           onPress={() => (moving ? onMoveEnd() : onToggle(tag.id))}
-          onLongPress={moving ? undefined : () => onLongPressRow(tag.id)}
+          // Reste posé pendant le déplacement : sans lui, relâcher le doigt compterait comme un toucher et
+          // ferait disparaître les flèches aussitôt.
+          onLongPress={() => !moving && onLongPressRow(tag.id)}
           delayLongPress={350}
           pressRetentionOffset={RETENTION}
           accessibilityLabel={`${tag.label}${detail ? `, ${detail}` : ''}`}

@@ -15,6 +15,7 @@ import MixShareSheet from '../components/common/MixShareSheet';
 import ConfirmSheet from '../components/common/ConfirmSheet';
 import PseudoSheet from '../components/common/PseudoSheet';
 import BodyWeightSheet from '../components/common/BodyWeightSheet';
+import MaxLoadSheet from '../components/common/MaxLoadSheet';
 import ProfileSkeleton from '../components/screens/ProfileSkeleton';
 import ProfileTabSkeleton from '../components/screens/ProfileTabSkeleton';
 import { SkeletonLayer } from '../components/common/Skeleton';
@@ -25,6 +26,7 @@ import ScrollReveal, { ScrollRevealGroup, ScrollRevealScope } from '../component
 import ProfileHeader from '../components/screens/ProfileHeader';
 import ProfileAccount from '../components/screens/ProfileAccount';
 import ProfileAnalytics from '../components/screens/ProfileAnalytics';
+import ProfileMaxLoad from '../components/screens/ProfileMaxLoad';
 import ProfileWeight from '../components/screens/ProfileWeight';
 import ProfileStrength from '../components/screens/ProfileStrength';
 import ProfileMixShare from '../components/screens/ProfileMixShare';
@@ -81,6 +83,7 @@ import { buildActivityViews } from '../lib/activityViews';
 import { canAddActivity, activityBlockKey, activityIdOfBlock, packActivityViews, packExtraShares, sanitizeActivityIds } from '../lib/activityShareShape';
 import { loadHistory } from '../lib/history';
 import { loadBodyWeights, addBodyWeight, removeBodyWeight } from '../lib/bodyWeight';
+import { loadMaxLoad, saveMaxLoad } from '../lib/maxLoad';
 import { loadLoadHistory } from '../lib/loadHistory';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
 import { SOFT_EDGE } from '../lib/softEdge';
@@ -153,6 +156,8 @@ function ProfileContent() {
   // Historique long des charges (local, lib/loadHistory.js) : courbe « Progression » de la rubrique Stats.
   const [loadRows, setLoadRows] = useState([]);
   const [weightSheet, setWeightSheet] = useState(false);
+  const [maxLoad, setMaxLoad] = useState(null);
+  const [maxLoadSheet, setMaxLoadSheet] = useState(false);
   const nameSyncedForRef = useRef(null);
 
   // Chargement en deux temps : un SQUELETTE d'abord (blocs gris qui respirent),
@@ -209,13 +214,14 @@ function ProfileContent() {
     React.useCallback(() => {
       let cancelled = false;
       (async () => {
-        const [prof, hist, kgs, trophies, maxRaw, loads] = await Promise.all([
+        const [prof, hist, kgs, trophies, maxRaw, loads, best] = await Promise.all([
           loadProfile(),
           loadHistory(),
           loadBodyWeights(),
           loadTrophyEvaluation(),
           AsyncStorage.getItem(LEVEL_MAX_KEY).catch(() => null),
           loadLoadHistory(),
+          loadMaxLoad(),
         ]);
         if (cancelled) return;
         setProfile(prof);
@@ -223,6 +229,7 @@ function ProfileContent() {
         setStoredMaxLevel(Math.max(1, Number(maxRaw) || 1));
         setWeights(kgs);
         setLoadRows(loads);
+        setMaxLoad(best);
         setTrophyEval(trophies);
         setDataLoaded(true);
       })();
@@ -597,6 +604,9 @@ function ProfileContent() {
                         <RevealBox index={2}>
                           <ProfileStrength entries={loadRows} />
                         </RevealBox>
+                        <RevealBox index={3}>
+                          <ProfileMaxLoad entry={maxLoad} onEdit={() => setMaxLoadSheet(true)} />
+                        </RevealBox>
                         <RevealBox index={3}>{weightBlock}</RevealBox>
                       </>
                     );
@@ -726,6 +736,14 @@ function ProfileContent() {
           entries={weights}
           onSubmit={async (kg) => setWeights(await addBodyWeight(kg))}
           onClose={() => setWeightSheet(false)}
+        />
+      )}
+      {maxLoadSheet && (
+        <MaxLoadSheet
+          screenH={screenH}
+          initial={maxLoad?.kg ?? null}
+          onSubmit={async (kg) => setMaxLoad(await saveMaxLoad(kg))}
+          onClose={() => setMaxLoadSheet(false)}
         />
       )}
       {pseudoSheet && (

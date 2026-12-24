@@ -344,6 +344,8 @@ export default function Settings() {
         // Pesées du suivi de poids (lib/bodyWeight.js) : données personnelles
         // locales, effacées avec le reste.
         'flexTimer_bodyWeight',
+        // Charge maximale (lib/maxLoad.js) : locale, effacée avec le reste.
+        'flexTimer_maxLoad',
         // Journal des charges (lib/loadJournal.js) : local, effacé avec le reste.
         'flexTimer_loadJournal',
         // Historique long des charges (lib/loadHistory.js) : local, effacé avec le reste.
