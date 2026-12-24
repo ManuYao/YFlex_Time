@@ -10,14 +10,11 @@ import { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../compon
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
-import Button from '../components/common/Button';
-import TrophyBadge from '../components/common/TrophyBadge';
 import ModeStatsSheet from '../components/common/ModeStatsSheet';
 import TrophyDetailSheet from '../components/common/TrophyDetailSheet';
 import { SkeletonGroup, SkeletonBlock, SkeletonLayer } from '../components/common/Skeleton';
 import ProfileTabs from '../components/screens/ProfileTabs';
-import { MetalRing, MedalTile, MedalRow, metalColor } from '../components/screens/TrophyShelf';
-import { BigCard, SectionTitle } from '../components/screens/AnalysisKit';
+import { PlatinumMedal, MedalGrid, MedalRow, ShelfTitle, MoreButton, CategorySecret, darkTint } from '../components/screens/TrophyShelf';
 import { useTimers } from '../contexts/TimersContext';
 import { usePremium } from '../hooks/usePremium';
 import { useScreenReady } from '../hooks/useScreenReady';
@@ -28,7 +25,7 @@ import { fonts } from '../lib/fonts';
 import { loadHistory } from '../lib/history';
 import { loadTrophyEvaluation } from '../lib/trophyLoader';
 import { platinumMedal } from '../lib/trophies';
-import { getCategory, getTrophy } from '../lib/trophyCatalog';
+import { categorySide as categoryOf, getCategory } from '../lib/trophyCatalog';
 import { computeProfileStats } from '../lib/profileStats';
 import { SOFT_EDGE } from '../lib/softEdge';
 
@@ -45,7 +42,6 @@ const TABS = [
   { id: 'or', label: 'Or' },
 ];
 const FIRST_EARNED = 3;
-const PER_ROW = 3;
 
 function TrophyCategory() {
   const router = useRouter();
@@ -111,24 +107,19 @@ function TrophyCategory() {
   const opened = openedFor === shownTab;
   const earnedShown = opened ? lists.earned : lists.earned.slice(0, FIRST_EARNED);
   const earnedMore = lists.earned.length - FIRST_EARNED;
-  const rows = [];
-  for (let i = 0; i < earnedShown.length; i += PER_ROW) rows.push(earnedShown.slice(i, i + PER_ROW));
-
-  const platDef = plat ? getTrophy(plat.id) : null;
-  const ringValues = useMemo(
-    () => (summary ? [summary.byMetal.bronze, summary.byMetal.argent, summary.byMetal.or, 0] : [0, 0, 0, 0]),
-    [summary]
-  );
+  // Fond teinté de la couleur de la catégorie (maquette : #1E140C en haut pour la Régularité).
+  const accent = cat?.color || '#FFFFFF';
+  const bg = useMemo(() => [darkTint(accent), '#0D0B0A', '#060606'], [accent]);
 
   return (
     <View style={styles.root}>
       <BlurTargetView ref={blurTargetRef} style={StyleSheet.absoluteFill}>
-        <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
+        <GradientBackground colors={bg} ambient>
           <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
             <View style={styles.topBar}>
               <IconButton icon="back" haptic={haptic.light} onPress={() => goBackSafe(router)} accessibilityLabel="Retour" />
-              <Text style={styles.topTitle} numberOfLines={1}>
-                {cat ? cat.title : 'Trophées'}
+              <Text style={[styles.topTitle, { color: accent }]} numberOfLines={1}>
+                {(cat ? cat.title : 'Trophées').toUpperCase()}
               </Text>
               <View style={styles.topSpacer} />
             </View>
@@ -148,24 +139,17 @@ function TrophyCategory() {
                       <ScrollRevealGroup>
                         <RevealBox index={0}>
                           <View style={styles.hero}>
-                            <MetalRing size={210} values={ringValues} total={summary.total}>
-                              <TrophyBadge
-                                art={platDef?.art}
-                                metal="platine"
-                                locked={!plat.unlocked}
-                                size={124}
-                                glow={plat.unlocked}
-                              />
-                            </MetalRing>
-                            <Text style={styles.heroCount}>
-                              {summary.got} / {summary.total}
-                            </Text>
+                            <PlatinumMedal
+                              size={150}
+                              progress={summary.total ? summary.got / summary.total : 0}
+                              got={plat.unlocked}
+                              label={`${summary.got}/${summary.total}`}
+                            />
+                            <Text style={styles.heroKicker}>PLATINE</Text>
                             <Text style={styles.heroSub}>
                               {plat.unlocked
                                 ? 'Platine gagné : toute la catégorie est à toi.'
-                                : summary.total - summary.got === 1
-                                  ? 'Plus qu’un trophée pour le platine.'
-                                  : `Plus que ${summary.total - summary.got} trophées pour le platine.`}
+                                : `Gagne les ${summary.total} trophées ${categoryOf(catId)} pour l’obtenir.`}
                             </Text>
                           </View>
                         </RevealBox>
@@ -180,30 +164,16 @@ function TrophyCategory() {
                           <WipeReveal wipe={swap.wipe} armed={swap.armed} fade={swap.fade}>
                             {lists.earned.length ? (
                               <RevealBox index={2}>
-                                <View style={styles.block}>
-                                  <SectionTitle title="Gagnés" right={`${lists.earned.length}`} />
-                                  <BigCard style={styles.gridCard}>
-                                    {rows.map((row, r) => (
-                                      <View key={r} style={styles.gridRow}>
-                                        {row.map((m) => (
-                                          <MedalTile key={m.key} medal={m} onPress={open} />
-                                        ))}
-                                        {row.length < PER_ROW
-                                          ? Array.from({ length: PER_ROW - row.length }).map((_, i) => (
-                                              <View key={`gap${i}`} style={styles.gridGap} />
-                                            ))
-                                          : null}
-                                      </View>
-                                    ))}
-                                  </BigCard>
+                                <View style={[styles.block, styles.stack16]}>
+                                  <ShelfTitle
+                                    title="GAGNÉS"
+                                    right={`${lists.earned.length} sur ${lists.earned.length + lists.coming.length}`}
+                                  />
+                                  <MedalGrid medals={earnedShown} onPress={open} />
                                   {earnedMore > 0 ? (
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
+                                    <MoreButton
                                       label={opened ? 'Voir moins' : `Voir les ${earnedMore} autres`}
-                                      haptic={haptic.light}
                                       onPress={() => setOpenedFor(opened ? null : shownTab)}
-                                      style={styles.moreBtn}
                                     />
                                   ) : null}
                                 </View>
@@ -212,13 +182,13 @@ function TrophyCategory() {
 
                             {lists.coming.length ? (
                               <RevealBox index={3}>
-                                <View style={styles.block}>
-                                  <SectionTitle title="À venir" right={`${lists.coming.length}`} />
-                                  <BigCard style={styles.rowsCard}>
-                                    {lists.coming.map((m, i) => (
-                                      <MedalRow key={m.key} medal={m} onPress={open} divider={i > 0} />
-                                    ))}
-                                  </BigCard>
+                                <View style={[styles.block, styles.stack10]}>
+                                  <View style={styles.comingHead}>
+                                    <ShelfTitle title="À VENIR" right={`${lists.coming.length}`} />
+                                  </View>
+                                  {lists.coming.map((m) => (
+                                    <MedalRow key={m.key} medal={m} onPress={open} />
+                                  ))}
                                 </View>
                               </RevealBox>
                             ) : null}
@@ -227,18 +197,13 @@ function TrophyCategory() {
                               <Text style={styles.empty}>Aucun trophée de ce niveau dans cette catégorie.</Text>
                             ) : null}
 
-                            {lists.secrets.length ? (
-                              <RevealBox index={4}>
+                            {lists.secrets.map((m, i) => (
+                              <RevealBox key={m.key} index={4 + i}>
                                 <View style={styles.block}>
-                                  <SectionTitle title="Secret" sub="Il ne compte pas pour le platine." />
-                                  <BigCard style={styles.rowsCard}>
-                                    {lists.secrets.map((m, i) => (
-                                      <MedalRow key={m.key} medal={m} onPress={open} divider={i > 0} />
-                                    ))}
-                                  </BigCard>
+                                  <CategorySecret medal={m} onPress={open} />
                                 </View>
                               </RevealBox>
-                            ) : null}
+                            ))}
                           </WipeReveal>
                           {swap.swapping && (
                             <SkeletonLayer wipe={swap.wipe} show={swap.show} style={styles.tabSkeleton}>
@@ -312,32 +277,37 @@ const styles = StyleSheet.create({
   topTitle: {
     flexShrink: 1,
     fontFamily: fonts.sansExtraBold,
-    fontSize: 20,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 4,
   },
   topSpacer: { width: 44 },
   body: { flex: 1 },
   list: { flex: 1 },
   listContent: { paddingHorizontal: 20, paddingBottom: 32 },
 
-  hero: { alignItems: 'center', paddingTop: 4 },
-  heroCount: { marginTop: 14, fontFamily: fonts.display, fontSize: 34, lineHeight: 40, color: metalColor('platine') },
+  hero: { alignItems: 'center', gap: 10, paddingTop: 4 },
+  heroKicker: {
+    marginTop: 6,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 10,
+    lineHeight: 13,
+    letterSpacing: 3.5,
+    color: 'rgba(255,255,255,0.86)',
+  },
   heroSub: {
-    marginTop: 2,
+    maxWidth: 280,
     fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    lineHeight: 18,
-    color: 'rgba(255,255,255,0.6)',
+    fontSize: 15,
+    lineHeight: 21,
+    color: 'rgba(255,255,255,0.72)',
     textAlign: 'center',
   },
-  tabs: { marginTop: 24 },
-  block: { marginTop: 32 },
-  gridCard: { paddingVertical: 10, gap: 10 },
-  gridRow: { flexDirection: 'row', gap: 8 },
-  gridGap: { flex: 1 },
-  rowsCard: { paddingVertical: 4 },
-  moreBtn: { alignSelf: 'center', marginTop: 12 },
+  tabs: { marginTop: 28 },
+  block: { marginTop: 28 },
+  stack16: { gap: 16 },
+  stack10: { gap: 10 },
+  comingHead: { marginBottom: 6 },
   empty: {
     marginTop: 32,
     fontFamily: fonts.sansMedium,

@@ -10,13 +10,20 @@ import { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../compon
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
-import AppIcon from '../components/common/AppIcon';
-import Button from '../components/common/Button';
 import ModeStatsSheet from '../components/common/ModeStatsSheet';
 import TrophyDetailSheet from '../components/common/TrophyDetailSheet';
 import { SkeletonGroup, SkeletonBlock, SkeletonLayer } from '../components/common/Skeleton';
-import { MetalRing, RingCount, MetalCounts, ClosestCard, RecentRow, CategoryRow, SecretsCard } from '../components/screens/TrophyShelf';
-import { BigCard, SectionTitle } from '../components/screens/AnalysisKit';
+import {
+  MetalRing,
+  RingCount,
+  MetalCounts,
+  ClosestCard,
+  RecentRow,
+  CategoryRow,
+  SecretsCard,
+  ShelfTitle,
+  MoreButton,
+} from '../components/screens/TrophyShelf';
 import { useTimers } from '../contexts/TimersContext';
 import { usePremium } from '../hooks/usePremium';
 import { useScreenReady } from '../hooks/useScreenReady';
@@ -114,14 +121,11 @@ function Trophies() {
   return (
     <View style={styles.root}>
       <BlurTargetView ref={blurTargetRef} style={StyleSheet.absoluteFill}>
-        <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
+        <GradientBackground colors={['#181818', '#0B0B0B', '#060606']} ambient>
           <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
             <View style={styles.topBar}>
               <IconButton icon="back" haptic={haptic.light} onPress={() => goBackSafe(router)} accessibilityLabel="Retour" />
-              <View style={styles.titleWrap}>
-                <AppIcon name="trophies" size={16} />
-                <Text style={styles.topTitle}>Trophées</Text>
-              </View>
+              <Text style={styles.topTitle}>TROPHÉES</Text>
               <View style={styles.topSpacer} />
             </View>
 
@@ -142,8 +146,9 @@ function Trophies() {
                     <ScrollRevealGroup>
                       <RevealBox index={0}>
                         <View style={styles.hero}>
-                          <MetalRing size={220} values={ringValues} total={evaluation.grandTotal}>
-                            <RingCount value={evaluation.grandUnlocked} caption={`SUR ${evaluation.grandTotal} TROPHÉES`} />
+                          <Text style={styles.heroKicker}>— TA COLLECTION —</Text>
+                          <MetalRing size={232} values={ringValues} total={evaluation.grandTotal}>
+                            <RingCount value={evaluation.grandUnlocked} caption={`SUR ${evaluation.grandTotal}`} />
                           </MetalRing>
                           <MetalCounts counts={evaluation.metalCounts} />
                         </View>
@@ -151,11 +156,11 @@ function Trophies() {
 
                       {complete ? (
                         <RevealBox index={1}>
-                          <BigCard style={styles.block}>
+                          <View style={[styles.block, styles.completeCard]}>
                             <Text style={styles.kicker}>COLLECTION COMPLÈTE</Text>
                             <Text style={styles.completeTitle}>Tous les trophées sont à toi.</Text>
                             <Text style={styles.completeSub}>Les platines et les secrets aussi.</Text>
-                          </BigCard>
+                          </View>
                         </RevealBox>
                       ) : closest ? (
                         <RevealBox index={1}>
@@ -167,33 +172,31 @@ function Trophies() {
 
                       {recent.length ? (
                         <RevealBox index={2}>
-                          <View style={styles.block}>
-                            <SectionTitle title="Derniers gagnés" />
+                          <View style={[styles.block, styles.stack16]}>
+                            <ShelfTitle title="DERNIERS GAGNÉS" />
                             <RecentRow items={recent} onPress={open} />
                           </View>
                         </RevealBox>
                       ) : null}
 
                       <RevealBox index={3}>
-                        <View style={styles.block}>
-                          <SectionTitle
-                            title="Catégories"
-                            right={`${cats.filter((c) => c.platine.unlocked).length}/${cats.length} PLATINE`}
-                          />
-                          <BigCard style={styles.catCard}>
-                            {shownCats.map((summary, i) => (
-                              <CategoryRow key={summary.id} summary={summary} onPress={openCategory} divider={i > 0} />
-                            ))}
-                          </BigCard>
-                          {moreCats > 0 ? (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              label={allCats ? 'Voir moins' : `Voir les ${moreCats} autres`}
-                              haptic={haptic.light}
-                              onPress={() => setAllCats((v) => !v)}
-                              style={styles.moreBtn}
+                        <View style={[styles.block, styles.stack12]}>
+                          <View style={styles.catHead}>
+                            <ShelfTitle
+                              title="CATÉGORIES"
+                              right={`${cats.filter((c) => c.platine.unlocked).length} platine sur ${cats.length}`}
                             />
+                          </View>
+                          {shownCats.map((summary) => (
+                            <CategoryRow key={summary.id} summary={summary} onPress={openCategory} />
+                          ))}
+                          {moreCats > 0 ? (
+                            <View style={styles.moreWrap}>
+                              <MoreButton
+                                label={allCats ? 'Voir moins' : `Voir les ${moreCats} autres`}
+                                onPress={() => setAllCats((v) => !v)}
+                              />
+                            </View>
                           ) : null}
                         </View>
                       </RevealBox>
@@ -216,7 +219,7 @@ function Trophies() {
                 <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
                   <SkeletonGroup style={styles.skeleton}>
                     <View style={styles.skeletonHero}>
-                      <SkeletonBlock width={220} height={220} radius={110} />
+                      <SkeletonBlock width={232} height={232} radius={116} />
                     </View>
                     <SkeletonBlock height={110} radius={28} style={styles.skeletonGap} />
                     <SkeletonBlock height={260} radius={28} style={styles.skeletonGap} />
@@ -266,12 +269,12 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 16,
   },
-  titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   topTitle: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 20,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 4,
+    color: 'rgba(255,255,255,0.72)',
   },
   // Même largeur que le bouton retour : le titre reste centré.
   topSpacer: { width: 44 },
@@ -279,11 +282,26 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   listContent: { paddingHorizontal: 20, paddingBottom: 24 },
 
-  hero: { alignItems: 'center', paddingTop: 4, marginBottom: 8 },
+  hero: { alignItems: 'center', gap: 16, paddingTop: 4 },
+  heroKicker: {
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 10,
+    lineHeight: 13,
+    letterSpacing: 3.5,
+    color: 'rgba(255,255,255,0.6)',
+  },
   block: { marginTop: 32 },
-  catCard: { paddingVertical: 6 },
-  moreBtn: { alignSelf: 'center', marginTop: 12 },
-  kicker: { fontFamily: fonts.monoBold, fontSize: 10, lineHeight: 13, letterSpacing: 2, color: '#F7D778' },
+  stack16: { gap: 16 },
+  stack12: { gap: 12 },
+  catHead: { marginBottom: 4 },
+  moreWrap: { marginTop: 4 },
+  completeCard: {
+    borderRadius: 28,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.10)',
+    padding: 20,
+  },
+  kicker: { fontFamily: fonts.sansExtraBold, fontSize: 10, lineHeight: 13, letterSpacing: 3, color: '#F7D778' },
   completeTitle: { fontFamily: fonts.sansExtraBold, fontSize: 18, lineHeight: 24, color: '#FFFFFF', marginTop: 6 },
   completeSub: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
 

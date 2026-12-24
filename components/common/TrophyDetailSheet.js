@@ -10,7 +10,7 @@ import { fonts } from '../../lib/fonts';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 import { GOLD } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
-import { formatDuration, formatLeft, formatMonths, formatProgress, getCategory } from '../../lib/trophyCatalog';
+import { formatDuration, formatLeft, formatMonths, formatProgress, categorySide } from '../../lib/trophyCatalog';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 
 
@@ -48,7 +48,7 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
   else if (isTier) status = formatLeft(def, tier.threshold - state.value);
   else if (state.hasProgress && state.value > 0) status = `${state.value} sur ${state.target}`;
   // Un secret garde un indice VAGUE : la catégorie où chercher, rien de plus (décision du 22/12/2026).
-  else if (hidden) status = `Indice : cherche du côté ${getCategory(def.category)?.title || 'des chronos'}`;
+  else if (hidden) status = `Indice : cherche du côté ${categorySide(def.category)}`;
 
   // Un texte d'explication seulement pour un trophée à paliers (ce qui est compté) : pour un exploit,
   // la description sous le nom suffit.
