@@ -17,6 +17,7 @@ import {
   resetNativeBaseline,
   getNativeExitReasons,
   getNativeJavaCrashes,
+  getNativeUpdatesGuard,
   getNativeAnimationFailures,
 } from '../lib/nativeMemory';
 import {
@@ -82,6 +83,8 @@ export default function Diagnostic() {
   const [crashesCopied, setCrashesCopied] = useState(false);
   // Mises à jour d'animation échouées depuis le lancement (null = inconnu / ancien APK).
   const [animFails, setAnimFails] = useState(null);
+  // Garde-fou du dossier des mises à jour ('' = absent ou jamais passé, null = pas encore lu).
+  const [guard, setGuard] = useState(null);
   // Taille des données stockées (null = pas mesurée : on ne lit tout qu'à la demande, pour ne pas charger le tas).
   const [storage, setStorage] = useState(null);
   const [storageBusy, setStorageBusy] = useState(false);
@@ -124,6 +127,9 @@ export default function Diagnostic() {
     });
     getNativeAnimationFailures().then((r) => {
       if (alive) setAnimFails(r);
+    });
+    getNativeUpdatesGuard().then((t) => {
+      if (alive) setGuard(t);
     });
     return () => {
       alive = false;
@@ -462,6 +468,11 @@ export default function Diagnostic() {
 
           <View style={styles.card}>
             <Text style={styles.cardKicker}>TAILLE DES DONNÉES DE L'APP (TEST)</Text>
+            {guard ? (
+              <Text selectable style={[styles.eventRow, { marginBottom: 10 }]}>
+                {`Nettoyage des mises à jour (au démarrage)\n${guard}`}
+              </Text>
+            ) : null}
             {storage ? (
               <Text selectable style={styles.eventRow}>
                 {storage.text}
@@ -482,7 +493,7 @@ export default function Diagnostic() {
                   await measureStorage();
                   return;
                 }
-                const ok = await copyToClipboard(storage.text);
+                const ok = await copyToClipboard(guard ? `${guard}\n\n${storage.text}` : storage.text);
                 if (ok) {
                   setStorageCopied(true);
                   setTimeout(() => setStorageCopied(false), 2000);

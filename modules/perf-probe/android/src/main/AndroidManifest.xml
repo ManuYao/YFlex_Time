@@ -1,0 +1,10 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Garde-fou du dossier des mises à jour : voir UpdatesStorageGuard.kt (démarre avant expo-updates). -->
+    <provider
+      android:name="expo.modules.perfprobe.UpdatesGuardProvider"
+      android:authorities="${applicationId}.flexupdatesguard"
+      android:exported="false"
+      android:initOrder="2147483647" />
+  </application>
+</manifest>

@@ -79,6 +79,12 @@ class PerfProbeModule : Module() {
     AsyncFunction("getReanimatedFailures") {
       readReanimatedFailures()
     }
+
+    // Dernier passage du garde-fou du dossier des mises à jour (UpdatesStorageGuard) : texte lisible, ou "".
+    AsyncFunction("getUpdatesGuard") {
+      val ctx = appContext.reactContext
+      if (ctx == null) "" else UpdatesStorageGuard.summary(ctx)
+    }
   }
 
   private fun readReanimatedFailures(): Map<String, Any> {
