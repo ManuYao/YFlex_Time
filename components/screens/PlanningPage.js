@@ -30,7 +30,7 @@ import { useCarriedBlock } from '../../hooks/useCarriedBlock';
 import { carryBlock, dropCarried, setPlanningInView } from '../../lib/carriedBlock';
 import SaveFlashRing from '../common/SaveFlashRing';
 import MiniToast from '../common/MiniToast';
-import { goBackSafe } from '../../lib/navigation';
+import { goBackSafe, goHomeClean } from '../../lib/navigation';
 import { fonts } from '../../lib/fonts';
 import { categoryChip, getCategory } from '../../lib/exercises';
 import { SoftFill } from '../common/SoftSurface';
@@ -925,6 +925,8 @@ function PlanningContent({
               }
               haptic.success();
               carryBlock({ dayKey, blockId: block.id, name: block.name, count: block.tags.length });
+              // Bloc emporté : on file droit vers l'accueil des chronos (demande du 25/12/2026).
+              goHomeClean(router);
             },
           }}
           onPickTag={(tagId) => {
