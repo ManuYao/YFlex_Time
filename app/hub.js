@@ -23,7 +23,15 @@ import { GAP_SIDE, GAP_STACK, SPACE } from '../lib/spacing';
 import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
-import { loadHistory, computeTotals, computeScopedTotals, computeStreak, streakRemainingDays } from '../lib/history';
+import {
+  loadHistory,
+  computeTotals,
+  computeScopedTotals,
+  computeStreak,
+  streakRemainingDays,
+  historyReadStamp,
+  isHistoryStampFresh,
+} from '../lib/history';
 import { loadPlanning, todayKey } from '../lib/planning';
 import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDuration } from '../lib/mix-blocks';
 import { formatMixClock } from '../lib/formatters';
@@ -61,12 +69,19 @@ export default function Hub() {
   const [sessions, setSessions] = useState(null);
   const [planning, setPlanning] = useState(null);
 
+  // L'historique n'est relu au retour sur le Menu que s'il a pu changer (lot 11, fluidité, 25/12/2026 ; lib/history.js).
+  const historyStampRef = useRef(null);
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      loadHistory().then((list) => {
-        if (!cancelled) setSessions(list.filter((s) => !s.pendingDelete));
-      });
+      if (!isHistoryStampFresh(historyStampRef.current)) {
+        const stamp = historyReadStamp();
+        loadHistory().then((list) => {
+          if (cancelled) return;
+          historyStampRef.current = stamp;
+          setSessions(list.filter((s) => !s.pendingDelete));
+        });
+      }
       loadPlanning().then((p) => {
         if (!cancelled) setPlanning(p);
       });

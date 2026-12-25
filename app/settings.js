@@ -44,6 +44,7 @@ import {
 } from '../lib/batteryOptimization';
 import { loadLegalAccepted } from '../lib/legalConsent';
 import { loadCustomCategories } from '../lib/exercises';
+import { markHistoryWritten } from '../lib/history';
 import { useSettings } from '../contexts/SettingsContext';
 import { useTimers } from '../contexts/TimersContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -373,6 +374,8 @@ export default function Settings() {
         'flexTimer_gameTagTip2',
       ]);
     } catch {}
+    // L'historique vient d'être effacé : l'accueil et l'Historique, s'ils restent montés, le relisent (lib/history.js).
+    markHistoryWritten();
     // Le cache mémoire des catégories perso survivrait à la purge du
     // stockage (l'app ne redémarre pas) : on le relit, donc vide.
     await loadCustomCategories();

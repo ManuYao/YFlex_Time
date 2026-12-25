@@ -1,7 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 
-import { loadHistory, computeHeatCounts, computeModeTotals } from '../lib/history';
+import {
+  loadHistory,
+  computeHeatCounts,
+  computeModeTotals,
+  historyReadStamp,
+  isHistoryStampFresh,
+} from '../lib/history';
 import { TIMERS } from '../lib/timers-config';
 
 // Recharge l'historique à chaque focus de l'écran (même pattern que
@@ -36,12 +42,18 @@ export function useTimerHeat() {
   const [heatMap, setHeatMap] = useState({});
   const [statsMap, setStatsMap] = useState({});
   const [loaded, setLoaded] = useState(false);
+  // Lot 11 (fluidité, 25/12/2026) : au retour du Menu, du Profil, du constructeur…, l'historique était relu et tout
+  // recalculé pendant la transition, même quand rien n'avait changé. On ne relit que s'il a pu changer (lib/history.js).
+  const stampRef = useRef(null);
 
   useFocusEffect(
     useCallback(() => {
+      if (isHistoryStampFresh(stampRef.current)) return undefined;
+      const stamp = historyReadStamp();
       let cancelled = false;
       loadHistory().then((list) => {
         if (cancelled) return;
+        stampRef.current = stamp;
         const nextHeat = computeHeatCounts(list);
         setHeatMap((prev) => (sameHeat(prev, nextHeat) ? prev : nextHeat));
         const nextStats = {};
