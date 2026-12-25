@@ -5,8 +5,8 @@ import Animated from 'react-native-reanimated';
 import { SOFT_EDGE, softEdgesFor } from '../../lib/softEdge';
 
 /**
- * Bords doux qui suivent le défilement (25/12/2026) : rien tout en haut, rien tout en bas, fondu
- * seulement du côté où il reste quelque chose de caché. Voir lib/softEdge.js pour le pourquoi.
+ * Bords doux qui suivent le défilement (25/12/2026) : en haut, une brume légère même au repos, pleine
+ * dès qu'on fait défiler ; en bas, seulement s'il reste quelque chose à voir. Voir lib/softEdge.js.
  *
  *  - `SoftScrollView` remplace `ScrollView` (mêmes props ; `fadingEdgeLength` = longueur maximale) ;
  *  - `AnimatedSoftScrollView` remplace `Animated.ScrollView` (le `onScroll` animé continue de marcher) ;
@@ -16,7 +16,9 @@ export function useSoftEdges(max = SOFT_EDGE, horizontal = false) {
   const measure = useRef({ offset: 0, viewport: 0, content: 0 });
   const maxRef = useRef(max);
   maxRef.current = max;
-  const last = useRef({ start: 0, end: 0 });
+  // Dès la première image : la brume du haut (sans elle, elle apparaîtrait après coup).
+  const last = useRef(null);
+  if (last.current === null) last.current = softEdgesFor({ max });
   const [edges, setEdges] = useState(last.current);
 
   const update = useCallback(() => {
