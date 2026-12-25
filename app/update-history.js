@@ -23,6 +23,7 @@ import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 /**
  * Paramètres › À propos › Historique des mises à jour : une case par saison, la plus
@@ -60,7 +61,7 @@ export default function UpdateHistory() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <Animated.ScrollView
+        <AnimatedSoftScrollView
           {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
@@ -86,7 +87,7 @@ export default function UpdateHistory() {
               </RevealBox>
             ))}
           </ScrollRevealScope>
-        </Animated.ScrollView>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

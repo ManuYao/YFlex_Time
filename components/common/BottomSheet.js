@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useRef } from 'react';
-import { View, Pressable, StyleSheet, BackHandler, ScrollView, Keyboard } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { View, Pressable, StyleSheet, BackHandler, Keyboard } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   runOnJS,
@@ -23,6 +23,9 @@ const springStill = { damping: 40, stiffness: 320, mass: 1, overshootClamping: t
 const SHEET_BG = '#0A0A0A';
 import { useKeyboardHeight, scrollToFocusedInput } from '../../hooks/useKeyboardHeight';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
+import useScreenActive from '../../hooks/useScreenActive';
+import { SHEET_BACKDROP, addSheetTopDim } from '../../lib/sheetDim';
 
 // Espace gardé entre le bas du contenu et le haut du clavier.
 const KEYBOARD_GAP = 12;
@@ -85,11 +88,20 @@ export default function BottomSheet({ screenH, onClose, onBack, children, zIndex
   // barre d'état (Planning) ou par-dessus (MIX) — `screenH` seul ne le dit pas.
   const rootH = useSharedValue(0);
   const topBlocked = useSharedValue(insets.top);
+  // Ce qui reste au-dessus de la feuille (barre d'état, quand sa page commence dessous) : le voile y
+  // est prolongé depuis la racine (lib/sheetDim.js). Retiré dès qu'on quitte l'écran.
+  const [topGap, setTopGap] = useState(0);
+  const screenActive = useScreenActive();
+  useEffect(() => {
+    if (!screenActive || topGap <= 0) return undefined;
+    return addSheetTopDim({ height: topGap, opacity: backdropOpacity });
+  }, [screenActive, topGap, backdropOpacity]);
 
   const onRootLayout = (e) => {
     rootH.value = e.nativeEvent.layout.height;
     rootRef.current?.measureInWindow((x, y) => {
       topBlocked.value = Math.max(0, insets.top - (y || 0));
+      setTopGap(Math.max(0, y || 0));
     });
   };
 
@@ -170,7 +182,7 @@ export default function BottomSheet({ screenH, onClose, onBack, children, zIndex
           <View style={styles.handle} />
         </View>
         {keyboardAware ? (
-          <ScrollView
+          <SoftScrollView
             fadingEdgeLength={SOFT_EDGE_SHEET}
             ref={scrollRef}
             style={styles.scroll}
@@ -182,7 +194,7 @@ export default function BottomSheet({ screenH, onClose, onBack, children, zIndex
             <View ref={contentRef} collapsable={false}>
               {render()}
             </View>
-          </ScrollView>
+          </SoftScrollView>
         ) : (
           render()
         )}
@@ -198,7 +210,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   backdrop: {
-    backgroundColor: 'rgba(0,0,0,0.62)',
+    backgroundColor: SHEET_BACKDROP,
   },
   tap: {
     flex: 1,

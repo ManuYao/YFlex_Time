@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -42,6 +42,7 @@ import {
 import { SOFT_EDGE } from '../lib/softEdge';
 import { buildGameCard } from '../lib/analysisBig';
 import { summarizeOneGame } from '../lib/gameStats';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const RING = 280;
@@ -336,7 +337,7 @@ function GameCount() {
         {phase === 'ready' && (
           <>
             {renderTop('Le chef d’orchestre')}
-            <ScrollView
+            <SoftScrollView
               fadingEdgeLength={SOFT_EDGE}
               ref={tag.readyScrollRef}
               style={styles.flex}
@@ -434,7 +435,7 @@ function GameCount() {
                   </HoldToTag>
                 )}
               />
-            </ScrollView>
+            </SoftScrollView>
           </>
         )}
 

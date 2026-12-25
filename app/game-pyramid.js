@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -56,6 +56,7 @@ import {
 import { SOFT_EDGE } from '../lib/softEdge';
 import { buildGameCard } from '../lib/analysisBig';
 import { summarizeOneGame } from '../lib/gameStats';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const DEMO_SCORE_ID = 'demo'; // score d'exemple de la démo de la bulle (jamais enregistré)
@@ -561,7 +562,7 @@ function GamePyramid() {
         {phase === 'ready' && (
           <>
             {renderTop('La pyramide')}
-            <ScrollView
+            <SoftScrollView
               fadingEdgeLength={SOFT_EDGE}
               ref={tag.readyScrollRef}
               style={styles.flex}
@@ -688,7 +689,7 @@ function GamePyramid() {
                   </HoldToTag>
                 )}
               />
-            </ScrollView>
+            </SoftScrollView>
           </>
         )}
 

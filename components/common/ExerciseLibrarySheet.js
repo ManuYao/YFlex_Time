@@ -32,6 +32,7 @@ import { haptic } from '../../hooks/useHaptic';
 import { loadProfile } from '../../lib/profile';
 import { getDiscipline } from '../../lib/disciplines';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
 // Vues de la feuille : 'list' = bibliothèque, 'exercise' = création d'un
 // exercice, 'category' = création / modification d'un groupe musculaire.
@@ -497,7 +498,7 @@ export default function ExerciseLibrarySheet({
                   </View>
                 </View>
               ) : (
-                <ScrollView
+                <SoftScrollView
                   fadingEdgeLength={SOFT_EDGE_SHEET}
                   style={styles.list}
                   contentContainerStyle={styles.listContent}
@@ -563,7 +564,7 @@ export default function ExerciseLibrarySheet({
                     }}
                     accessibilityLabel="Créer un exercice"
                   />
-                </ScrollView>
+                </SoftScrollView>
               )}
             </>
           )}

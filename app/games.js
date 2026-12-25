@@ -23,6 +23,7 @@ import { loadPyramidScores } from '../lib/gamePyramidScores';
 import { loadComboScores } from '../lib/gameComboStore';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 // Une couleur par jeu, comme son écran de jeu.
 const COUNT_COLOR = '#4DD8E8';
@@ -80,7 +81,7 @@ export default function Games() {
           <View style={styles.topSpacer} />
         </View>
 
-        <Animated.ScrollView
+        <AnimatedSoftScrollView
           {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.flex}
@@ -184,7 +185,7 @@ export default function Games() {
             <Text style={styles.soon}>D’autres jeux arrivent bientôt.</Text>
           </RevealBox>
           </ScrollRevealScope>
-        </Animated.ScrollView>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

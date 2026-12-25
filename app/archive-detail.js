@@ -20,6 +20,7 @@ import { ROUND_SIZE } from '../lib/buttonTokens';
 import { haptic } from '../hooks/useHaptic';
 import { SOFT_EDGE } from '../lib/softEdge';
 import EmptyState from '../components/common/EmptyState';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 function ArchiveDetail() {
   const router = useRouter();
@@ -75,7 +76,7 @@ function ArchiveDetail() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <Animated.ScrollView
+        <AnimatedSoftScrollView
           {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
@@ -95,7 +96,7 @@ function ArchiveDetail() {
               ))
             )}
           </ScrollRevealScope>
-        </Animated.ScrollView>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

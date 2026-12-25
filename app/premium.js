@@ -17,6 +17,7 @@ import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { PREMIUM_BENEFITS } from '../lib/premiumFeatures';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 const GOLD = '#F0C954';
 
@@ -56,7 +57,7 @@ export default function Premium() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <Animated.ScrollView
+        <AnimatedSoftScrollView
           {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           contentContainerStyle={styles.content}
@@ -129,7 +130,7 @@ export default function Premium() {
               </RevealBox>
             )}
           </ScrollRevealScope>
-        </Animated.ScrollView>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Modal,
-  ScrollView,
   AppState,
   useWindowDimensions,
 } from 'react-native';
@@ -36,6 +35,7 @@ import {
 } from '../../lib/permissionPrimer';
 import { openBatteryOptimizationSettings } from '../../lib/batteryOptimization';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
 const OK_GREEN = '#1FC777';
 const MOCK_PHASE_SECONDS = 20;
@@ -433,7 +433,7 @@ export default function PermissionPrimer({
         </Svg>
 
         <Animated.View style={[styles.flex, contentStyle]}>
-          <ScrollView
+          <SoftScrollView
             fadingEdgeLength={SOFT_EDGE_SHEET}
             style={styles.flex}
             contentContainerStyle={[
@@ -500,7 +500,7 @@ export default function PermissionPrimer({
               <ShieldIcon color="rgba(255,255,255,0.5)" />
               <Text style={styles.trustText}>Jamais de pub ni de spam : seulement ta séance en cours.</Text>
             </Animated.View>
-          </ScrollView>
+          </SoftScrollView>
 
           {/* Vibrations déjà dans onPrimary / onLater : pas de prop `haptic`. */}
           <Animated.View style={[styles.footer, { paddingBottom: insets.bottom + 16 }, footerStyle]}>

@@ -25,6 +25,7 @@ import { loadPyramidScores } from '../lib/gamePyramidScores';
 import { loadComboScores } from '../lib/gameComboStore';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { PAGE_GRADIENT } from '../lib/analysisLook';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 /**
  * Page « Analyse avancée » : un haut (le grand titre et l'anneau de 60 graduations), des puces (Temps, Formats,
@@ -90,7 +91,7 @@ function Analysis() {
           </View>
 
           <View style={styles.body}>
-            <Animated.ScrollView
+            <AnimatedSoftScrollView
               {...revealScroll.scrollProps}
               fadingEdgeLength={SOFT_EDGE}
               style={styles.list}
@@ -129,7 +130,7 @@ function Analysis() {
                 </WipeReveal>
               )}
               </ScrollRevealScope>
-            </Animated.ScrollView>
+            </AnimatedSoftScrollView>
 
             {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
             {!skeletonGone && (

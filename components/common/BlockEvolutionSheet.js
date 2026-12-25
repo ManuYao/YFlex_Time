@@ -2,6 +2,7 @@ import { memo } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 
 import BottomSheet from './BottomSheet';
+import { useSoftEdges } from './SoftScroll';
 import MiniCurve from './MiniCurve';
 import { SkeletonBlock, SkeletonGroup } from './Skeleton';
 import { fonts } from '../../lib/fonts';
@@ -40,6 +41,7 @@ const EvolutionRow = memo(function EvolutionRow({ row, first }) {
 });
 
 export default function BlockEvolutionSheet({ screenH, blockName, rows, loaded, onClose }) {
+  const soft = useSoftEdges(SOFT_EDGE_SHEET);
   return (
     <BottomSheet screenH={screenH} onClose={onClose} zIndex={90}>
       <View>
@@ -69,7 +71,11 @@ export default function BlockEvolutionSheet({ screenH, blockName, rows, loaded, 
             maxToRenderPerBatch={6}
             windowSize={5}
             showsVerticalScrollIndicator={false}
-            fadingEdgeLength={SOFT_EDGE_SHEET}
+            fadingEdgeLength={soft.fadingEdgeLength}
+            onScroll={soft.onScroll}
+            scrollEventThrottle={32}
+            onLayout={soft.onLayout}
+            onContentSizeChange={soft.onContentSizeChange}
             nestedScrollEnabled
           />
         )}

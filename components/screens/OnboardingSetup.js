@@ -1,4 +1,4 @@
-import { ScrollView, View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 
 import Button from '../common/Button';
 import { useSettings } from '../../contexts/SettingsContext';
@@ -8,6 +8,7 @@ import { markSeasonNudgeSeen } from '../../lib/seasonNudge';
 import { fonts } from '../../lib/fonts';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { SOFT_EDGE } from '../../lib/softEdge';
+import SoftScrollView from '../common/SoftScroll';
 
 /**
  * Étape « Tes réglages » de l'onboarding (premier démarrage seulement) : les
@@ -98,7 +99,7 @@ export default function OnboardingSetup({ width, onSkip }) {
 
   return (
     <View style={[styles.slide, { width }]}>
-      <ScrollView
+      <SoftScrollView
         fadingEdgeLength={SOFT_EDGE}
         style={styles.scroll}
         nestedScrollEnabled
@@ -135,7 +136,7 @@ export default function OnboardingSetup({ width, onSkip }) {
             onPress={onSkip}
           />
         </View>
-      </ScrollView>
+      </SoftScrollView>
     </View>
   );
 }

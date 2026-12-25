@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
@@ -10,6 +10,7 @@ import { fonts } from '../../lib/fonts';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS, SURFACE_SELECTED } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
 /**
  * Choisir jusqu'à 3 trophées à mettre en vitrine sur son profil public.
@@ -39,7 +40,7 @@ export default function ShowcaseSheet({ screenH, choices, selected, onSave, onCl
               : "Tu n'as pas encore de trophée à montrer. Ils arrivent avec tes chronos."}
           </Text>
 
-          <ScrollView fadingEdgeLength={SOFT_EDGE_SHEET} style={styles.list} showsVerticalScrollIndicator={false}>
+          <SoftScrollView fadingEdgeLength={SOFT_EDGE_SHEET} style={styles.list} showsVerticalScrollIndicator={false}>
             {choices.map((choice) => {
               const on = picked.includes(choice.id);
               const full = !on && picked.length >= SHOWCASE_MAX;
@@ -56,7 +57,7 @@ export default function ShowcaseSheet({ screenH, choices, selected, onSave, onCl
                 </PressTap>
               );
             })}
-          </ScrollView>
+          </SoftScrollView>
 
           <Button
             variant="solid"

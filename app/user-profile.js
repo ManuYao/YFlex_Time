@@ -45,6 +45,7 @@ import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { GAP_STACK } from '../lib/spacing';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 // Onglets de la fiche : le premier porte le pseudo de la personne.
 const visitorTabs = (pseudo) => [
@@ -192,7 +193,7 @@ function UserProfile() {
         </View>
 
         <View style={styles.body}>
-          <Animated.ScrollView
+          <AnimatedSoftScrollView
             {...revealScroll.scrollProps}
             fadingEdgeLength={SOFT_EDGE}
             style={styles.list}
@@ -412,7 +413,7 @@ function UserProfile() {
               </WipeReveal>
             )}
             </ScrollRevealScope>
-          </Animated.ScrollView>
+          </AnimatedSoftScrollView>
 
           {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
           {!skeletonGone && (

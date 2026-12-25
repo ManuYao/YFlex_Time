@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -19,6 +19,7 @@ import { SURFACE_HIGHLIGHT, SURFACE_RADIUS, SURFACE_SELECTED } from '../../lib/s
 import { haptic } from '../../hooks/useHaptic';
 import { useHoldRepeat } from '../../hooks/useHoldRepeat';
 import useStill from '../../hooks/useStill';
+import SoftScrollView from './SoftScroll';
 
 const EDITOR_H = 62; // réglage − / + sous une ligne ouverte
 // Tout ce qui entoure la liste (titre, boutons, mention) : la liste défile dans la place restante.
@@ -223,7 +224,7 @@ export default function ProgressionSheet({ screenH, items, onApply, onClose }) {
                 ? `Les exercices que tu n’as pas choisis reviendront ${backDay}.`
                 : 'À toi de jouer à la prochaine séance.'}
             </Text>
-            <ScrollView
+            <SoftScrollView
               key="done"
               fadingEdgeLength={SOFT_EDGE_SHEET}
               showsVerticalScrollIndicator={false}
@@ -239,7 +240,7 @@ export default function ProgressionSheet({ screenH, items, onApply, onClose }) {
                   </View>
                 </View>
               ))}
-            </ScrollView>
+            </SoftScrollView>
             <Button variant="glass" fullWidth label="Fermer" haptic={haptic.light} onPress={close} style={styles.cta} />
           </View>
         ) : (
@@ -248,7 +249,7 @@ export default function ProgressionSheet({ screenH, items, onApply, onClose }) {
             <Text style={styles.intro}>
               {items.length > 1 ? 'Touche les exercices que tu veux monter.' : 'Touche l’exercice pour le monter.'}
             </Text>
-            <ScrollView
+            <SoftScrollView
               key="choose"
               ref={listRef}
               fadingEdgeLength={SOFT_EDGE_SHEET}
@@ -277,7 +278,7 @@ export default function ProgressionSheet({ screenH, items, onApply, onClose }) {
                   onPlace={place}
                 />
               ))}
-            </ScrollView>
+            </SoftScrollView>
             <Button
               variant={choices.length ? 'solid' : 'glass'}
               fullWidth

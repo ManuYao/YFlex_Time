@@ -51,6 +51,7 @@ import {
 } from '../../lib/softSurface';
 import { GAP_SIDE, GAP_STACK, SPACE, SPACE_STEPS } from '../../lib/spacing';
 import { pushTrophyNotices } from '../../lib/trophyNotices';
+import { AnimatedSoftScrollView } from '../common/SoftScroll';
 
 /**
  * Les pages de la galerie des composants (Paramètres › À propos › « Composants (test) »,
@@ -1003,7 +1004,7 @@ function ScrollRevealDemo() {
   const scroll = useScrollReveal();
   return (
     <View style={styles.revealBox}>
-      <Animated.ScrollView
+      <AnimatedSoftScrollView
         {...scroll.scrollProps}
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
@@ -1017,7 +1018,7 @@ function ScrollRevealDemo() {
             </ScrollReveal>
           ))}
         </ScrollRevealScope>
-      </Animated.ScrollView>
+      </AnimatedSoftScrollView>
     </View>
   );
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Modal, ScrollView, BackHandler } from 'react-native';
+import { View, Text, StyleSheet, Modal, BackHandler } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -26,6 +26,7 @@ import { playDenied } from '../../lib/sounds';
 import { D, easeImpact, springBouncy, springSheet } from '../../lib/animations';
 import { setLegalAccepted } from '../../lib/legalConsent';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
 const MODE_DOTS = ['#FF5454', '#FFC933', '#1FC777', '#9575FF'];
 const DENY_RED = '#FF5454';
@@ -117,7 +118,7 @@ const keyExtractor = (item) => item.key;
 function LegalPage({ page, width, height }) {
   return (
     <View style={{ width, height }}>
-      <ScrollView
+      <SoftScrollView
         fadingEdgeLength={SOFT_EDGE_SHEET}
         style={styles.pageScroll}
         contentContainerStyle={styles.pageContent}
@@ -138,7 +139,7 @@ function LegalPage({ page, width, height }) {
             ))}
           </View>
         ))}
-      </ScrollView>
+      </SoftScrollView>
       {/* Le texte s'efface vers le bas de la page : dit "il y a la suite"
           sans barre de défilement. */}
       <LinearGradient

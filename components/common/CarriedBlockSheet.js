@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, TextInput, View, ScrollView } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
@@ -42,6 +42,7 @@ import {
 } from '../../lib/carriedBlockShape';
 import { HOLD_PROFILES } from '../../lib/holdRepeatShape';
 import { useHoldRepeat } from '../../hooks/useHoldRepeat';
+import SoftScrollView from './SoftScroll';
 
 // Le réglage rapide d'un exercice : trois cases côte à côte. CHARGE est grande (titre, valeur, boutons − / +).
 // SÉRIES et RÉPÉTITIONS sont deux petites cases (titre + chiffre seulement) : un toucher sur l'une l'AGRANDIT
@@ -671,7 +672,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
               onCancel={() => setEditor(null)}
             />
           ) : (
-          <ScrollView
+          <SoftScrollView
             style={{ maxHeight: Math.round(screenH * 0.6) }}
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}
@@ -699,7 +700,7 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
               />
             ))}
             {tags && list.length === 0 && <Text style={styles.empty}>Ce bloc n'a pas encore d'exercice.</Text>}
-          </ScrollView>
+          </SoftScrollView>
           )}
 
           {!editor && <Button

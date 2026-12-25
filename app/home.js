@@ -7,7 +7,6 @@ import {
   Text,
   Pressable,
   InteractionManager,
-  ScrollView,
   Dimensions,
   StyleSheet,
   AppState,
@@ -148,6 +147,7 @@ import {
   springSheet,
 } from '../lib/animations';
 import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 // Dimensions.get n'est lu qu'une fois, comme valeur de depart pour rootW/rootH
 // ci-dessous : la source de verite reactive est l'onLayout de la racine (Q9).
@@ -2483,7 +2483,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
   // FlatList horizontale : axes différents, aucun conflit de geste.
   if (isReduced) {
     return (
-      <ScrollView
+      <SoftScrollView
         fadingEdgeLength={SOFT_EDGE}
         style={{ width: cardWidth }}
         contentContainerStyle={[
@@ -2494,7 +2494,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
         ]}
       >
         {content}
-      </ScrollView>
+      </SoftScrollView>
     );
   }
 

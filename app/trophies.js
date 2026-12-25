@@ -35,6 +35,7 @@ import { loadTrophyEvaluation } from '../lib/trophyLoader';
 import { closestMedal, recentMedals } from '../lib/trophies';
 import { computeProfileStats } from '../lib/profileStats';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 /**
  * Page « Trophées » (refonte du 22/12/2026, maquette validée par l'utilisateur) : le grand anneau
@@ -130,7 +131,7 @@ function Trophies() {
             </View>
 
             <View style={styles.body}>
-              <Animated.ScrollView
+              <AnimatedSoftScrollView
                 {...revealScroll.scrollProps}
                 fadingEdgeLength={SOFT_EDGE}
                 style={styles.list}
@@ -212,7 +213,7 @@ function Trophies() {
                   </WipeReveal>
                 )}
                 </ScrollRevealScope>
-              </Animated.ScrollView>
+              </AnimatedSoftScrollView>
 
               {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
               {!skeletonGone && (

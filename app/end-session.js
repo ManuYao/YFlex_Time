@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions, BackHandler } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions, BackHandler } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useNavigation } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -57,6 +57,7 @@ import { computeStreak } from '../lib/history';
 import { whenCalm } from '../lib/calmFrames';
 import useStill from '../hooks/useStill';
 import AppIcon from '../components/common/AppIcon';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const springEnergetic = { stiffness: 380, damping: 22, mass: 1 };
 
@@ -697,9 +698,9 @@ function StreakUp({ days }) {
 function BodyContainer({ scrolls, children }) {
   if (!scrolls) return <View style={styles.body}>{children}</View>;
   return (
-    <ScrollView fadingEdgeLength={SOFT_EDGE} style={styles.bodyScroll} contentContainerStyle={styles.bodyScrollContent}>
+    <SoftScrollView fadingEdgeLength={SOFT_EDGE} style={styles.bodyScroll} contentContainerStyle={styles.bodyScrollContent}>
       {children}
-    </ScrollView>
+    </SoftScrollView>
   );
 }
 

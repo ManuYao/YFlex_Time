@@ -18,6 +18,7 @@ import UpdateGate from '../components/common/UpdateGate';
 import OtaStateProbe from '../components/common/OtaStateProbe';
 import OtaDownloadVeil from '../components/common/OtaDownloadVeil';
 import TrophyNotice from '../components/common/TrophyNotice';
+import SheetTopDim from '../components/common/SheetTopDim';
 import OrientationGate from '../components/common/OrientationGate';
 import HistorySyncGate from '../components/common/HistorySyncGate';
 import APKBlockedScreen from '../components/common/APKBlockedScreen';
@@ -252,6 +253,8 @@ export default function RootLayout() {
                   <Stack.Screen name="day-archives" options={{ animation: 'fade' }} />
                   <Stack.Screen name="archive-detail" options={{ animation: 'fade' }} />
                 </Stack>
+                {/* Voile des feuilles prolongé jusqu'en haut de l'écran (lib/sheetDim.js). */}
+                <SheetTopDim />
                 {/* Seul écouteur d'expo-updates : rien à dessiner, voir lib/otaState.js. */}
                 <OtaStateProbe />
                 <UpdateGate />

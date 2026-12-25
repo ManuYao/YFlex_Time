@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
@@ -10,6 +10,7 @@ import { useBlockedUsers } from '../../hooks/useBlockedUsers';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 import { SPACE } from '../../lib/spacing';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
+import SoftScrollView from './SoftScroll';
 
 // Paramètres > Compte > Personnes bloquées. La liste de ceux que JE bloque (depuis
 // le fil public ou les commentaires) : leurs mix et leurs commentaires sont
@@ -42,7 +43,7 @@ export default function BlockedUsersSheet({ screenH, onClose }) {
             Tu ne vois plus leurs mix ni leurs commentaires. Elles ne savent pas que tu les as bloquées.
           </Text>
 
-          <ScrollView
+          <SoftScrollView
             fadingEdgeLength={SOFT_EDGE_SHEET}
             style={{ maxHeight: Math.min(320, screenH * 0.4) }}
             contentContainerStyle={styles.list}
@@ -73,7 +74,7 @@ export default function BlockedUsersSheet({ screenH, onClose }) {
                 </View>
               ))
             )}
-          </ScrollView>
+          </SoftScrollView>
 
           {!!error && <Text style={styles.error}>{error}</Text>}
 

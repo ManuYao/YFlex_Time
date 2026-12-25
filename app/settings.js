@@ -58,6 +58,7 @@ import { goBackSafe, goHomeClean } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { DANGER, ROUND_SIZE } from '../lib/buttonTokens';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 const CONTACT_EMAIL = 'yaomanuit@gmail.com';
 
@@ -463,7 +464,7 @@ export default function Settings() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <Animated.ScrollView
+        <AnimatedSoftScrollView
           ref={listRef}
           {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
@@ -790,7 +791,7 @@ export default function Settings() {
             style={styles.resetBtn}
           />
           </ScrollRevealScope>
-        </Animated.ScrollView>
+        </AnimatedSoftScrollView>
 
         {updateSheet && (
           <UpdateSheet

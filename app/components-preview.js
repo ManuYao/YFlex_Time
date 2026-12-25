@@ -45,6 +45,7 @@ import { fonts } from '../lib/fonts';
 import { goBackSafe } from '../lib/navigation';
 import { GAP_SIDE, SPACE } from '../lib/spacing';
 import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 /**
  * Paramètres › À propos › « Composants (test) » : un carrousel qui montre, famille par famille, les
@@ -150,7 +151,7 @@ export default function ComponentsPreview() {
     const Body = PAGE_BODIES[p.id];
     return (
       <View key={p.id} style={{ width }}>
-        <ScrollView
+        <SoftScrollView
           fadingEdgeLength={SOFT_EDGE}
           nestedScrollEnabled
           showsVerticalScrollIndicator={false}
@@ -171,7 +172,7 @@ export default function ComponentsPreview() {
               }}
             />
           )}
-        </ScrollView>
+        </SoftScrollView>
       </View>
     );
   };

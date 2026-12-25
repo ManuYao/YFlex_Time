@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import AppIcon from '../common/AppIcon';
 import BottomSheet from '../common/BottomSheet';
@@ -25,6 +25,7 @@ import {
   removeGameExercise,
 } from '../../lib/gameExercisesStore';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from '../common/SoftScroll';
 
 const tint = (hex, alpha) => {
   const n = parseInt(hex.slice(1), 16);
@@ -124,7 +125,7 @@ export default function GameExerciseSheet({ screenH, accent, initial, custom, on
           <Text style={styles.title}>Qu’as-tu fait ?</Text>
           <Text style={styles.hint}>Touche pour choisir ({MAX_GAME_EXERCISES} au maximum).</Text>
 
-          <ScrollView
+          <SoftScrollView
             fadingEdgeLength={SOFT_EDGE_SHEET}
             ref={scrollRef}
             style={styles.chipsScroll}
@@ -171,7 +172,7 @@ export default function GameExerciseSheet({ screenH, accent, initial, custom, on
                 </View>
               );
             })}
-          </ScrollView>
+          </SoftScrollView>
 
           <View style={[styles.addRow, { backgroundColor: tint(accent, 0.1) }]}>
             <TextInput

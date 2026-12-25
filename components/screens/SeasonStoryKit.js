@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   runOnJS,
@@ -14,6 +14,7 @@ import { fonts } from '../../lib/fonts';
 import { GOLD } from '../../lib/buttonTokens';
 import { SOFT_EDGE } from '../../lib/softEdge';
 import { getTokens } from '../../lib/tokens';
+import SoftScrollView from '../common/SoftScroll';
 
 /* ─────────────────────────────────────────────────────────────────
    Bilan de saison « en histoires » — les petites briques communes
@@ -126,7 +127,7 @@ export const Eyebrow = ({ children, color }) => (
  */
 export function StoryScreen({ children, gap = 14, style }) {
   return (
-    <ScrollView
+    <SoftScrollView
       style={styles.flex}
       contentContainerStyle={[styles.screen, { gap }, style]}
       showsVerticalScrollIndicator={false}
@@ -134,7 +135,7 @@ export function StoryScreen({ children, gap = 14, style }) {
       overScrollMode="never"
     >
       {children}
-    </ScrollView>
+    </SoftScrollView>
   );
 }
 

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -29,6 +29,7 @@ import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDurati
 import { formatMixClock } from '../lib/formatters';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { whenCalm } from '../lib/calmFrames';
+import SoftScrollView from '../components/common/SoftScroll';
 
 // Dégradé du MIX, repris tel quel de lib/timers-config.js (via le contexte) :
 // la carte du hub est « un MIX » avant d'être un lien.
@@ -216,7 +217,7 @@ export default function Hub() {
           />
         </View>
 
-        <ScrollView
+        <SoftScrollView
           fadingEdgeLength={SOFT_EDGE}
           ref={scrollRef}
           style={styles.list}
@@ -352,7 +353,7 @@ export default function Hub() {
               </View>
             </Reveal>
           </View>
-        </ScrollView>
+        </SoftScrollView>
       </SafeAreaView>
 
       {/* Bulles d'explication : au-dessus de tout le menu, montées seulement quand il faut. */}

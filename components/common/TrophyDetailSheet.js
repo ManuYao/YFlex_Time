@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
@@ -12,6 +12,7 @@ import { GOLD } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
 import { formatDuration, formatLeft, formatMonths, formatProgress, categorySide } from '../../lib/trophyCatalog';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
 
 // Le but d'un palier en quelques caractères (« 2 h », « 10 », « 3 mois »).
@@ -66,7 +67,7 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
     <BottomSheet screenH={screenH} onClose={onClose} zIndex={140}>
       {({ close }) => (
         <>
-          <ScrollView
+          <SoftScrollView
             fadingEdgeLength={SOFT_EDGE_SHEET}
             style={{ maxHeight: Math.round(screenH * 0.74) }}
             showsVerticalScrollIndicator={false}
@@ -123,7 +124,7 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
                 })}
               </View>
             ) : null}
-          </ScrollView>
+          </SoftScrollView>
 
           <Button
             variant="glass"
