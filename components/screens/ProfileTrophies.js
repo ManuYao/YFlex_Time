@@ -3,7 +3,8 @@ import { View, Text, StyleSheet } from 'react-native';
 import Button from '../common/Button';
 import { SoftFill } from '../common/SoftSurface';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
-import { TrophyRing, TrophyChips, NextTrophy, RecentTrophies } from './TrophyParts';
+import { NextTrophy, RecentTrophies } from './TrophyParts';
+import { MetalRing, MetalCounts, RingCount } from './TrophyShelf';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { tileTitleStyle, TILE_RADIUS, TILE_GAP } from './profileTheme';
@@ -17,7 +18,9 @@ import { tileTitleStyle, TILE_RADIUS, TILE_GAP } from './profileTheme';
  */
 export default function ProfileTrophies({ evaluation, onOpenAll, onOpenTrophy }) {
   if (!evaluation) return null;
-  const { counts, total, unlockedCount, next } = evaluation;
+  // Le même compte que la page Trophées (refonte du 22/12/2026) : tous les trophées, platines compris.
+  const { grandTotal: total, grandUnlocked: unlockedCount, metalCounts, next } = evaluation;
+  const ringValues = [metalCounts.bronze, metalCounts.argent, metalCounts.or, metalCounts.platine];
   const now = Date.now();
 
   return (
@@ -26,14 +29,16 @@ export default function ProfileTrophies({ evaluation, onOpenAll, onOpenTrophy })
         <SoftFill level={1} />
         <Text style={[tileTitleStyle, styles.title]}>Trophées</Text>
         <View style={styles.head}>
-          <TrophyRing size={84} counts={counts} total={total} unlocked={unlockedCount} />
+          <MetalRing size={84} values={ringValues} total={total}>
+            <RingCount value={unlockedCount} small />
+          </MetalRing>
           <View style={styles.headText}>
             <Text style={styles.headTitle}>
               {unlockedCount} sur {total}
             </Text>
             <Text style={styles.headSub}>trophées gagnés</Text>
             <View style={styles.chipsWrap}>
-              <TrophyChips counts={counts} compact />
+              <MetalCounts counts={metalCounts} compact />
             </View>
           </View>
         </View>
