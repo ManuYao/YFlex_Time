@@ -26,6 +26,7 @@ import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 /**
  * Trouver des sportifs : on tape un pseudo, on voit les profils publics qui y
@@ -202,7 +203,7 @@ function People() {
             <Button variant="solid" label="Se connecter" haptic={haptic.medium} onPress={() => router.push('/login')} />
           </View>
         ) : (
-          <Animated.ScrollView
+          <AnimatedSoftScrollView
             {...revealScroll.scrollProps}
             fadingEdgeLength={SOFT_EDGE}
             style={styles.list}
@@ -364,7 +365,7 @@ function People() {
             </Reveal>
             </ScrollRevealGroup>
             </ScrollRevealScope>
-          </Animated.ScrollView>
+          </AnimatedSoftScrollView>
         )}
       </SafeAreaView>
     </GradientBackground>

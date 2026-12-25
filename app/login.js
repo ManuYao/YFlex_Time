@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { View, Text, TextInput, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -17,6 +17,7 @@ import { SOFT_FIELD, SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurfac
 import { validatePseudo } from '../lib/profile';
 import { DANGER } from '../lib/buttonTokens';
 import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -152,7 +153,7 @@ export default function Login() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView
+        <SoftScrollView
           fadingEdgeLength={SOFT_EDGE}
           ref={scrollRef}
           contentContainerStyle={styles.content}
@@ -272,7 +273,7 @@ export default function Login() {
             )}
           </View>
           <Animated.View style={liftStyle} />
-        </ScrollView>
+        </SoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

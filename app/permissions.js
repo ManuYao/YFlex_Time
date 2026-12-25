@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Platform, Linking, AppState } from 'react-native';
+import { View, Text, StyleSheet, Platform, Linking, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import Svg, { Path, Rect, Line } from 'react-native-svg';
@@ -18,6 +18,7 @@ import { isNotificationPermissionGranted } from '../lib/notificationPrompt';
 import { requestNotificationPermission } from '../lib/permissionPrimer';
 import { isBatteryOptimizationEnabled, openBatteryOptimizationSettings } from '../lib/batteryOptimization';
 import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const IS_ANDROID = Platform.OS === 'android';
 
@@ -140,7 +141,7 @@ export default function Permissions() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView
+        <SoftScrollView
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
@@ -212,7 +213,7 @@ export default function Permissions() {
             Une ligne grisée et cochée est déjà réglée. « Activer » ouvre la demande de ton
             téléphone, ou le bon réglage si tu avais refusé avant.
           </Text>
-        </ScrollView>
+        </SoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

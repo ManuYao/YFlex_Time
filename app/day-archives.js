@@ -28,6 +28,7 @@ import { ROUND_SIZE } from '../lib/buttonTokens';
 import { useHaptic } from '../hooks/useHaptic';
 import { SOFT_EDGE } from '../lib/softEdge';
 import EmptyState from '../components/common/EmptyState';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
@@ -82,7 +83,7 @@ function DayArchives() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <Animated.ScrollView
+        <AnimatedSoftScrollView
           {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
@@ -114,7 +115,7 @@ function DayArchives() {
               ))
             )}
           </ScrollRevealScope>
-        </Animated.ScrollView>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

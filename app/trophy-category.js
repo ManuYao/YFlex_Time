@@ -28,6 +28,7 @@ import { platinumMedal } from '../lib/trophies';
 import { categorySide as categoryOf, getCategory } from '../lib/trophyCatalog';
 import { computeProfileStats } from '../lib/profileStats';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 /**
  * Écran d'une catégorie de trophées (refonte du 22/12/2026, maquette validée) : le platine de la
@@ -125,7 +126,7 @@ function TrophyCategory() {
             </View>
 
             <View style={styles.body}>
-              <Animated.ScrollView
+              <AnimatedSoftScrollView
                 {...revealScroll.scrollProps}
                 fadingEdgeLength={SOFT_EDGE}
                 style={styles.list}
@@ -219,7 +220,7 @@ function TrophyCategory() {
                   ) : null}
                   {ready && !summary ? <Text style={styles.empty}>Cette catégorie n’existe pas.</Text> : null}
                 </ScrollRevealScope>
-              </Animated.ScrollView>
+              </AnimatedSoftScrollView>
 
               {!skeletonGone && (
                 <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -70,6 +69,7 @@ import {
   setupProblem,
 } from '../lib/gameCombo';
 import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const RING = 280;
@@ -490,7 +490,7 @@ function GameCombo() {
         {phase === 'ready' && (
           <>
             {renderTop('Combo Bi-Exo')}
-            <ScrollView
+            <SoftScrollView
               fadingEdgeLength={SOFT_EDGE}
               ref={scrollRef}
               style={styles.flex}
@@ -600,7 +600,7 @@ function GameCombo() {
                 />
               </View>
               <Animated.View style={liftStyle} />
-            </ScrollView>
+            </SoftScrollView>
           </>
         )}
 

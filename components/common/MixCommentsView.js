@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useSheetBack } from './BottomSheet';
 import Button from './Button';
@@ -42,6 +42,7 @@ import {
   validateBody,
 } from '../../lib/mixCommentsShape';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
 const ACCENT = '#9575FF'; // violet du MIX
 const OK_GREEN = '#1FC777';
@@ -434,7 +435,7 @@ export default function MixCommentsView({ item, screenH, onBack, goLogin }) {
         </Text>
       )}
 
-      <ScrollView
+      <SoftScrollView
         fadingEdgeLength={SOFT_EDGE_SHEET}
         ref={listRef}
         style={{ maxHeight: Math.min(340, screenH * 0.38) }}
@@ -488,7 +489,7 @@ export default function MixCommentsView({ item, screenH, onBack, goLogin }) {
               )}
             </View>
           ))}
-      </ScrollView>
+      </SoftScrollView>
 
       {/* ── Champ de saisie ── */}
       {status === 'ok' && !userId && (

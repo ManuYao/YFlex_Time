@@ -107,6 +107,7 @@ import { unlinkFromPlanning } from '../lib/planningMix';
 import { MIX_EDIT_GATE } from '../lib/premiumFeatures';
 import { useAuth } from '../contexts/AuthContext';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { useSoftEdges } from '../components/common/SoftScroll';
 import { SPACE } from '../lib/spacing';
 
 const ACCENT = '#9575FF';
@@ -312,6 +313,8 @@ function MixBuilder() {
   // déplacement d'un bloc — PAS quand on règle un bloc. Passé en `extraData` à la
   // liste, il met à jour les numéros de lignes sans refaire les lignes inchangées.
   const blocksOrderSig = draft.blocks.map((b) => b.id).join('|');
+  // Bords doux de la liste des blocs : ils suivent le défilement (components/common/SoftScroll.js).
+  const softList = useSoftEdges(SOFT_EDGE);
 
   const totalSec = getMixTotalDuration(draft.blocks);
   const totalIsEstimate = hasEstimatedDuration(draft.blocks);
@@ -1284,7 +1287,10 @@ function MixBuilder() {
             ListHeaderComponent={ListHeader}
             ListFooterComponent={ListFooter}
             contentContainerStyle={styles.listContent}
-            fadingEdgeLength={SOFT_EDGE}
+            fadingEdgeLength={softList.fadingEdgeLength}
+            onScrollOffsetChange={softList.setOffset}
+            onLayout={softList.onLayout}
+            onContentSizeChange={softList.onContentSizeChange}
             style={styles.listInner}
             containerStyle={styles.listInner}
             activationDistance={6}

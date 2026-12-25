@@ -94,6 +94,7 @@ import {
 } from '../../lib/planning';
 import { SOFT_EDGE } from '../../lib/softEdge';
 import EmptyState from '../common/EmptyState';
+import { AnimatedSoftScrollView } from '../common/SoftScroll';
 
 // Agrandissement de la rangée des jours quand elle est « zoomée » (voir rowZoomed).
 const ROW_ZOOM_SCALE = 1.1;
@@ -598,7 +599,7 @@ function PlanningContent({
       </ChipRow>
       </Animated.View>
 
-      <Animated.ScrollView
+      <AnimatedSoftScrollView
         ref={bodyRef}
         style={styles.body}
         contentContainerStyle={styles.bodyContent}
@@ -727,7 +728,7 @@ function PlanningContent({
         </View>
         </ScrollRevealScope>
         <Animated.View style={keyboardSpacer} />
-      </Animated.ScrollView>
+      </AnimatedSoftScrollView>
 
       {/* Le bouton d'abord, les points dessous : même padding bas et même
           rangée de points (12 dp, PageDots) que la barre du bas de

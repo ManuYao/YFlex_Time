@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -15,6 +15,7 @@ import { D, slideInY } from '../../lib/animations';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 import { SPACE } from '../../lib/spacing';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
+import SoftScrollView from './SoftScroll';
 
 // Le même dégradé 4 couleurs que le launch splash / Confetti : signature
 // "toute l'app" plutôt qu'une couleur inventée pour l'occasion.
@@ -179,7 +180,7 @@ export default function UpdateSheet({ screenH, mode = 'pending', showHistory = f
             </Animated.Text>
           ) : (
             <View style={styles.listWrap}>
-              <ScrollView
+              <SoftScrollView
                 fadingEdgeLength={SOFT_EDGE_SHEET}
                 style={[styles.list, { maxHeight: listMaxHeight }]}
                 contentContainerStyle={styles.listContent}
@@ -206,7 +207,7 @@ export default function UpdateSheet({ screenH, mode = 'pending', showHistory = f
                     <Text style={styles.historyText}>{previous.summary}</Text>
                   </View>
                 )}
-              </ScrollView>
+              </SoftScrollView>
 
               <Animated.View pointerEvents="none" style={[styles.fade, styles.fadeTop, topFadeStyle]}>
                 <LinearGradient colors={[SHEET_BG, SHEET_BG_CLEAR]} style={StyleSheet.absoluteFill} />

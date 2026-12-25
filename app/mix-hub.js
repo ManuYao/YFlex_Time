@@ -32,6 +32,7 @@ import { shouldStashMix } from '../lib/mixes';
 import { findLibraryMatch } from '../lib/mixIdentity';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
 
@@ -165,7 +166,7 @@ export default function MixHub() {
           />
         </View>
 
-        <Animated.ScrollView
+        <AnimatedSoftScrollView
           {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
@@ -342,7 +343,7 @@ export default function MixHub() {
             </PressTap>
           </RevealBox>
           </ScrollRevealScope>
-        </Animated.ScrollView>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
 
       {/* Feuilles hors SafeAreaView : elles ajoutent elles-mêmes la zone sûre du bas. */}

@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import PressTap from '../common/PressTap';
 import { haptic } from '../../hooks/useHaptic';
@@ -10,6 +10,7 @@ import { formatMaxLoad } from '../../lib/maxLoadShape';
 import { scaled, useUiScale } from '../../lib/responsive';
 import { SOFT_EDGE } from '../../lib/softEdge';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import SoftScrollView from '../common/SoftScroll';
 
 const VALUE_SIZE = 128;
 
@@ -33,7 +34,7 @@ export default function OnboardingMaxLoad({ width, kg, onStep, onType }) {
 
   return (
     <View style={{ width }}>
-      <ScrollView
+      <SoftScrollView
         fadingEdgeLength={SOFT_EDGE}
         style={styles.scroll}
         nestedScrollEnabled
@@ -85,7 +86,7 @@ export default function OnboardingMaxLoad({ width, kg, onStep, onType }) {
             </PressTap>
           </View>
         </View>
-      </ScrollView>
+      </SoftScrollView>
     </View>
   );
 }

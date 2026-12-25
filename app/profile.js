@@ -87,6 +87,7 @@ import { loadMaxLoad, saveMaxLoad } from '../lib/maxLoad';
 import { loadLoadHistory } from '../lib/loadHistory';
 import { claimPseudo, PSEUDO_TAKEN_TEXT } from '../lib/pseudos';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 /**
  * Hub Profil — remplace l'accès direct aux Paramètres depuis l'accueil.
@@ -494,7 +495,7 @@ function ProfileContent() {
             </View>
 
             <View style={styles.body}>
-            <Animated.ScrollView
+            <AnimatedSoftScrollView
               style={styles.list}
               contentContainerStyle={[styles.listContent, editMode && styles.listContentEditing]}
               showsVerticalScrollIndicator={false}
@@ -674,7 +675,7 @@ function ProfileContent() {
               </WipeReveal>
               )}
               </ScrollRevealScope>
-            </Animated.ScrollView>
+            </AnimatedSoftScrollView>
 
             {/* Rubriques rappelées depuis le titre une fois la page défilée (ProfileTitleMenu.js). */}
             <ProfileTitlePanel

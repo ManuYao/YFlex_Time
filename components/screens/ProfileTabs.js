@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   interpolateColor,
   useAnimatedStyle,
@@ -14,6 +14,7 @@ import { MOTION } from '../../lib/motionRules';
 import { haptic } from '../../hooks/useHaptic';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { useProfileStill } from './profileMotion';
+import SoftScrollView from '../common/SoftScroll';
 
 // Les trois rubriques du Profil (refonte du 08/12/2026) : une page courte par sujet au lieu
 // d'une seule très longue.
@@ -120,9 +121,9 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
 
   // Version serrée (Analyse avancée : 5 rubriques) : sur un petit téléphone la rangée défile au lieu de déborder.
   return compact ? (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} bounces={false} overScrollMode="never" fadingEdgeLength={20}>
+    <SoftScrollView horizontal showsHorizontalScrollIndicator={false} bounces={false} overScrollMode="never" fadingEdgeLength={20}>
       {row}
-    </ScrollView>
+    </SoftScrollView>
   ) : (
     row
   );

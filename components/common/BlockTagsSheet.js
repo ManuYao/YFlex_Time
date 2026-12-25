@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View, ScrollView } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import BottomSheet from './BottomSheet';
 import PressTap from './PressTap';
@@ -14,6 +14,7 @@ import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 import { categoryChip } from '../../lib/exercises';
 import { tagDetailText } from '../../lib/blockCardShape';
 import { sortTagsByIds } from '../../lib/planning';
+import SoftScrollView from './SoftScroll';
 
 // L'ordre s'écrit une fois, un instant après la dernière flèche (jamais à chaque appui), ou tout de suite dès
 // qu'on fait autre chose : terminer, ouvrir une fiche, ajouter, emporter, fermer.
@@ -130,7 +131,7 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
             )}
           </View>
 
-          <ScrollView
+          <SoftScrollView
             style={{ maxHeight: Math.round(screenH * 0.55) }}
             contentContainerStyle={styles.list}
             showsVerticalScrollIndicator={false}
@@ -208,7 +209,7 @@ export default function BlockTagsSheet({ screenH, blockName, tags, adviceByTag, 
                 <Text style={styles.add}>Ajouter un exercice</Text>
               </PressTap>
             )}
-          </ScrollView>
+          </SoftScrollView>
           {canOrder && (
             <Text style={styles.hint} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {moveId ? 'Déplace-le avec les flèches, puis touche ✓' : 'Maintiens un exercice pour changer l\'ordre'}

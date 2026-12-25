@@ -15,6 +15,7 @@ import { SPACE } from '../lib/spacing';
 import { getTokens } from '../lib/tokens';
 import { useHaptic } from '../hooks/useHaptic';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 /**
  * "Voir plus" depuis HowToSheet — une vraie page (pas une feuille) pour aller
@@ -46,7 +47,7 @@ export default function ModeGuide() {
           <View style={styles.topBarGhost} />
         </View>
 
-        <Animated.ScrollView
+        <AnimatedSoftScrollView
           {...revealScroll.scrollProps}
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
@@ -78,7 +79,7 @@ export default function ModeGuide() {
               </Text>
             </RevealBox>
           </ScrollRevealScope>
-        </Animated.ScrollView>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

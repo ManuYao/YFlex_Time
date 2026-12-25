@@ -61,6 +61,7 @@ import { useLongPress } from '../../hooks/useLongPress';
 import ChipRow from '../common/ChipRow';
 import HistorySkeleton from './HistorySkeleton';
 import EmptyState from '../common/EmptyState';
+import { AnimatedSoftScrollView } from '../common/SoftScroll';
 
 // « JEU » = les parties du menu Jeux (lib/gameHistory.js) : un jeu reste un exercice.
 const FILTERS = ['TOUS', 'AMRAP', 'BASIC', 'EMOM', 'TABATA', 'MIX', GAME_HISTORY_NAME];
@@ -242,7 +243,7 @@ function HistoryPage({
           qu'une échelle et des opacités, et lit l'écouteur du Défilement (un seul). */}
       <CollapsingTitle scrollY={revealScroll.scrollY} title="Mon historique" style={styles.titleRow} />
 
-      <Animated.ScrollView
+      <AnimatedSoftScrollView
         {...revealScroll.scrollProps}
         style={styles.list}
         contentContainerStyle={styles.listContent}
@@ -391,7 +392,7 @@ function HistoryPage({
         )}
         </ScrollRevealGroup>
       </ScrollRevealScope>
-      </Animated.ScrollView>
+      </AnimatedSoftScrollView>
 
       <View style={[styles.bottom, { paddingBottom: 8 + insets.bottom }]}>
         <PageDots count={2} activeIndex={pageIndex} onSelect={onSelectPage} />

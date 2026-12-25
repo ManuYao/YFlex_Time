@@ -65,6 +65,7 @@ import { DAYS, loadPlanning, onPlanningPersisted } from '../lib/planning';
 import { findProgressionAdvice } from '../lib/progression';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 // Les conseils sont réservés à Premium : la même porte que la courbe d'un bloc et celle du Profil
 // (lib/premiumFeatures.js). Tout le reste de la page est gratuit.
@@ -198,7 +199,7 @@ export default function BlockMatch() {
           </View>
 
           <View style={styles.body}>
-            <Animated.ScrollView
+            <AnimatedSoftScrollView
               {...revealScroll.scrollProps}
               fadingEdgeLength={SOFT_EDGE}
               style={styles.list}
@@ -259,7 +260,7 @@ export default function BlockMatch() {
                   </WipeReveal>
                 )}
               </ScrollRevealScope>
-            </Animated.ScrollView>
+            </AnimatedSoftScrollView>
 
             {!skeletonGone && (
               <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>

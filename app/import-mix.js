@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
@@ -17,6 +17,7 @@ import { BOTTOM_GAP, PAIR_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens'
 import { useTimers } from '../contexts/TimersContext';
 import { haptic } from '../hooks/useHaptic';
 import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const ACCENT = '#9575FF'; // couleur MIX, cf. lib/timers-config.js
 
@@ -113,7 +114,7 @@ export default function ImportMix() {
           <View style={{ width: ROUND_SIZE.nav }} />
         </View>
 
-        <ScrollView fadingEdgeLength={SOFT_EDGE} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <SoftScrollView fadingEdgeLength={SOFT_EDGE} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <View style={styles.nameRow}>
             <MixColorBar color={mix.color} height={26} style={styles.nameBar} />
             <Text style={[styles.name, styles.nameText]} numberOfLines={2}>{mix.name}</Text>
@@ -156,7 +157,7 @@ export default function ImportMix() {
               );
             })}
           </View>
-        </ScrollView>
+        </SoftScrollView>
 
         <View style={styles.actions}>
           <Button

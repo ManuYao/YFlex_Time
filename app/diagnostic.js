@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -57,6 +57,7 @@ import {
   setMemoryBadge,
 } from '../lib/memoryProbe';
 import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 /**
  * Paramètres › Mémoire : mesure en direct de la mémoire du CODE de l'app, pour
@@ -178,7 +179,7 @@ export default function Diagnostic() {
           <View style={styles.ghost} />
         </View>
 
-        <ScrollView
+        <SoftScrollView
           fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
@@ -610,7 +611,7 @@ export default function Diagnostic() {
             code ; la mémoire totale de l'app (images, sons, animations) viendra avec une
             prochaine version de l'application.
           </Text>
-        </ScrollView>
+        </SoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );
