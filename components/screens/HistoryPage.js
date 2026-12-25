@@ -50,6 +50,8 @@ import {
   defaultTimeScope,
   formatSessionTime,
   formatMixBreakdown,
+  historyReadStamp,
+  isHistoryStampFresh,
 } from '../../lib/history';
 import { formatClock } from '../../lib/formatters';
 import { fonts } from '../../lib/fonts';
@@ -136,11 +138,18 @@ function HistoryPage({
 
   useEffect(() => clearScopeTimers, []);
 
+  // Relue à chaque retour sur la page seulement si elle a pu changer (lot 11, fluidité, 25/12/2026 ; lib/history.js) :
+  // sinon toute la liste se refaisait pendant la transition au retour d'une fiche de séance ou des réglages.
+  const stampRef = useRef(null);
   useFocusEffect(
     useCallback(() => {
+      if (isHistoryStampFresh(stampRef.current)) return undefined;
+      const stamp = historyReadStamp();
       let cancelled = false;
       loadHistory().then((list) => {
-        if (!cancelled) setSessions(list);
+        if (cancelled) return;
+        stampRef.current = stamp;
+        setSessions(list);
       });
       return () => {
         cancelled = true;
