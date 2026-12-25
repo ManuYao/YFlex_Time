@@ -1141,7 +1141,7 @@ const styles = StyleSheet.create({
   metaDot: {
     fontFamily: fonts.monoRegular,
     fontSize: 11,
-    color: 'rgba(255,255,255,0.30)',
+    color: 'rgba(255,255,255,0.50)',
   },
   cardAction: {
     marginTop: SPACE.lg,

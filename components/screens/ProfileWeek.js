@@ -397,7 +397,7 @@ const styles = StyleSheet.create({
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   toneChip: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   toneGlyph: { fontFamily: fonts.sansExtraBold, fontSize: 13, lineHeight: 16, includeFontPadding: false },
-  insightNoteSmall: { fontSize: 11, color: 'rgba(255,255,255,0.38)', flexShrink: 1 },
+  insightNoteSmall: { fontSize: 11, color: 'rgba(255,255,255,0.50)', flexShrink: 1 },
   insightNote: {
     fontFamily: fonts.sansMedium,
     fontSize: 12,

@@ -1,12 +1,12 @@
 import { forwardRef, useCallback, useRef, useState } from 'react';
-import { ScrollView } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { SOFT_EDGE, softEdgesFor } from '../../lib/softEdge';
+import { SOFT_EDGE, softEdgesFor, topRoom } from '../../lib/softEdge';
 
 /**
- * Bords doux qui suivent le défilement (25/12/2026) : en haut, une brume légère même au repos, pleine
- * dès qu'on fait défiler ; en bas, seulement s'il reste quelque chose à voir. Voir lib/softEdge.js.
+ * Bords doux (25/12/2026) : en haut, la brume progressive même au repos (le contenu descend de quelques
+ * points pour rester lisible) ; en bas, seulement s'il reste quelque chose à voir. Voir lib/softEdge.js.
  *
  *  - `SoftScrollView` remplace `ScrollView` (mêmes props ; `fadingEdgeLength` = longueur maximale) ;
  *  - `AnimatedSoftScrollView` remplace `Animated.ScrollView` (le `onScroll` animé continue de marcher) ;
@@ -16,13 +16,16 @@ export function useSoftEdges(max = SOFT_EDGE, horizontal = false) {
   const measure = useRef({ offset: 0, viewport: 0, content: 0 });
   const maxRef = useRef(max);
   maxRef.current = max;
+  // Pas de brume au repos sur une rangée horizontale : sa première puce resterait à demi effacée.
+  const restRef = useRef(max);
+  restRef.current = horizontal ? 0 : max;
   // Dès la première image : la brume du haut (sans elle, elle apparaîtrait après coup).
   const last = useRef(null);
-  if (last.current === null) last.current = softEdgesFor({ max });
+  if (last.current === null) last.current = softEdgesFor({ max, rest: restRef.current });
   const [edges, setEdges] = useState(last.current);
 
   const update = useCallback(() => {
-    const next = softEdgesFor({ ...measure.current, max: maxRef.current });
+    const next = softEdgesFor({ ...measure.current, max: maxRef.current, rest: restRef.current });
     // Comparé avant d'écrire : un défilement ne redessine rien tant que les bords ne changent pas.
     if (next.start === last.current.start && next.end === last.current.end) return;
     last.current = next;
@@ -67,6 +70,13 @@ export function useSoftEdges(max = SOFT_EDGE, horizontal = false) {
   return { fadingEdgeLength: edges, setOffset, onScroll, onLayout, onContentSizeChange };
 }
 
+// Contenu descendu de `room` points sous la brume, en plus de la marge haute déjà prévue par l'écran.
+function withTopRoom(style, room) {
+  const flat = StyleSheet.flatten(style) || {};
+  const base = flat.paddingTop ?? flat.paddingVertical ?? flat.padding ?? 0;
+  return typeof base === 'number' ? [style, { paddingTop: base + room }] : style;
+}
+
 const SoftScrollView = forwardRef(function SoftScrollView(
   {
     fadingEdgeLength = SOFT_EDGE,
@@ -75,6 +85,7 @@ const SoftScrollView = forwardRef(function SoftScrollView(
     onLayout,
     onContentSizeChange,
     scrollEventThrottle = 32,
+    contentContainerStyle,
     ...props
   },
   ref
@@ -85,6 +96,11 @@ const SoftScrollView = forwardRef(function SoftScrollView(
       ref={ref}
       {...props}
       horizontal={horizontal}
+      contentContainerStyle={
+        horizontal || !fadingEdgeLength
+          ? contentContainerStyle
+          : withTopRoom(contentContainerStyle, topRoom(fadingEdgeLength))
+      }
       scrollEventThrottle={scrollEventThrottle}
       fadingEdgeLength={soft.fadingEdgeLength}
       onScroll={(e) => {

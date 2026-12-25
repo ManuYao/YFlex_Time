@@ -904,7 +904,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 12.5,
     fontStyle: 'italic',
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
   },
   // Actions du commentaire : un peu plus grandes (12) pour se lire et se toucher à l'aise.
   actions: {

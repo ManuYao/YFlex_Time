@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.monoBold,
     fontSize: 9,
     letterSpacing: 1.6,
-    color: 'rgba(255,255,255,0.32)',
+    color: 'rgba(255,255,255,0.50)',
     marginTop: 6,
   },
   caption: {

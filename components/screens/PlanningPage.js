@@ -1473,7 +1473,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 12,
     lineHeight: 17,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
     marginTop: -SPACE.md,
     marginBottom: SPACE.xl,
   },
