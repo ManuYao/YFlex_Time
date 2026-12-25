@@ -10,8 +10,11 @@ import { useNavigation } from 'expo-router';
  *
  * Hors d'un écran de navigation (composant posé dans la racine), l'écran est toujours considéré comme
  * actif : le hook ne lève jamais.
+ *
+ * `enabled` (vrai par défaut) : à faux, le hook n'écoute rien et rend toujours vrai. Pour un composant répété dont un seul
+ * exemplaire anime quelque chose (l'anneau de la carte active de l'accueil) : les autres ne se refont pas à chaque navigation.
  */
-export default function useScreenActive() {
+export default function useScreenActive(enabled = true) {
   let navigation = null;
   try {
     navigation = useNavigation();
@@ -22,7 +25,7 @@ export default function useScreenActive() {
   const [foreground, setForeground] = useState(AppState.currentState === 'active');
 
   useEffect(() => {
-    if (!navigation || typeof navigation.addListener !== 'function') return undefined;
+    if (!enabled || !navigation || typeof navigation.addListener !== 'function') return undefined;
     setFocused(typeof navigation.isFocused === 'function' ? navigation.isFocused() : true);
     const offFocus = navigation.addListener('focus', () => setFocused(true));
     const offBlur = navigation.addListener('blur', () => setFocused(false));
@@ -30,12 +33,14 @@ export default function useScreenActive() {
       offFocus();
       offBlur();
     };
-  }, [navigation]);
+  }, [navigation, enabled]);
 
   useEffect(() => {
+    if (!enabled) return undefined;
+    setForeground(AppState.currentState === 'active');
     const sub = AppState.addEventListener('change', (state) => setForeground(state === 'active'));
     return () => sub.remove();
-  }, []);
+  }, [enabled]);
 
-  return focused && foreground;
+  return !enabled || (focused && foreground);
 }

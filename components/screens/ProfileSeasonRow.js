@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
@@ -8,10 +8,12 @@ import Animated, {
   useSharedValue,
   withDelay,
   withRepeat,
+  withSequence,
   withTiming,
 } from 'react-native-reanimated';
 
 import PressTap from '../common/PressTap';
+import useScreenActive from '../../hooks/useScreenActive';
 import { AMBIANCES } from '../../lib/ambiance';
 import { fonts } from '../../lib/fonts';
 import { latestRecapRange } from '../../lib/seasonRecap';
@@ -29,18 +31,44 @@ const BREATH_SCALE = 1.06;
 const BREATH_DRIFT = -7;
 const BREATH_MS = 7000;
 
+const breathLoop = () =>
+  withRepeat(withTiming(1, { duration: BREATH_MS, easing: Easing.inOut(Easing.sin) }), -1, true);
+
 function GhostWord({ text, delay }) {
   const still = useProfileStill();
   const p = useSharedValue(still ? 1 : 0);
   const breath = useSharedValue(0);
+  // Le Profil reste monté sous les pages qu'il ouvre (trophées, sportifs, analyse…) : la respiration s'y arrête et reprend
+  // au retour (lot 11, fluidité, 25/12/2026).
+  const screenOn = useScreenActive();
+  const screenOnRef = useRef(screenOn);
+  screenOnRef.current = screenOn;
+  const started = useRef(false);
+  const paused = useRef(false);
   // L'arrivée du mot ne part qu'une fois l'écran révélé (components/screens/profileMotion.js), pas derrière le squelette.
   useArrivalPlay(() => {
+    started.current = true;
     p.value = withDelay(delay, withTiming(1, { duration: 1100, easing: easeImpact }));
-    breath.value = withDelay(
-      delay + 1100,
-      withRepeat(withTiming(1, { duration: BREATH_MS, easing: Easing.inOut(Easing.sin) }), -1, true),
-    );
+    if (!screenOnRef.current) {
+      paused.current = true;
+      return;
+    }
+    breath.value = withDelay(delay + 1100, breathLoop());
   }, delay + 1200);
+  useEffect(() => {
+    if (still || !started.current) return;
+    if (!screenOn) {
+      // Écran caché : la respiration se fige (rien ne se voit).
+      paused.current = true;
+      cancelAnimation(breath);
+      return;
+    }
+    if (paused.current) {
+      // Retour : le mot revient lentement au repos, puis respire de nouveau (pas de saut de taille).
+      paused.current = false;
+      breath.value = withSequence(withTiming(0, { duration: 1200, easing: Easing.inOut(Easing.sin) }), breathLoop());
+    }
+  }, [screenOn, still]);
   // La boucle de respiration s'arrête quand l'écran est quitté.
   useEffect(
     () => () => {

@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { FLAME_INNER, FLAME_OUTER, splitColor } from './AppIcon';
+import useScreenActive from '../../hooks/useScreenActive';
 
 /**
  * Flamme de série de l'accueil (StreakBadge) : plus la série grandit, plus
@@ -45,9 +46,12 @@ export default function StreakFlame({ heat, min, max, outline = '#FFFFFF', gradi
   const cfg = LEVELS[level];
   const { hex, alpha } = splitColor(outline);
   const flicker = useSharedValue(0);
+  // L'accueil reste monté sous les pages qu'on ouvre : la flamme ne vacille que s'il est à l'écran (lot 11, fluidité,
+  // 25/12/2026). Seule une flamme du palier 4 écoute le focus. Arrêtée, elle se pose (0,8 dp : invisible).
+  const screenOn = useScreenActive(level >= 4);
 
   useEffect(() => {
-    if (level < 4) {
+    if (level < 4 || !screenOn) {
       cancelAnimation(flicker);
       flicker.value = 0;
       return undefined;
@@ -66,7 +70,7 @@ export default function StreakFlame({ heat, min, max, outline = '#FFFFFF', gradi
       false
     );
     return () => cancelAnimation(flicker);
-  }, [level]);
+  }, [level, screenOn]);
 
   const flickerStyle = useAnimatedStyle(() => ({
     transform: [

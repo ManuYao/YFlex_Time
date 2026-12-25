@@ -57,6 +57,7 @@ import { SURFACE_END, SURFACE_HIGHLIGHT, SURFACE_START, softSurface, tint } from
 import { SOFT_EDGE } from '../../lib/softEdge';
 import { D, easeImpact, popIn, popOut } from '../../lib/animations';
 import { useHaptic } from '../../hooks/useHaptic';
+import useScreenActive from '../../hooks/useScreenActive';
 import { useLongPress } from '../../hooks/useLongPress';
 import ChipRow from '../common/ChipRow';
 import HistorySkeleton from './HistorySkeleton';
@@ -118,7 +119,6 @@ function HistoryPage({
   const [visibleDays, setVisibleDays] = useState(DAYS_PER_PAGE);
   // null = affichage par défaut ; 'day' / 'week' = étape du carrousel.
   const [scope, setScope] = useState(null);
-  const [shimmerTick, setShimmerTick] = useState(0);
 
   // Carrousel des cartes de tête : une seule séquence à la fois.
   const scopeTimers = useRef([]).current;
@@ -134,13 +134,7 @@ function HistoryPage({
     scopeTimers.push(setTimeout(() => setScope(null), SCOPE_STEP_MS * 2));
   };
 
-  useEffect(() => {
-    const id = setInterval(() => setShimmerTick((n) => n + 1), SHIMMER_EVERY_MS);
-    return () => {
-      clearInterval(id);
-      clearScopeTimers();
-    };
-  }, []);
+  useEffect(() => clearScopeTimers, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -254,36 +248,42 @@ function HistoryPage({
       <ScrollRevealScope scroll={revealScroll}>
       <CollapsingSubtitle scrollY={revealScroll.scrollY} text={subtitle} style={styles.subtitleLine} />
       <View style={styles.heroRow}>
-        <HeroStat
-          label="CHRONOS"
-          value={loaded ? String(countTotals.count) : '–'}
-          count={loaded ? countTotals.count : null}
-          caption={SCOPE_CAPTION[countScope]}
-          color="#FFFFFF"
-          shimmerKey={shimmerTick}
-          pulseKey={scope}
-          onLongPress={startScopeCarousel}
-        />
-        <HeroStat
-          label="TEMPS"
-          value={loaded ? timeTotals.timeLabel : '–'}
-          caption={SCOPE_CAPTION[timeScope]}
-          color="#1FC777"
-          shimmerKey={shimmerTick}
-          pulseKey={scope}
-          onLongPress={startScopeCarousel}
-        />
-        <HeroStat
-          label="STREAK"
-          value={loaded ? String(streak) : '–'}
-          count={loaded ? streak : null}
-          unit={loaded ? 'j' : undefined}
-          caption={loaded && streak > 0 ? `IL TE RESTE ${streakLeft} J` : "D'AFFILÉE"}
-          color="#FFC933"
-          shimmerKey={shimmerTick}
-          pulseKey={scope}
-          onLongPress={startScopeCarousel}
-        />
+        <ShimmerClock visible={pageIndex === 0}>
+          {(shimmerTick) => (
+            <>
+              <HeroStat
+                label="CHRONOS"
+                value={loaded ? String(countTotals.count) : '–'}
+                count={loaded ? countTotals.count : null}
+                caption={SCOPE_CAPTION[countScope]}
+                color="#FFFFFF"
+                shimmerKey={shimmerTick}
+                pulseKey={scope}
+                onLongPress={startScopeCarousel}
+              />
+              <HeroStat
+                label="TEMPS"
+                value={loaded ? timeTotals.timeLabel : '–'}
+                caption={SCOPE_CAPTION[timeScope]}
+                color="#1FC777"
+                shimmerKey={shimmerTick}
+                pulseKey={scope}
+                onLongPress={startScopeCarousel}
+              />
+              <HeroStat
+                label="STREAK"
+                value={loaded ? String(streak) : '–'}
+                count={loaded ? streak : null}
+                unit={loaded ? 'j' : undefined}
+                caption={loaded && streak > 0 ? `IL TE RESTE ${streakLeft} J` : "D'AFFILÉE"}
+                color="#FFC933"
+                shimmerKey={shimmerTick}
+                pulseKey={scope}
+                onLongPress={startScopeCarousel}
+              />
+            </>
+          )}
+        </ShimmerClock>
       </View>
 
       {/* Bande de répartition : n'apparaît que pendant le carrousel — AUCUNE
@@ -399,6 +399,22 @@ function HistoryPage({
       </View>
     </View>
   );
+}
+
+// Horloge de la brillance des 3 cartes du haut (une fois à l'ouverture, puis toutes les 30 s). Elle vit ICI et pas dans
+// HistoryPage : avant, chaque rappel refaisait toute la page (liste, série, totaux), même cachée derrière le Planning ou une
+// autre page (lot 11, fluidité, 25/12/2026). Maintenant seules les 3 cartes se refont, et seulement quand la page est à
+// l'écran (`visible` = page du pager affichée, useScreenActive = écran au premier plan).
+function ShimmerClock({ visible, children }) {
+  const [tick, setTick] = useState(0);
+  const screenOn = useScreenActive();
+  const running = visible && screenOn;
+  useEffect(() => {
+    if (!running) return undefined;
+    const id = setInterval(() => setTick((n) => n + 1), SHIMMER_EVERY_MS);
+    return () => clearInterval(id);
+  }, [running]);
+  return children(tick);
 }
 
 // Taille maxi du grand chiffre des cartes du haut ; place gardée pour l'unité (« j ») à côté du chiffre.
