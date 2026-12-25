@@ -7,7 +7,7 @@ import MiniCurve from './MiniCurve';
 import { SkeletonBlock, SkeletonGroup } from './Skeleton';
 import { fonts } from '../../lib/fonts';
 import { SPACE } from '../../lib/spacing';
-import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import { SOFT_EDGE_SHEET, topRoom } from '../../lib/softEdge';
 import { categoryChip } from '../../lib/exercises';
 import { rowText } from '../../lib/blockCardShape';
 
@@ -67,6 +67,7 @@ export default function BlockEvolutionSheet({ screenH, blockName, rows, loaded, 
             keyExtractor={(r) => r.key}
             renderItem={({ item, index }) => <EvolutionRow row={item} first={index === 0} />}
             style={{ maxHeight: Math.round(screenH * 0.6) }}
+            contentContainerStyle={styles.listRoom}
             initialNumToRender={6}
             maxToRenderPerBatch={6}
             windowSize={5}
@@ -85,6 +86,10 @@ export default function BlockEvolutionSheet({ screenH, blockName, rows, loaded, 
 }
 
 const styles = StyleSheet.create({
+  // Place sous la brume du haut (lib/softEdge.js).
+  listRoom: {
+    paddingTop: topRoom(SOFT_EDGE_SHEET),
+  },
   kicker: {
     fontFamily: fonts.sansBold,
     fontSize: 10,

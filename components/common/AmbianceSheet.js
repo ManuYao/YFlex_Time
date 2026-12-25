@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 11.5,
     lineHeight: 16,
-    color: 'rgba(255,255,255,0.38)',
+    color: 'rgba(255,255,255,0.50)',
     marginTop: SPACE.lg,
   },
   cta: {

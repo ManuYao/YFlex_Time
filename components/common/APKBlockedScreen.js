@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   versionArrow: {
     fontFamily: fonts.sansBold,
     fontSize: 18,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
   },
 
   // Placement seulement : le rendu des boutons vient de Button
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 17,
     textAlign: 'center',
-    color: 'rgba(255,255,255,0.38)',
+    color: 'rgba(255,255,255,0.50)',
     marginTop: SPACE.lg,
   },
 });

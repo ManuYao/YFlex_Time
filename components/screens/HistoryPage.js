@@ -866,7 +866,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 10.5,
     letterSpacing: 1,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
     textAlign: 'center',
   },
 
@@ -911,7 +911,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.monoRegular,
     fontSize: 10,
     letterSpacing: 1.2,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
   },
   groupLabel: {
     fontFamily: fonts.sansBold,

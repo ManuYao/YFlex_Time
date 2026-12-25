@@ -106,7 +106,7 @@ import { isPlanningLinkDead, syncMixToPlanning } from '../lib/planningLink';
 import { unlinkFromPlanning } from '../lib/planningMix';
 import { MIX_EDIT_GATE } from '../lib/premiumFeatures';
 import { useAuth } from '../contexts/AuthContext';
-import { SOFT_EDGE } from '../lib/softEdge';
+import { SOFT_EDGE, SOFT_EDGE_ROOM } from '../lib/softEdge';
 import { useSoftEdges } from '../components/common/SoftScroll';
 import { SPACE } from '../lib/spacing';
 
@@ -2451,6 +2451,8 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: SPACE.xl,
+    // Place sous la brume du haut (lib/softEdge.js).
+    paddingTop: SOFT_EDGE_ROOM,
     paddingBottom: SPACE.xl,
   },
   // Entrées « Publier » / « Parcourir le fil » au bas de la liste des blocs.
@@ -2629,7 +2631,7 @@ const styles = StyleSheet.create({
   sectionHint: {
     fontFamily: fonts.sansMedium,
     fontSize: 10,
-    color: 'rgba(255,255,255,0.30)',
+    color: 'rgba(255,255,255,0.50)',
   },
 
   row: {

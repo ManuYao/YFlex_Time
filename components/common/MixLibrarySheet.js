@@ -680,7 +680,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   dayCellNameLocked: {
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.45)',
   },
   dayCellCount: {
     fontFamily: fonts.monoBold,

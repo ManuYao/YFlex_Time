@@ -292,7 +292,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.monoBold,
     fontSize: 11,
     letterSpacing: 1,
-    color: 'rgba(255,255,255,0.38)',
+    color: 'rgba(255,255,255,0.50)',
   },
   title: {
     fontFamily: fonts.display,
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.monoBold,
     fontSize: 9.5,
     letterSpacing: 1.6,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
     marginBottom: 4,
   },
   historyText: {

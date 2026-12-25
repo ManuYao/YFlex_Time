@@ -278,7 +278,7 @@ const styles = StyleSheet.create({
   rowIndex: {
     fontFamily: fonts.monoBold,
     fontSize: 11,
-    color: 'rgba(255,255,255,0.30)',
+    color: 'rgba(255,255,255,0.50)',
   },
 
   errorBody: {

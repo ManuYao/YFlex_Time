@@ -1244,7 +1244,7 @@ const styles = StyleSheet.create({
   chevron: {
     fontFamily: fonts.sansBold,
     fontSize: 18,
-    color: 'rgba(255,255,255,0.30)',
+    color: 'rgba(255,255,255,0.50)',
   },
   // Ligne dépliée : la flèche pointe vers le bas.
   chevronOpen: {

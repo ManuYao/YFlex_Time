@@ -207,7 +207,7 @@ const styles = StyleSheet.create({
   // Même flèche que les lignes dépliantes des Paramètres.
   chevron: {
     fontSize: 22,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
   },
   chevronOpen: {
     transform: [{ rotate: '90deg' }],

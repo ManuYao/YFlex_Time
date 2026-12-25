@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   disclaimer: {
     fontFamily: fonts.sansMedium,
     fontSize: 10,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
     textAlign: 'center',
     marginTop: 14,
     lineHeight: 15,
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   resetLink: {
     fontFamily: fonts.sansMedium,
     fontSize: 11,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
     textDecorationLine: 'underline',
   },
 });
