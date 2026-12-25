@@ -132,6 +132,7 @@ import { useScreenReady } from '../hooks/useScreenReady';
 import { resolveStartIndex } from '../lib/smartStart';
 import { useLongPress } from '../hooks/useLongPress';
 import { useLightLevel, slowFactor } from '../lib/lightMode';
+import useScreenActive from '../hooks/useScreenActive';
 import { useCooldown } from '../hooks/useCooldown';
 import { usePremium } from '../hooks/usePremium';
 
@@ -1826,22 +1827,43 @@ function EmberField({ color, heatCount, slow = false }) {
       }),
     [count, baseDuration]
   );
+  // L'accueil reste monté sous le Menu, le Profil, le constructeur… (la pile ne démonte rien) : sans ça, les braises
+  // continuaient à tourner derrière l'écran affiché (lot 11, fluidité, 25/12/2026). Lu ici, une fois pour toutes les braises,
+  // et pas dans HomeScreen (un changement d'état y referait tout l'accueil au moment de la navigation).
+  const run = useScreenActive();
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {embers.map((e) => (
-        <Ember key={e.id} {...e} color={color} />
+        <Ember key={e.id} {...e} color={color} run={run} />
       ))}
     </View>
   );
 }
 
-function Ember({ id, xPct, yPct, size, drift, duration, delay, peakOpacity, color }) {
+function Ember({ id, xPct, yPct, size, drift, duration, delay, peakOpacity, color, run = true }) {
   const translateY = useSharedValue(0);
   const opacity = useSharedValue(0);
   const scale = useSharedValue(1);
+  const wasPaused = useRef(false);
 
   useEffect(() => {
+    if (!run) {
+      // Écran caché : la braise s'éteint en douceur (l'accueil est encore visible pendant le glissé de la page qui
+      // s'ouvre), puis plus rien ne tourne. Au retour, elle repart de zéro, comme à la première arrivée.
+      wasPaused.current = true;
+      cancelAnimation(translateY);
+      cancelAnimation(scale);
+      opacity.value = withTiming(0, { duration: 300, easing: easeInOut });
+      return () => cancelAnimation(opacity);
+    }
+    if (wasPaused.current) {
+      // Invisible (la braise est éteinte) ; sans ça, la boucle repartirait de la position figée.
+      wasPaused.current = false;
+      translateY.value = 0;
+      scale.value = 1;
+      opacity.value = 0;
+    }
     translateY.value = withDelay(
       delay,
       withRepeat(withTiming(-drift, { duration, easing: easeInOut }), -1, false)
@@ -1875,7 +1897,7 @@ function Ember({ id, xPct, yPct, size, drift, duration, delay, peakOpacity, colo
       cancelAnimation(opacity);
       cancelAnimation(scale);
     };
-  }, [delay, duration, drift, peakOpacity]);
+  }, [delay, duration, drift, peakOpacity, run]);
 
   const animStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
@@ -1913,15 +1935,15 @@ function Ember({ id, xPct, yPct, size, drift, duration, delay, peakOpacity, colo
 /* ─────────────────────────────────────────────────────────────────
    (B+C) Top bar — status + tag central + boutons ronds
    ────────────────────────────────────────────────────────────────*/
-function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, isLaunching }) {
-  // (V) Fenêtre réduite : la ligne « FLEX TIMER » n'apporte rien, elle prend
-  // ~22 dp qui reviennent au bouton Lancer (voir lib/responsive.js).
-  const isReducedWindow = useLayoutLevel() !== 'full';
+// Point qui pulse devant « FLEX TIMER ». À part de TopBar : il s'arrête quand l'accueil est caché (useScreenActive) sans
+// que la barre entière se refasse à chaque navigation (lot 11, fluidité, 25/12/2026).
+function StatusDot({ color }) {
   const dotPulse = useSharedValue(0.4);
   // Mode allégé : pulsation deux fois plus lente au niveau 1, fixe au niveau 2.
   const dotFactor = slowFactor(useLightLevel());
+  const screenOn = useScreenActive();
   useEffect(() => {
-    if (dotFactor == null) {
+    if (dotFactor == null || !screenOn) {
       dotPulse.value = withTiming(0.7, { duration: D.base });
       return undefined;
     }
@@ -1934,8 +1956,46 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
       false
     );
     return () => cancelAnimation(dotPulse);
-  }, [dotFactor]);
+  }, [dotFactor, screenOn]);
   const dotStyle = useAnimatedStyle(() => ({ opacity: dotPulse.value }));
+  return <Animated.View style={[styles.statusDot, { backgroundColor: color }, dotStyle]} />;
+}
+
+// Flèche du bouton Lancer qui va et vient. À part de BottomBar, pour la même raison que StatusDot.
+function PlayArrow({ color }) {
+  const arrowX = useSharedValue(0);
+  // Mode allégé : va-et-vient deux fois plus lent au niveau 1, flèche fixe au niveau 2.
+  const arrowFactor = slowFactor(useLightLevel());
+  const screenOn = useScreenActive();
+  useEffect(() => {
+    if (arrowFactor == null || !screenOn) {
+      arrowX.value = withTiming(1, { duration: D.base });
+      return undefined;
+    }
+    arrowX.value = withRepeat(
+      withSequence(
+        withTiming(2, { duration: 750 * arrowFactor, easing: easeInOut }),
+        withTiming(0, { duration: 750 * arrowFactor, easing: easeInOut })
+      ),
+      -1,
+      false
+    );
+    return () => cancelAnimation(arrowX);
+  }, [arrowFactor, screenOn]);
+  const arrowStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: arrowX.value }],
+  }));
+  return (
+    <Animated.View style={arrowStyle}>
+      <AppIcon name="play" size={16} color={color} />
+    </Animated.View>
+  );
+}
+
+function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, isLaunching }) {
+  // (V) Fenêtre réduite : la ligne « FLEX TIMER » n'apporte rien, elle prend
+  // ~22 dp qui reviennent au bouton Lancer (voir lib/responsive.js).
+  const isReducedWindow = useLayoutLevel() !== 'full';
 
   // Demandes de suivi en attente : un point sur le bouton Profil.
   const pendingRequests = usePendingRequests();
@@ -1951,9 +2011,7 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
           style={styles.statusBar}
         >
           <View style={styles.statusRight}>
-            <Animated.View
-              style={[styles.statusDot, { backgroundColor: tokens.secondary }, dotStyle]}
-            />
+            <StatusDot color={tokens.secondary} />
             <Text style={[styles.statusText, { color: tokens.tertiary }]}>FLEX TIMER</Text>
           </View>
         </Animated.View>
@@ -2676,9 +2734,12 @@ function BreathingRing({ isActive, t, timerId, size = 320, gap = 24, innerRef, c
   // Mode allégé (lib/lightMode.js) : respiration deux fois plus lente au niveau 1, arrêtée
   // au niveau 2 (`null`). À 0,8 % d'amplitude, l'arrêt ne se voit pas.
   const factor = slowFactor(useLightLevel());
+  // Arrêtée quand l'accueil est caché sous une autre page (lot 11, fluidité, 25/12/2026). Seule la carte active respire et
+  // écoute le focus : les autres anneaux ne se refont pas à chaque navigation.
+  const screenOn = useScreenActive(isActive);
 
   useEffect(() => {
-    if (isActive && factor != null) {
+    if (isActive && screenOn && factor != null) {
       scale.value = withRepeat(
         withSequence(
           withTiming(1.008, { duration: 1750 * factor, easing: easeInOut }),
@@ -2691,7 +2752,7 @@ function BreathingRing({ isActive, t, timerId, size = 320, gap = 24, innerRef, c
       scale.value = withTiming(1, { duration: D.base });
     }
     return () => cancelAnimation(scale);
-  }, [isActive, factor]);
+  }, [isActive, screenOn, factor]);
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -2745,28 +2806,7 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
     ? 'rgba(255,255,255,0.72)'
     : buttonRecipe({ variant: ctaVariant, tone: ctaTone, color: active.color }).textColor;
 
-  // (O) Flèche de lecture qui pulse horizontalement
-  const arrowX = useSharedValue(0);
-  // Mode allégé : va-et-vient deux fois plus lent au niveau 1, flèche fixe au niveau 2.
-  const arrowFactor = slowFactor(useLightLevel());
-  useEffect(() => {
-    if (arrowFactor == null) {
-      arrowX.value = withTiming(1, { duration: D.base });
-      return undefined;
-    }
-    arrowX.value = withRepeat(
-      withSequence(
-        withTiming(2, { duration: 750 * arrowFactor, easing: easeInOut }),
-        withTiming(0, { duration: 750 * arrowFactor, easing: easeInOut })
-      ),
-      -1,
-      false
-    );
-    return () => cancelAnimation(arrowX);
-  }, [arrowFactor]);
-  const arrowStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: arrowX.value }],
-  }));
+  // (O) Flèche de lecture qui pulse horizontalement : PlayArrow (plus haut).
 
   // (Q7) Bottom bar fade quand isLaunching
   const fade = useSharedValue(1);
@@ -2835,9 +2875,7 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
             isLocked ? (
               <AppIcon name="crown" size={15} color={ctaTextColor} />
             ) : (
-              <Animated.View style={arrowStyle}>
-                <AppIcon name="play" size={16} color={ctaTextColor} />
-              </Animated.View>
+              <PlayArrow color={ctaTextColor} />
             )
           }
         >
