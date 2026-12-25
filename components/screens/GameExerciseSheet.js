@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import AppIcon from '../common/AppIcon';
 import BottomSheet from '../common/BottomSheet';
@@ -7,6 +7,7 @@ import Button from '../common/Button';
 import PressTap from '../common/PressTap';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import {
   GAME_EXERCISE_MAX,
   MAX_GAME_EXERCISES,
@@ -23,6 +24,8 @@ import {
   loadGameExercises,
   removeGameExercise,
 } from '../../lib/gameExercisesStore';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from '../common/SoftScroll';
 
 const tint = (hex, alpha) => {
   const n = parseInt(hex.slice(1), 16);
@@ -122,7 +125,8 @@ export default function GameExerciseSheet({ screenH, accent, initial, custom, on
           <Text style={styles.title}>Qu’as-tu fait ?</Text>
           <Text style={styles.hint}>Touche pour choisir ({MAX_GAME_EXERCISES} au maximum).</Text>
 
-          <ScrollView
+          <SoftScrollView
+            fadingEdgeLength={SOFT_EDGE_SHEET}
             ref={scrollRef}
             style={styles.chipsScroll}
             contentContainerStyle={styles.chips}
@@ -136,7 +140,7 @@ export default function GameExerciseSheet({ screenH, accent, initial, custom, on
               return (
                 <View
                   key={label}
-                  style={[styles.chip, on && { backgroundColor: accent, borderColor: accent }]}
+                  style={[styles.chip, on && { backgroundColor: accent }]}
                 >
                   <PressTap
                     onPress={() => touch(label)}
@@ -168,9 +172,9 @@ export default function GameExerciseSheet({ screenH, accent, initial, custom, on
                 </View>
               );
             })}
-          </ScrollView>
+          </SoftScrollView>
 
-          <View style={[styles.addRow, { borderColor: tint(accent, 0.35) }]}>
+          <View style={[styles.addRow, { backgroundColor: tint(accent, 0.1) }]}>
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -241,9 +245,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'stretch',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   chipTap: { justifyContent: 'center' },
   chipMain: { paddingLeft: 16, justifyContent: 'center' },
@@ -260,8 +263,7 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     height: 48,
     borderRadius: 24,
-    borderWidth: 1,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   input: {
     flex: 1,

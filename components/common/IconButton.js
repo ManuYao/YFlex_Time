@@ -73,6 +73,7 @@ function PlainIconButton({
       disabled={disabled}
       tapScale={TAP_SCALE.round}
       onHapticIn={disabled ? undefined : haptic}
+      quietRepeat
       pressValue={press}
       hitSlop={hitSlop}
       accessibilityLabel={accessibilityLabel}
@@ -89,7 +90,8 @@ function PlainIconButton({
             borderRadius: size / 2,
             backgroundColor: r.backgroundColor,
             borderColor: rimColor ?? r.borderColor,
-            borderWidth: r.borderWidth,
+            // Le liseré de l'ambiance de saison reste visible même sur un bouton à plat.
+            borderWidth: rimColor ? Math.max(r.borderWidth, 1) : r.borderWidth,
           },
           !flat && r.inner ? { boxShadow: r.inner } : null,
         ]}

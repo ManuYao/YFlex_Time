@@ -14,6 +14,7 @@ import Animated, {
 
 import { easeImpact } from '../../lib/animations';
 import { useLightLevel, slowFactor } from '../../lib/lightMode';
+import useScreenActive from '../../hooks/useScreenActive';
 
 /**
  * ShineSweep — un reflet de lumière qui traverse un bouton en diagonale, puis
@@ -52,7 +53,10 @@ export default function ShineSweep({
   // Mode allégé (lib/lightMode.js) : niveau 1 = reflet deux fois plus lent et deux fois
   // plus rare ; niveau 2 = plus de reflet. `slow` vaut 1 (normal), 2 (ralenti) ou null (coupé).
   const slow = slowFactor(useLightLevel());
-  const run = active && !reduceMotion && width > 0 && slow != null;
+  // 14/12 : le reflet s'éteint tant que l'écran n'est pas celui qu'on regarde (la pile de navigation garde
+  // les écrans d'avant montés : leurs reflets tournaient derrière, pour rien).
+  const screenOn = useScreenActive();
+  const run = active && screenOn && !reduceMotion && width > 0 && slow != null;
 
   useEffect(() => {
     if (!run) {

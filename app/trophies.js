@@ -1,18 +1,29 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { BlurTargetView } from 'expo-blur';
-import Animated from 'react-native-reanimated';
+import WipeReveal from '../components/common/WipeReveal';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
-import AppIcon from '../components/common/AppIcon';
-import BadgeMedal from '../components/common/BadgeMedal';
 import ModeStatsSheet from '../components/common/ModeStatsSheet';
 import TrophyDetailSheet from '../components/common/TrophyDetailSheet';
-import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
-import { TrophyRing, TrophyChips, NextTrophy, FamilySection, EarnedList, EarnedSkeleton } from '../components/screens/TrophyParts';
+import { SkeletonGroup, SkeletonBlock, SkeletonLayer } from '../components/common/Skeleton';
+import {
+  MetalRing,
+  RingCount,
+  MetalCounts,
+  ClosestCard,
+  RecentRow,
+  CategoryRow,
+  SecretsCard,
+  ShelfTitle,
+  MoreButton,
+} from '../components/screens/TrophyShelf';
 import { useTimers } from '../contexts/TimersContext';
 import { usePremium } from '../hooks/usePremium';
 import { useScreenReady } from '../hooks/useScreenReady';
@@ -21,22 +32,25 @@ import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { loadHistory } from '../lib/history';
 import { loadTrophyEvaluation } from '../lib/trophyLoader';
-import { TROPHY_FAMILIES } from '../lib/trophyCatalog';
+import { closestMedal, recentMedals } from '../lib/trophies';
 import { computeProfileStats } from '../lib/profileStats';
+import { SOFT_EDGE } from '../lib/softEdge';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 /**
- * Page « Trophées » : tous les trophées rangés par famille (Par mode, Cumul, Régularité,
- * Touche-à-tout, Exploits, Jeux, Créateur, Progression, Saisons, Secrets). Ouverte par le
- * bouton « Voir les trophées » du Profil. Tout est calculé par lib/trophies.js à partir de
- * l'historique : rien à cocher, les trophées tombent tout seuls.
+ * Page « Trophées » (refonte du 22/12/2026, maquette validée par l'utilisateur) : le grand anneau
+ * (le seul de l'écran), combien de chaque métal, le trophée le plus proche, les derniers gagnés, puis
+ * les catégories (4, puis « Voir les autres ») et la carte des secrets. Toucher une catégorie ouvre
+ * son écran (app/trophy-category.js). Tout est calculé par lib/trophies.js à partir de l'historique.
  *
- * Trois formes de trophée, sur le même anneau à 60 graduations : les PALIERS (Bronze, Argent,
- * Or), les EXPLOITS (une médaille, l'icône dit ce qu'on a fait) et les SECRETS (cachés).
- * Toucher un trophée ouvre sa fiche ; les cinq modes ouvrent leur panneau de stats, comme
- * avant.
+ * Quatre niveaux : chaque trophée a SON niveau (Bronze facile, Argent intermédiaire, Or difficile),
+ * le Platine d'une catégorie demande tous ses trophées. Les cinq modes ouvrent leur panneau de stats.
  */
-export default function Trophies() {
+const FIRST_CATEGORIES = 4;
+
+function Trophies() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
   const { timers } = useTimers();
@@ -46,32 +60,10 @@ export default function Trophies() {
   const [data, setData] = useState(null); // { evaluation, sessions, now }
   const [detail, setDetail] = useState(null); // { state, tierIndex }
   const [modeId, setModeId] = useState(null);
-  // Pastille touchée (Bronze, Argent, Or, exploits, secrets) : la liste montre ce qui a été gagné
-  // dans cette catégorie ; la toucher de nouveau (ou « Tout voir ») remet les familles.
-  const [filter, setFilter] = useState(null);
-  const toggleFilter = useCallback((key) => setFilter((f) => (f === key ? null : key)), []);
-  const clearFilter = useCallback(() => setFilter(null), []);
+  // Les catégories : 4 d'abord, puis « Voir les autres » (réponse de l'utilisateur, 22/12/2026).
+  const [allCats, setAllCats] = useState(false);
 
-  // La liste d'une catégorie monte des dizaines de médailles à 60 graduations : on pose d'abord le
-  // squelette (peint en 2 images, sur le fil d'interface), puis la vraie liste se monte derrière.
-  // `listFor` = la catégorie dont la liste est montée ; tant qu'elle diffère de `filter`, squelette.
-  const [listFor, setListFor] = useState(null);
-  useEffect(() => {
-    if (!filter) {
-      setListFor(null);
-      return undefined;
-    }
-    let raf2 = null;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => setListFor(filter));
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      if (raf2 != null) cancelAnimationFrame(raf2);
-    };
-  }, [filter]);
-
-  const { ready, skeletonGone, contentStyle, skeletonStyle } = useScreenReady({
+  const { ready, skeletonGone, wipe } = useScreenReady({
     dataReady: !!data,
     softReady: premiumLoaded,
   });
@@ -90,14 +82,17 @@ export default function Trophies() {
     }, [])
   );
 
-  // Les trophées rangés par famille (calcul léger, seulement quand les données changent).
-  const sections = useMemo(() => {
-    if (!data) return [];
-    return TROPHY_FAMILIES.map((family) => ({
-      family,
-      states: data.evaluation.list.filter((s) => s.def.family === family.id),
-    })).filter((s) => s.states.length > 0);
-  }, [data]);
+  const evaluation = data?.evaluation;
+  const closest = useMemo(() => (evaluation ? closestMedal(evaluation.medals) : null), [evaluation]);
+  const recent = useMemo(() => (evaluation ? recentMedals(evaluation, 3) : []), [evaluation]);
+  const secrets = useMemo(() => (evaluation ? evaluation.medals.filter((m) => m.secret) : []), [evaluation]);
+  const ringValues = useMemo(
+    () =>
+      evaluation
+        ? [evaluation.metalCounts.bronze, evaluation.metalCounts.argent, evaluation.metalCounts.or, evaluation.metalCounts.platine]
+        : [0, 0, 0, 0],
+    [evaluation]
+  );
 
   // Les cinq modes gardent leur panneau de stats (séances, temps, « Comment ça marche ? »).
   const modeStats = useMemo(
@@ -106,99 +101,131 @@ export default function Trophies() {
   );
   const modeTimer = modeId ? timers.find((t) => t.id === modeId) : null;
 
-  const open = useCallback((state, tierIndex) => {
+  const open = useCallback((medal) => {
+    const state = medal.state;
     if (state.def.mode) {
       setModeId(state.def.mode);
       return;
     }
-    setDetail({ state, tierIndex: tierIndex ?? null });
+    setDetail({ state, tierIndex: state.kind === 'tier' ? medal.tierIndex : null });
   }, []);
+  const openCategory = useCallback(
+    (summary) => router.push({ pathname: '/trophy-category', params: { id: summary.id } }),
+    [router]
+  );
 
-  const evaluation = data?.evaluation;
-  const complete = !!evaluation && evaluation.unlockedCount >= evaluation.total;
+  const complete = !!evaluation && evaluation.grandUnlocked >= evaluation.grandTotal;
+  const cats = evaluation ? evaluation.categories : [];
+  const shownCats = allCats ? cats : cats.slice(0, FIRST_CATEGORIES);
+  const moreCats = cats.length - FIRST_CATEGORIES;
 
   return (
     <View style={styles.root}>
       <BlurTargetView ref={blurTargetRef} style={StyleSheet.absoluteFill}>
-        <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
+        <GradientBackground colors={['#181818', '#0B0B0B', '#060606']} ambient>
           <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
             <View style={styles.topBar}>
               <IconButton icon="back" haptic={haptic.light} onPress={() => goBackSafe(router)} accessibilityLabel="Retour" />
-              <View style={styles.titleWrap}>
-                <AppIcon name="trophies" size={16} />
-                <Text style={styles.topTitle}>Trophées</Text>
-              </View>
+              <Text style={styles.topTitle}>TROPHÉES</Text>
               <View style={styles.topSpacer} />
             </View>
 
             <View style={styles.body}>
-              <ScrollView
+              <AnimatedSoftScrollView
+                {...revealScroll.scrollProps}
+                fadingEdgeLength={SOFT_EDGE}
                 style={styles.list}
                 contentContainerStyle={styles.listContent}
                 showsVerticalScrollIndicator={false}
                 scrollEnabled={ready}
               >
+                <ScrollRevealScope scroll={revealScroll}>
                 {ready && evaluation && (
-                  <Animated.View style={contentStyle}>
-                    <View style={styles.hero}>
-                      <TrophyRing
-                        size={220}
-                        big
-                        counts={evaluation.counts}
-                        total={evaluation.total}
-                        unlocked={evaluation.unlockedCount}
-                      />
-                      <View style={styles.chipsWrap}>
-                        <TrophyChips counts={evaluation.counts} selected={filter} onSelect={toggleFilter} />
-                      </View>
-                      {!filter ? <Text style={styles.chipsHint}>Touche une pastille pour voir ce que tu as gagné.</Text> : null}
-                    </View>
-
-                    {filter && listFor === filter ? (
-                      <EarnedList evaluation={evaluation} filter={filter} onOpen={open} onClose={clearFilter} />
-                    ) : null}
-                    {filter && listFor !== filter ? (
-                      <EarnedSkeleton
-                        count={filter === 'unique' ? evaluation.counts.unique.got : filter === 'secret' ? evaluation.counts.secret.got : evaluation.counts[filter]}
-                        perRow={filter === 'secret' ? 4 : 3}
-                      />
-                    ) : null}
-
-                    {!filter && evaluation.next && !complete ? (
-                      <NextTrophy state={evaluation.next} onPress={open} />
-                    ) : null}
-                    {!filter && complete ? (
-                      <View style={styles.completeCard}>
-                        <BadgeMedal tier="or" size={64} value={evaluation.total} />
-                        <View style={styles.completeText}>
-                          <Text style={styles.completeKicker}>COLLECTION COMPLÈTE</Text>
-                          <Text style={styles.completeTitle}>Tous les trophées sont à toi.</Text>
-                          <Text style={styles.completeSub}>Les secrets aussi.</Text>
+                  <WipeReveal wipe={wipe}>
+                    {/* Chaque bloc arrive en cascade à l'ouverture, puis se révèle au fil du doigt
+                        (components/common/ScrollReveal.js). */}
+                    <ScrollRevealGroup>
+                      <RevealBox index={0}>
+                        <View style={styles.hero}>
+                          <Text style={styles.heroKicker}>— TA COLLECTION —</Text>
+                          <MetalRing size={232} values={ringValues} total={evaluation.grandTotal}>
+                            <RingCount value={evaluation.grandUnlocked} caption={`SUR ${evaluation.grandTotal}`} />
+                          </MetalRing>
+                          <MetalCounts counts={evaluation.metalCounts} />
                         </View>
-                      </View>
-                    ) : null}
+                      </RevealBox>
 
-                    {!filter &&
-                      sections.map(({ family, states }) => (
-                        <FamilySection key={family.id} family={family} states={states} onOpen={open} now={data.now} />
-                      ))}
+                      {complete ? (
+                        <RevealBox index={1}>
+                          <View style={[styles.block, styles.completeCard]}>
+                            <Text style={styles.kicker}>COLLECTION COMPLÈTE</Text>
+                            <Text style={styles.completeTitle}>Tous les trophées sont à toi.</Text>
+                            <Text style={styles.completeSub}>Les platines et les secrets aussi.</Text>
+                          </View>
+                        </RevealBox>
+                      ) : closest ? (
+                        <RevealBox index={1}>
+                          <View style={styles.block}>
+                            <ClosestCard medal={closest} onPress={open} />
+                          </View>
+                        </RevealBox>
+                      ) : null}
 
-                  </Animated.View>
+                      {recent.length ? (
+                        <RevealBox index={2}>
+                          <View style={[styles.block, styles.stack16]}>
+                            <ShelfTitle title="DERNIERS GAGNÉS" />
+                            <RecentRow items={recent} onPress={open} />
+                          </View>
+                        </RevealBox>
+                      ) : null}
+
+                      <RevealBox index={3}>
+                        <View style={[styles.block, styles.stack12]}>
+                          <View style={styles.catHead}>
+                            <ShelfTitle
+                              title="CATÉGORIES"
+                              right={`${cats.filter((c) => c.platine.unlocked).length} platine sur ${cats.length}`}
+                            />
+                          </View>
+                          {shownCats.map((summary) => (
+                            <CategoryRow key={summary.id} summary={summary} onPress={openCategory} />
+                          ))}
+                          {moreCats > 0 ? (
+                            <View style={styles.moreWrap}>
+                              <MoreButton
+                                label={allCats ? 'Voir moins' : `Voir les ${moreCats} autres`}
+                                onPress={() => setAllCats((v) => !v)}
+                              />
+                            </View>
+                          ) : null}
+                        </View>
+                      </RevealBox>
+
+                      {secrets.length ? (
+                        <RevealBox index={4}>
+                          <View style={styles.block}>
+                            <SecretsCard secrets={secrets} onPress={open} />
+                          </View>
+                        </RevealBox>
+                      ) : null}
+                    </ScrollRevealGroup>
+                  </WipeReveal>
                 )}
-              </ScrollView>
+                </ScrollRevealScope>
+              </AnimatedSoftScrollView>
 
-              {/* Squelette par-dessus, il s'efface en fondu puis se retire. */}
+              {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
               {!skeletonGone && (
-                <Animated.View style={[styles.skeletonLayer, skeletonStyle]} pointerEvents="none">
+                <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
                   <SkeletonGroup style={styles.skeleton}>
                     <View style={styles.skeletonHero}>
-                      <SkeletonBlock width={220} height={220} radius={110} />
+                      <SkeletonBlock width={232} height={232} radius={116} />
                     </View>
-                    <SkeletonBlock height={110} radius={18} style={styles.skeletonGap} />
-                    <SkeletonBlock height={230} radius={18} style={styles.skeletonGap} />
-                    <SkeletonBlock height={230} radius={18} style={styles.skeletonGap} />
+                    <SkeletonBlock height={110} radius={28} style={styles.skeletonGap} />
+                    <SkeletonBlock height={260} radius={28} style={styles.skeletonGap} />
                   </SkeletonGroup>
-                </Animated.View>
+                </SkeletonLayer>
               )}
             </View>
           </View>
@@ -243,12 +270,12 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 16,
   },
-  titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   topTitle: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 20,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 4,
+    color: 'rgba(255,255,255,0.72)',
   },
   // Même largeur que le bouton retour : le titre reste centré.
   topSpacer: { width: 44 },
@@ -256,49 +283,33 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   listContent: { paddingHorizontal: 20, paddingBottom: 24 },
 
-  hero: { alignItems: 'center', paddingTop: 4, marginBottom: 20 },
-  chipsWrap: { marginTop: 16 },
-  chipsHint: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    color: 'rgba(255,255,255,0.4)',
-    textAlign: 'center',
-    marginTop: 10,
+  hero: { alignItems: 'center', gap: 16, paddingTop: 4 },
+  heroKicker: {
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 10,
+    lineHeight: 13,
+    letterSpacing: 3.5,
+    color: 'rgba(255,255,255,0.6)',
   },
-
+  block: { marginTop: 32 },
+  stack16: { gap: 16 },
+  stack12: { gap: 12 },
+  catHead: { marginBottom: 4 },
+  moreWrap: { marginTop: 4 },
   completeCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    padding: 14,
-    marginBottom: 28,
-    borderRadius: 18,
-    backgroundColor: 'rgba(247,215,120,0.08)',
+    borderRadius: 28,
     borderWidth: 1,
-    borderColor: 'rgba(247,215,120,0.35)',
+    borderColor: 'rgba(255,255,255,0.10)',
+    padding: 20,
   },
-  completeText: { flex: 1, minWidth: 0 },
-  completeKicker: { fontFamily: fonts.monoBold, fontSize: 9.5, letterSpacing: 1.6, color: '#F7D778' },
-  completeTitle: { fontFamily: fonts.sansExtraBold, fontSize: 16, color: '#FFFFFF', marginTop: 3 },
-  completeSub: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 12.5,
-    color: 'rgba(255,255,255,0.55)',
-    marginTop: 2,
-  },
-
-  footnote: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
-    color: 'rgba(255,255,255,0.45)',
-    textAlign: 'center',
-    paddingHorizontal: 12,
-    marginTop: 8,
-  },
+  kicker: { fontFamily: fonts.sansExtraBold, fontSize: 10, lineHeight: 13, letterSpacing: 3, color: '#F7D778' },
+  completeTitle: { fontFamily: fonts.sansExtraBold, fontSize: 18, lineHeight: 24, color: '#FFFFFF', marginTop: 6 },
+  completeSub: { fontFamily: fonts.sansMedium, fontSize: 13, lineHeight: 18, color: 'rgba(255,255,255,0.55)', marginTop: 2 },
 
   skeletonLayer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   skeleton: { paddingHorizontal: 20 },
   skeletonHero: { alignItems: 'center', paddingTop: 4 },
   skeletonGap: { marginTop: 16 },
 });
+
+export default Trophies;

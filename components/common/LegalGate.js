@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Modal, ScrollView, BackHandler } from 'react-native';
+import { View, Text, StyleSheet, Modal, BackHandler } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
@@ -20,10 +20,13 @@ import PageDots from './PageDots';
 import PressTap from './PressTap';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
 import { playDenied } from '../../lib/sounds';
 import { D, easeImpact, springBouncy, springSheet } from '../../lib/animations';
 import { setLegalAccepted } from '../../lib/legalConsent';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
 const MODE_DOTS = ['#FF5454', '#FFC933', '#1FC777', '#9575FF'];
 const DENY_RED = '#FF5454';
@@ -115,7 +118,8 @@ const keyExtractor = (item) => item.key;
 function LegalPage({ page, width, height }) {
   return (
     <View style={{ width, height }}>
-      <ScrollView
+      <SoftScrollView
+        fadingEdgeLength={SOFT_EDGE_SHEET}
         style={styles.pageScroll}
         contentContainerStyle={styles.pageContent}
         showsVerticalScrollIndicator={false}
@@ -135,7 +139,7 @@ function LegalPage({ page, width, height }) {
             ))}
           </View>
         ))}
-      </ScrollView>
+      </SoftScrollView>
       {/* Le texte s'efface vers le bas de la page : dit "il y a la suite"
           sans barre de défilement. */}
       <LinearGradient
@@ -553,8 +557,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderTopLeftRadius: CARD_RADIUS,
     borderTopRightRadius: CARD_RADIUS,
-    borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    boxShadow: SURFACE_HIGHLIGHT,
     backgroundColor: CARD_BG,
     overflow: 'hidden',
     shadowColor: '#000',
@@ -665,8 +668,6 @@ const styles = StyleSheet.create({
   footer: {
     paddingHorizontal: 22,
     paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
   },
   swipeHint: {
     fontFamily: fonts.monoRegular,
@@ -687,10 +688,9 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: SURFACE_RADIUS.tile,
+    boxShadow: SURFACE_HIGHLIGHT,
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   // Même grisé que les contrôles inactifs de Paramètres (Toggle/Slider
   // désactivés : opacity 0.35 sur le contrôle, texte laissé lisible).
@@ -706,17 +706,16 @@ const styles = StyleSheet.create({
     width: 22,
     height: 22,
     borderRadius: 7,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.28)',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    boxShadow: SURFACE_HIGHLIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkboxOn: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
   },
   checkboxDenied: {
-    borderColor: DENY_RED,
+    boxShadow: `inset 0 0 0 1.5px ${DENY_RED}`,
   },
   checkText: {
     flex: 1,

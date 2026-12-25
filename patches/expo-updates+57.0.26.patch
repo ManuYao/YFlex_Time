@@ -1,0 +1,56 @@
+diff --git a/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt b/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt
+index fa3501d..39c30ca 100644
+--- a/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt
++++ b/node_modules/expo-updates/android/src/main/java/expo/modules/updates/statemachine/UpdatesStateMachine.kt
+@@ -47,6 +47,12 @@ class UpdatesStateMachine(
+     serialExecutorQueue.queueExecution(stateMachineProcedure)
+   }
+ 
++  /**
++   * Flex Timer patch: time (elapsedRealtime) at which a download progress event was last sent to JS.
++   */
++  @Volatile
++  private var lastProgressSentAt: Long = 0L
++
+   /**
+    * The current state
+    */
+@@ -64,7 +70,8 @@ class UpdatesStateMachine(
+   private fun resetAndIncrementRestartCount() {
+     state = UpdatesStateValue.Idle
+     context = context.resetCopyWithIncrementedRestartCountAndSequenceNumber()
+-    logger.info("Updates state change: reset, context = ${context.json}")
++    // Flex Timer patch: ne plus écrire tout le contexte (manifeste ~300 Ko) dans le journal persistant.
++    logger.info("Updates state change: reset")
+     sendContextToJS()
+   }
+ 
+@@ -94,7 +101,17 @@ class UpdatesStateMachine(
+     if (transition(event)) {
+       context = reduceContext(context, event)
+       if (event !is UpdatesStateEvent.DownloadProgress) {
+-        logger.info("Updates state change: ${event.type}, context = ${context.json}")
++        // Flex Timer patch: ne plus écrire tout le contexte (manifeste ~300 Ko) dans le journal persistant.
++        logger.info("Updates state change: ${event.type}")
++      } else {
++        // Flex Timer patch: a progress event fired for every 8 KB read, and each one re-sent the whole context
++        // (including the full manifest string, ~300 KB for 969 assets) to JS, flooding the Java heap and the JS
++        // thread during an OTA download. The context above is always updated; we only limit how often it is sent.
++        val now = android.os.SystemClock.elapsedRealtime()
++        if (event.progress < 1.0 && now - lastProgressSentAt < PROGRESS_THROTTLE_MS) {
++          return
++        }
++        lastProgressSentAt = now
+       }
+       UpdatesControllerRegistry.controller?.get()?.let {
+         if (it is EnabledUpdatesController) {
+@@ -131,6 +148,9 @@ class UpdatesStateMachine(
+   }
+ 
+   companion object {
++    /** Flex Timer patch: at most one download progress event sent to JS every 300 ms. */
++    private const val PROGRESS_THROTTLE_MS = 300L
++
+     /**
+      For a particular machine state, only certain events may be processed.
+      */

@@ -14,13 +14,12 @@ import Animated, {
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
-import BadgeMedal, { TIER_PALETTE } from './BadgeMedal';
-import TrophyMedal from './TrophyMedal';
+import TrophyBadge, { METAL_COLORS } from './TrophyBadge';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { playSound } from '../../lib/sounds';
 import { BADGE_TIERS } from '../../lib/badges';
-import { getTrophy, formatGoal, medalLabel } from '../../lib/trophyCatalog';
+import { getTrophy, formatGoal, badgeFor } from '../../lib/trophyCatalog';
 import { springBouncy } from '../../lib/animations';
 import { holdTrophyNotices, releaseTrophyNotices } from '../../lib/trophyNotices';
 
@@ -45,18 +44,20 @@ export default function BadgeUnlockSheet({ screenH, trophyId, tier, position, to
   const def = getTrophy(trophyId) || getTrophy('amrap');
   const isTier = def.kind === 'tier';
   const isSecret = def.kind === 'secret';
+  const isPlatine = def.kind === 'platine';
   const tierIndex = Math.max(0, BADGE_TIERS.findIndex((t) => t.key === tier));
-  const palette = TIER_PALETTE[tier] || TIER_PALETTE.bronze;
+  const badge = badgeFor(def, tier);
 
-  // Couleur de la fête : celle du palier, ou celle de l'exploit (le blanc si l'anneau en a plusieurs).
-  const colors = def.colors || [WHITE];
-  const main = isTier ? palette.hi : colors.length > 1 ? WHITE : colors[0];
+  // Couleur de la fête : celle du métal du trophée (refonte du 22/12/2026 : chaque trophée a son niveau).
+  const main = (METAL_COLORS[badge.metal] || METAL_COLORS.or)[1];
 
   const tierLabel = BADGE_TIERS[tierIndex]?.label ?? String(tier).toUpperCase();
   const eyebrow =
     total > 1
       ? `TROPHÉE ${position} SUR ${total}`
-      : isSecret
+      : isPlatine
+        ? 'PLATINE'
+        : isSecret
         ? 'SECRET TROUVÉ'
         : isTier
           ? 'NOUVEAU TROPHÉE'
@@ -131,7 +132,7 @@ export default function BadgeUnlockSheet({ screenH, trophyId, tier, position, to
   const modeTrophy = !!def.mode;
   const goalText = isTier
     ? modeTrophy
-      ? `${def.thresholds[tierIndex]} séances terminées`
+      ? `${def.thresholds[tierIndex]} chronos terminés`
       : upperFirst(formatGoal(def, tierIndex))
     : def.desc;
   const nameRowText = isTier ? def.name : def.sub || null;
@@ -148,25 +149,15 @@ export default function BadgeUnlockSheet({ screenH, trophyId, tier, position, to
             </Animated.View>
 
             <Animated.View style={[StyleSheet.absoluteFill, medalStyle]}>
-              {isTier ? (
-                <BadgeMedal
-                  tier={tier}
-                  size={BOX}
-                  ringRatio={RING_RATIO}
-                  value={medalLabel(def, tierIndex)}
+              <View style={[StyleSheet.absoluteFill, styles.center]}>
+                <TrophyBadge
+                  art={badge.art}
+                  metal={badge.metal}
+                  num={badge.num}
+                  size={Math.round(BOX * RING_RATIO)}
                   glow
                 />
-              ) : (
-                <TrophyMedal
-                  kind={def.kind}
-                  size={BOX}
-                  ringRatio={RING_RATIO}
-                  icon={def.icon}
-                  colors={colors}
-                  revealed
-                  glow
-                />
-              )}
+              </View>
             </Animated.View>
           </View>
 
@@ -190,8 +181,8 @@ export default function BadgeUnlockSheet({ screenH, trophyId, tier, position, to
             color={main}
             fullWidth
             label={total > 1 && position < total ? 'Trophée suivant' : 'Continuer'}
+            haptic={haptic.light}
             onPress={() => {
-              haptic.light();
               close();
             }}
           />
@@ -202,6 +193,10 @@ export default function BadgeUnlockSheet({ screenH, trophyId, tier, position, to
 }
 
 const styles = StyleSheet.create({
+  center: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   eyebrow: {
     fontFamily: fonts.sansBold,
     fontSize: 10,

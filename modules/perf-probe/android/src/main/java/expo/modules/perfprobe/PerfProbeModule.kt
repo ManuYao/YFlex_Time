@@ -51,6 +51,119 @@ class PerfProbeModule : Module() {
     AsyncFunction("getThreadCpu") {
       collectThreadCpu()
     }
+
+    // Les dernières fins de processus de l'application, telles que les garde Android (API 30+) :
+    // date, raison (plantage Java, plantage natif, téléphone à court de mémoire, tuée par le
+    // système…) et mémoire au moment de l'arrêt. Couvre aussi les arrêts qui ne laissent AUCUNE
+    // trace côté JavaScript (23/12/2026 : boucle de démarrages coupés sans rapport d'erreur).
+    AsyncFunction("getExitReasons") {
+      collectExitReasons()
+    }
+
+    // Enregistreur de plantages Java (23/12/2026) : Android ne donne PAS la ligne qui a planté
+    // (la liste des arrêts dit seulement « CRASH »). Ici on note la pile complète dans un fichier,
+    // lue ensuite par Paramètres › Mémoire. Posé dès la création du module (démarrage de l'app).
+    OnCreate { installCrashRecorder() }
+
+    AsyncFunction("getJavaCrashes") {
+      readJavaCrashes()
+    }
+
+    AsyncFunction("clearJavaCrashes") {
+      safe { crashFile?.delete() }
+      true
+    }
+
+    // Échecs de mises à jour d'animation de Reanimated depuis le lancement (voir le correctif
+    // patches/react-native-reanimated+4.5.1.patch) : { count, first }. Vide si le correctif est absent.
+    AsyncFunction("getReanimatedFailures") {
+      readReanimatedFailures()
+    }
+
+    // Dernier passage du garde-fou du dossier des mises à jour (UpdatesStorageGuard) : texte lisible, ou "".
+    AsyncFunction("getUpdatesGuard") {
+      val ctx = appContext.reactContext
+      if (ctx == null) "" else UpdatesStorageGuard.summary(ctx)
+    }
+  }
+
+  private fun readReanimatedFailures(): Map<String, Any> {
+    val out = LinkedHashMap<String, Any>()
+    try {
+      val c = Class.forName("com.swmansion.reanimated.ReanimatedFailureStats")
+      out["count"] = c.getField("count").getLong(null).toDouble()
+      val first = c.getField("first").get(null) as? String
+      if (first != null) out["first"] = first
+    } catch (e: Throwable) {
+      // Correctif absent : rien à dire.
+    }
+    return out
+  }
+
+  private var crashFile: File? = null
+
+  // Entoure le gestionnaire d'erreurs du processus : on écrit d'abord, puis l'ancien gestionnaire
+  // agit comme avant (le plantage reste un plantage, rien n'est avalé). Écriture directe dans le
+  // fichier, sans fabriquer de gros textes (le tas Java peut être plein au moment d'un manque de mémoire).
+  private fun installCrashRecorder() {
+    safe {
+      val dir = appContext.reactContext?.filesDir ?: return@safe
+      val file = File(dir, "java_crashes.log")
+      crashFile = file
+      // Fichier jamais plus gros que ~60 Ko : au-delà, on repart de zéro.
+      if (file.exists() && file.length() > 60_000L) file.delete()
+      val previous = Thread.getDefaultUncaughtExceptionHandler()
+      if (previous is CrashRecorderHandler) return@safe
+      Thread.setDefaultUncaughtExceptionHandler(CrashRecorderHandler(file, previous))
+    }
+  }
+
+  // Les 3 derniers plantages (les plus récents d'abord), en texte.
+  private fun readJavaCrashes(): String {
+    return try {
+      val file = crashFile ?: return ""
+      if (!file.exists()) return ""
+      val parts = file.readText().split(CRASH_SEPARATOR).filter { it.isNotBlank() }
+      parts.takeLast(3).reversed().joinToString("\n\n") { it.trim() }
+    } catch (e: Throwable) {
+      ""
+    }
+  }
+
+  private class CrashRecorderHandler(
+    private val file: File,
+    private val previous: Thread.UncaughtExceptionHandler?
+  ) : Thread.UncaughtExceptionHandler {
+    override fun uncaughtException(thread: Thread, error: Throwable) {
+      try {
+        val rt = Runtime.getRuntime()
+        java.io.FileWriter(file, true).use { writer ->
+          writer.write(CRASH_SEPARATOR)
+          writer.write(
+            "${java.text.SimpleDateFormat("dd/MM HH:mm:ss", java.util.Locale.FRANCE).format(java.util.Date())}" +
+              " · fil « ${thread.name} » · mémoire Java ${(rt.totalMemory() - rt.freeMemory()) / 1048576L}/${rt.maxMemory() / 1048576L} Mo" +
+              " · app ouverte depuis ${(SystemClock.elapsedRealtime() - AndroidProcess.getStartElapsedRealtime()) / 1000L} s\n"
+          )
+          try {
+            val c = Class.forName("com.swmansion.reanimated.ReanimatedFailureStats")
+            writer.write("mises à jour d'animation échouées : ${c.getField("count").getLong(null)}, première : ${c.getField("first").get(null)}\n")
+          } catch (e: Throwable) {
+            // Correctif absent : rien.
+          }
+          // Pile complète, avec les « causes » (une erreur JavaScript fatale arrive ici enveloppée).
+          val out = java.io.PrintWriter(writer)
+          error.printStackTrace(out)
+          out.flush()
+        }
+      } catch (e: Throwable) {
+        // Écrire ne doit jamais empêcher le comportement normal.
+      }
+      previous?.uncaughtException(thread, error)
+    }
+  }
+
+  private companion object {
+    const val CRASH_SEPARATOR = "\n=====PLANTAGE=====\n"
   }
 
   private var receiver: BroadcastReceiver? = null
@@ -304,6 +417,62 @@ class PerfProbeModule : Module() {
       // Illisible : liste vide.
     }
     return result
+  }
+
+  // Jusqu'à 16 dernières fins de processus du plus récent au plus ancien :
+  // [{ timestamp (ms), reason, reasonName, status, importance, pssKb, rssKb, description? }].
+  // Liste vide avant Android 11 ou si le système refuse : jamais d'exception vers JavaScript.
+  private fun collectExitReasons(): List<Map<String, Any>> {
+    val result = ArrayList<Map<String, Any>>()
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return result
+    try {
+      val ctx = appContext.reactContext ?: return result
+      val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return result
+      val infos = am.getHistoricalProcessExitReasons(ctx.packageName, 0, 16)
+      for (info in infos) {
+        try {
+          val row = LinkedHashMap<String, Any>()
+          row["timestamp"] = info.timestamp.toDouble()
+          row["reason"] = info.reason.toDouble()
+          row["reasonName"] = exitReasonName(info.reason)
+          row["status"] = info.status.toDouble()
+          row["importance"] = info.importance.toDouble()
+          row["pssKb"] = info.pss.toDouble()
+          row["rssKb"] = info.rss.toDouble()
+          val text = info.description
+          if (text != null) row["description"] = text
+          result.add(row)
+        } catch (e: Throwable) {
+          // Une ligne illisible est sautée.
+        }
+      }
+    } catch (e: Throwable) {
+      // Illisible : liste vide.
+    }
+    return result
+  }
+
+  // Valeurs de ApplicationExitInfo.REASON_* (en nombres : certaines n'existent qu'à partir d'Android 13).
+  private fun exitReasonName(reason: Int): String {
+    return when (reason) {
+      1 -> "EXIT_SELF (l'app s'est fermée elle-même)"
+      2 -> "SIGNALED (tuée par un signal)"
+      3 -> "LOW_MEMORY (téléphone à court de mémoire)"
+      4 -> "CRASH (plantage Java/Kotlin, y compris manque de mémoire Java)"
+      5 -> "CRASH_NATIVE (plantage natif)"
+      6 -> "ANR (app figée)"
+      7 -> "INITIALIZATION_FAILURE"
+      8 -> "PERMISSION_CHANGE"
+      9 -> "EXCESSIVE_RESOURCE_USAGE (trop de ressources)"
+      10 -> "USER_REQUESTED (arrêt demandé par la personne)"
+      11 -> "USER_STOPPED"
+      12 -> "DEPENDENCY_DIED"
+      13 -> "OTHER"
+      14 -> "FREEZER"
+      15 -> "PACKAGE_STATE_CHANGE"
+      16 -> "PACKAGE_UPDATED"
+      else -> "UNKNOWN ($reason)"
+    }
   }
 
   // Un « tic » de /proc vaut 1/100 s sur Android (CLK_TCK), sauf surprise.

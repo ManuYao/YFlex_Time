@@ -4,6 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import PressTap from '../common/PressTap';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { CARD, INK } from '../../lib/analysisLook';
 import {
   MONTHS_PAGE,
   PAGE,
@@ -43,12 +45,14 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
 
   if (head.length === 0) return null;
 
-  const boxStyle = { backgroundColor: tint(accent, 0.07), borderColor: tint(accent, 0.18) };
+  // Même verre que les cartes de l'Analyse avancée (15/12/2026) : un fond neutre à peine plus clair que la page et un reflet
+  // fin en haut. La couleur du jeu ne sert plus qu'au texte des boutons « Voir plus ».
+  const boxStyle = { backgroundColor: CARD.background };
+  const moreStyle = { backgroundColor: tint(accent, 0.1) };
   const single = groups.length === 1; // un seul mois : pas besoin de sa ligne
   const isOpen = (g, index) => single || (g.key in openMonths ? openMonths[g.key] : index === 0);
 
   const toggleMonth = (g, index) => {
-    haptic.light();
     setOpenMonths((o) => ({ ...o, [g.key]: !isOpen(g, index) }));
   };
 
@@ -63,8 +67,8 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
 
       {restCount > 0 && (
         <PressTap
+          onHapticIn={haptic.light}
           onPress={() => {
-            haptic.light();
             setAllOpen((v) => !v);
           }}
           tapScale={0.98}
@@ -86,6 +90,7 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
             <View key={g.key} style={styles.month}>
               {!single && (
                 <PressTap
+                  onHapticIn={haptic.light}
                   onPress={() => toggleMonth(g, index)}
                   tapScale={0.98}
                   style={styles.monthHead}
@@ -110,12 +115,12 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
                   ))}
                   {hidden > 0 && (
                     <PressTap
+                      onHapticIn={haptic.light}
                       onPress={() => {
-                        haptic.light();
                         setShown((m) => ({ ...m, [g.key]: visible + PAGE }));
                       }}
                       tapScale={0.98}
-                      style={[styles.more, { borderColor: tint(accent, 0.35) }]}
+                      style={[styles.more, moreStyle]}
                       accessibilityLabel={`Voir plus de parties, ${g.label}`}
                     >
                       <Text style={[styles.moreText, { color: accent }]}>
@@ -131,12 +136,12 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
 
       {allOpen && olderMonths > 0 && (
         <PressTap
+          onHapticIn={haptic.light}
           onPress={() => {
-            haptic.light();
             setMonthsShown((n) => n + MONTHS_PAGE);
           }}
           tapScale={0.98}
-          style={[styles.more, { borderColor: tint(accent, 0.35) }]}
+          style={[styles.more, moreStyle]}
           accessibilityLabel="Voir les mois plus anciens"
         >
           <Text style={[styles.moreText, { color: accent }]}>
@@ -151,22 +156,27 @@ function GameScoreList({ scores, accent, getValue, renderRow, label = 'MES SCORE
 export default GameScoreList;
 
 const styles = StyleSheet.create({
-  history: { marginTop: 10, gap: 8 },
+  history: { marginTop: 24, gap: 10 },
   sectionLabel: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 2.4,
-    color: 'rgba(255,255,255,0.5)',
+    fontFamily: fonts.monoBold,
+    fontSize: 10.5,
+    lineHeight: 14,
+    letterSpacing: 2.5,
+    color: INK.faint,
     marginTop: 8,
+    marginBottom: 2,
+    paddingHorizontal: 4,
   },
   toggle: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    borderRadius: 22,
     borderWidth: 1,
+    borderColor: 'transparent',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   toggleTitle: { fontFamily: fonts.sansBold, fontSize: 14, color: '#FFFFFF' },
   toggleMeta: {
@@ -187,12 +197,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 20,
+    backgroundColor: CARD.background,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   // Deux lignes (nom du mois, puis ses chiffres) : tient sur un petit écran sans rien couper.
   monthText: { flex: 1, gap: 2 },
@@ -210,6 +221,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+    borderColor: 'transparent',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   moreText: { fontFamily: fonts.sansBold, fontSize: 13 },
 });

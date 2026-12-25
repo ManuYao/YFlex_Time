@@ -1,0 +1,44 @@
+diff --git a/node_modules/react-native-reanimated/android/src/main/java/com/swmansion/reanimated/NativeProxy.kt b/node_modules/react-native-reanimated/android/src/main/java/com/swmansion/reanimated/NativeProxy.kt
+index 48e3771..72f849a 100644
+--- a/node_modules/react-native-reanimated/android/src/main/java/com/swmansion/reanimated/NativeProxy.kt
++++ b/node_modules/react-native-reanimated/android/src/main/java/com/swmansion/reanimated/NativeProxy.kt
+@@ -255,7 +255,8 @@ open class NativeProxy {
+                 try {
+                     updatePropsSynchronouslyMethod.invoke(mountingManager, viewTag, props)
+                 } catch (e: Exception) {
+-                    Log.w("Reanimated", "synchronouslyUpdateUIProps failed for tag $viewTag", e)
++                    // Flex Timer (23/12/2026) : plus de pile complete a chaque echec (voir ReanimatedFailureStats).
++                    ReanimatedFailureStats.record(viewTag, e)
+                 }
+             } else {
+                 mFabricUIManager.synchronouslyUpdateViewOnUIThread(viewTag, props)
+@@ -340,3 +341,28 @@ open class NativeProxy {
+         }
+     }
+ }
++
++// Flex Timer (23/12/2026) : quand une mise a jour d'animation echoue (vue pas encore montee ou deja retiree),
++// Reanimated ecrivait la PILE COMPLETE dans le journal Android, a chaque image et pour chaque vue, sur le fil
++// principal : au demarrage cela remplissait le tas Java (OutOfMemoryError dans Log.w, vu 23-24/12/2026).
++// On compte seulement les echecs et on garde le premier, lisibles par Parametres > Memoire (PerfProbe).
++object ReanimatedFailureStats {
++    @JvmField
++    @Volatile
++    var count: Long = 0L
++
++    @JvmField
++    @Volatile
++    var first: String? = null
++
++    @JvmStatic
++    fun record(tag: Int, e: Throwable) {
++        count++
++        if (first == null) {
++            first = "vue $tag : " + (e.cause ?: e).toString()
++        }
++        if (count <= 3L) {
++            Log.w("Reanimated", "synchronouslyUpdateUIProps failed for tag $tag: " + (e.cause ?: e).toString())
++        }
++    }
++}
+\ No newline at end of file

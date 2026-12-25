@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -15,7 +15,10 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import IconButton from './IconButton';
+import PressTap from './PressTap';
+import { SoftFill } from './SoftSurface';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
 import { D, easeImpact, springSheet } from '../../lib/animations';
 
@@ -79,12 +82,14 @@ export default function MaintenanceBanner({ message, onPress, onDismiss }) {
       style={[styles.root, { paddingTop: insets.top + 8 }, rootStyle]}
       pointerEvents="box-none"
     >
-      <Pressable
+      <PressTap
         style={styles.card}
         onPress={onPress}
         disabled={!onPress}
+        tapScale={0.985}
         accessibilityLabel="Maintenance en cours"
       >
+        <SoftFill color={ACCENT} level={3} />
         <Animated.View style={[styles.dot, dotStyle]} />
         <View style={styles.texts}>
           <Text style={styles.label}>Maintenance</Text>
@@ -102,7 +107,7 @@ export default function MaintenanceBanner({ message, onPress, onDismiss }) {
           onPress={close}
           accessibilityLabel="Fermer"
         />
-      </Pressable>
+      </PressTap>
     </Animated.View>
   );
 }
@@ -120,19 +125,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: 'rgba(14,14,14,0.96)',
+    // Verre doux teinté d'or (lot 3) : base sombre presque opaque (le bandeau flotte au-dessus d'écrans
+    // très colorés, il doit rester lisible sur AMRAP ou TABATA), dégradé doré par-dessus, reflet d'un
+    // pixel, ombre basse en boxShadow (plus d'`elevation` ni de contour doré dur).
+    backgroundColor: 'rgba(18,17,12,0.95)',
     borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,201,51,0.35)',
+    overflow: 'hidden',
     paddingVertical: 12,
     paddingHorizontal: 14,
-    // Le bandeau flotte au-dessus d'écrans très colorés : sans ombre il se
-    // fond dans le fond sur AMRAP ou TABATA.
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    elevation: 8,
+    boxShadow: `${SURFACE_HIGHLIGHT}, 0 12px 24px -12px rgba(0,0,0,0.7)`,
   },
   dot: {
     width: 8,

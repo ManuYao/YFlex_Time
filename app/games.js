@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 
@@ -7,6 +8,9 @@ import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import PressTap from '../components/common/PressTap';
 import AppIcon from '../components/common/AppIcon';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
+import { SoftFill } from '../components/common/SoftSurface';
 import { haptic } from '../hooks/useHaptic';
 import PremiumTag from '../components/common/PremiumTag';
 import { usePremiumGate } from '../hooks/usePremiumGate';
@@ -17,12 +21,21 @@ import { bestScore } from '../lib/gameCount';
 import { loadScores } from '../lib/gameScores';
 import { loadPyramidScores } from '../lib/gamePyramidScores';
 import { loadComboScores } from '../lib/gameComboStore';
+import { SOFT_EDGE } from '../lib/softEdge';
+import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
+
+// Une couleur par jeu, comme son écran de jeu.
+const COUNT_COLOR = '#4DD8E8';
+const PYRAMID_COLOR = '#FF9A4D';
+const COMBO_COLOR = '#FF5FA2';
 
 /**
  * Menu › Jeux. Une carte par jeu ; d'autres arriveront (autres exercices).
  */
 export default function Games() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const { isPremium, locked, guard } = usePremiumGate();
   const [scores, setScores] = useState(null);
   const [pyramidScores, setPyramidScores] = useState(null);
@@ -68,20 +81,25 @@ export default function Games() {
           <View style={styles.topSpacer} />
         </View>
 
-        <ScrollView
+        <AnimatedSoftScrollView
+          {...revealScroll.scrollProps}
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.flex}
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
+          {/* Les cartes arrivent en cascade ; celles qui sont sous le bord du bas se révèlent au fil du doigt
+              (components/common/RevealBox.js, effet E24, 15/12/2026). */}
+          <ScrollRevealScope scroll={revealScroll}>
+          <RevealBox index={0}>
           <PressTap
-            onPress={() => {
-              haptic.light();
-              router.push('/game-count');
-            }}
+            onPress={() => router.push('/game-count')}
+            onHapticIn={haptic.light}
             tapScale={0.98}
             accessibilityLabel="Ouvrir Le chef d’orchestre"
             style={styles.card}
           >
+            <SoftFill color={COUNT_COLOR} level={2} />
             <View style={styles.cardIcon}>
               <AppIcon name="voice" size={26} color="#FFFFFF" />
             </View>
@@ -96,16 +114,17 @@ export default function Games() {
             </Text>
             <Text style={styles.chevron}>›</Text>
           </PressTap>
+          </RevealBox>
 
+          <RevealBox index={1}>
           <PressTap
-            onPress={() => {
-              haptic.light();
-              router.push('/game-pyramid');
-            }}
+            onPress={() => router.push('/game-pyramid')}
+            onHapticIn={haptic.light}
             tapScale={0.98}
             accessibilityLabel="Ouvrir La pyramide"
-            style={[styles.card, styles.cardWarm]}
+            style={styles.card}
           >
+            <SoftFill color={PYRAMID_COLOR} level={2} />
             <View style={[styles.cardIcon, styles.cardIconWarm]}>
               <AppIcon name="blocks" size={26} color="#FFFFFF" />
             </View>
@@ -127,18 +146,18 @@ export default function Games() {
             </Text>
             <Text style={styles.chevron}>›</Text>
           </PressTap>
+          </RevealBox>
 
+          <RevealBox index={2}>
           <PressTap
-            onPress={() =>
-              guard(GAME_GATES.combo, () => {
-                haptic.light();
-                router.push('/game-combo');
-              })
-            }
+            onPress={() => guard(GAME_GATES.combo, () => router.push('/game-combo'))}
+            // Réservé à Premium : le refus donne sa propre vibration (jamais deux pour un appui).
+            onHapticIn={locked(GAME_GATES.combo) ? undefined : haptic.light}
             tapScale={0.98}
             accessibilityLabel={locked(GAME_GATES.combo) ? 'Combo Bi-Exo, réservé à Premium' : 'Ouvrir Combo Bi-Exo'}
-            style={[styles.card, styles.cardPink]}
+            style={styles.card}
           >
+            <SoftFill color={COMBO_COLOR} level={2} />
             <View style={[styles.cardIcon, styles.cardIconPink]}>
               <AppIcon name="repeat" size={26} color="#FFFFFF" />
             </View>
@@ -160,9 +179,13 @@ export default function Games() {
             </Text>
             <Text style={styles.chevron}>›</Text>
           </PressTap>
+          </RevealBox>
 
-          <Text style={styles.soon}>D’autres jeux arrivent bientôt.</Text>
-        </ScrollView>
+          <RevealBox index={3}>
+            <Text style={styles.soon}>D’autres jeux arrivent bientôt.</Text>
+          </RevealBox>
+          </ScrollRevealScope>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -187,31 +210,21 @@ const styles = StyleSheet.create({
   },
   topSpacer: { width: 44 },
   content: { paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
+  // Verre doux (SoftFill, couleur du jeu) : ni fond plein ni contour dur, comme Mix et Partage.
   card: {
     padding: 22,
     borderRadius: 28,
-    backgroundColor: 'rgba(77,216,232,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(77,216,232,0.28)',
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   // La pyramide a sa propre teinte (orange), comme son écran de jeu.
-  cardWarm: {
-    backgroundColor: 'rgba(255,154,77,0.08)',
-    borderColor: 'rgba(255,154,77,0.3)',
-  },
   cardIconWarm: {
-    backgroundColor: 'rgba(255,154,77,0.16)',
-    borderColor: 'rgba(255,154,77,0.4)',
+    backgroundColor: 'rgba(255,154,77,0.18)',
   },
   cardTagWarm: { color: '#FF9A4D' },
   // Combo Bi-Exo : rose, comme son écran de jeu.
-  cardPink: {
-    backgroundColor: 'rgba(255,95,162,0.08)',
-    borderColor: 'rgba(255,95,162,0.3)',
-  },
   cardIconPink: {
-    backgroundColor: 'rgba(255,95,162,0.16)',
-    borderColor: 'rgba(255,95,162,0.4)',
+    backgroundColor: 'rgba(255,95,162,0.18)',
   },
   cardTagPink: { color: '#FF5FA2' },
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -219,9 +232,7 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
-    backgroundColor: 'rgba(77,216,232,0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(77,216,232,0.38)',
+    backgroundColor: 'rgba(77,216,232,0.18)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,

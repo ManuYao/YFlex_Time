@@ -15,6 +15,7 @@ import QuickWeightSheet from '../components/common/QuickWeightSheet';
 import ConfirmSheet from '../components/common/ConfirmSheet';
 import LeaveMixSheet from '../components/common/LeaveMixSheet';
 import PhaseBar from '../components/common/PhaseBar';
+import RollText from '../components/common/RollText';
 import { setTagWeightByRef } from '../lib/planning';
 import { findProgressionAdvice } from '../lib/progression';
 import { useSettings } from '../contexts/SettingsContext';
@@ -70,6 +71,8 @@ import {
   useLayoutLevel,
   useLayoutSize,
   useWindowSize,
+  useUsableHeight,
+  runRing,
   runTier,
   isSlimTopBar,
   controlsScale,
@@ -189,8 +192,15 @@ export default function Running() {
   const isReduced = level !== 'full';
   // Fenêtre basse : la barre du haut perd le libellé « Retour » (place pour l'anneau).
   const slim = !isMix && isSlimTopBar(availH);
-  const ring = scaled(level === 'full' ? 320 : 260, ui);
-  const bigTimeSize = isMini ? scaled(64, ui) : scaled(level === 'full' ? 76 : 62, ui);
+  // Mise en page complète : l'anneau suit la hauteur utile, de 320 à 260 (lib/phoneFit.js) ; le chiffre
+  // le suit, de 76 à 62.
+  const usableH = useUsableHeight();
+  const ring = level === 'full' ? runRing(usableH, isMix) : scaled(260, ui);
+  const bigTimeSize = isMini
+    ? scaled(64, ui)
+    : level === 'full'
+    ? Math.round(62 + (14 * (ring - 260)) / 60)
+    : scaled(62, ui);
 
   const [restTriggers, setRestTriggers] = useState([]);
   // Un bloc BASIC dans un MIX est manuel comme le BASIC autonome, mais
@@ -1012,10 +1022,14 @@ export default function Running() {
     opacity: phaseOpacity.value,
     transform: [{ translateY: phaseY.value }],
   }));
+  // Ce « pop » ne sert plus qu'au palier micro (fenêtre minuscule, texte ajusté à la place) : ailleurs, le temps
+  // ROULE au changement de phase (RollText, décision de l'utilisateur du 15/12/2026), le chiffre reste net le reste du temps.
   const timeStyle = useAnimatedStyle(() => ({
     opacity: timeOpacity.value,
     transform: [{ scale: timeScale.value }],
   }));
+  // Change à chaque nouvelle phase ET à chaque nouveau tour (EMOM : une minute = une phase pour la personne).
+  const phaseRollKey = `${state.phaseLabel}#${state.currentRound}`;
 
   // (V) Repos = la couleur du mode, éteinte. Dérivée une fois par mode, pas
   // une palette écrite à la main : un mode ajouté plus tard est couvert seul.
@@ -1150,8 +1164,8 @@ export default function Running() {
                 ringProgress={ringProgressQ}
                 phaseLabel={state.phaseLabel}
                 timeText={timeText}
+                rollKey={phaseRollKey}
                 centerLabel={centerLabel}
-                timeStyle={timeStyle}
                 phaseLabelStyle={phaseLabelStyle}
                 ringBoxStyle={ringBoxStyle}
                 ringZoomStyle={ringZoomStyle}
@@ -1240,8 +1254,8 @@ export default function Running() {
       {resetConfirm && (
         <ConfirmSheet
           screenH={winH}
-          title="Recommencer la séance ?"
-          body="Tu as déjà fait plus de 30 % de ta séance. Si tu recommences, tout ce qui est fait est perdu."
+          title="Recommencer le chrono ?"
+          body="Tu as déjà fait plus de 30 % de ton chrono. Si tu recommences, tout ce qui est fait est perdu."
           confirmLabel="Recommencer"
           cancelLabel="Continuer"
           onConfirm={() => doReset(true)}
@@ -1261,8 +1275,8 @@ export default function Running() {
       {returnConfirm && !isMix && (
         <ConfirmSheet
           screenH={winH}
-          title="Quitter la séance ?"
-          body="Tu as déjà fait au moins 30 % de ta séance. Si tu quittes avec Retour, rien n’est enregistré."
+          title="Quitter le chrono ?"
+          body="Tu as déjà fait au moins 30 % de ton chrono. Si tu quittes avec Retour, rien n’est enregistré."
           confirmLabel="Quitter"
           cancelLabel="Continuer"
           onConfirm={doReturn}
@@ -1378,8 +1392,8 @@ const RunCenter = memo(function RunCenter({
   ringProgress,
   phaseLabel,
   timeText,
+  rollKey,
   centerLabel,
-  timeStyle,
   phaseLabelStyle,
   ringBoxStyle,
   ringZoomStyle,
@@ -1394,7 +1408,7 @@ const RunCenter = memo(function RunCenter({
        coûte toute la hauteur dont le chrono a besoin pour rester
        lisible à distance. */
     return (
-      <Animated.View style={[styles.miniCenter, timeStyle]}>
+      <Animated.View style={styles.miniCenter}>
         <Animated.Text
           style={[
             styles.phaseLabel,
@@ -1406,15 +1420,14 @@ const RunCenter = memo(function RunCenter({
         >
           {phaseLabel}
         </Animated.Text>
-        <Text
+        <RollText
+          text={timeText}
+          rollKey={rollKey}
           style={[
             styles.bigTime,
             { color: t.primary, fontSize: bigTimeSize, lineHeight: Math.round(bigTimeSize * 1.05) },
           ]}
-          numberOfLines={1}
-        >
-          {timeText}
-        </Text>
+        />
         <Text style={[styles.restantLabel, styles.miniRestantLabel, { color: t.tertiary }]} numberOfLines={1}>
           {centerLabel}
         </Text>
@@ -1451,15 +1464,14 @@ const RunCenter = memo(function RunCenter({
             >
               {phaseLabel}
             </Animated.Text>
-            <Animated.Text
+            <RollText
+              text={timeText}
+              rollKey={rollKey}
               style={[
                 styles.bigTime,
                 { color: t.primary, fontSize: bigTimeSize, lineHeight: Math.round(bigTimeSize * 1.05) },
-                timeStyle,
               ]}
-            >
-              {timeText}
-            </Animated.Text>
+            />
             <Text style={[styles.restantLabel, { color: t.tertiary }]}>{centerLabel}</Text>
           </View>
           {onLongPress ? (
@@ -1543,7 +1555,8 @@ const TopBar = memo(function TopBar({ tokens, tone, name, tag, roundLabel, onRet
 
         <View style={styles.topRight}>
           <Text style={[styles.topRoundLabel, { color: tokens.tertiary }]}>TOUR</Text>
-          <Text style={[styles.topRoundValue, { color: tokens.primary }]}>{roundLabel}</Text>
+          {/* Petit compteur : il roule à chaque changement de tour (« 3/8 » → « 4/8 », seule la colonne qui change). */}
+          <RollText text={roundLabel} style={[styles.topRoundValue, { color: tokens.primary }]} lineHeight={26} />
         </View>
       </View>
 

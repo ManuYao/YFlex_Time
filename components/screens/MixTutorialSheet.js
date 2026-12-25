@@ -8,6 +8,8 @@ import Button from '../common/Button';
 import IconButton from '../common/IconButton';
 import { ROUND_SIZE } from '../../lib/buttonTokens';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { useHaptic } from '../../hooks/useHaptic';
 import { MIX_TUTORIAL_STEPS } from '../../lib/mixTutorial';
 
@@ -76,8 +78,8 @@ export default function MixTutorialSheet({ screenH, onDone }) {
               label={isLast ? 'Compris' : 'Suivant'}
               icon={isLast ? 'check' : 'arrow'}
               iconPosition={isLast ? 'left' : 'right'}
+              haptic={haptic.light}
               onPress={() => {
-                haptic.light();
                 if (isLast) close();
                 else setI((v) => v + 1);
               }}
@@ -94,7 +96,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 14,
+    marginBottom: SPACE.lg,
   },
   kicker: {
     fontFamily: fonts.sansBold,
@@ -118,12 +120,12 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
+    // Rond de verre teinté du violet MIX, sans contour.
     backgroundColor: 'rgba(149,117,255,0.28)',
-    borderWidth: 1,
-    borderColor: 'rgba(149,117,255,0.55)',
+    boxShadow: SURFACE_HIGHLIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: SPACE.lg,
   },
   title: {
     fontFamily: fonts.sansExtraBold,
@@ -136,14 +138,14 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 22,
     color: 'rgba(255,255,255,0.84)',
-    marginTop: 10,
+    marginTop: SPACE.md,
   },
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 8,
-    marginTop: 12,
-    marginBottom: 14,
+    gap: SPACE.sm,
+    marginTop: SPACE.md,
+    marginBottom: SPACE.lg,
   },
   dot: {
     width: 7,

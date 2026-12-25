@@ -10,6 +10,7 @@ import Animated, {
 import AppIcon from './AppIcon';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { D, easeImpact, springBouncy } from '../../lib/animations';
 
 const OK_GREEN = '#1FC777';
@@ -69,8 +70,9 @@ const styles = StyleSheet.create({
     marginTop: 14,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: 'rgba(31,199,119,0.55)',
-    backgroundColor: 'rgba(31,199,119,0.10)',
+    borderColor: 'transparent',
+    backgroundColor: 'rgba(31,199,119,0.12)',
+    boxShadow: SURFACE_HIGHLIGHT,
     padding: 16,
     gap: 10,
   },

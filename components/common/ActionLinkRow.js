@@ -20,6 +20,7 @@ export default function ActionLinkRow({ icon, title, sub, onPress, accessibility
     <PressTap
       onPress={onPress}
       onHapticIn={haptic.light}
+      quietRepeat
       tapScale={0.98}
       accessibilityLabel={accessibilityLabel || title}
       style={[styles.row, style]}
@@ -44,9 +45,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   iconBox: {
     width: 38,
@@ -56,7 +58,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   body: {
     flex: 1,

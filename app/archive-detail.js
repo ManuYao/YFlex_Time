@@ -1,21 +1,31 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
+import { SoftFill } from '../components/common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import { SPACE } from '../lib/spacing';
 import { loadArchives, formatArchiveDate, getDay } from '../lib/planning';
 import { categoryChip } from '../lib/exercises';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
 import { haptic } from '../hooks/useHaptic';
+import { SOFT_EDGE } from '../lib/softEdge';
+import EmptyState from '../components/common/EmptyState';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
-export default function ArchiveDetail() {
+function ArchiveDetail() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
+  const revealScroll = useScrollReveal();
   // `loading` distingue « pas encore chargé » de « id inconnu » : sans ça
   // l'écran affiche « Archive introuvable » le temps du premier await.
   const [state, setState] = useState({ loading: true, entry: null });
@@ -66,27 +76,27 @@ export default function ArchiveDetail() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView
+        <AnimatedSoftScrollView
+          {...revealScroll.scrollProps}
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
-          {loading ? null : !entry ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Archive introuvable</Text>
-              <Text style={styles.emptyHint}>
-                Cette archive a peut-être été supprimée
-              </Text>
-            </View>
-          ) : entry.blocks.length === 0 ? (
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Aucun bloc</Text>
-              <Text style={styles.emptyHint}>Ce jour a été archivé sans exercice</Text>
-            </View>
-          ) : (
-            entry.blocks.map((block) => <BlockCard key={block.id} block={block} />)
-          )}
-        </ScrollView>
+          <ScrollRevealScope scroll={revealScroll}>
+            {loading ? null : !entry ? (
+              <EmptyState icon="question" title="Archive introuvable" hint="Cette archive a peut-être été supprimée" />
+            ) : entry.blocks.length === 0 ? (
+              <EmptyState icon="blocks" title="Aucun bloc" hint="Ce jour a été archivé sans exercice" />
+            ) : (
+              entry.blocks.map((block, i) => (
+                <RevealBox key={block.id} index={i}>
+                  <BlockCard block={block} />
+                </RevealBox>
+              ))
+            )}
+          </ScrollRevealScope>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -95,6 +105,7 @@ export default function ArchiveDetail() {
 function BlockCard({ block }) {
   return (
     <View style={styles.card}>
+      <SoftFill level={1} />
       <Text style={styles.blockName}>{block.name}</Text>
       {block.tags.length > 0 && (
         <View style={styles.chips}>
@@ -113,7 +124,7 @@ function ExerciseChip({ tag }) {
 
   return (
     <View
-      style={[styles.chip, { backgroundColor: chip.bg, borderColor: chip.border }]}
+      style={[styles.chip, { backgroundColor: chip.bg }]}
     >
       <Text style={[styles.chipText, { color: chip.text }]}>
         {String(tag.label).toUpperCase()}
@@ -166,8 +177,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.xl,
   },
   // Même largeur que le bouton retour (ROUND_SIZE.nav) : garde le titre centré.
   iconBtnGhost: {
@@ -181,7 +192,7 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: SPACE.sm,
   },
   topTitle: {
     fontFamily: fonts.sansExtraBold,
@@ -194,7 +205,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1,
     color: 'rgba(255,255,255,0.4)',
-    marginTop: 3,
+    marginTop: SPACE.xs,
   },
 
   list: {
@@ -205,56 +216,43 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
   },
 
-  empty: {
-    paddingVertical: 64,
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.8)',
-    marginBottom: 6,
-  },
-  emptyHint: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.4)',
-    textAlign: 'center',
-  },
 
+  // Même carte que le Planning : verre doux sans contour, 24 dedans, 16 entre deux cartes.
   card: {
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
+    borderRadius: 24,
+    padding: SPACE.xl,
+    marginBottom: SPACE.lg,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   blockName: {
     fontFamily: fonts.sansBold,
-    fontSize: 14,
+    fontSize: 16,
     color: 'rgba(255,255,255,0.85)',
-    marginBottom: 10,
+    marginBottom: SPACE.lg,
   },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    columnGap: SPACE.md,
+    rowGap: SPACE.md,
   },
   chip: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    borderRadius: 999,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   chipText: {
     fontFamily: fonts.sansBold,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 0.4,
   },
   chipWeight: {
     fontFamily: fonts.monoBold,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 0.4,
   },
 });
+
+export default ArchiveDetail;

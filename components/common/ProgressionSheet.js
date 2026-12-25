@@ -1,226 +1,386 @@
-import { useRef } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import AppIcon from './AppIcon';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
+import PressTap from './PressTap';
+import { easeCalm } from '../../lib/animations';
+import { getCategory } from '../../lib/exercises';
 import { fonts } from '../../lib/fonts';
-import { categoryChip, getCategory } from '../../lib/exercises';
+import { HOLD_PROFILES } from '../../lib/holdRepeatShape';
+import { applyLabel, dayWords, pauseUntil, stepLoad } from '../../lib/loadProposalShape';
+import { aboutLoad, formatLoad } from '../../lib/loadSeriesShape';
+import { resolveMorph } from '../../lib/motionRules';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS, SURFACE_SELECTED } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
+import { useHoldRepeat } from '../../hooks/useHoldRepeat';
+import useStill from '../../hooks/useStill';
+import SoftScrollView from './SoftScroll';
 
-// Virgule décimale : l'app est en français, « 62,5 kg » et pas « 62.5 kg ».
-const kg = (w) => String(w).replace('.', ',');
+const EDITOR_H = 62; // réglage − / + sous une ligne ouverte
+// Tout ce qui entoure la liste (titre, boutons, mention) : la liste défile dans la place restante.
+const AROUND_LIST = 330;
+const LIST_MIN = 160;
 
 /**
- * Conseil de surcharge progressive, déclenché depuis l'accueil quand un
- * exercice revient depuis des semaines à la même charge (lib/progression.js).
- * Ton volontairement d'ami : on propose, on n'impose pas — le voile, le
- * retour Android et « Pas maintenant » ferment sans rien changer. Seul le
- * bouton principal emmène vers l'étiquette pour ajuster.
+ * Un exercice prêt à monter. Toucher la ligne la choisit et ouvre son réglage ; toucher le rond la choisit
+ * ou l'enlève. « ~ » devant la charge = proposée par l'app ; il disparaît dès que la personne a réglé
+ * elle-même (`mine`) : c'est sa charge.
  */
-export default function ProgressionSheet({ screenH, suggestion, onAdjust, onClose }) {
-  const { label, category, weight, suggested, count, weeks } = suggestion;
-  const cat = getCategory(category);
-  const chip = categoryChip(category);
-  // La navigation attend la fin de l'animation de fermeture : partir vers le
-  // planning pendant qu'elle joue laisserait le BackHandler de la feuille
-  // armé sous l'écran suivant le temps de la transition.
-  const adjustRef = useRef(false);
+const ProposalRow = memo(function ProposalRow({ item, on, open, mine, still, onTap, onToggle, onStep, onPlace }) {
+  const { key, label, category, weight, suggested, count } = item;
+  const less = useCallback(() => onStep(key, -1), [onStep, key]);
+  const more = useCallback(() => onStep(key, 1), [onStep, key]);
+  const minus = useHoldRepeat(less, HOLD_PROFILES.weight);
+  const plus = useHoldRepeat(more, HOLD_PROFILES.weight);
+
+  // Le réglage n'est monté qu'à la première ouverture, puis gardé pour se refermer en douceur.
+  const [everOpen, setEverOpen] = useState(open);
+  const grow = useSharedValue(open ? 1 : 0);
+  useEffect(() => {
+    if (open) setEverOpen(true);
+    grow.value = withTiming(open ? 1 : 0, { duration: resolveMorph({ reduced: still }).duration, easing: easeCalm });
+  }, [open, still, grow]);
+  const editorStyle = useAnimatedStyle(() => ({ height: EDITOR_H * grow.value, opacity: grow.value }));
+
+  const own = mine != null;
+  return (
+    <View style={[styles.row, on && styles.rowOn]} onLayout={(e) => onPlace(key, e.nativeEvent.layout)}>
+      <View style={styles.rowMain}>
+        <PressTap
+          tapScale={0.98}
+          onHapticIn={haptic.selection}
+          onPress={() => onTap(key)}
+          accessibilityLabel={`${label}, ${formatLoad(weight)} kilos, ${own ? 'choisi' : 'proposé, environ'} ${formatLoad(own ? mine : suggested)} kilos`}
+          accessibilityState={{ expanded: open }}
+          containerStyle={styles.rowTapWrap}
+          style={styles.rowTap}
+        >
+          <View style={styles.rowTexts}>
+            <Text style={styles.name} numberOfLines={2}>{label}</Text>
+            <Text style={[styles.sub, { color: getCategory(category).text }]} numberOfLines={1}>
+              {formatLoad(weight)} kg · {count} fois de suite
+            </Text>
+          </View>
+          <View style={styles.valueRow}>
+            <Text style={styles.value} numberOfLines={1}>{own ? formatLoad(mine) : aboutLoad(suggested)}</Text>
+            <Text style={styles.unit}>kg</Text>
+          </View>
+        </PressTap>
+        <PressTap
+          tapScale={0.9}
+          onHapticIn={haptic.selection}
+          onPress={() => onToggle(key)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: on }}
+          accessibilityLabel={`Monter ${label}`}
+          style={styles.checkZone}
+        >
+          <View style={[styles.check, on && styles.checkOn]}>
+            {on ? <AppIcon name="check" size={16} color="#0A0A0A" /> : null}
+          </View>
+        </PressTap>
+      </View>
+
+      {everOpen ? (
+        <Animated.View style={[styles.editorClip, editorStyle]} pointerEvents={open ? 'auto' : 'none'}>
+          <View style={styles.editor}>
+            <Text style={styles.editorText} numberOfLines={1}>Choisis ta charge</Text>
+            <PressTap
+              quietRepeat={false}
+              tapScale={0.92}
+              onHapticIn={haptic.selection}
+              onPressStart={minus.start}
+              onPressEnd={minus.stop}
+              accessibilityLabel="Un demi-kilo de moins"
+              style={styles.step}
+            >
+              <Text style={styles.stepGlyph}>−</Text>
+            </PressTap>
+            <PressTap
+              quietRepeat={false}
+              tapScale={0.92}
+              onHapticIn={haptic.selection}
+              onPressStart={plus.start}
+              onPressEnd={plus.stop}
+              accessibilityLabel="Un demi-kilo de plus"
+              style={styles.step}
+            >
+              <Text style={styles.stepGlyph}>+</Text>
+            </PressTap>
+          </View>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
+});
+
+/**
+ * « Et si tu montais un peu ? » : TOUS les exercices prêts à monter dans une seule fenêtre (maquette validée
+ * le 22/12/2026 ; règles : lib/loadProposalShape.js). On propose, on n'impose pas : rien n'est coché
+ * d'avance et chaque charge se règle. « Pas maintenant », le voile et le retour Android font la même chose :
+ * plus aucune proposition pendant 7 jours.
+ *
+ * - items : les conseils (`all` de findProgressionAdvice)
+ * - onApply(choices) : [{ item, from, to }], à enregistrer tout de suite
+ * - onClose(applied) : fenêtre refermée ; `applied` = des charges ont été notées
+ */
+export default function ProgressionSheet({ screenH, items, onApply, onClose }) {
+  const insets = useSafeAreaInsets();
+  const still = useStill();
+  const [picked, setPicked] = useState({}); // { [key]: true }
+  const [mine, setMine] = useState({}); // { [key]: charge réglée à la main }
+  const [openKey, setOpenKey] = useState(null);
+  const [done, setDone] = useState(null); // les choix enregistrés, une fois le bouton touché
+  const [backDay] = useState(() => dayWords(pauseUntil()));
+
+  // Lus par les rappels stables des lignes (une ligne ne se redessine que si ELLE change).
+  const pickedRef = useRef(picked);
+  pickedRef.current = picked;
+  const mineRef = useRef(mine);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
+  // Une ligne qui s'ouvre tout en bas de la liste : on défile juste assez pour voir ses boutons.
+  const listRef = useRef(null);
+  const placesRef = useRef({});
+  const viewRef = useRef({ y: 0, h: 0 });
+  const scrollTimer = useRef(null);
+  useEffect(() => () => clearTimeout(scrollTimer.current), []);
+  const place = useCallback((key, layout) => {
+    placesRef.current[key] = layout;
+  }, []);
+  const reveal = useCallback(
+    (key) => {
+      clearTimeout(scrollTimer.current);
+      scrollTimer.current = setTimeout(() => {
+        const p = placesRef.current[key];
+        const v = viewRef.current;
+        if (!p || !v.h) return;
+        const bottom = p.y + p.height;
+        if (bottom > v.y + v.h) listRef.current?.scrollTo({ y: bottom - v.h, animated: !still });
+      }, resolveMorph({ reduced: still }).duration + 40);
+    },
+    [still]
+  );
+
+  const select = useCallback(
+    (key) => {
+      setPicked((p) => ({ ...p, [key]: true }));
+      setOpenKey(key);
+      reveal(key);
+    },
+    [reveal]
+  );
+  const tap = useCallback(
+    (key) => {
+      if (!pickedRef.current[key]) {
+        select(key);
+        return;
+      }
+      setOpenKey((k) => (k === key ? null : key));
+      reveal(key);
+    },
+    [select, reveal]
+  );
+  const toggle = useCallback(
+    (key) => {
+      if (!pickedRef.current[key]) {
+        select(key);
+        return;
+      }
+      setPicked((p) => ({ ...p, [key]: false }));
+      setOpenKey((k) => (k === key ? null : k));
+    },
+    [select]
+  );
+  // Rend `false` à la butée : le maintien du doigt s'arrête là (hooks/useHoldRepeat.js).
+  const step = useCallback((key, dir) => {
+    const now = mineRef.current[key] ?? itemsRef.current.find((i) => i.key === key)?.suggested;
+    const next = stepLoad(now, dir);
+    if (next === now) return false;
+    mineRef.current = { ...mineRef.current, [key]: next };
+    setMine(mineRef.current);
+    return true;
+  }, []);
+
+  const choices = items
+    .filter((i) => picked[i.key])
+    .map((i) => ({ item: i, from: i.weight, to: mine[i.key] ?? i.suggested }));
+  const listMax = Math.max(LIST_MIN, screenH - insets.top - insets.bottom - AROUND_LIST);
 
   return (
-    <BottomSheet
-      screenH={screenH}
-      onClose={() => {
-        if (adjustRef.current) onAdjust();
-        onClose();
-      }}
-      zIndex={95}
-    >
-      {({ close }) => (
-        <View>
-          <Text style={styles.title}>Et si tu montais un peu ?</Text>
-          <Text style={styles.subtitle}>SURCHARGE PROGRESSIVE</Text>
-
-          <View style={styles.exerciseRow}>
-            <View
-              style={[styles.exerciseChip, { backgroundColor: chip.bg, borderColor: chip.border }]}
+    <BottomSheet screenH={screenH} onClose={() => onClose(!!done)} zIndex={95}>
+      {({ close }) =>
+        done ? (
+          <View>
+            <Text style={styles.title}>C’est noté dans ton Planning</Text>
+            <Text style={styles.intro}>
+              {done.length < items.length
+                ? `Les exercices que tu n’as pas choisis reviendront ${backDay}.`
+                : 'À toi de jouer à la prochaine séance.'}
+            </Text>
+            <SoftScrollView
+              key="done"
+              fadingEdgeLength={SOFT_EDGE_SHEET}
+              showsVerticalScrollIndicator={false}
+              style={[styles.list, { maxHeight: listMax }]}
             >
-              <Text style={[styles.exerciseText, { color: chip.text }]}>
-                {label.toUpperCase()}
-              </Text>
-            </View>
-            <Text style={[styles.catText, { color: cat.text }]}>{cat.label}</Text>
+              {done.map((c) => (
+                <View key={c.item.key} style={styles.doneRow}>
+                  <Text style={[styles.name, styles.doneName]} numberOfLines={2}>{c.item.label}</Text>
+                  <Text style={styles.doneFrom}>{formatLoad(c.from)} kg</Text>
+                  <View style={styles.valueRow}>
+                    <Text style={styles.value} numberOfLines={1}>{formatLoad(c.to)}</Text>
+                    <Text style={styles.unit}>kg</Text>
+                  </View>
+                </View>
+              ))}
+            </SoftScrollView>
+            <Button variant="glass" fullWidth label="Fermer" haptic={haptic.light} onPress={close} style={styles.cta} />
           </View>
-
-          <View style={styles.weights}>
-            <View style={styles.weightCol}>
-              <Text style={styles.weightLabel}>AUJOURD'HUI</Text>
-              <View style={styles.weightRow}>
-                <Text style={[styles.weightValue, styles.weightValueDim]}>{kg(weight)}</Text>
-                <Text style={[styles.weightUnit, styles.weightValueDim]}>kg</Text>
-              </View>
-            </View>
-
-            <Svg width={22} height={22} viewBox="0 0 22 22" fill="none" style={styles.arrow}>
-              <Path
-                d="M4 11h13M12 6l5 5-5 5"
-                stroke={cat.color}
-                strokeWidth={2.2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </Svg>
-
-            <View style={styles.weightCol}>
-              <Text style={[styles.weightLabel, { color: cat.text }]}>PROCHAINE</Text>
-              <View style={styles.weightRow}>
-                <Text style={styles.weightValue}>{kg(suggested)}</Text>
-                <Text style={styles.weightUnit}>kg</Text>
-              </View>
-            </View>
+        ) : (
+          <View>
+            <Text style={styles.title}>Et si tu montais un peu ?</Text>
+            <Text style={styles.intro}>
+              {items.length > 1 ? 'Touche les exercices que tu veux monter.' : 'Touche l’exercice pour le monter.'}
+            </Text>
+            <SoftScrollView
+              key="choose"
+              ref={listRef}
+              fadingEdgeLength={SOFT_EDGE_SHEET}
+              showsVerticalScrollIndicator={false}
+              style={[styles.list, { maxHeight: listMax }]}
+              contentContainerStyle={styles.listContent}
+              scrollEventThrottle={32}
+              onScroll={(e) => {
+                viewRef.current.y = e.nativeEvent.contentOffset.y;
+              }}
+              onLayout={(e) => {
+                viewRef.current.h = e.nativeEvent.layout.height;
+              }}
+            >
+              {items.map((item) => (
+                <ProposalRow
+                  key={item.key}
+                  item={item}
+                  on={!!picked[item.key]}
+                  open={openKey === item.key}
+                  mine={mine[item.key]}
+                  still={still}
+                  onTap={tap}
+                  onToggle={toggle}
+                  onStep={step}
+                  onPlace={place}
+                />
+              ))}
+            </SoftScrollView>
+            <Button
+              variant={choices.length ? 'solid' : 'glass'}
+              fullWidth
+              disabled={!choices.length}
+              label={applyLabel(choices)}
+              haptic={haptic.medium}
+              onPress={() => {
+                onApply(choices);
+                setDone(choices);
+              }}
+              style={styles.cta}
+            />
+            <PressTap
+              tapScale={0.98}
+              onHapticIn={haptic.light}
+              onPress={close}
+              accessibilityRole="button"
+              accessibilityLabel={`Pas maintenant, on t’en reparle ${backDay}`}
+              containerStyle={styles.laterWrap}
+              style={styles.later}
+            >
+              <Text style={styles.laterText}>Pas maintenant</Text>
+              <Text style={styles.laterSub}>On t’en reparle {backDay}</Text>
+            </PressTap>
+            <Text style={styles.disclaimer}>Conseil indicatif, pas un avis médical.</Text>
           </View>
-
-          <Text style={styles.body}>
-            Tu l'as fait {count} séances de suite à {kg(weight)} kg, sur {weeks} semaine{weeks > 1 ? 's' : ''}. Ton corps
-            s'est adapté : c'est le bon moment pour ajouter un cran. Un petit pas à la fois,
-            c'est comme ça qu'on progresse sans se blesser.
-          </Text>
-
-          <Button
-            variant="solid"
-            fullWidth
-            label="Ajuster la charge"
-            onPress={() => {
-              haptic.medium();
-              adjustRef.current = true;
-              close();
-            }}
-            style={styles.cta}
-          />
-
-          <Button
-            variant="ghost"
-            size="md"
-            label="Pas maintenant"
-            haptic={haptic.light}
-            onPress={close}
-            style={styles.cancel}
-          />
-
-          <Text style={styles.disclaimer}>
-            Conseil indicatif, à adapter à ta forme du jour. Ce n'est pas un avis médical.
-          </Text>
-        </View>
-      )}
+        )
+      }
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  title: {
-    fontFamily: fonts.sansBold,
-    fontSize: 17,
-    color: '#FFFFFF',
-  },
-  subtitle: {
-    fontFamily: fonts.monoRegular,
-    fontSize: 10.5,
-    letterSpacing: 1.4,
-    color: 'rgba(255,255,255,0.40)',
-    marginTop: 3,
+  title: { fontFamily: fonts.sansBold, fontSize: 22, lineHeight: 28, color: '#FFFFFF' },
+  intro: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 14,
+    lineHeight: 20,
+    color: 'rgba(255,255,255,0.66)',
+    marginTop: 4,
+    marginBottom: 18,
   },
 
-  exerciseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 18,
-  },
-  exerciseChip: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  exerciseText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10.5,
-    letterSpacing: 0.6,
-  },
-  catText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 9,
-    letterSpacing: 1.6,
-    opacity: 0.7,
-  },
+  list: { flexGrow: 0 },
+  listContent: { gap: 8 },
+  row: { borderRadius: SURFACE_RADIUS.row, backgroundColor: 'rgba(255,255,255,0.045)', boxShadow: SURFACE_HIGHLIGHT },
+  rowOn: { backgroundColor: 'rgba(255,255,255,0.10)', boxShadow: SURFACE_SELECTED },
+  rowMain: { flexDirection: 'row', alignItems: 'center' },
+  rowTapWrap: { flex: 1 },
+  rowTap: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 72, paddingLeft: 18, paddingVertical: 10 },
+  rowTexts: { flex: 1, gap: 2 },
+  name: { fontFamily: fonts.sansSemibold, fontSize: 16, lineHeight: 21, color: '#FFFFFF' },
+  sub: { fontFamily: fonts.sansMedium, fontSize: 12.5, lineHeight: 17 },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
+  value: { fontFamily: fonts.display, fontSize: 34, lineHeight: 41, includeFontPadding: false, color: '#FFFFFF' },
+  unit: { fontFamily: fonts.sansSemibold, fontSize: 12, color: 'rgba(255,255,255,0.70)' },
 
-  weights: {
-    flexDirection: 'row',
+  checkZone: { width: 56, height: 72, alignItems: 'center', justifyContent: 'center' },
+  check: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 18,
-    marginTop: 22,
-    paddingVertical: 18,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    boxShadow: 'inset 0 0 0 1.5px rgba(255,255,255,0.45)',
   },
-  weightCol: {
-    alignItems: 'center',
-    minWidth: 96,
-  },
-  weightLabel: {
-    fontFamily: fonts.sansBold,
-    fontSize: 9,
-    letterSpacing: 2,
-    color: 'rgba(255,255,255,0.40)',
-    marginBottom: 4,
-  },
-  weightRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
-  weightValue: {
-    fontFamily: fonts.display,
-    fontSize: 44,
-    lineHeight: 48,
-    includeFontPadding: false,
-    color: '#FFFFFF',
-  },
-  weightUnit: {
-    fontFamily: fonts.sansBold,
-    fontSize: 13,
-    color: '#FFFFFF',
-  },
-  weightValueDim: {
-    color: 'rgba(255,255,255,0.40)',
-  },
-  arrow: {
-    marginTop: 14,
-  },
+  checkOn: { backgroundColor: '#FFFFFF' },
 
-  body: {
+  editorClip: { overflow: 'hidden' },
+  editor: { height: EDITOR_H, flexDirection: 'row', gap: 10, paddingLeft: 18, paddingRight: 14 },
+  editorText: {
+    flex: 1,
+    lineHeight: 48,
     fontFamily: fonts.sansMedium,
     fontSize: 13,
-    lineHeight: 19,
-    color: 'rgba(255,255,255,0.60)',
-    marginTop: 18,
+    color: 'rgba(255,255,255,0.72)',
   },
+  step: {
+    width: 64,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255,255,255,0.10)',
+  },
+  stepGlyph: { fontFamily: fonts.sansBold, fontSize: 24, lineHeight: 30, color: '#FFFFFF' },
 
-  cta: {
-    marginTop: 22,
-  },
-  cancel: {
-    marginTop: 4,
-  },
+  cta: { marginTop: 18 },
+  laterWrap: { marginTop: 6 },
+  later: { minHeight: 56, alignItems: 'center', justifyContent: 'center' },
+  laterText: { fontFamily: fonts.sansSemibold, fontSize: 15, lineHeight: 20, color: '#FFFFFF' },
+  laterSub: { fontFamily: fonts.sansMedium, fontSize: 12.5, lineHeight: 17, color: 'rgba(255,255,255,0.62)' },
   disclaimer: {
     fontFamily: fonts.sansMedium,
-    fontSize: 10.5,
-    lineHeight: 14,
-    color: 'rgba(255,255,255,0.30)',
+    fontSize: 11.5,
+    lineHeight: 15,
+    color: 'rgba(255,255,255,0.56)',
     textAlign: 'center',
-    marginTop: 6,
+    marginTop: 10,
   },
+
+  doneRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52 },
+  doneName: { flex: 1 },
+  doneFrom: { fontFamily: fonts.sansMedium, fontSize: 13, color: 'rgba(255,255,255,0.62)' },
 });

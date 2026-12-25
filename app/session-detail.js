@@ -8,6 +8,10 @@ import TickRing from '../components/common/TickRing';
 import Button from '../components/common/Button';
 import IconButton from '../components/common/IconButton';
 import MixCompositionBar from '../components/common/MixCompositionBar';
+import Reveal from '../components/common/Reveal';
+import { SoftFill } from '../components/common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import { SPACE } from '../lib/spacing';
 import { loadHistory, formatMixBreakdown } from '../lib/history';
 import { GAME_ROUTES, gameTagLabel, isGameSession } from '../lib/gameHistoryShape';
 import { sessionWorkSeconds } from '../lib/profileStats';
@@ -21,10 +25,11 @@ import { loadCooldownMap, getCooldownStatus } from '../lib/cooldown';
 import { loadIsPremium } from '../lib/premium';
 import { denyCooldown } from '../hooks/usePremiumGate';
 
-export default function SessionDetail() {
+function SessionDetail() {
   const router = useRouter();
   const { id } = useLocalSearchParams();
-  const [session, setSession] = useState(null);
+  // undefined = l'historique n'est pas encore lu ; null = séance introuvable (avant, « introuvable » clignotait un instant).
+  const [session, setSession] = useState(undefined);
   const ui = useUiScale();
   const ring = scaled(240, ui);
   // (V) Même correctif que /end-session : le temps au centre était figé alors
@@ -65,11 +70,14 @@ export default function SessionDetail() {
     };
   }, [id]);
 
+  if (session === undefined) {
+    return <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient />;
+  }
   if (!session) {
     return (
       <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
         <SafeAreaView style={styles.safe}>
-          <Text style={styles.fallback}>Séance introuvable</Text>
+          <Text style={styles.fallback}>Chrono introuvable</Text>
         </SafeAreaView>
       </GradientBackground>
     );
@@ -100,16 +108,16 @@ export default function SessionDetail() {
             onPress={() => goBackSafe(router)}
             accessibilityLabel="Retour"
           />
-          <Text style={styles.topTitle}>Détail séance</Text>
+          <Text style={styles.topTitle}>Détail du chrono</Text>
           <View style={styles.iconBtnGhost} />
         </View>
 
         <View style={styles.body}>
-          <View style={styles.badge}>
+          <Reveal index={0} style={styles.badge}>
             <View style={[styles.badgeDot, { backgroundColor: session.color }]} />
             <Text style={[styles.badgeName, { color: session.color }]}>{session.name}</Text>
             <Text style={styles.badgeDate}>· {dateLabel}</Text>
-          </View>
+          </Reveal>
 
           <View style={[styles.ringWrap, { width: ring, height: ring, marginBottom: scaled(28, ui) }]}>
             <TickRing
@@ -148,21 +156,21 @@ export default function SessionDetail() {
             </View>
           </View>
 
-          <View style={styles.statsGrid}>
+          <Reveal index={1} style={styles.statsGrid}>
             <StatCell label={isGame ? 'RÉPÉTITIONS' : 'TOURS'} value={roundsLabel} color="#FFFFFF" />
             <StatCell label="TRAVAIL" value={workValue} color="#1FC777" />
             <StatCell label="REPOS" value={restValue} color="#4A90FF" />
-          </View>
+          </Reveal>
           {!!formatMixBreakdown(session) && (
-            <View style={{ marginTop: 16, paddingHorizontal: 12 }}>
+            <Reveal index={2} style={{ marginTop: SPACE.xl, paddingHorizontal: SPACE.md }}>
               <MixCompositionBar session={session} height={8} detail />
-            </View>
+            </Reveal>
           )}
         </View>
 
         {/* Même rangée que la fin de séance. Couleur du texte réglée par la
             règle de contraste (accentTextOn) : noir sur TABATA, EMOM, BASIC. */}
-        <View style={styles.actions}>
+        <Reveal index={3} style={styles.actions}>
           <Button
             variant="glass"
             label="Historique"
@@ -173,11 +181,11 @@ export default function SessionDetail() {
             variant="accent"
             color={session.color}
             icon="play"
-            label={isGame ? 'Rejouer' : 'Refaire la séance'}
+            label={isGame ? 'Rejouer' : 'Refaire'}
             onPress={handleReplay}
             style={styles.actionMain}
           />
-        </View>
+        </Reveal>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -186,6 +194,7 @@ export default function SessionDetail() {
 function StatCell({ label, value, color }) {
   return (
     <View style={styles.statCell}>
+      <SoftFill level={2} />
       <Text style={styles.statCellLabel}>{label}</Text>
       <Text style={[styles.statCellValue, { color }]}>{value}</Text>
     </View>
@@ -230,8 +239,8 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 16,
+    gap: SPACE.sm,
+    marginBottom: SPACE.xl,
   },
   badgeDot: {
     width: 8,
@@ -304,29 +313,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     width: '100%',
     maxWidth: 360,
-    gap: 8,
+    gap: SPACE.md,
   },
+  // Cases en verre doux, sans contour ; plus hautes, chiffre plus gros.
   statCell: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    paddingVertical: SPACE.lg,
+    paddingHorizontal: SPACE.sm,
+    borderRadius: 20,
+    overflow: 'hidden',
     alignItems: 'center',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   statCellLabel: {
     fontFamily: fonts.sansBold,
-    fontSize: 9,
+    fontSize: 10,
     letterSpacing: 1.8,
     color: 'rgba(255,255,255,0.50)',
     textTransform: 'uppercase',
-    marginBottom: 4,
+    marginBottom: SPACE.sm,
   },
   statCellValue: {
     fontFamily: fonts.monoExtraBold,
-    fontSize: 14,
+    fontSize: 16,
     letterSpacing: -0.2,
   },
 
@@ -347,3 +356,5 @@ const styles = StyleSheet.create({
     marginTop: 60,
   },
 });
+
+export default SessionDetail;

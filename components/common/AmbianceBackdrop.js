@@ -442,8 +442,8 @@ function StaticGlow({ ambiance, w, h }) {
 
 // ─── Assemblage ────────────────────────────────────────────────────────────
 
-function Scene({ ambiance, ink, w, h, active }) {
-  const motifs = useMemo(() => layoutMotifs(ambiance, w, h), [ambiance, w, h]);
+function Scene({ ambiance, ink, w, h, active, glowOnly }) {
+  const motifs = useMemo(() => (glowOnly ? [] : layoutMotifs(ambiance, w, h)), [ambiance, w, h, glowOnly]);
 
   return (
     <>
@@ -469,7 +469,7 @@ function Scene({ ambiance, ink, w, h, active }) {
           />
         )
       )}
-      {ambiance.rare ? (
+      {ambiance.rare && !glowOnly ? (
         <RarePass
           kind={ambiance.rare}
           ink={ink}
@@ -486,7 +486,10 @@ function Scene({ ambiance, ink, w, h, active }) {
 // `ambianceId` : impose une ambiance précise (bilan de saison) au lieu de celle du jour.
 // `still` : décor visible mais FIGÉ (rien ne bouge). À poser tant qu'un minuteur tourne
 // (parties des jeux) : pas d'animation en boucle pendant l'effort, moins de travail et de batterie.
-export default function AmbianceBackdrop({ tone = 'light', ambianceId = null, still = false }) {
+// `glowOnly` : on ne garde que le halo de lumière de la saison, sans les motifs qui flottent (cadeaux,
+// flocons…) ni le passage rare. Demande du 11/12/2026 pour le Planning : le décor ajoutait du bruit et
+// gênait la concentration.
+export default function AmbianceBackdrop({ tone = 'light', ambianceId = null, still = false, glowOnly = false }) {
   const { ambiance: current, ecoAmbiance } = useAmbiance();
   const ambiance = ambianceId ? getAmbiance(ambianceId) : current;
   // Mode allégé niveau 2 : on ne garde que la lueur de la saison, figée (voir StaticGlow).
@@ -526,6 +529,7 @@ export default function AmbianceBackdrop({ tone = 'light', ambianceId = null, st
           w={size.w}
           h={size.h}
           active={active}
+          glowOnly={glowOnly}
         />
       ) : null}
     </View>

@@ -9,7 +9,6 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
-import AmbianceBackdrop from '../components/common/AmbianceBackdrop';
 import HistoryPage from '../components/screens/HistoryPage';
 import PlanningPage from '../components/screens/PlanningPage';
 import { haptic } from '../hooks/useHaptic';
@@ -124,9 +123,6 @@ export default function History() {
 
   return (
     <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
-      {/* Décor de saison : derrière tout (lueur, motifs qui flottent, passage rare).
-          Les deux pages sont transparentes, il se voit à travers. */}
-      <AmbianceBackdrop tone="light" />
       {/* Pas de marge basse ici : les feuilles du planning sont rendues dans la
           page et doivent couvrir jusqu'au bas physique de l'écran. Chaque page
           ajoute l'inset bas elle-même sur sa barre d'action. */}

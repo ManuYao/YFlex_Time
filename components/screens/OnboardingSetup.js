@@ -1,4 +1,4 @@
-import { ScrollView, View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 
 import Button from '../common/Button';
 import { useSettings } from '../../contexts/SettingsContext';
@@ -6,6 +6,9 @@ import { haptic, setHapticEnabled, setHapticStrength } from '../../hooks/useHapt
 import { RAIN_OPTIONS, RAIN_SUBS } from '../../lib/rainMode';
 import { markSeasonNudgeSeen } from '../../lib/seasonNudge';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SOFT_EDGE } from '../../lib/softEdge';
+import SoftScrollView from '../common/SoftScroll';
 
 /**
  * Étape « Tes réglages » de l'onboarding (premier démarrage seulement) : les
@@ -60,14 +63,14 @@ export default function OnboardingSetup({ width, onSkip }) {
   const rain = settings.rainMode || 'normal';
 
   const pickAmbiance = (v) => {
-    haptic.selection();
+    if (v !== ambiance) haptic.selection();
     update('ambianceMode', v);
     // Un choix fait ici est délibéré : l'alerte « ambiance de saison » de
     // l'accueil (lib/seasonNudge.js) n'a plus lieu d'être.
     markSeasonNudgeSeen();
   };
   const pickCoach = (v) => {
-    haptic.selection();
+    if (v !== coach) haptic.selection();
     if (v === 'off') {
       update('voiceCoach', false);
       return;
@@ -86,16 +89,18 @@ export default function OnboardingSetup({ width, onSkip }) {
     // les lui donne tout de suite pour que le tap fasse sentir le niveau choisi.
     setHapticEnabled(true);
     setHapticStrength(v);
+    // Re-toucher le niveau déjà actif le fait sentir (c'est le but de cette ligne) : on garde.
     haptic.medium();
   };
   const pickRain = (v) => {
-    haptic.selection();
+    if (v !== rain) haptic.selection();
     update('rainMode', v);
   };
 
   return (
     <View style={[styles.slide, { width }]}>
-      <ScrollView
+      <SoftScrollView
+        fadingEdgeLength={SOFT_EDGE}
         style={styles.scroll}
         nestedScrollEnabled
         showsVerticalScrollIndicator={false}
@@ -131,7 +136,7 @@ export default function OnboardingSetup({ width, onSkip }) {
             onPress={onSkip}
           />
         </View>
-      </ScrollView>
+      </SoftScrollView>
     </View>
   );
 }
@@ -208,17 +213,16 @@ const styles = StyleSheet.create({
   pill: {
     flex: 1,
     height: 40,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 20,
+    boxShadow: SURFACE_HIGHLIGHT,
     backgroundColor: 'rgba(255,255,255,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   pillActive: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
   },
   pillText: {
     fontFamily: fonts.sansBold,

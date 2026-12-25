@@ -8,22 +8,29 @@ import { SkeletonGroup, SkeletonBlock } from '../common/Skeleton';
 import { haptic } from '../../hooks/useHaptic';
 import { fonts } from '../../lib/fonts';
 import { fetchFeed } from '../../lib/publicMixes';
+import { COMMUNITY, CommunityTile, ROW_GAP, withAlpha } from './communityTheme';
 
 // Le fil est chargé par lots de PREVIEW_LIMIT : au-delà, on affiche « 12+ ».
 const PREVIEW_LIMIT = 12;
 
-function NavRow({ icon, title, sub, onPress, children }) {
+// Une rangée = sa propre tuile, à SA couleur, avec de l'air autour (avant : trois rangées
+// serrées dans une seule carte grise, séparées par un trait).
+function NavRow({ icon, tint, title, sub, onPress, children }) {
   return (
-    <PressTap onPress={onPress} onHapticIn={haptic.light} tapScale={0.98} style={styles.row}>
-      <View style={styles.iconBox}>
-        <AppIcon name={icon} size={18} color="#FFFFFF" />
-      </View>
-      <View style={styles.rowBody}>
-        <Text style={styles.rowTitle} numberOfLines={1}>{title}</Text>
-        <Text style={styles.rowSub} numberOfLines={2}>{sub}</Text>
-        {children ? <View style={styles.preview}>{children}</View> : null}
-      </View>
-      <AppIcon name="arrow" size={16} color="rgba(255,255,255,0.40)" />
+    <PressTap onPress={onPress} onHapticIn={haptic.light} tapScale={0.98}>
+      <CommunityTile tint={tint} strength={0.18} radius={26}>
+        <View style={styles.row}>
+          <View style={[styles.iconBox, { backgroundColor: withAlpha(tint, 0.22) }]}>
+            <AppIcon name={icon} size={22} color={tint} />
+          </View>
+          <View style={styles.rowBody}>
+            <Text style={styles.rowTitle} numberOfLines={1}>{title}</Text>
+            <Text style={styles.rowSub} numberOfLines={2}>{sub}</Text>
+            {children ? <View style={styles.preview}>{children}</View> : null}
+          </View>
+          <AppIcon name="arrow" size={16} color="rgba(255,255,255,0.45)" />
+        </View>
+      </CommunityTile>
     </PressTap>
   );
 }
@@ -64,34 +71,34 @@ export default function ProfileMixShare({ onOpenPublic, onOpenHub, onPublish, re
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>MIX</Text>
-      <View style={styles.card}>
+      <View style={styles.head}>
+        <View style={styles.headDot} />
+        <Text style={styles.sectionTitle}>Les mix</Text>
+      </View>
+      <View style={styles.list}>
         {/* Fil conducteur (v16.2.0) : la page centrale du MIX, à un tap d'ici. */}
         {onOpenHub && (
-          <>
-            <NavRow
-              icon="mix"
-              title="Mix et Partage"
-              sub="Crée, lance, reçois et envoie tes mix."
-              onPress={onOpenHub}
-            />
-            <View style={styles.divider} />
-          </>
+          <NavRow
+            icon="mix"
+            tint={COMMUNITY.mix}
+            title="Mix et Partage"
+            sub="Crée, lance, reçois et envoie tes mix."
+            onPress={onOpenHub}
+          />
         )}
         {/* Règle des trois fois : publier un mix est aussi à un tap d'ici. */}
         {onPublish && (
-          <>
-            <NavRow
-              icon="globe"
-              title="Publier un de mes mix"
-              sub="Mets une de tes séances dans le fil public pour la communauté."
-              onPress={onPublish}
-            />
-            <View style={styles.divider} />
-          </>
+          <NavRow
+            icon="globe"
+            tint={COMMUNITY.publish}
+            title="Publier un de mes mix"
+            sub="Mets une de tes séances dans le fil public pour la communauté."
+            onPress={onPublish}
+          />
         )}
         <NavRow
           icon="share"
+          tint={COMMUNITY.feed}
           title="Fil public"
           sub="Teste ou enregistre les mix des autres, en un geste."
           onPress={onOpenPublic}
@@ -119,64 +126,50 @@ export default function ProfileMixShare({ onOpenPublic, onOpenHub, onPublish, re
 }
 
 const styles = StyleSheet.create({
+  // Style « Ta couleur » du Profil (08/12/2026) : titre en casse normale, tuile sans bordure.
   section: {
     marginBottom: 24,
   },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14, paddingHorizontal: 6 },
+  headDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: COMMUNITY.mix },
   sectionTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    textTransform: 'uppercase',
-    marginBottom: 8,
-    paddingHorizontal: 4,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 19,
+    color: '#FFFFFF',
   },
-  card: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 18,
-    overflow: 'hidden',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-  },
+  list: { gap: ROW_GAP },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 20,
+    gap: 16,
   },
   iconBox: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
     alignSelf: 'flex-start',
   },
   rowBody: {
     flex: 1,
   },
   rowTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 15,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 17,
     color: '#FFFFFF',
   },
   rowSub: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 16,
-    color: 'rgba(255,255,255,0.55)',
-    marginTop: 2,
+    fontSize: 13,
+    lineHeight: 18,
+    color: 'rgba(255,255,255,0.62)',
+    marginTop: 3,
   },
   preview: {
-    marginTop: 10,
+    marginTop: 12,
     alignItems: 'flex-start',
   },
   countText: {

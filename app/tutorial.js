@@ -5,6 +5,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import TutorialTour from '../components/screens/TutorialTour';
 import { STEPS, markTutorialOutcome } from '../lib/tutorial';
 import { useHaptic } from '../hooks/useHaptic';
+import { goHomeClean, openTutorialSettings } from '../lib/navigation';
 
 // Tour guidé de démarrage — jamais imposé (proposé par un pop-up sur
 // l'accueil, rouvrable depuis les Paramètres, quittable à chaque écran).
@@ -18,7 +19,9 @@ import { useHaptic } from '../hooks/useHaptic';
 export default function Tutorial() {
   const router = useRouter();
   const haptic = useHaptic();
-  const { step: stepParam } = useLocalSearchParams();
+  // `from=settings` : lancé depuis Paramètres, on y revient à la fin.
+  const { step: stepParam, from } = useLocalSearchParams();
+  const fromSettings = from === 'settings';
   const step = stepParam === STEPS.tour ? STEPS.tour : STEPS.menu;
   const leavingRef = useRef(false);
 
@@ -30,12 +33,10 @@ export default function Tutorial() {
       if (leavingRef.current) return;
       leavingRef.current = true;
       if (outcome) markTutorialOutcome(outcome);
-      try {
-        if (router.canDismiss?.()) router.dismissAll();
-      } catch {}
-      router.replace(withTour ? { pathname: '/home', params: { tour: '1' } } : '/home');
+      goHomeClean(router, withTour ? { tour: '1', ...(fromSettings ? { from: 'settings' } : null) } : undefined);
+      if (!withTour && fromSettings) openTutorialSettings(router);
     },
-    [router]
+    [router, fromSettings]
   );
 
   // Arrivée à l'étape `menu` (ou ancienne adresse du bilan) : le niveau 1 se

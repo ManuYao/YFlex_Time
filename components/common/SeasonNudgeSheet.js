@@ -4,6 +4,8 @@ import BottomSheet from './BottomSheet';
 import Button from './Button';
 import AppIcon from './AppIcon';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { PAIR_GAP } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
 
@@ -33,8 +35,8 @@ export default function SeasonNudgeSheet({ screenH, onDisable, onClose }) {
             <Button
               variant="solid"
               label="Désactiver"
+              haptic={haptic.medium}
               onPress={() => {
-                haptic.medium();
                 onDisable();
                 close();
               }}
@@ -49,13 +51,14 @@ export default function SeasonNudgeSheet({ screenH, onDisable, onClose }) {
 
 const styles = StyleSheet.create({
   iconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     backgroundColor: 'rgba(255,255,255,0.10)',
+    boxShadow: SURFACE_HIGHLIGHT,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    marginBottom: SPACE.lg,
   },
   title: { fontFamily: fonts.sansBold, fontSize: 17, color: '#FFFFFF' },
   body: {
@@ -63,14 +66,14 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: 'rgba(255,255,255,0.60)',
-    marginTop: 10,
+    marginTop: SPACE.sm,
   },
   hint: {
     fontFamily: fonts.sansMedium,
     fontSize: 12,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: 8,
+    marginTop: SPACE.sm,
   },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: PAIR_GAP, marginTop: 22 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: PAIR_GAP, marginTop: SPACE.xl },
   confirm: { flex: 1 },
 });

@@ -6,8 +6,11 @@ import BottomSheet from './BottomSheet';
 import ConfirmSheet from './ConfirmSheet';
 import PressTap from './PressTap';
 import Button from './Button';
+import Chip from './Chip';
 import { fonts } from '../../lib/fonts';
 import { DANGER, PAIR_GAP } from '../../lib/buttonTokens';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import {
   CATEGORY_PALETTE,
   addCustomCategory,
@@ -28,6 +31,8 @@ import {
 import { haptic } from '../../hooks/useHaptic';
 import { loadProfile } from '../../lib/profile';
 import { getDiscipline } from '../../lib/disciplines';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
 // Vues de la feuille : 'list' = bibliothèque, 'exercise' = création d'un
 // exercice, 'category' = création / modification d'un groupe musculaire.
@@ -38,6 +43,13 @@ const emptyCategoryDraft = () => ({
   text: CATEGORY_PALETTE[0].text,
 });
 
+// Clé de tri : minuscules, sans accents (« Écarté » = « ecarte »).
+const alphaKey = (label) =>
+  String(label || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
 export default function ExerciseLibrarySheet({
   screenH,
   blockName,
@@ -45,6 +57,8 @@ export default function ExerciseLibrarySheet({
   highlightCategories = [],
   onClose,
   onPick,
+  // Appelé juste avant la fermeture par un retour : la page rouvre ce qui était ouvert avant.
+  onReturn,
 }) {
   const [allCategories, setCategories] = useState(getAllCategories);
   // Les groupes choisis pour le bloc passent en tête de la rangée, côte à côte
@@ -107,6 +121,20 @@ export default function ExerciseLibrarySheet({
     });
   };
 
+  // Au toucher d'un groupe, la rangee le ramene vers le centre en douceur
+  // (comme les puces de l'Historique) : on voit ainsi le groupe suivant.
+  const chipW = useRef({});
+  const catViewW = useRef(0);
+  const centerChip = (id) => {
+    const x = chipX.current[id];
+    const w = chipW.current[id];
+    if (x == null || w == null || !catViewW.current) return;
+    catScrollRef.current?.scrollTo({
+      x: Math.max(0, x + w / 2 - catViewW.current / 2),
+      animated: true,
+    });
+  };
+
   useEffect(() => {
     if (!guess || manualPick.current) return;
     setCategoryId(guess);
@@ -136,13 +164,15 @@ export default function ExerciseLibrarySheet({
   // Musculation…) sauf si la personne demande « Tout voir ». Ceux qu'elle a créés
   // ne sont jamais filtrés.
   const filtered = hasDisciplineFilter(disciplineIds) && !showAll;
+  // Rangés par ordre alphabétique (retour du 11/12/2026), exercices d'origine et créés mélangés ; sans
+  // tenir compte des accents ni des majuscules (« Écarté » se range avec les E).
   const exercises = [
     ...(filtered
       ? filterExercisesByDisciplines(category.exercises, disciplineIds)
       : category.exercises
     ).map((label) => ({ label, custom: false })),
     ...customInCategory.map((e) => ({ label: e.label, custom: true })),
-  ];
+  ].sort((a, b) => alphaKey(a.label).localeCompare(alphaKey(b.label)));
   const trimmed = customName.trim();
   const draftLabel = draft.label.trim();
 
@@ -229,9 +259,19 @@ export default function ExerciseLibrarySheet({
     setView('list');
   };
 
+  // Créer un exercice ou un groupe : le retour ramène à la liste, puis (de la liste) à ce qui était ouvert avant.
+  const stepBack = () => {
+    if (view !== 'list') {
+      backToList();
+      return true;
+    }
+    onReturn?.();
+    return false;
+  };
+
   return (
     <>
-    <BottomSheet screenH={screenH} onClose={onClose} zIndex={92} keyboardAware>
+    <BottomSheet screenH={screenH} onClose={onClose} onBack={stepBack} zIndex={92} keyboardAware>
       {({ close }) => (
         <View>
           <Text style={styles.title}>
@@ -270,17 +310,10 @@ export default function ExerciseLibrarySheet({
                     <PressTap
                       key={p.color}
                       onPress={() => {
-                        haptic.selection();
                         setDraft((d) => ({ ...d, color: p.color, text: p.text }));
                       }}
                       tapScale={0.9}
-                      style={[
-                        styles.swatch,
-                        {
-                          backgroundColor: p.color,
-                          borderColor: isActive ? '#FFFFFF' : 'transparent',
-                        },
-                      ]}
+                      style={[styles.swatch, { backgroundColor: p.color }]}
                     >
                       {isActive && (
                         <Svg width={12} height={12} viewBox="0 0 12 12" fill="none">
@@ -340,6 +373,9 @@ export default function ExerciseLibrarySheet({
                 keyboardShouldPersistTaps="handled"
                 style={styles.catRow}
                 contentContainerStyle={styles.catContent}
+                onLayout={(e) => {
+                  catViewW.current = e.nativeEvent.layout.width;
+                }}
               >
                 {categories.map((c) => {
                   const isActive = c.id === categoryId;
@@ -354,14 +390,15 @@ export default function ExerciseLibrarySheet({
                       key={c.id}
                       onLayout={(e) => {
                         chipX.current[c.id] = e.nativeEvent.layout.x;
+                        chipW.current[c.id] = e.nativeEvent.layout.width;
                         if (revealTarget.current === c.id) revealChip(c.id);
                       }}
                     >
                       <PressTap
                         onPress={() => {
-                          haptic.selection();
                           manualPick.current = true;
                           setCategoryId(c.id);
+                          centerChip(c.id);
                           backToList();
                         }}
                         // Seuls les groupes créés se modifient : les six groupes
@@ -377,12 +414,7 @@ export default function ExerciseLibrarySheet({
                               ? c.color
                               : softChip
                                 ? softChip.bg
-                                : 'rgba(255,255,255,0.05)',
-                            borderColor: isActive
-                              ? c.color
-                              : softChip
-                                ? c.color
-                                : 'rgba(255,255,255,0.12)',
+                                : 'rgba(255,255,255,0.08)',
                           },
                         ]}
                       >
@@ -405,13 +437,14 @@ export default function ExerciseLibrarySheet({
                   );
                 })}
 
-                <PressTap
+                <Chip
+                  icon="plus"
+                  label="Groupe"
+                  size="sm"
+                  haptic={false}
                   onPress={() => openCategoryEditor(null)}
-                  tapScale={0.94}
-                  style={styles.catAdd}
-                >
-                  <Text style={styles.catAddText}>+ GROUPE</Text>
-                </PressTap>
+                  accessibilityLabel="Créer un groupe musculaire"
+                />
               </ScrollView>
 
               {isCustomCategory(categoryId) ? (
@@ -465,7 +498,8 @@ export default function ExerciseLibrarySheet({
                   </View>
                 </View>
               ) : (
-                <ScrollView
+                <SoftScrollView
+                  fadingEdgeLength={SOFT_EDGE_SHEET}
                   style={styles.list}
                   contentContainerStyle={styles.listContent}
                   showsVerticalScrollIndicator={false}
@@ -483,7 +517,6 @@ export default function ExerciseLibrarySheet({
                       </Text>
                       <PressTap
                         onPress={() => {
-                          haptic.selection();
                           setShowAll((v) => !v);
                         }}
                         tapScale={0.95}
@@ -497,6 +530,7 @@ export default function ExerciseLibrarySheet({
                     <PressTap
                       key={ex.label}
                       onPress={() => {
+                        // Seule vibration de la liste : le moment où l'exercice est épinglé au bloc.
                         haptic.medium();
                         onPick({ label: ex.label, category: categoryId });
                         close();
@@ -510,7 +544,7 @@ export default function ExerciseLibrarySheet({
                       tapScale={0.95}
                       style={[
                         styles.exerciseChip,
-                        { backgroundColor: chip.bg, borderColor: chip.border },
+                        { backgroundColor: chip.bg },
                       ]}
                     >
                       <Text style={[styles.exerciseText, { color: chip.text }]}>
@@ -519,18 +553,18 @@ export default function ExerciseLibrarySheet({
                     </PressTap>
                   ))}
 
-                  <PressTap
+                  <Chip
+                    icon="plus"
+                    label="Créer"
+                    size="sm"
+                    haptic={false}
                     onPress={() => {
-                      haptic.light();
                       setCustomName('');
                       setView('exercise');
                     }}
-                    tapScale={0.95}
-                    style={styles.createChip}
-                  >
-                    <Text style={styles.createChipText}>+ CRÉER</Text>
-                  </PressTap>
-                </ScrollView>
+                    accessibilityLabel="Créer un exercice"
+                  />
+                </SoftScrollView>
               )}
             </>
           )}
@@ -565,8 +599,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
-    marginBottom: 6,
+    gap: SPACE.md,
+    marginBottom: SPACE.sm,
   },
   filterText: {
     flexShrink: 1,
@@ -590,126 +624,100 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     letterSpacing: 1.4,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: 3,
+    marginTop: SPACE.xs,
   },
 
   catRow: {
     flexGrow: 0,
-    marginTop: 16,
+    marginTop: SPACE.xl,
     marginHorizontal: -20,
   },
   catContent: {
     paddingHorizontal: 20,
-    gap: 6,
+    gap: SPACE.md,
   },
+  // Puces sans contour : fond teinté du groupe (choisi = plein), texte à sa couleur.
   catChip: {
-    borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   catText: {
     fontFamily: fonts.sansBold,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1.3,
-  },
-  catAdd: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(255,255,255,0.22)',
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  catAddText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 1.3,
-    color: 'rgba(255,255,255,0.45)',
   },
   catHint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    lineHeight: 15,
-    color: 'rgba(255,255,255,0.35)',
-    marginTop: 10,
+    fontSize: 12,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.40)',
+    marginTop: SPACE.md,
   },
 
   list: {
-    marginTop: 16,
-    maxHeight: 260,
+    marginTop: SPACE.xl,
+    maxHeight: 280,
   },
   listContent: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    paddingBottom: 4,
+    columnGap: SPACE.md,
+    rowGap: SPACE.md,
+    paddingBottom: SPACE.sm,
   },
   exerciseChip: {
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderRadius: 999,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   exerciseText: {
     fontFamily: fonts.sansBold,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 0.6,
-  },
-  createChip: {
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(255,255,255,0.22)',
-    borderRadius: 20,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  createChipText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10.5,
-    letterSpacing: 0.6,
-    color: 'rgba(255,255,255,0.45)',
   },
 
   createBox: {
-    marginTop: 16,
+    marginTop: SPACE.xl,
   },
+  // Champ : fond doux sans contour (même champ que « Nouveau mix » et le nom d'un bloc).
   input: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    borderRadius: 16,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.lg,
     fontFamily: fonts.sansSemibold,
     fontSize: 15,
     color: '#FFFFFF',
   },
   createHint: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: 10,
+    marginTop: SPACE.md,
   },
   swatchLabel: {
     fontFamily: fonts.sansBold,
     fontSize: 9,
     letterSpacing: 2.2,
     color: 'rgba(255,255,255,0.45)',
-    marginTop: 18,
-    marginBottom: 10,
+    marginTop: SPACE.xl,
+    marginBottom: SPACE.md,
   },
   swatchRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: SPACE.lg,
   },
+  // Rond de couleur sans contour : le choisi porte la coche (plus de cercle blanc).
   swatch: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 2,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -717,7 +725,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: PAIR_GAP,
-    marginTop: 18,
+    marginTop: SPACE.xl,
   },
   // Placement seulement : le rendu des boutons vient de Button
   // (lib/buttonTokens.js). `style` de Button est posé sur la zone d'appui,
@@ -726,7 +734,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   deleteLink: {
-    marginTop: 10,
+    marginTop: SPACE.md,
   },
   deleteText: {
     color: DANGER,

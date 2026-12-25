@@ -7,6 +7,8 @@ import PressTap from './PressTap';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
+import { SPACE } from '../../lib/spacing';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 
 // Les trois accents viennent des modes de chrono (AMRAP / EMOM / TABATA) :
 // pas de nouvelle couleur introduite pour cet écran.
@@ -56,10 +58,11 @@ export default function ContactSheet({ screenH, onClose, onOpenMail }) {
           </View>
 
           <PressTap
-            onPress={() => {
-              haptic.selection();
-              setDontShow((v) => !v);
-            }}
+            onPress={() => setDontShow((v) => !v)}
+            onHapticIn={haptic.selection}
+            quietRepeat={false}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: dontShow }}
             tapScale={0.98}
             style={styles.checkRow}
           >
@@ -83,8 +86,8 @@ export default function ContactSheet({ screenH, onClose, onOpenMail }) {
             variant="solid"
             fullWidth
             label="Ouvrir mon mail"
+            haptic={haptic.medium}
             onPress={() => {
-              haptic.medium();
               onOpenMail(dontShow);
               close();
             }}
@@ -120,8 +123,8 @@ const styles = StyleSheet.create({
   },
 
   points: {
-    marginTop: 20,
-    gap: 16,
+    marginTop: SPACE.xl,
+    gap: SPACE.lg,
   },
   point: {
     flexDirection: 'row',
@@ -154,22 +157,22 @@ const styles = StyleSheet.create({
   checkRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginTop: 22,
-    paddingVertical: 4,
+    gap: SPACE.md,
+    marginTop: SPACE.xl,
+    paddingVertical: SPACE.xs,
   },
+  // Case à cocher en verre (14/12) : plus de contour, un fond translucide + reflet ; cochée = blanche.
   checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: 'rgba(255,255,255,0.28)',
+    width: 22,
+    height: 22,
+    borderRadius: 7,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    boxShadow: SURFACE_HIGHLIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
   checkboxOn: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
   },
   checkLabel: {
     fontFamily: fonts.sansSemibold,
@@ -178,9 +181,9 @@ const styles = StyleSheet.create({
   },
 
   cta: {
-    marginTop: 18,
+    marginTop: SPACE.xl,
   },
   cancel: {
-    marginTop: 4,
+    marginTop: SPACE.xs,
   },
 });

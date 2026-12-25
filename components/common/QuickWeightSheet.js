@@ -8,6 +8,7 @@ import LoadAdviceCard from './LoadAdviceCard';
 import PressTap from './PressTap';
 import AppIcon from './AppIcon';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { useHaptic } from '../../hooks/useHaptic';
 
 const isHalf = (w) => Number.isFinite(w) && Math.abs(w - Math.floor(w) - 0.5) < 0.001;
@@ -131,7 +132,7 @@ const styles = StyleSheet.create({
   quickRow: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 8 },
   halfBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8,
-    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.08)', boxShadow: SURFACE_HIGHLIGHT,
   },
   halfText: { fontFamily: fonts.sansBold, fontSize: 13, color: 'rgba(255,255,255,0.7)' },
   cta: { marginTop: 16 },

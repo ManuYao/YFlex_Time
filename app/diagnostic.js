@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -15,8 +15,21 @@ import {
   isNativeMemoryAvailable,
   subscribeNativeMemory,
   resetNativeBaseline,
+  getNativeExitReasons,
+  getNativeJavaCrashes,
+  getNativeUpdatesGuard,
+  getNativeAnimationFailures,
 } from '../lib/nativeMemory';
-import { describeNative, diagnoseNative } from '../lib/nativeMemoryShape';
+import {
+  describeNative,
+  diagnoseNative,
+  formatExitReasons,
+  formatExitTime,
+  summarizeStorage,
+  formatStorage,
+} from '../lib/nativeMemoryShape';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { describeTrail, readMemoryTrail } from '../lib/memoryTrail';
 import { getEcoDebug, subscribeEcoDebug, setEcoSimulation } from '../lib/batteryEco';
 import { getLightDebug, subscribeLightDebug, setHeatSimulation } from '../lib/lightMode';
 import {
@@ -28,6 +41,10 @@ import {
   GAME_AUDIO_WARN_TAGS,
 } from '../lib/gameAudioLog';
 import { copyToClipboard } from '../lib/clipboard';
+import { loadHistory, onHistoryChanged } from '../lib/history';
+import { summarizeMuscle, UNKNOWN_GROUP, MUSCLE_CONTROL_DAYS } from '../lib/muscleSplitShape';
+import { formatTensionLabel } from '../lib/profileStats';
+import { getCategory } from '../lib/exercises';
 
 const LIGHT_LABELS = ['Normaux', 'Ralentis', 'Coupés'];
 import {
@@ -39,6 +56,8 @@ import {
   subscribeMemoryBadge,
   setMemoryBadge,
 } from '../lib/memoryProbe';
+import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 /**
  * Paramètres › Mémoire : mesure en direct de la mémoire du CODE de l'app, pour
@@ -56,6 +75,41 @@ export default function Diagnostic() {
   const [light, setLight] = useState(getLightDebug());
   const [gameLog, setGameLog] = useState(getGameAudioEvents());
   const [logCopied, setLogCopied] = useState(false);
+  // Derniers arrêts de l'app notés par Android (null = pas encore lu). Outil de TEST (23/12/2026) :
+  // dit POURQUOI l'app s'est coupée, même quand aucun rapport d'erreur n'apparaît.
+  const [exits, setExits] = useState(null);
+  const [exitsCopied, setExitsCopied] = useState(false);
+  // Pile complète des derniers plantages Java ('' = aucun, null = pas encore lu).
+  const [crashes, setCrashes] = useState(null);
+  const [crashesCopied, setCrashesCopied] = useState(false);
+  // Mises à jour d'animation échouées depuis le lancement (null = inconnu / ancien APK).
+  const [animFails, setAnimFails] = useState(null);
+  // Garde-fou du dossier des mises à jour ('' = absent ou jamais passé, null = pas encore lu).
+  const [guard, setGuard] = useState(null);
+  // Taille des données stockées (null = pas mesurée : on ne lit tout qu'à la demande, pour ne pas charger le tas).
+  const [storage, setStorage] = useState(null);
+  const [storageBusy, setStorageBusy] = useState(false);
+  const [storageCopied, setStorageCopied] = useState(false);
+  const measureStorage = async () => {
+    setStorageBusy(true);
+    try {
+      const keys = await AsyncStorage.getAllKeys();
+      const pairs = [];
+      for (const k of keys) {
+        const v = await AsyncStorage.getItem(k);
+        pairs.push([k, v]);
+      }
+      const trail = describeTrail(await readMemoryTrail());
+      setStorage({ text: `${formatStorage(summarizeStorage(pairs))}\n\nRelevés de mémoire Java :\n${trail}`, sum: summarizeStorage(pairs) });
+    } catch (e) {
+      setStorage({ text: `Mesure impossible : ${e && e.message ? e.message : e}`, sum: null });
+    } finally {
+      setStorageBusy(false);
+    }
+  };
+  // Contrôle de l'enregistrement des groupes musculaires (outil de TEST, à retirer
+  // avant la 30.0.0 avec les autres outils de cet écran).
+  const [muscle, setMuscle] = useState(null);
   const readable = isMemoryReadable();
   // Mémoire NATIVE, chauffe, processeur par fil : seulement avec le module natif
   // de l'APK récent (sinon rien n'est affiché ni mesuré).
@@ -64,6 +118,24 @@ export default function Diagnostic() {
   useEffect(() => subscribeMemory(setStats), []);
   useEffect(() => (nativeOn ? subscribeNativeMemory(setTrack) : undefined), [nativeOn]);
   useEffect(() => subscribePerf(setPerf), []);
+  useEffect(() => {
+    let alive = true;
+    getNativeExitReasons().then((list) => {
+      if (alive) setExits(list);
+    });
+    getNativeJavaCrashes().then((text) => {
+      if (alive) setCrashes(text);
+    });
+    getNativeAnimationFailures().then((r) => {
+      if (alive) setAnimFails(r);
+    });
+    getNativeUpdatesGuard().then((t) => {
+      if (alive) setGuard(t);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
   useEffect(() => {
     setEco(getEcoDebug());
     return subscribeEcoDebug(() => setEco(getEcoDebug()));
@@ -77,6 +149,21 @@ export default function Diagnostic() {
     return subscribeMemoryBadge(setBadgeOn);
   }, []);
   useEffect(() => subscribeGameAudioLog(() => setGameLog(getGameAudioEvents())), []);
+  useEffect(() => {
+    let alive = true;
+    const refresh = async () => {
+      try {
+        const list = await loadHistory();
+        if (alive) setMuscle(summarizeMuscle(list));
+      } catch {}
+    };
+    refresh();
+    const off = onHistoryChanged(refresh);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
 
   return (
     <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
@@ -92,7 +179,8 @@ export default function Diagnostic() {
           <View style={styles.ghost} />
         </View>
 
-        <ScrollView
+        <SoftScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -344,6 +432,160 @@ export default function Diagnostic() {
           </View>
 
           <View style={styles.card}>
+            <Text style={styles.cardKicker}>DERNIERS ARRÊTS DE L'APP (TEST)</Text>
+            {exits === null ? (
+              <Text style={styles.eventRow}>Lecture…</Text>
+            ) : exits.length === 0 ? (
+              <Text style={styles.eventRow}>
+                Aucun arrêt lisible (ancien APK ou Android 10 et moins). Ce relevé demande l'APK récent.
+              </Text>
+            ) : (
+              <>
+                {exits.slice(0, 8).map((r, i) => (
+                  <Text
+                    key={`${r.timestamp}-${i}`}
+                    style={[styles.eventRow, r.reason === 4 || r.reason === 5 || r.reason === 3 ? styles.eventWarn : null]}
+                  >
+                    {`${formatExitTime(r.timestamp)}  ${r.reasonName}${r.pssKb ? `  ${Math.round(r.pssKb / 1024)} Mo` : ''}`}
+                  </Text>
+                ))}
+                <Button
+                  variant="glass"
+                  size="md"
+                  label={exitsCopied ? 'Arrêts copiés' : 'Copier les arrêts'}
+                  onPress={async () => {
+                    haptic.light();
+                    const ok = await copyToClipboard(formatExitReasons(exits));
+                    if (ok) {
+                      setExitsCopied(true);
+                      setTimeout(() => setExitsCopied(false), 2000);
+                    }
+                  }}
+                  style={[styles.cta, { marginTop: 14 }]}
+                />
+              </>
+            )}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardKicker}>TAILLE DES DONNÉES DE L'APP (TEST)</Text>
+            {guard ? (
+              <Text selectable style={[styles.eventRow, { marginBottom: 10 }]}>
+                {`Nettoyage des mises à jour (au démarrage)\n${guard}`}
+              </Text>
+            ) : null}
+            {storage ? (
+              <Text selectable style={styles.eventRow}>
+                {storage.text}
+              </Text>
+            ) : (
+              <Text style={styles.eventRow}>
+                Mesure les plus grosses données gardées par l'app (une énorme lue au démarrage peut remplir la mémoire Java).
+              </Text>
+            )}
+            <Button
+              variant="glass"
+              size="md"
+              label={storageBusy ? 'Mesure…' : storage ? (storageCopied ? 'Copié' : 'Copier le relevé') : 'Mesurer'}
+              onPress={async () => {
+                haptic.light();
+                if (storageBusy) return;
+                if (!storage) {
+                  await measureStorage();
+                  return;
+                }
+                const ok = await copyToClipboard(guard ? `${guard}\n\n${storage.text}` : storage.text);
+                if (ok) {
+                  setStorageCopied(true);
+                  setTimeout(() => setStorageCopied(false), 2000);
+                }
+              }}
+              style={[styles.cta, { marginTop: 14 }]}
+            />
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardKicker}>DERNIERS PLANTAGES JAVA · PILE COMPLÈTE (TEST)</Text>
+            {animFails ? (
+              <Text style={styles.eventRow}>
+                {`Mises à jour d'animation échouées depuis le lancement : ${animFails.count}${animFails.first ? ` (première : ${animFails.first})` : ''}`}
+              </Text>
+            ) : null}
+            {crashes === null ? (
+              <Text style={styles.eventRow}>Lecture…</Text>
+            ) : crashes === '' ? (
+              <Text style={styles.eventRow}>
+                Aucun plantage noté depuis l'installation de cet APK (ou APK sans l'enregistreur).
+              </Text>
+            ) : (
+              <>
+                <Text selectable style={[styles.eventRow, styles.eventWarn]} numberOfLines={14}>
+                  {crashes}
+                </Text>
+                <Button
+                  variant="glass"
+                  size="md"
+                  label={crashesCopied ? 'Pile copiée' : 'Copier la pile'}
+                  onPress={async () => {
+                    haptic.light();
+                    const ok = await copyToClipboard(crashes);
+                    if (ok) {
+                      setCrashesCopied(true);
+                      setTimeout(() => setCrashesCopied(false), 2000);
+                    }
+                  }}
+                  style={[styles.cta, { marginTop: 14 }]}
+                />
+              </>
+            )}
+          </View>
+
+          <View style={styles.card}>
+            <Text style={styles.cardKicker}>
+              {`GROUPES MUSCULAIRES · ${MUSCLE_CONTROL_DAYS} DERNIERS JOURS (TEST)`}
+            </Text>
+            {muscle === null ? (
+              <Text style={[styles.cardBody, styles.perfHint]}>Lecture de l'historique…</Text>
+            ) : muscle.mixSessions === 0 ? (
+              <Text style={[styles.cardBody, styles.perfHint]}>
+                Aucune séance MIX sur la période. Fais un MIX (de préférence lancé depuis le
+                Planning) jusqu'à l'écran de fin, puis reviens ici : la répartition doit
+                apparaître.
+              </Text>
+            ) : (
+              <>
+                <Text style={[styles.cardBody, styles.perfHint]}>
+                  {`${muscle.mixSessions} séance${muscle.mixSessions > 1 ? 's' : ''} MIX, dont ${muscle.withMuscle} avec les groupes enregistrés.`}
+                </Text>
+                {muscle.withMuscle === 0 ? (
+                  <Text style={[styles.cardBody, styles.perfHint]}>
+                    Aucune n'a la répartition : normal pour un MIX fait avant cette version. Si
+                    tu en as fait un APRÈS la mise à jour jusqu'à l'écran de fin, il y a un
+                    souci : préviens-moi.
+                  </Text>
+                ) : (
+                  <>
+                    {muscle.rows.map((r) => (
+                      <View key={r.id} style={styles.nativeRow}>
+                        <Text style={styles.nativeLabel}>
+                          {r.id === UNKNOWN_GROUP ? 'Groupe inconnu' : getCategory(r.id)?.label ?? r.id}
+                        </Text>
+                        <Text style={styles.nativeValue}>
+                          {`${r.exercises} exo · ${formatTensionLabel(r.seconds)}`}
+                        </Text>
+                      </View>
+                    ))}
+                    <Text style={[styles.cardKicker, { marginTop: 14 }]}>DERNIÈRE SÉANCE MIX</Text>
+                    <Text style={styles.eventRow}>
+                      {`${new Date(muscle.last.date).toLocaleDateString('fr-FR')}  ${JSON.stringify(muscle.last.muscle)}`}
+                    </Text>
+                  </>
+                )}
+              </>
+            )}
+          </View>
+
+          <View style={styles.card}>
             <Text style={styles.cardTitle}>Compteur sur tous les écrans</Text>
             <Text style={styles.cardBody}>
               Affiche un petit chiffre en haut à droite de chaque écran (mémoire actuelle et plus
@@ -369,7 +611,7 @@ export default function Diagnostic() {
             code ; la mémoire totale de l'app (images, sons, animations) viendra avec une
             prochaine version de l'application.
           </Text>
-        </ScrollView>
+        </SoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -511,7 +753,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 11,
     lineHeight: 16,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
     marginTop: 8,
   },
 });

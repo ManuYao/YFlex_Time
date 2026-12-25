@@ -1,53 +1,44 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import Animated from 'react-native-reanimated';
+import WipeReveal from '../components/common/WipeReveal';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
-import AppIcon from '../components/common/AppIcon';
-import { SkeletonGroup, SkeletonBlock } from '../components/common/Skeleton';
-import { AdvancedCards } from '../components/screens/ProfileAnalytics';
-import GameStatsCards from '../components/screens/GameStatsCards';
-import FoldGroup from '../components/common/FoldGroup';
+import { SkeletonGroup, SkeletonBlock, SkeletonLayer } from '../components/common/Skeleton';
+import AnalysisBody from '../components/screens/AnalysisBody';
 import { useTimers } from '../contexts/TimersContext';
 import { usePremium } from '../hooks/usePremium';
 import { useScreenReady } from '../hooks/useScreenReady';
 import { haptic } from '../hooks/useHaptic';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
-import { GOLD } from '../lib/buttonTokens';
 import { computeProfileStats } from '../lib/profileStats';
 import { loadHistory } from '../lib/history';
 import { computeGameStats } from '../lib/gameStats';
 import { loadScores } from '../lib/gameScores';
 import { loadPyramidScores } from '../lib/gamePyramidScores';
 import { loadComboScores } from '../lib/gameComboStore';
-
-// Couleur du grand groupe « Tes jeux » : celle du chef d'orchestre, le premier jeu.
-const GAMES_ACCENT = '#4DD8E8';
-
-// Dernière valeur d'une série comparée à la meilleure (0 à 1) : la période en cours
-// face à ton meilleur résultat. Sert seulement à remplir l'anneau décoratif.
-function ratioToBest(series) {
-  const best = Math.max(0, ...series);
-  if (best <= 0) return 0;
-  return Math.min(1, series[series.length - 1] / best);
-}
+import { SOFT_EDGE } from '../lib/softEdge';
+import { PAGE_GRADIENT } from '../lib/analysisLook';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 /**
- * Page « Analyse avancée » : les statistiques détaillées rangées en deux grands
- * groupes pliés au départ (« Tes séances » : temps, formats, régularité ; « Tes
- * jeux »), chacun contenant de petits groupes qui se déplient à leur tour. Ouverte
+ * Page « Analyse avancée » : un haut (le grand titre et l'anneau de 60 graduations), des puces (Temps, Formats,
+ * Rythme, Corps, Jeux) et un seul chapitre à la fois, ses cartes ouvertes à la suite
+ * (components/screens/AnalysisBody.js ; refonte « en grand » validée le 15/12/2026). Ouverte
  * par « Voir plus » dans le Profil. Réservée à Premium, comme l'aperçu du
  * Profil : sans Premium la page n'affiche que l'invitation (le Profil n'y mène pas
  * non plus). Les jeux gardent leurs propres scores, visibles par tout le monde
  * dans leur écran : seule l'analyse d'ensemble est ici.
  */
-export default function Analysis() {
+function Analysis() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const insets = useSafeAreaInsets();
   const { timers } = useTimers();
   const { isPremium, loaded: premiumLoaded } = usePremium();
@@ -55,7 +46,7 @@ export default function Analysis() {
   const [sessions, setSessions] = useState([]);
   const [gameLists, setGameLists] = useState(null);
   const [dataLoaded, setDataLoaded] = useState(false);
-  const { ready, skeletonGone, contentStyle, skeletonStyle } = useScreenReady({
+  const { ready, skeletonGone, wipe } = useScreenReady({
     dataReady: dataLoaded,
     softReady: premiumLoaded,
   });
@@ -90,93 +81,35 @@ export default function Analysis() {
     () => computeGameStats(ready && isPremium && gameLists ? gameLists : {}),
     [ready, isPremium, gameLists]
   );
-  // Ce que montrent les grandes cartes PLIÉES (FoldGroup) : le chiffre clé, un petit
-  // graphique, trois repères. Le total de séances est le même que celui de la carte
-  // « Répartition des formats » : un seul chiffre partout. L'anneau en filigrane
-  // compare la période en cours à la meilleure des dernières.
-  const sessionsHero = useMemo(() => {
-    if (!stats.hasData) return null;
-    const monthly = stats.monthlyCounts;
-    return {
-      value: String(stats.formatBreakdown.reduce((s, f) => s + f.count, 0)),
-      label: 'SÉANCES',
-      ring: ratioToBest(monthly),
-      bars: monthly,
-      tiles: [
-        { label: 'TEMPS TOTAL', value: stats.timeLabel },
-        { label: 'SOUS TENSION', value: stats.tension.label },
-        { label: 'RECORD STREAK', value: `${stats.bestStreak} j` },
-      ],
-    };
-  }, [stats]);
-  const gamesHero = useMemo(() => {
-    if (!gameStats.hasData) return null;
-    return {
-      value: String(gameStats.plays),
-      label: gameStats.plays > 1 ? 'PARTIES' : 'PARTIE',
-      dots: gameStats.games.map((g) => g.color),
-      ring: ratioToBest(gameStats.weeklyPlays),
-      bars: gameStats.weeklyPlays,
-      tiles: [
-        { label: 'RÉPÉTITIONS', value: String(gameStats.totalReps) },
-        { label: 'RECORDS', value: String(gameStats.recordsBroken) },
-        { label: 'JOURS DE JEU', value: String(gameStats.activeDays) },
-      ],
-    };
-  }, [gameStats]);
-
   return (
     <View style={styles.root}>
-      <GradientBackground colors={['#1A1A1A', '#0A0A0A', '#000000']} ambient>
+      <GradientBackground colors={PAGE_GRADIENT} ambient>
         <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
+          {/* Le kick « ANALYSE AVANCÉE » et le grand titre sont dans la page (AnalysisTop) : ici, seulement le retour. */}
           <View style={styles.topBar}>
             <IconButton icon="back" haptic={haptic.light} onPress={() => goBackSafe(router)} accessibilityLabel="Retour" />
-            <View style={styles.titleWrap}>
-              <AppIcon name="crown" size={13} color={GOLD} />
-              <Text style={styles.topTitle}>Analyse avancée</Text>
-            </View>
-            <View style={styles.topSpacer} />
           </View>
 
           <View style={styles.body}>
-            <ScrollView
+            <AnimatedSoftScrollView
+              {...revealScroll.scrollProps}
+              fadingEdgeLength={SOFT_EDGE}
               style={styles.list}
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
               scrollEnabled={ready}
             >
+              {/* Cartes qui se révèlent au fil du doigt (components/common/ScrollReveal.js, effet E24, 15/12/2026). */}
+              <ScrollRevealScope scroll={revealScroll}>
               {ready && (
-                <Animated.View style={[styles.fill, contentStyle]}>
+                <WipeReveal wipe={wipe} style={styles.fill}>
                   {isPremium ? (
                     <>
                       {stats.hasData || gameStats.hasData ? (
-                        <View style={styles.groups}>
-                          {stats.hasData ? (
-                            <FoldGroup
-                              icon="sessions"
-                              title="Tes séances"
-                              subtitle="Temps, formats et régularité"
-                              accent={GOLD}
-                              hero={sessionsHero}
-                            >
-                              <AdvancedCards stats={stats} />
-                            </FoldGroup>
-                          ) : null}
-                          {gameStats.hasData ? (
-                            <FoldGroup
-                              icon="puzzle"
-                              title="Tes jeux"
-                              subtitle="Parties, records et progression"
-                              accent={GAMES_ACCENT}
-                              hero={gamesHero}
-                            >
-                              <GameStatsCards stats={gameStats} />
-                            </FoldGroup>
-                          ) : null}
-                        </View>
+                        <AnalysisBody stats={stats} gameStats={gameStats} sessions={sessions} timers={timers} />
                       ) : (
                         <Text style={styles.empty}>
-                          Dès ta première séance ou ta première partie, ces analyses se remplissent toutes seules.
+                          Dès ton premier chrono ou ta première partie, ces analyses se remplissent toutes seules.
                         </Text>
                       )}
                     </>
@@ -194,20 +127,22 @@ export default function Analysis() {
                       />
                     </View>
                   )}
-                </Animated.View>
+                </WipeReveal>
               )}
-            </ScrollView>
+              </ScrollRevealScope>
+            </AnimatedSoftScrollView>
 
-            {/* Squelette par-dessus, il s'efface en fondu puis se retire. */}
+            {/* Squelette par-dessus, il fond d'un bord à l'autre puis se retire. */}
             {!skeletonGone && (
-              <Animated.View style={[styles.skeletonLayer, skeletonStyle]} pointerEvents="none">
+              <SkeletonLayer wipe={wipe} style={styles.skeletonLayer}>
                 <SkeletonGroup style={styles.skeleton}>
-                  <SkeletonBlock height={150} radius={18} />
-                  <SkeletonBlock height={190} radius={18} style={styles.skeletonGap} />
-                  <SkeletonBlock height={190} radius={18} style={styles.skeletonGap} />
-                  <SkeletonBlock height={220} radius={18} style={styles.skeletonGap} />
+                  {/* La forme de la page : le haut (titre + anneau), la rangée de puces, puis la grande phrase et la 1re carte. */}
+                  <SkeletonBlock height={460} radius={28} />
+                  <SkeletonBlock height={36} radius={18} style={styles.skeletonTabs} />
+                  <SkeletonBlock height={170} radius={28} style={styles.skeletonCards} />
+                  <SkeletonBlock height={380} radius={28} style={styles.skeletonGap} />
                 </SkeletonGroup>
-              </Animated.View>
+              </SkeletonLayer>
             )}
           </View>
         </View>
@@ -222,30 +157,21 @@ const styles = StyleSheet.create({
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: 16,
+    paddingBottom: 12,
   },
-  titleWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  topTitle: {
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 20,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
-  },
-  // Même largeur que le bouton retour : le titre reste centré.
-  topSpacer: { width: 44 },
   body: { flex: 1 },
   list: { flex: 1 },
   // flexGrow : le contenu s'étire sur toute la page, pour que les grandes cartes
   // pliées se la partagent au lieu de laisser un grand vide sous elles.
   listContent: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 24 },
   fill: { flexGrow: 1 },
-  groups: { flexGrow: 1, gap: 14 },
   skeletonLayer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   skeleton: { paddingHorizontal: 20 },
-  skeletonGap: { marginTop: 10 },
+  skeletonTabs: { marginTop: 24 },
+  skeletonCards: { marginTop: 32 },
+  skeletonGap: { marginTop: 32 },
   empty: {
     fontFamily: fonts.sansSemibold,
     fontSize: 13,
@@ -263,3 +189,5 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
+export default Analysis;

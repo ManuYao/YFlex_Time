@@ -1,5 +1,5 @@
-import { memo, useCallback, useEffect, useState, useRef } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -18,7 +18,17 @@ import Animated, {
 import PageDots from '../common/PageDots';
 import Button from '../common/Button';
 import IconButton from '../common/IconButton';
+import Chip from '../common/Chip';
+import PressTap from '../common/PressTap';
+import { SoftFill } from '../common/SoftSurface';
+import { SPACE } from '../../lib/spacing';
+import { ROUND_SIZE } from '../../lib/buttonTokens';
 import MixPill from '../common/MixPill';
+import CollapsingTitle, { CollapsingSubtitle } from '../common/CollapsingHeader';
+import RollingNumber from '../common/RollingNumber';
+import RollText from '../common/RollText';
+import { fitFontSize } from '../../lib/rollingNumberShape';
+import ScrollReveal, { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../common/ScrollReveal';
 import { goBackSafe } from '../../lib/navigation';
 import { TIMERS } from '../../lib/timers-config';
 import MixCompositionBar from '../common/MixCompositionBar';
@@ -40,14 +50,21 @@ import {
   defaultTimeScope,
   formatSessionTime,
   formatMixBreakdown,
+  historyReadStamp,
+  isHistoryStampFresh,
 } from '../../lib/history';
 import { formatClock } from '../../lib/formatters';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_END, SURFACE_HIGHLIGHT, SURFACE_START, softSurface, tint } from '../../lib/softSurface';
+import { SOFT_EDGE } from '../../lib/softEdge';
 import { D, easeImpact, popIn, popOut } from '../../lib/animations';
 import { useHaptic } from '../../hooks/useHaptic';
+import useScreenActive from '../../hooks/useScreenActive';
 import { useLongPress } from '../../hooks/useLongPress';
 import ChipRow from '../common/ChipRow';
 import HistorySkeleton from './HistorySkeleton';
+import EmptyState from '../common/EmptyState';
+import { AnimatedSoftScrollView } from '../common/SoftScroll';
 
 // « JEU » = les parties du menu Jeux (lib/gameHistory.js) : un jeu reste un exercice.
 const FILTERS = ['TOUS', 'AMRAP', 'BASIC', 'EMOM', 'TABATA', 'MIX', GAME_HISTORY_NAME];
@@ -91,6 +108,9 @@ function HistoryPage({
   const router = useRouter();
   const haptic = useHaptic();
   const insets = useSafeAreaInsets();
+  // Les cartes de séance qui entrent par le bas se révèlent au fil du doigt (components/common/ScrollReveal.js, effet E24,
+  // 16/12/2026). C'est le seul écouteur de défilement de la liste : celui de l'ancien en-tête replié est retiré.
+  const revealScroll = useScrollReveal();
   // `null` tant que l'historique n'est pas lu : l'écran montre alors un squelette
   // (HistoryListSkeleton) au lieu du message « Aucune séance » qui clignotait une
   // fraction de seconde avant l'arrivée des vraies données.
@@ -101,7 +121,6 @@ function HistoryPage({
   const [visibleDays, setVisibleDays] = useState(DAYS_PER_PAGE);
   // null = affichage par défaut ; 'day' / 'week' = étape du carrousel.
   const [scope, setScope] = useState(null);
-  const [shimmerTick, setShimmerTick] = useState(0);
 
   // Carrousel des cartes de tête : une seule séquence à la fois.
   const scopeTimers = useRef([]).current;
@@ -117,19 +136,20 @@ function HistoryPage({
     scopeTimers.push(setTimeout(() => setScope(null), SCOPE_STEP_MS * 2));
   };
 
-  useEffect(() => {
-    const id = setInterval(() => setShimmerTick((n) => n + 1), SHIMMER_EVERY_MS);
-    return () => {
-      clearInterval(id);
-      clearScopeTimers();
-    };
-  }, []);
+  useEffect(() => clearScopeTimers, []);
 
+  // Relue à chaque retour sur la page seulement si elle a pu changer (lot 11, fluidité, 25/12/2026 ; lib/history.js) :
+  // sinon toute la liste se refaisait pendant la transition au retour d'une fiche de séance ou des réglages.
+  const stampRef = useRef(null);
   useFocusEffect(
     useCallback(() => {
+      if (isHistoryStampFresh(stampRef.current)) return undefined;
+      const stamp = historyReadStamp();
       let cancelled = false;
       loadHistory().then((list) => {
-        if (!cancelled) setSessions(list);
+        if (cancelled) return;
+        stampRef.current = stamp;
+        setSessions(list);
       });
       return () => {
         cancelled = true;
@@ -174,6 +194,16 @@ function HistoryPage({
   const countTotals = computeScopedTotals(sessions, countScope);
   const breakdown = scope ? computeTypeBreakdown(sessions, scope) : [];
 
+  // Ligne sous le titre : la série si elle est lancée, sinon le cumul de toujours (elle s'efface quand on défile).
+  const allTotals = computeScopedTotals(sessions, 'all');
+  const subtitle = !loaded
+    ? ' '
+    : sessions.length === 0
+      ? 'Ton premier chrono t’attend'
+      : streak > 0
+        ? `${streak} jour${streak > 1 ? 's' : ''} de suite · il te reste ${streakLeft} j`
+        : `${allTotals.count} chronos · ${allTotals.timeLabel}`;
+
   const handleFilter = (f) => {
     setFilter(f);
     setVisibleDays(DAYS_PER_PAGE);
@@ -201,10 +231,6 @@ function HistoryPage({
           accessibilityLabel="Retour"
         />
 
-        <View style={styles.topCenter}>
-          <Text style={styles.topTitle}>Mon historique</Text>
-        </View>
-
         <IconButton
           icon="gear"
           halo="right"
@@ -214,35 +240,59 @@ function HistoryPage({
         />
       </View>
 
+      {/* En-tête qui se replie, v2 (16/12/2026, comme la planche) : le titre reste en haut à gauche et rétrécit au
+          défilement ; sa ligne d'explication est la première ligne de la liste et s'efface. La v1 (10/12) faisait planter
+          l'app (OutOfMemoryError dans scheduleOnUI) : elle animait une hauteur et avait son propre écouteur. La v2 n'anime
+          qu'une échelle et des opacités, et lit l'écouteur du Défilement (un seul). */}
+      <CollapsingTitle scrollY={revealScroll.scrollY} title="Mon historique" style={styles.titleRow} />
+
+      <AnimatedSoftScrollView
+        {...revealScroll.scrollProps}
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+        // Les cartes s'effacent en douceur sous le titre (jamais une coupure nette au bord de la liste).
+        fadingEdgeLength={SOFT_EDGE}
+      >
+      <ScrollRevealScope scroll={revealScroll}>
+      <CollapsingSubtitle scrollY={revealScroll.scrollY} text={subtitle} style={styles.subtitleLine} />
       <View style={styles.heroRow}>
-        <HeroStat
-          label="SÉANCES"
-          value={loaded ? String(countTotals.count) : '–'}
-          caption={SCOPE_CAPTION[countScope]}
-          color="#FFFFFF"
-          shimmerKey={shimmerTick}
-          pulseKey={scope}
-          onLongPress={startScopeCarousel}
-        />
-        <HeroStat
-          label="TEMPS"
-          value={loaded ? timeTotals.timeLabel : '–'}
-          caption={SCOPE_CAPTION[timeScope]}
-          color="#1FC777"
-          shimmerKey={shimmerTick}
-          pulseKey={scope}
-          onLongPress={startScopeCarousel}
-        />
-        <HeroStat
-          label="STREAK"
-          value={loaded ? String(streak) : '–'}
-          unit={loaded ? 'j' : undefined}
-          caption={loaded && streak > 0 ? `IL TE RESTE ${streakLeft} J` : "D'AFFILÉE"}
-          color="#FFC933"
-          shimmerKey={shimmerTick}
-          pulseKey={scope}
-          onLongPress={startScopeCarousel}
-        />
+        <ShimmerClock visible={pageIndex === 0}>
+          {(shimmerTick) => (
+            <>
+              <HeroStat
+                label="CHRONOS"
+                value={loaded ? String(countTotals.count) : '–'}
+                count={loaded ? countTotals.count : null}
+                caption={SCOPE_CAPTION[countScope]}
+                color="#FFFFFF"
+                shimmerKey={shimmerTick}
+                pulseKey={scope}
+                onLongPress={startScopeCarousel}
+              />
+              <HeroStat
+                label="TEMPS"
+                value={loaded ? timeTotals.timeLabel : '–'}
+                caption={SCOPE_CAPTION[timeScope]}
+                color="#1FC777"
+                shimmerKey={shimmerTick}
+                pulseKey={scope}
+                onLongPress={startScopeCarousel}
+              />
+              <HeroStat
+                label="STREAK"
+                value={loaded ? String(streak) : '–'}
+                count={loaded ? streak : null}
+                unit={loaded ? 'j' : undefined}
+                caption={loaded && streak > 0 ? `IL TE RESTE ${streakLeft} J` : "D'AFFILÉE"}
+                color="#FFC933"
+                shimmerKey={shimmerTick}
+                pulseKey={scope}
+                onLongPress={startScopeCarousel}
+              />
+            </>
+          )}
+        </ShimmerClock>
       </View>
 
       {/* Bande de répartition : n'apparaît que pendant le carrousel — AUCUNE
@@ -295,57 +345,35 @@ function HistoryPage({
         activeIndex={FILTERS.indexOf(filter)}
       >
         {FILTERS.map((f) => {
-          const isActive = f === filter;
-          const color = f === 'TOUS' ? '#FFFFFF' : findColor(f);
+          // Vraie puce de l'app (verre doux, sans contour) : teintée de la couleur du mode quand elle est choisie.
           return (
-            <Pressable
+            <Chip
               key={f}
+              label={f}
+              selected={f === filter}
+              color={f === 'TOUS' ? undefined : findColor(f)}
               onPress={() => handleFilter(f)}
-              style={({ pressed }) => [
-                styles.filterChip,
-                {
-                  backgroundColor: isActive ? color : 'rgba(255,255,255,0.06)',
-                  borderColor: isActive ? color : 'rgba(255,255,255,0.12)',
-                  transform: [{ scale: pressed ? 0.94 : 1 }],
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.filterText,
-                  { color: isActive ? '#0A0A0A' : 'rgba(255,255,255,0.8)' },
-                ]}
-              >
-                {f}
-              </Text>
-            </Pressable>
+            />
           );
         })}
       </ChipRow>
-
-      <ScrollView
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-      >
+        {/* Groupes : ils ajoutent leur place (sous les cartes de tête et les filtres) à celle des cartes de séance. */}
+        <ScrollRevealGroup style={styles.sessions}>
         {!loaded ? (
           <HistorySkeleton />
         ) : grouped.length === 0 ? (
-          <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>Aucune séance</Text>
-            <Text style={styles.emptyHint}>
-              {sessions.length === 0
-                ? 'Lance ta première séance depuis le Home'
-                : 'Aucune séance dans cette catégorie'}
-            </Text>
-          </View>
+          <EmptyState
+            icon="history"
+            title="Aucun chrono"
+            hint={sessions.length === 0 ? "Lance ton premier chrono depuis l'accueil" : 'Aucun chrono dans cette catégorie'}
+          />
         ) : (
           <>
             {shown.map((group) => (
-              <View key={group.key} style={styles.group}>
+              <ScrollRevealGroup key={group.key} style={styles.group}>
                 <Text style={styles.groupLabel}>{group.date}</Text>
                 {group.items.map((s) => (
-                  <View key={s.id}>
+                  <ScrollReveal key={s.id}>
                     <SessionRow
                       session={s}
                       onPress={() =>
@@ -354,9 +382,9 @@ function HistoryPage({
                       onDelete={() => handleDelete(s.id)}
                       onKeep={() => handleKeep(s.id)}
                     />
-                  </View>
+                  </ScrollReveal>
                 ))}
-              </View>
+              </ScrollRevealGroup>
             ))}
 
             {remainingDays > 0 && (
@@ -371,7 +399,9 @@ function HistoryPage({
             )}
           </>
         )}
-      </ScrollView>
+        </ScrollRevealGroup>
+      </ScrollRevealScope>
+      </AnimatedSoftScrollView>
 
       <View style={[styles.bottom, { paddingBottom: 8 + insets.bottom }]}>
         <PageDots count={2} activeIndex={pageIndex} onSelect={onSelectPage} />
@@ -380,9 +410,45 @@ function HistoryPage({
   );
 }
 
-function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, onLongPress }) {
+// Horloge de la brillance des 3 cartes du haut (une fois à l'ouverture, puis toutes les 30 s). Elle vit ICI et pas dans
+// HistoryPage : avant, chaque rappel refaisait toute la page (liste, série, totaux), même cachée derrière le Planning ou une
+// autre page (lot 11, fluidité, 25/12/2026). Maintenant seules les 3 cartes se refont, et seulement quand la page est à
+// l'écran (`visible` = page du pager affichée, useScreenActive = écran au premier plan).
+function ShimmerClock({ visible, children }) {
+  const [tick, setTick] = useState(0);
+  const screenOn = useScreenActive();
+  const running = visible && screenOn;
+  useEffect(() => {
+    if (!running) return undefined;
+    const id = setInterval(() => setTick((n) => n + 1), SHIMMER_EVERY_MS);
+    return () => clearInterval(id);
+  }, [running]);
+  return children(tick);
+}
+
+// Taille maxi du grand chiffre des cartes du haut ; place gardée pour l'unité (« j ») à côté du chiffre.
+const HERO_VALUE_MAX = 36;
+const HERO_UNIT_ROOM = 12;
+
+function HeroStat({ label, value, count = null, unit, color, caption, shimmerKey, pulseKey, onLongPress }) {
   const [cardW, setCardW] = useState(0);
   const { isPressing, progress, start, cancel } = useLongPress(onLongPress, SCOPE_HOLD_MS);
+
+  // Compteur à rouleau (E26, 16/12/2026) : pendant le carrousel jour → semaine → total, le chiffre ROULE vers sa
+  // nouvelle valeur (l'ancien monte et s'efface, le nouveau arrive du bas). Plus d'`adjustsFontSizeToFit` (il se figeait
+  // sur une taille fausse quand le texte bouge, voir plus bas) : la taille est calculée pour tenir dans la carte, et la
+  // hauteur de ligne suit la règle ×1,18 (piège n° 15 : le chiffre n'est plus rogné).
+  const valueSize = fitFontSize({
+    text: value,
+    width: Math.max(0, cardW - 2 * SPACE.sm - (unit ? HERO_UNIT_ROOM : 0)),
+    max: HERO_VALUE_MAX,
+    spacing: styles.heroValue.letterSpacing,
+  });
+  const valueStyle = useMemo(
+    () => [styles.heroValue, { color, fontSize: valueSize, lineHeight: Math.ceil(valueSize * 1.18) }],
+    [color, valueSize]
+  );
+  const rolls = value !== '–';
 
   // Signal de changement à chaque bascule jour → semaine → total : PAS sur le
   // texte lui-même (deux essais précédents — scale au montage, puis
@@ -390,8 +456,8 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
   // `adjustsFontSizeToFit` mesure le texte pendant qu'une transform lui est
   // appliquée et se fige sur une taille fausse une fois l'animation finie).
   // On pulse à la place le halo coloré déjà présent derrière la carte —
-  // seule l'opacité bouge, aucun risque sur la mise en page du texte, qui
-  // reste maintenant totalement statique.
+  // seule l'opacité bouge. (16/12/2026 : le chiffre roule maintenant
+  // colonne par colonne, sans `adjustsFontSizeToFit`, donc sans ce piège.)
   // `pulseKey` (la portée courante) en plus de value/caption : Streak affiche
   // le même nombre de jours quelle que soit la portée, donc sans lui sa carte
   // resterait inerte pendant que les deux autres pulsent — l'incohérence que
@@ -401,12 +467,13 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
   useEffect(() => {
     blobPulse.value = 0;
     blobPulse.value = withSequence(
-      withTiming(1, { duration: 160, easing: easeImpact }),
-      withTiming(0, { duration: 500, easing: easeImpact })
+      withTiming(1, { duration: 220, easing: easeImpact }),
+      withTiming(0, { duration: 700, easing: easeImpact })
     );
   }, [value, caption, pulseKey]);
+  // Piste D (08/12) : plus de cercle dans le coin ; c'est toute la carte qui se teinte un instant.
   const blobStyle = useAnimatedStyle(() => ({
-    opacity: 0.18 + blobPulse.value * 0.42,
+    opacity: blobPulse.value * 0.1,
   }));
 
   // Brillance : une bande claire traverse la carte de gauche à droite.
@@ -416,7 +483,7 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
     shine.value = -1;
     shine.value = withDelay(
       120,
-      withTiming(1, { duration: 900, easing: Easing.out(Easing.quad) })
+      withTiming(1, { duration: 1200, easing: Easing.out(Easing.quad) })
     );
   }, [shimmerKey]);
   const shineStyle = useAnimatedStyle(() => ({
@@ -425,9 +492,17 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
 
   const card = (
     <View
-      style={styles.heroCard}
+      // Léger bloom de la couleur sous la carte (rayon large, très transparent) : elle se pose dans le fond.
+      style={[styles.heroCard, { boxShadow: `${SURFACE_HIGHLIGHT}, 0 8px 26px -12px ${tint(color, 0.28)}` }]}
       onLayout={(e) => setCardW(e.nativeEvent.layout.width)}
     >
+      <LinearGradient
+        colors={softSurface(color, 1)}
+        start={SURFACE_START}
+        end={SURFACE_END}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
       <Animated.View
         style={[styles.heroBlob, { backgroundColor: color }, blobStyle]}
         pointerEvents="none"
@@ -449,13 +524,20 @@ function HeroStat({ label, value, unit, color, caption, shimmerKey, pulseKey, on
       )}
 
       <Text style={styles.heroLabel}>{label}</Text>
-      {/* Le texte reste statique — jamais de transform ni de remontage
-          dessus (voir le commentaire sur blobPulse plus haut). Le halo
-          derrière la carte porte seul le signal de changement. */}
+      {/* Le chiffre roule colonne par colonne (compteur à rouleau) ; jamais de transform sur toute la ligne ni
+          d'`adjustsFontSizeToFit` (voir le commentaire sur blobPulse plus haut). Le halo derrière la carte
+          pulse en même temps. Un nombre entier (chronos, série) roule dans le bon sens ; le temps (« 3h20 »)
+          roule comme un texte. */}
       <View style={styles.heroValueRow}>
-        <Text style={[styles.heroValue, { color }]} numberOfLines={1} adjustsFontSizeToFit>
-          {value}
-        </Text>
+        {!rolls ? (
+          <Text style={valueStyle} numberOfLines={1}>
+            {value}
+          </Text>
+        ) : count != null ? (
+          <RollingNumber value={count} style={valueStyle} />
+        ) : (
+          <RollText text={value} style={valueStyle} />
+        )}
         {unit && <Text style={styles.heroUnit}>{unit}</Text>}
       </View>
       {!!caption && (
@@ -533,52 +615,59 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
     return () => clearTimeout(t);
   }, [pending]);
 
+  // Actions au glissé : une pastille ronde (bouton rond de l'app) au lieu d'un grand rectangle plein à bords droits.
+  // « Garder » (vert) pour une séance en sursis, corbeille (rouge) pour la supprimer ; même geste que le constructeur de MIX.
   const renderLeftActions = () => (
-    <Pressable
-      onPress={() => {
-        swipeRef.current?.close();
-        onKeep?.();
-      }}
-      style={({ pressed }) => [
-        styles.keepAction,
-        pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-      ]}
-    >
-      <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
-        <Path
-          d="M6 3.5 3 6.5l3 3M3.5 6.5h7a4 4 0 0 1 0 8H7"
-          stroke="#0A0A0A"
-          strokeWidth={1.8}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-      <Text style={styles.keepLabel}>{'Annuler la\nsuppression'}</Text>
-    </Pressable>
+    <View style={styles.keepAction}>
+      <IconButton
+        icon={
+          <Svg width={20} height={20} viewBox="0 0 18 18" fill="none">
+            <Path
+              d="M6 3.5 3 6.5l3 3M3.5 6.5h7a4 4 0 0 1 0 8H7"
+              stroke="#0A0A0A"
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        }
+        size={ROUND_SIZE.nav + 4}
+        variant="accent"
+        color="#1FC777"
+        onPress={() => {
+          swipeRef.current?.close();
+          onKeep?.();
+        }}
+        accessibilityLabel="Garder le chrono"
+      />
+      <Text style={styles.keepLabel}>Garder</Text>
+    </View>
   );
 
   const renderRightActions = () => (
-    <Pressable
-      onPress={() => {
-        swipeRef.current?.close();
-        onDelete?.();
-      }}
-      style={({ pressed }) => [
-        styles.deleteAction,
-        pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-      ]}
-    >
-      <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
-        <Path
-          d="M3 5h12M7 5V3h4v2M5 5l1 10h6l1-10M8 8v5M10 8v5"
-          stroke="#FFFFFF"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-      <Text style={styles.deleteLabel}>Supprimer</Text>
-    </Pressable>
+    <View style={styles.deleteAction}>
+      <IconButton
+        icon={
+          <Svg width={20} height={20} viewBox="0 0 18 18" fill="none">
+            <Path
+              d="M3 5h12M7 5V3h4v2M5 5l1 10h6l1-10M8 8v5M10 8v5"
+              stroke="#FFFFFF"
+              strokeWidth={1.6}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        }
+        size={ROUND_SIZE.nav + 4}
+        variant="accent"
+        color="#FF5454"
+        onPress={() => {
+          swipeRef.current?.close();
+          onDelete?.();
+        }}
+        accessibilityLabel="Supprimer le chrono"
+      />
+    </View>
   );
 
   return (
@@ -594,21 +683,10 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
       containerStyle={styles.swipeContainer}
     >
       <Animated.View>
-      <Pressable
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.row,
-          pending && styles.rowPending,
-          pressed && { opacity: 0.7, transform: [{ scale: 0.98 }] },
-        ]}
-      >
-        <View style={[styles.rowBlob, { backgroundColor: color }]} pointerEvents="none" />
-        <View
-          style={[
-            styles.rowBadge,
-            { backgroundColor: `${color}22`, borderColor: `${color}44` },
-          ]}
-        >
+      <PressTap onPress={onPress} style={[styles.row, pending && styles.rowPending]}>
+        {/* Verre doux teinté de la couleur du mode (plus de rond coloré à bord net dans le coin, plus de contour). */}
+        <SoftFill color={color} level={1} />
+        <View style={[styles.rowBadge, { backgroundColor: tint(color, 0.2) }]}>
           <Text style={[styles.rowBadgeText, { color }]}>{session.name.slice(0, 4)}</Text>
         </View>
 
@@ -645,7 +723,7 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
             strokeLinejoin="round"
           />
         </Svg>
-      </Pressable>
+      </PressTap>
       </Animated.View>
     </Swipeable>
   );
@@ -686,26 +764,26 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: 16,
+    paddingBottom: 8,
   },
-  topCenter: {
-    alignItems: 'center',
+  // En-tête qui se replie : le titre au-dessus de la liste, sa ligne d'explication en tête de liste (mêmes marges que
+  // l'ancien titre fixe : au repos, rien ne bouge).
+  titleRow: {
+    paddingHorizontal: 24,
   },
-  topTitle: {
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 20,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
+  subtitleLine: {
+    paddingHorizontal: 24,
+    paddingBottom: 10,
   },
 
   heroRow: {
     flexDirection: 'row',
     paddingHorizontal: 24,
-    gap: 8,
+    gap: SPACE.md,
     // Espacement d'origine : breakdownRow n'a plus de hauteur figée, donc
     // rien à lui laisser ici en permanence — seulement pendant qu'il affiche
     // quelque chose (voir breakdownInner.paddingVertical plus bas).
-    marginBottom: 20,
+    marginBottom: SPACE.xl,
   },
   // flex sur le Pressable, pas sur la carte : sans ce relais la carte
   // enveloppée se réduirait à la largeur de son contenu.
@@ -721,40 +799,35 @@ const styles = StyleSheet.create({
     // Ici flexBasis reste `auto` : le contenu fixe la hauteur, et grow ne sert
     // qu'à égaliser les trois cartes sur la plus haute.
     flexGrow: 1,
-    paddingVertical: 16,
-    paddingHorizontal: 8,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    paddingVertical: SPACE.xl,
+    paddingHorizontal: SPACE.sm,
+    // Verre doux (piste D) : plus de bordure dure, le dégradé teinté est posé dans la carte.
+    borderRadius: 26,
+    boxShadow: SURFACE_HIGHLIGHT,
     alignItems: 'center',
     overflow: 'hidden',
   },
   heroBlob: {
-    position: 'absolute',
-    top: -24,
-    right: -24,
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    ...StyleSheet.absoluteFill,
   },
   heroLabel: {
     fontFamily: fonts.sansBold,
-    fontSize: 9,
-    letterSpacing: 1.8,
-    color: 'rgba(255,255,255,0.50)',
+    fontSize: 10.5,
+    letterSpacing: 2.2,
+    color: 'rgba(255,255,255,0.62)',
     textTransform: 'uppercase',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   heroValueRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
   },
+  // Taille et hauteur de ligne posées par HeroStat (`valueStyle` : taille qui tient dans la carte, ligne ×1,18).
   heroValue: {
     fontFamily: fonts.display,
-    fontSize: 36,
+    fontSize: HERO_VALUE_MAX,
     letterSpacing: -1,
-    lineHeight: 36,
+    lineHeight: Math.ceil(HERO_VALUE_MAX * 1.18),
     includeFontPadding: false,
   },
   heroUnit: {
@@ -765,10 +838,10 @@ const styles = StyleSheet.create({
   },
   heroCaption: {
     fontFamily: fonts.monoRegular,
-    fontSize: 8,
+    fontSize: 9.5,
     letterSpacing: 0.9,
-    color: 'rgba(255,255,255,0.38)',
-    marginTop: 4,
+    color: 'rgba(255,255,255,0.52)',
+    marginTop: SPACE.xs,
   },
   heroShine: {
     position: 'absolute',
@@ -804,12 +877,12 @@ const styles = StyleSheet.create({
     // La "respiration" demandée ne vaut que pendant l'affichage : elle vit
     // ici, sur le contenu qui apparaît/disparaît, pas sur breakdownRow qui
     // resterait sinon en permanence plus haut qu'avant.
-    paddingVertical: 8,
+    paddingVertical: SPACE.md,
   },
   breakdownBarTrack: {
     flexDirection: 'row',
     width: '100%',
-    height: 10,
+    height: 12,
     borderRadius: 6,
     overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.06)',
@@ -818,161 +891,113 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 10.5,
     letterSpacing: 1,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
     textAlign: 'center',
   },
 
   filtersRow: {
     flexGrow: 0,
-    marginBottom: 16,
+    marginBottom: SPACE.xl,
   },
   filtersContent: {
     paddingHorizontal: 24,
-    gap: 8,
-  },
-  filterChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  filterText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 1.7,
-    textTransform: 'uppercase',
+    gap: SPACE.md,
   },
 
   list: {
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: 24,
     paddingBottom: 24,
+  },
+  // Les séances ont leurs marges (les cartes de tête, la répartition et les filtres ont déjà les leurs).
+  sessions: {
+    paddingHorizontal: 24,
   },
 
   bottom: {
-    paddingTop: 10,
-    paddingBottom: 8,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.sm,
   },
 
-  empty: {
-    paddingVertical: 64,
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 16,
-    color: 'rgba(255,255,255,0.8)',
-    marginBottom: 6,
-  },
-  emptyHint: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.4)',
-  },
 
+  // Entre deux jours : 32 (grande section) ; le titre du jour est à 16 de ses séances.
   group: {
-    marginBottom: 24,
+    marginBottom: SPACE.xxl,
   },
 
   moreWrap: {
     alignItems: 'center',
-    gap: 8,
-    paddingTop: 4,
-    paddingBottom: 8,
+    gap: SPACE.md,
+    paddingTop: SPACE.sm,
+    paddingBottom: SPACE.md,
   },
   moreHint: {
     fontFamily: fonts.monoRegular,
     fontSize: 10,
     letterSpacing: 1.2,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
   },
   groupLabel: {
     fontFamily: fonts.sansBold,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
     textTransform: 'uppercase',
-    marginBottom: 10,
-    paddingHorizontal: 4,
+    marginBottom: SPACE.lg,
+    paddingHorizontal: SPACE.xs,
   },
 
   swipeContainer: {
-    marginBottom: 8,
-    borderRadius: 18,
+    marginBottom: SPACE.lg,
+    borderRadius: 24,
     overflow: 'hidden',
   },
+  // Carte d'une séance : verre doux teinté (SoftFill posé dedans), sans contour, rayon 24, 16 entre deux cartes.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 14,
+    gap: SPACE.lg,
+    borderRadius: 24,
+    padding: SPACE.lg,
+    minHeight: 84,
     overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
+  // Zones qui se découvrent au glissé : seulement la pastille ronde, à sa place (plus de rectangle plein).
   deleteAction: {
-    width: 96,
-    backgroundColor: '#FF5454',
-    alignItems: 'center',
+    width: 88,
+    alignItems: 'flex-end',
     justifyContent: 'center',
-    borderTopRightRadius: 18,
-    borderBottomRightRadius: 18,
-    gap: 4,
   },
   keepAction: {
-    width: 116,
-    backgroundColor: '#1FC777',
-    alignItems: 'center',
+    width: 104,
+    alignItems: 'flex-start',
     justifyContent: 'center',
-    borderTopLeftRadius: 18,
-    borderBottomLeftRadius: 18,
-    gap: 5,
-    paddingHorizontal: 8,
+    gap: SPACE.xs,
   },
   keepLabel: {
-    color: '#0A0A0A',
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 10,
-    lineHeight: 13,
-    letterSpacing: 1.1,
+    color: 'rgba(255,255,255,0.7)',
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    letterSpacing: 1,
     textTransform: 'uppercase',
-    textAlign: 'center',
+    paddingLeft: SPACE.sm,
   },
   // Carte en sursis : estompée tant qu'on ne l'a pas gardée.
   rowPending: {
     opacity: 0.55,
   },
-  deleteLabel: {
-    color: '#FFFFFF',
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-  },
-  rowBlob: {
-    position: 'absolute',
-    top: -16,
-    left: -16,
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    opacity: 0.2,
-  },
   rowBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1.5,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rowBadgeText: {
     fontFamily: fonts.sansBold,
-    fontSize: 10,
+    fontSize: 11,
     letterSpacing: 1.3,
   },
   rowInfo: {
@@ -981,19 +1006,19 @@ const styles = StyleSheet.create({
   },
   rowName: {
     fontFamily: fonts.sansBold,
-    fontSize: 14,
+    fontSize: 15,
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },
   rowMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginTop: 2,
+    gap: SPACE.sm,
+    marginTop: SPACE.xs,
   },
   rowMetaText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
+    fontSize: 12,
     color: 'rgba(255,255,255,0.50)',
   },
   // Le dernier mot de la ligne (mode, ou exercices d'une partie) rétrécit au lieu de déborder.

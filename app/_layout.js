@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, StyleSheet } from 'react-native';
-import { Stack } from 'expo-router';
+import { AppState, View, StyleSheet } from 'react-native';
+import { Stack, router, usePathname } from 'expo-router';
+import { setHapticRoute } from '../lib/hapticRepeat';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
@@ -14,7 +15,10 @@ import { setAudioModeAsync } from 'expo-audio';
 
 import LaunchSplash from '../components/common/LaunchSplash';
 import UpdateGate from '../components/common/UpdateGate';
+import OtaStateProbe from '../components/common/OtaStateProbe';
+import OtaDownloadVeil from '../components/common/OtaDownloadVeil';
 import TrophyNotice from '../components/common/TrophyNotice';
+import SheetTopDim from '../components/common/SheetTopDim';
 import OrientationGate from '../components/common/OrientationGate';
 import HistorySyncGate from '../components/common/HistorySyncGate';
 import APKBlockedScreen from '../components/common/APKBlockedScreen';
@@ -34,8 +38,29 @@ import { AuthProvider } from '../contexts/AuthContext';
 import LibraryLimitGate from '../components/common/LibraryLimitGate';
 import MixPauseGate from '../components/common/MixPauseGate';
 import PremiumPromptGate from '../components/common/PremiumPromptGate';
+import CarriedBlockPill from '../components/common/CarriedBlockPill';
 import MemoryBadge from '../components/common/MemoryBadge';
 import BatteryEcoGate from '../components/common/BatteryEcoGate';
+import PageCurtainHost from '../components/common/PageCurtainHost';
+import { installPageCurtain } from '../lib/pageCurtain';
+import CrashReportGate, { CrashReport } from '../components/common/CrashReportGate';
+import { describeError, installCrashLog, saveCrash } from '../lib/crashLog';
+import { noteMemory } from '../lib/memoryTrail';
+
+// Journal de plantage (outil de maintenance, 10/12/2026) : garde TOUJOURS la derniere erreur ; le rapport copiable ne
+// s'affiche au demarrage suivant que PENDANT UNE MAINTENANCE (CrashReportGate).
+installCrashLog();
+
+// Erreur au rendu d'un ecran : on la MONTRE (message + pile + bouton Copier) au lieu d'un ecran gris ou d'un plantage.
+export function ErrorBoundary({ error, retry }) {
+  useEffect(() => {
+    saveCrash(error, 'ecran');
+  }, [error]);
+  return <CrashReport crash={describeError(error, 'ecran')} onClose={retry} />;
+}
+
+// Rideau en biais entre les pages : enveloppe les méthodes du routeur UNE fois, avant tout écran (lib/pageCurtain.js).
+installPageCurtain(router);
 
 // Hydrate le cache des catégories perso avant que le premier écran du
 // planning ne rende ses chips : getCategory() est synchrone et lit ce cache.
@@ -61,6 +86,16 @@ setAudioModeAsync({
   // les deux volumes restent independants.
   interruptionMode: 'duckOthers',
 }).catch(() => {});
+
+// Dit à la règle « une seule vibration de suite » (lib/hapticRepeat.js) sur quel écran on est :
+// séance, décompte et jeux gardent toutes leurs vibrations. Ne rend rien, ne fait rien rendre.
+function HapticRouteWatcher() {
+  const pathname = usePathname();
+  useEffect(() => {
+    setHapticRoute(pathname);
+  }, [pathname]);
+  return null;
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
@@ -115,6 +150,19 @@ export default function RootLayout() {
     };
   }, []);
 
+  // Relevés de la mémoire Java pour le rapport de plantage (lib/memoryTrail.js) : au démarrage (une fois la
+  // construction passée) et à chaque retour dans l'app. Jamais en boucle.
+  useEffect(() => {
+    const t = setTimeout(() => noteMemory('démarrage'), 4000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setTimeout(() => noteMemory('retour dans l’app'), 1500);
+    });
+    return () => {
+      clearTimeout(t);
+      sub.remove();
+    };
+  }, []);
+
   // Une séance interrompue (batterie vide, plantage) est récupérée dès le
   // démarrage, avant les rattrapages de trophées de l'accueil (qui attendent
   // la même promesse) — voir lib/sessionDraft.js.
@@ -152,6 +200,7 @@ export default function RootLayout() {
                   (fenêtre flottante Samsung), voir lib/responsive.js. */}
               <WindowSizeProvider style={{ flex: 1 }}>
                 <StatusBar style="light" />
+                <HapticRouteWatcher />
                 <Stack
                   screenOptions={{
                     headerShown: false,
@@ -177,10 +226,14 @@ export default function RootLayout() {
                     options={{ animation: 'fade', animationDuration: 400 }}
                   />
                   <Stack.Screen name="profile" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="people" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="user-profile" options={{ animation: 'fade' }} />
                   <Stack.Screen name="analysis" options={{ animation: 'fade' }} />
                   <Stack.Screen name="trophies" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="trophy-category" options={{ animation: 'fade' }} />
                   <Stack.Screen name="login" options={{ animation: 'fade' }} />
                   <Stack.Screen name="settings" options={{ animation: 'fade' }} />
+                  <Stack.Screen name="components-preview" options={{ animation: 'fade' }} />
                   <Stack.Screen name="terms" options={{ animation: 'fade' }} />
                   <Stack.Screen name="privacy" options={{ animation: 'fade' }} />
                   <Stack.Screen name="update-history" options={{ animation: 'fade' }} />
@@ -200,7 +253,13 @@ export default function RootLayout() {
                   <Stack.Screen name="day-archives" options={{ animation: 'fade' }} />
                   <Stack.Screen name="archive-detail" options={{ animation: 'fade' }} />
                 </Stack>
+                {/* Voile des feuilles prolongé jusqu'en haut de l'écran (lib/sheetDim.js). */}
+                <SheetTopDim />
+                {/* Seul écouteur d'expo-updates : rien à dessiner, voir lib/otaState.js. */}
+                <OtaStateProbe />
                 <UpdateGate />
+                {/* Voile calme pendant le téléchargement d'une mise à jour (lib/otaState.js). */}
+                <OtaDownloadVeil />
                 {/* Notification de trophée : petite carte qu'on balaye (lib/trophyNotices.js). */}
                 <TrophyNotice />
                 {/* Orientation : portrait verrouillé en plein écran, libre dans une
@@ -215,10 +274,16 @@ export default function RootLayout() {
                 <MixPauseGate />
                 {/* Pop-up Premium commun (refus d'une fonction réservée) : couronne + « Voir Premium ». */}
                 <PremiumPromptGate />
+                {/* Bloc du Planning emporté : petite pastille en bas à droite, partout sauf Profil (lib/carriedBlock.js). */}
+                <CarriedBlockPill />
                 {/* Compteur de mémoire (Paramètres › Mémoire) : rien tant que le réglage est coupé. */}
                 <MemoryBadge />
                 {/* Économie de batterie : coupe les décors animés à 20 % (lib/batteryEco.js). */}
                 <BatteryEcoGate />
+                {/* Rideau en biais entre les pages (rien tant qu'aucune transition n'est en cours). */}
+                <PageCurtainHost />
+                {/* Rapport de plantage copiable : seulement pendant une maintenance (lib/crashLog.js). */}
+                <CrashReportGate enabled={apk.isMaintenance} />
 
                 {splashCleared && !apk.isBlockedByForcedUpdate && apk.isMaintenance && !bannerClosed && (
                   <MaintenanceBanner

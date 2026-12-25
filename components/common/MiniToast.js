@@ -3,7 +3,10 @@ import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
 
 import AppIcon from './AppIcon';
 import PressTap from './PressTap';
+import { SoftFill } from './SoftSurface';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 
 /**
  * Petit message qui apparaît puis disparaît tout seul (c'est le parent qui le
@@ -26,9 +29,11 @@ export default function MiniToast({ text, icon = 'lock', actionLabel, onAction }
       pointerEvents="box-none"
     >
       <View style={styles.pill}>
+        <SoftFill level={3} />
         <AppIcon name={icon} size={14} color="rgba(255,255,255,0.75)" />
         <Text style={styles.text} numberOfLines={2}>{text}</Text>
         {!!actionLabel && (
+          /* Pas de vibration ici : chaque appelant fait vibrer dans son onAction. */
           <PressTap tapScale={0.94} hitSlop={10} onPress={onAction}>
             <Text style={styles.action}>{actionLabel}</Text>
           </PressTap>
@@ -43,20 +48,22 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 6,
+    bottom: SPACE.sm,
     alignItems: 'center',
   },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: SPACE.md,
     maxWidth: '100%',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
     borderRadius: 999,
-    backgroundColor: '#1F1F1F',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
+    overflow: 'hidden',
+    // Verre doux (lot 3) : base sombre presque opaque pour la lisibilité, dégradé par-dessus (SoftFill),
+    // reflet d'un pixel, ombre basse ; plus de contour gris.
+    backgroundColor: 'rgba(24,24,28,0.94)',
+    boxShadow: `${SURFACE_HIGHLIGHT}, 0 10px 22px -10px rgba(0,0,0,0.65)`,
   },
   text: {
     flexShrink: 1,

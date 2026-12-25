@@ -102,8 +102,8 @@ export default function TutorialInviteSheet({ screenH, onClose }) {
               variant="solid"
               label="C'est parti"
               icon="play"
+              haptic={haptic.medium}
               onPress={() => {
-                haptic.medium();
                 choiceRef.current = 'accept';
                 close();
               }}
@@ -112,8 +112,8 @@ export default function TutorialInviteSheet({ screenH, onClose }) {
           </View>
 
           <Pressable
+            onPressIn={haptic.light}
             onPress={() => {
-              haptic.light();
               choiceRef.current = 'never';
               close();
             }}

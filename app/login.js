@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { View, Text, TextInput, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
@@ -13,8 +13,11 @@ import { useHaptic } from '../hooks/useHaptic';
 import { useKeyboardHeight, scrollToFocusedInput } from '../hooks/useKeyboardHeight';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
+import { SOFT_FIELD, SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
 import { validatePseudo } from '../lib/profile';
 import { DANGER } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -150,7 +153,8 @@ export default function Login() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView
+        <SoftScrollView
+          fadingEdgeLength={SOFT_EDGE}
           ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -269,7 +273,7 @@ export default function Login() {
             )}
           </View>
           <Animated.View style={liftStyle} />
-        </ScrollView>
+        </SoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -351,10 +355,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   input: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
+    ...SOFT_FIELD,
     paddingHorizontal: 16,
     paddingVertical: 15,
     fontFamily: fonts.sansSemibold,
@@ -362,8 +363,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   inputBad: {
-    borderColor: DANGER,
-    borderWidth: 1.5,
+    boxShadow: `inset 0 0 0 1.5px ${DANGER}`,
   },
   errorText: {
     fontFamily: fonts.sansSemibold,
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansBold,
     fontSize: 11,
     letterSpacing: 2,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
     marginHorizontal: 12,
   },
   legalNote: {
@@ -407,10 +407,9 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
   },
   noticeBox: {
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    borderRadius: SURFACE_RADIUS.tile,
     padding: 18,
   },
   noticeText: {

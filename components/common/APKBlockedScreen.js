@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated';
 import GradientBackground from './GradientBackground';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
+import { SPACE } from '../../lib/spacing';
 import { haptic } from '../../hooks/useHaptic';
 import { useApkInstaller } from '../../hooks/useApkInstaller';
 import { D, slideInY } from '../../lib/animations';
@@ -13,7 +14,7 @@ import { D, slideInY } from '../../lib/animations';
 const MODE_COLORS = ['#FF5454', '#FFC933', '#1FC777', '#9575FF'];
 
 const DEFAULT_MESSAGE =
-  "Cette version de Flex Timer n'est plus utilisable. Télécharge la nouvelle pour continuer — tes séances et ton planning sont conservés.";
+  "Cette version de Flex Timer n'est plus utilisable. Télécharge la nouvelle pour continuer — ton historique et ton planning sont conservés.";
 
 /**
  * Blocage plein écran quand une mise à jour est obligatoire
@@ -162,7 +163,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 10,
+    gap: SPACE.md,
   },
   middle: {
     flex: 1,
@@ -194,7 +195,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     color: '#FFFFFF',
     textAlign: 'center',
-    marginBottom: 14,
+    marginBottom: SPACE.lg,
   },
   body: {
     fontFamily: fonts.sansMedium,
@@ -208,11 +209,11 @@ const styles = StyleSheet.create({
   versions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: SPACE.lg,
     backgroundColor: 'rgba(255,255,255,0.07)',
     borderRadius: 18,
     paddingVertical: 16,
-    paddingHorizontal: 18,
+    paddingHorizontal: SPACE.lg,
   },
   versionCell: {
     flex: 1,
@@ -237,13 +238,13 @@ const styles = StyleSheet.create({
   versionArrow: {
     fontFamily: fonts.sansBold,
     fontSize: 18,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
   },
 
   // Placement seulement : le rendu des boutons vient de Button
   // (lib/buttonTokens.js).
   secondaryLink: {
-    marginTop: 10,
+    marginTop: SPACE.md,
   },
   linkText: {
     textDecorationLine: 'underline',
@@ -261,7 +262,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 17,
     textAlign: 'center',
-    color: 'rgba(255,255,255,0.38)',
-    marginTop: 14,
+    color: 'rgba(255,255,255,0.50)',
+    marginTop: SPACE.lg,
   },
 });

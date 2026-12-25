@@ -11,6 +11,7 @@ import PressTap from './PressTap';
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { haptic } from '../../hooks/useHaptic';
+import { arrivalGroup, whenRevealed } from '../../lib/calmFrames';
 
 const VALUE_SPACE = 18;
 const LABEL_SPACE = 18;
@@ -29,10 +30,12 @@ export default function BarChart({
   formatValue = (v) => String(v),
   maxBarWidth = 26,
   dimOpacity = 0.28,
+  initialIndex = null,
 }) {
   const n = data.length;
   const [width, setWidth] = useState(0);
-  const [selected, setSelected] = useState(n - 1);
+  // `initialIndex` : barre mise en avant au départ (la dernière sinon), ex. le jour fort.
+  const [selected, setSelected] = useState(Number.isInteger(initialIndex) && initialIndex >= 0 && initialIndex < n ? initialIndex : n - 1);
 
   const max = Math.max(1, ...data);
   const hasLabels = Array.isArray(labels) && labels.length === n;
@@ -88,7 +91,7 @@ export default function BarChart({
             return (
               <PressTap
                 key={i}
-                tapScale={0.94}
+                tapScale={i === selected ? 1 : 0.94}
                 onPress={() => select(i)}
                 accessibilityLabel={hasLabels ? `${labels[i]} : ${formatValue(v)}` : formatValue(v)}
               >
@@ -106,7 +109,13 @@ function Bar({ index, targetHeight, width, color, opacity }) {
   const grow = useSharedValue(0);
 
   useEffect(() => {
-    grow.value = withDelay(index * 45, withTiming(1, { duration: 520, easing: easeImpact }));
+    // Une fois l'écran révélé (file des effets d'arrivée, ordre 2) : les barres d'un même graphique partent ensemble.
+    return whenRevealed(
+      () => {
+        grow.value = withDelay(index * 45, withTiming(1, { duration: 520, easing: easeImpact }));
+      },
+      { order: 2, claim: index * 45 + 520, group: arrivalGroup(2) }
+    );
   }, []);
 
   const style = useAnimatedStyle(() => ({

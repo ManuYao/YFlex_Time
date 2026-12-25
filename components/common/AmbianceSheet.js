@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import IconButton from './IconButton';
-import PressTap from './PressTap';
+import Segmented from './Segmented';
 import { useSettings } from '../../contexts/SettingsContext';
 import useAmbiance from '../../hooks/useAmbiance';
 import { haptic } from '../../hooks/useHaptic';
@@ -12,6 +12,7 @@ import { useRouter } from 'expo-router';
 import { getAmbiance } from '../../lib/ambiance';
 import { cycleDevAmbiance, useDevAmbiance } from '../../lib/ambianceDevPreview';
 import { goHomeClean } from '../../lib/navigation';
+import { SPACE } from '../../lib/spacing';
 
 // Feuille « Ambiance de saison » (Paramètres > Apparence). Trois choix, une
 // phrase qui suit le choix, et l'ambiance du moment. Le choix s'applique tout
@@ -46,8 +47,10 @@ export default function AmbianceSheet({ screenH, onClose }) {
   const router = useRouter();
 
   const choose = (value) => {
+    // Déjà le choix actif : ni vibration ni écriture (l'effet visuel est déjà là).
+    if (value === settings.ambianceMode) return;
     haptic.light();
-    if (value !== settings.ambianceMode) update('ambianceMode', value);
+    update('ambianceMode', value);
   };
 
   return (
@@ -70,25 +73,13 @@ export default function AmbianceSheet({ screenH, onClose }) {
             </View>
           </View>
 
-          <View style={styles.segment}>
-            {AMBIANCE_OPTIONS.map((opt) => {
-              const active = opt.value === mode;
-              return (
-                <PressTap
-                  key={opt.value}
-                  onPress={() => choose(opt.value)}
-                  tapScale={0.96}
-                  accessibilityLabel={active ? `${opt.label}, choisi` : opt.label}
-                  containerStyle={styles.segmentTap}
-                  style={[styles.segmentItem, active && styles.segmentItemActive]}
-                >
-                  <Text style={[styles.segmentLabel, active && styles.segmentLabelActive]}>
-                    {opt.label}
-                  </Text>
-                </PressTap>
-              );
-            })}
-          </View>
+          <Segmented
+            options={AMBIANCE_OPTIONS}
+            value={mode}
+            onChange={choose}
+            color={ambiance ? ambiance.accent : undefined}
+            accessibilityLabel="Ambiance de saison"
+          />
 
           <Text style={styles.desc}>{DESCRIPTIONS[mode] ?? DESCRIPTIONS.auto}</Text>
 
@@ -118,18 +109,16 @@ export default function AmbianceSheet({ screenH, onClose }) {
                 size="sm"
                 fullWidth
                 label={`Forcer : ${forced ? getAmbiance(forced)?.label : 'date réelle'}`}
-                onPress={() => {
-                  haptic.light();
-                  cycleDevAmbiance();
-                }}
+                haptic={haptic.light}
+                onPress={cycleDevAmbiance}
               />
               <Button
                 variant="glass"
                 size="sm"
                 fullWidth
                 label="Voir la proposition des fêtes"
+                haptic={haptic.light}
                 onPress={() => {
-                  haptic.light();
                   close();
                   goHomeClean(router, { preview: 'feast' });
                 }}
@@ -141,10 +130,8 @@ export default function AmbianceSheet({ screenH, onClose }) {
             variant="solid"
             label="C'est bon"
             fullWidth
-            onPress={() => {
-              haptic.light();
-              close();
-            }}
+            haptic={haptic.light}
+            onPress={close}
             style={styles.cta}
           />
         </View>
@@ -158,9 +145,9 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    marginTop: 6,
-    marginBottom: 22,
+    gap: SPACE.lg,
+    marginTop: SPACE.sm,
+    marginBottom: SPACE.xl,
   },
   headerText: {
     flex: 1,
@@ -179,51 +166,18 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
 
-  // Contrôle à trois choix : verre, le choisi est une pastille claire
-  // (même langage que la maquette « Boutons », cellule Réglage).
-  segment: {
-    flexDirection: 'row',
-    padding: 4,
-    gap: 4,
-    borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  segmentTap: {
-    flex: 1,
-  },
-  segmentItem: {
-    paddingVertical: 11,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentItemActive: {
-    backgroundColor: '#FFFFFF',
-  },
-  segmentLabel: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 13,
-    color: 'rgba(255,255,255,0.72)',
-  },
-  segmentLabelActive: {
-    fontFamily: fonts.sansBold,
-    color: '#0A0A0A',
-  },
-
   desc: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
     lineHeight: 19,
     color: 'rgba(255,255,255,0.75)',
-    marginTop: 14,
+    marginTop: SPACE.lg,
   },
   nowRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
-    marginTop: 14,
+    gap: SPACE.sm,
+    marginTop: SPACE.lg,
   },
   nowDot: {
     width: 10,
@@ -244,11 +198,11 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 11.5,
     lineHeight: 16,
-    color: 'rgba(255,255,255,0.38)',
-    marginTop: 14,
+    color: 'rgba(255,255,255,0.50)',
+    marginTop: SPACE.lg,
   },
   cta: {
-    marginTop: 22,
+    marginTop: SPACE.xl,
   },
   devBox: {
     gap: 8,

@@ -19,9 +19,11 @@ export default function UpdateItem({ item, index, style }) {
   return (
     <View style={[styles.row, style]}>
       {/* Même pastille que HowToSheet (fond teinté passé en ligne). */}
-      <View style={[styles.iconBox, { backgroundColor: `${color}26` }]}>
-        <AppIcon name={item.icon} size={18} color={color} />
-      </View>
+      {!!item.icon && (
+        <View style={[styles.iconBox, { backgroundColor: `${color}26` }]}>
+          <AppIcon name={item.icon} size={18} color={color} />
+        </View>
+      )}
       <View style={styles.body}>
         {!!item.title && <Text style={styles.title}>{item.title}</Text>}
         <Text style={item.title ? styles.text : styles.textAlone}>{item.text}</Text>

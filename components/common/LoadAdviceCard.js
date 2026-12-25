@@ -2,7 +2,10 @@ import { View, Text, StyleSheet } from 'react-native';
 
 import AppIcon from './AppIcon';
 import Button from './Button';
+import { SoftFill } from './SoftSurface';
 import { fonts } from '../../lib/fonts';
+import { aboutLoad } from '../../lib/loadSeriesShape';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { useHaptic } from '../../hooks/useHaptic';
 import { recordTrophyFlag } from '../../lib/trophyFacts';
 import { announceTrophies } from '../../lib/badgeCelebration';
@@ -23,10 +26,12 @@ export const adviceSummary = ({ count, weight }) =>
 export default function LoadAdviceCard({ advice, color = '#FFFFFF', onApply, style }) {
   const haptic = useHaptic();
   if (!advice) return null;
-  const target = kgText(advice.suggested);
+  // « ~7,5 » : à peu près, la charge reste au choix de la personne.
+  const target = aboutLoad(advice.suggested);
 
   return (
-    <View style={[styles.card, { borderColor: `${color}55`, backgroundColor: `${color}14` }, style]}>
+    <View style={[styles.card, style]}>
+      <SoftFill color={color} level={1} />
       <View style={styles.head}>
         <View style={[styles.badge, { backgroundColor: `${color}26` }]}>
           <AppIcon name="up" size={16} color={color} />
@@ -54,9 +59,11 @@ export default function LoadAdviceCard({ advice, color = '#FFFFFF', onApply, sty
 }
 
 const styles = StyleSheet.create({
+  // Verre doux teinté (plus de contour) : le dégradé de la couleur de l'exercice et un reflet en haut.
   card: {
-    borderWidth: 1,
     borderRadius: 18,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
     padding: 14,
     marginBottom: 14,
   },

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import Animated from 'react-native-reanimated';
@@ -7,6 +7,11 @@ import Animated from 'react-native-reanimated';
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import PressTap from '../components/common/PressTap';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
+import { SoftFill } from '../components/common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import { SPACE } from '../lib/spacing';
 import AmbianceShape from '../components/common/AmbianceShapes';
 import UpdateItem from '../components/common/UpdateItem';
 import { CHANGELOG_HISTORY } from '../lib/changelog';
@@ -17,6 +22,8 @@ import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
 import { fonts } from '../lib/fonts';
 import { ROUND_SIZE } from '../lib/buttonTokens';
+import { SOFT_EDGE } from '../lib/softEdge';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 /**
  * Paramètres › À propos › Historique des mises à jour : une case par saison, la plus
@@ -32,6 +39,7 @@ const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 
 export default function UpdateHistory() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const [open, setOpen] = useState(() => (SEASONS[0] ? { [SEASONS[0].key]: true } : {}));
 
   const toggle = (key) => {
@@ -53,26 +61,33 @@ export default function UpdateHistory() {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView
+        <AnimatedSoftScrollView
+          {...revealScroll.scrollProps}
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.intro}>
-            {SEASONS.length > 0
-              ? 'Les nouveautés de Flex Timer, saison par saison.'
-              : "Aucune mise à jour à montrer pour l'instant."}
-          </Text>
+          <ScrollRevealScope scroll={revealScroll}>
+            <RevealBox index={0}>
+              <Text style={styles.intro}>
+                {SEASONS.length > 0
+                  ? 'Les nouveautés de Flex Timer, saison par saison.'
+                  : "Aucune mise à jour à montrer pour l'instant."}
+              </Text>
+            </RevealBox>
 
-          {SEASONS.map((season) => (
-            <SeasonBlock
-              key={season.key}
-              season={season}
-              open={!!open[season.key]}
-              onToggle={() => toggle(season.key)}
-            />
-          ))}
-        </ScrollView>
+            {SEASONS.map((season, i) => (
+              <RevealBox key={season.key} index={i + 1}>
+                <SeasonBlock
+                  season={season}
+                  open={!!open[season.key]}
+                  onToggle={() => toggle(season.key)}
+                />
+              </RevealBox>
+            ))}
+          </ScrollRevealScope>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );
@@ -89,8 +104,10 @@ function SeasonBlock({ season, open, onToggle }) {
         onPress={onToggle}
         tapScale={0.97}
         accessibilityLabel={`${season.title}, ${summary}, ${open ? 'ouvert' : 'fermé'}`}
-        style={[styles.head, { borderColor: `${accent}${open ? '80' : '38'}` }]}
+        style={styles.head}
       >
+        {/* Verre doux teinté de la couleur de la saison (plus de contour de couleur) ; un cran plus fort quand la saison est ouverte. */}
+        <SoftFill color={accent} level={open ? 3 : 2} />
         <View style={[styles.headIcon, { backgroundColor: `${accent}1F` }]}>
           <AmbianceShape kind={motifs[0]} size={22} ink={accent} accent={accent} />
         </View>
@@ -127,8 +144,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.xl,
   },
   // Même largeur que le bouton retour (ROUND_SIZE.nav) : garde le titre centré.
   iconBtnGhost: { width: ROUND_SIZE.nav, height: ROUND_SIZE.nav },
@@ -142,33 +159,35 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
   listContent: {
     paddingHorizontal: 24,
-    paddingBottom: 40,
+    paddingBottom: SPACE.xxxl,
   },
   intro: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
     lineHeight: 20,
     color: 'rgba(255,255,255,0.60)',
-    marginBottom: 18,
+    marginBottom: SPACE.xl,
   },
 
+  // Une saison = un bloc, 24 jusqu'au suivant.
   season: {
-    marginBottom: 12,
+    marginBottom: SPACE.xl,
   },
   head: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 13,
-    borderRadius: 18,
-    borderWidth: 1,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    paddingVertical: 14,
-    paddingHorizontal: 14,
+    gap: SPACE.lg,
+    borderRadius: 24,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
+    minHeight: 80,
+    paddingVertical: SPACE.lg,
+    paddingHorizontal: SPACE.xl,
   },
   headIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -183,12 +202,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansMedium,
     fontSize: 12,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 3,
+    marginTop: SPACE.xs,
   },
   // Même flèche que les lignes dépliantes des Paramètres.
   chevron: {
     fontSize: 22,
-    color: 'rgba(255,255,255,0.35)',
+    color: 'rgba(255,255,255,0.50)',
   },
   chevronOpen: {
     transform: [{ rotate: '90deg' }],
@@ -197,18 +216,16 @@ const styles = StyleSheet.create({
   // Le contenu d'une saison ouverte, à plat sous son en-tête (aucune carte), aligné sur
   // le contenu de l'en-tête.
   updates: {
-    paddingHorizontal: 14,
-    paddingTop: 16,
-    paddingBottom: 10,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.xl,
+    paddingBottom: SPACE.sm,
   },
   update: {
-    gap: 16,
+    gap: SPACE.lg,
   },
+  // Entre deux versions : de l'espace (32), plus de trait ; le titre de la version, à la couleur de la saison, sert de repère.
   updateSeparated: {
-    marginTop: 18,
-    paddingTop: 18,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.10)',
+    marginTop: SPACE.xxl,
   },
   updateLabel: {
     fontFamily: fonts.monoBold,

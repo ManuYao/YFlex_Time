@@ -69,6 +69,15 @@ export default function LongPressButton({
           ]}
           hitSlop={6}
         >
+          {r.fill ? (
+            <LinearGradient
+              colors={r.fill}
+              start={{ x: 0.5, y: 0 }}
+              end={{ x: 0.5, y: 1 }}
+              style={StyleSheet.absoluteFill}
+              pointerEvents="none"
+            />
+          ) : null}
           <LinearGradient
             colors={r.sheen}
             start={{ x: 0.5, y: 0 }}

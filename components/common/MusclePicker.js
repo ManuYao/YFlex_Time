@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import BodyMap from './BodyMap';
 import PressTap from './PressTap';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { categoryChip, getCategory } from '../../lib/exercises';
 
 /**
@@ -51,7 +52,7 @@ export default function MusclePicker({ bodyHeight, selected, onToggle, others = 
                 tapScale={0.94}
                 style={[
                   styles.chip,
-                  on && { backgroundColor: chip.bg, borderColor: chip.border },
+                  on && { backgroundColor: chip.bg },
                 ]}
               >
                 <Text style={[styles.chipText, on && { color: chip.text }]}>{c.label}</Text>
@@ -77,7 +78,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.monoBold,
     fontSize: 9,
     letterSpacing: 1.6,
-    color: 'rgba(255,255,255,0.32)',
+    color: 'rgba(255,255,255,0.50)',
     marginTop: 6,
   },
   caption: {
@@ -100,9 +101,12 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: 12,
   },
+  // Pastille en verre doux (plus de contour clair) ; choisie, elle prend la teinte du groupe.
   chip: {
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'transparent',
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    boxShadow: SURFACE_HIGHLIGHT,
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 6,

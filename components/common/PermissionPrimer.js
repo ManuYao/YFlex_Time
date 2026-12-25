@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Modal,
-  ScrollView,
   AppState,
   useWindowDimensions,
 } from 'react-native';
@@ -25,6 +24,7 @@ import Animated, {
 import PressTap from './PressTap';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
 import { D, easeImpact, springBouncy } from '../../lib/animations';
 import { useLayoutLevel } from '../../lib/responsive';
@@ -34,6 +34,8 @@ import {
   requestNotificationPermission,
 } from '../../lib/permissionPrimer';
 import { openBatteryOptimizationSettings } from '../../lib/batteryOptimization';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
 const OK_GREEN = '#1FC777';
 const MOCK_PHASE_SECONDS = 20;
@@ -263,7 +265,7 @@ function PermissionRow({ Icon, title, reason, tag, granted, loaded, onPress, hin
     <Animated.View style={rise}>
       <PressTap onPress={onPress} disabled={granted || !loaded} tapScale={0.98} style={styles.row}>
         <Animated.View style={[styles.rowInner, dimStyle]}>
-          <View style={[styles.rowIcon, { borderColor: granted ? 'rgba(255,255,255,0.12)' : accent + '55' }]}>
+          <View style={[styles.rowIcon, !granted && { backgroundColor: accent + '26' }]}>
             <Icon size={20} color={granted ? 'rgba(255,255,255,0.6)' : '#FFFFFF'} />
           </View>
           <View style={styles.rowText}>
@@ -278,7 +280,7 @@ function PermissionRow({ Icon, title, reason, tag, granted, loaded, onPress, hin
         </Animated.View>
         <View style={styles.rowRight}>
           {loaded && !granted && (
-            <View style={[styles.rowPill, { borderColor: accent }]}>
+            <View style={[styles.rowPill, { backgroundColor: accent + '24' }]}>
               <Text style={[styles.rowPillText, { color: accent }]}>Activer</Text>
             </View>
           )}
@@ -431,7 +433,8 @@ export default function PermissionPrimer({
         </Svg>
 
         <Animated.View style={[styles.flex, contentStyle]}>
-          <ScrollView
+          <SoftScrollView
+            fadingEdgeLength={SOFT_EDGE_SHEET}
             style={styles.flex}
             contentContainerStyle={[
               styles.scroll,
@@ -497,7 +500,7 @@ export default function PermissionPrimer({
               <ShieldIcon color="rgba(255,255,255,0.5)" />
               <Text style={styles.trustText}>Jamais de pub ni de spam : seulement ta séance en cours.</Text>
             </Animated.View>
-          </ScrollView>
+          </SoftScrollView>
 
           {/* Vibrations déjà dans onPrimary / onLater : pas de prop `haptic`. */}
           <Animated.View style={[styles.footer, { paddingBottom: insets.bottom + 16 }, footerStyle]}>
@@ -656,10 +659,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderRadius: SURFACE_RADIUS.tile,
+    boxShadow: SURFACE_HIGHLIGHT,
+    backgroundColor: 'rgba(255,255,255,0.055)',
     paddingVertical: 14,
     paddingLeft: 14,
     paddingRight: 12,
@@ -673,8 +675,7 @@ const styles = StyleSheet.create({
   rowIcon: {
     width: 42,
     height: 42,
-    borderRadius: 13,
-    borderWidth: 1,
+    borderRadius: 21,
     backgroundColor: 'rgba(255,255,255,0.06)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -712,7 +713,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   rowPill: {
-    borderWidth: 1.5,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 7,

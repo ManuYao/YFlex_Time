@@ -1,16 +1,19 @@
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import AppIcon from './AppIcon';
 import { TIER_PALETTE } from './BadgeMedal';
+import { METAL_COLORS } from './TrophyBadge';
 import { TrophyStateMedal } from './TrophyMedal';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 import { GOLD } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
-import { formatDuration, formatLeft, formatMonths, formatProgress } from '../../lib/trophyCatalog';
+import { formatDuration, formatLeft, formatMonths, formatProgress, categorySide } from '../../lib/trophyCatalog';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
-const WHITE = '#FFFFFF';
 
 // Le but d'un palier en quelques caractères (« 2 h », « 10 », « 3 mois »).
 const thresholdText = (def, threshold) =>
@@ -33,8 +36,9 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
   }
   const tier = isTier ? state.tiers[focus] : null;
 
-  const colors = def.colors || [WHITE];
-  const main = isTier ? TIER_PALETTE[tier.key].hi : colors.length > 1 ? WHITE : colors[0];
+  // La couleur de la fiche = le métal du trophée (refonte du 22/12/2026 : chaque trophée a son niveau).
+  const metal = isTier ? tier.key : state.kind === 'platine' ? 'platine' : def.metal;
+  const main = (METAL_COLORS[metal] || METAL_COLORS.or)[1];
   const done = isTier ? tier.unlocked : state.unlocked;
 
   // Titre, sous-titre, et la ligne d'état (une seule).
@@ -44,11 +48,12 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
   if (done) status = 'Obtenu';
   else if (isTier) status = formatLeft(def, tier.threshold - state.value);
   else if (state.hasProgress && state.value > 0) status = `${state.value} sur ${state.target}`;
-  else if (hidden) status = 'Aucun indice';
+  // Un secret garde un indice VAGUE : la catégorie où chercher, rien de plus (décision du 22/12/2026).
+  else if (hidden) status = `Indice : cherche du côté ${categorySide(def.category)}`;
 
   // Un texte d'explication seulement pour un trophée à paliers (ce qui est compté) : pour un exploit,
   // la description sous le nom suffit.
-  const paragraph = isTier ? def.detail : null;
+  const paragraph = isTier || state.kind === 'platine' ? def.detail : null;
 
   const showBar = isTier || (state.hasProgress && !state.unlocked);
   const barPct = Math.round((isTier ? tier.progress : state.progress) * 100);
@@ -62,7 +67,8 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
     <BottomSheet screenH={screenH} onClose={onClose} zIndex={140}>
       {({ close }) => (
         <>
-          <ScrollView
+          <SoftScrollView
+            fadingEdgeLength={SOFT_EDGE_SHEET}
             style={{ maxHeight: Math.round(screenH * 0.74) }}
             showsVerticalScrollIndicator={false}
             nestedScrollEnabled
@@ -105,7 +111,7 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
                   return (
                     <View
                       key={t.key}
-                      style={[styles.tierCard, i === focus && { backgroundColor: `${p.hi}12`, borderColor: `${p.hi}59` }]}
+                      style={[styles.tierCard, i === focus && { backgroundColor: `${p.hi}12`, boxShadow: `inset 0 0 0 1.5px ${p.hi}59` }]}
                     >
                       <TrophyStateMedal state={state} tierIndex={i} size={52} />
                       <Text style={[styles.tierName, { color: p.hi }]}>{t.label}</Text>
@@ -118,14 +124,14 @@ export default function TrophyDetailSheet({ screenH, state, tierIndex = null, is
                 })}
               </View>
             ) : null}
-          </ScrollView>
+          </SoftScrollView>
 
           <Button
             variant="glass"
             fullWidth
             label="Fermer"
+            haptic={haptic.light}
             onPress={() => {
-              haptic.light();
               close();
             }}
           />
@@ -175,10 +181,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(240,201,84,0.35)',
-    backgroundColor: 'rgba(240,201,84,0.08)',
+    borderRadius: SURFACE_RADIUS.tile,
+    boxShadow: SURFACE_HIGHLIGHT,
+    backgroundColor: 'rgba(240,201,84,0.11)',
     paddingVertical: 11,
     paddingHorizontal: 12,
     marginBottom: 16,
@@ -215,10 +220,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     paddingHorizontal: 4,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: SURFACE_RADIUS.tile,
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   tierName: {
     fontFamily: fonts.display,

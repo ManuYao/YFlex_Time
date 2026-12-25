@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import GradientBackground from '../components/common/GradientBackground';
 import TickRing from '../components/common/TickRing';
 import Button from '../components/common/Button';
+import MaxLoadSheet from '../components/common/MaxLoadSheet';
+import OnboardingMaxLoad from '../components/screens/OnboardingMaxLoad';
 import OnboardingSetup from '../components/screens/OnboardingSetup';
 import { fonts } from '../lib/fonts';
 import { useUiScale, scaled } from '../lib/responsive';
@@ -22,6 +24,8 @@ import PermissionPrimer from '../components/common/PermissionPrimer';
 import { shouldShowPermissionPrimer } from '../lib/permissionPrimer';
 import { markAppReady } from '../lib/appReady';
 import { markGamesNudgeNewUser } from '../lib/gamesNudge';
+import { loadMaxLoad, saveMaxLoad } from '../lib/maxLoad';
+import { stepMaxLoad } from '../lib/maxLoadShape';
 
 const SLIDES = [
   {
@@ -60,12 +64,19 @@ const SLIDES = [
     bgColors: ['#2A2A35', '#14141A', '#000000'],
     textMode: 'light',
   },
+  // Charge maximale (components/screens/OnboardingMaxLoad.js) : un seul chiffre, facultatif.
+  {
+    id: 'maxload',
+    tag: 'TA CHARGE MAXIMALE',
+    bgColors: ['#2A2A35', '#14141A', '#000000'],
+    textMode: 'light',
+  },
   {
     id: 'ready',
     tag: 'PRÊT ?',
     title: "C'EST",
     subtitle: 'PARTI',
-    description: 'Aucun compte requis. Lance ta première séance dès maintenant.',
+    description: 'Aucun compte requis. Lance ton premier chrono dès maintenant.',
     bgColors: ['#FFC933', '#E08500', '#5C2E00'],
     textMode: 'dark',
   },
@@ -85,7 +96,7 @@ export default function Onboarding() {
   // Largeur relue en direct : en multi-fenetres l'utilisateur redimensionne
   // pendant que l'app tourne, une largeur figee au demarrage desynchroniserait
   // le carrousel (mauvaise page detectee, slides mal calees).
-  const { width: screenW } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useWindowDimensions();
   const ui = useUiScale();
   const ring = scaled(280, ui);
 
@@ -96,6 +107,38 @@ export default function Onboarding() {
   const mutedColor = isDark ? 'rgba(10,10,10,0.55)' : 'rgba(255,255,255,0.65)';
   const dimColor = isDark ? 'rgba(10,10,10,0.20)' : 'rgba(255,255,255,0.20)';
 
+  // Charge maximale : `maxRef` = la valeur du moment (les crans d'un doigt maintenu la lisent sans
+  // attendre l'affichage), `storedMaxRef` = ce qui est déjà noté. Écrite une seule fois, dans `finish`.
+  const [maxKg, setMaxKg] = useState(null);
+  const [maxSheet, setMaxSheet] = useState(false);
+  const maxRef = useRef(null);
+  const storedMaxRef = useRef(null);
+  const setMax = useCallback((kg) => {
+    maxRef.current = kg;
+    setMaxKg(kg);
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    loadMaxLoad().then((entry) => {
+      if (!alive || !entry) return;
+      storedMaxRef.current = entry.kg;
+      if (maxRef.current == null) setMax(entry.kg);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [setMax]);
+  const stepMax = useCallback(
+    (dir) => {
+      const next = stepMaxLoad(maxRef.current, dir);
+      if (next === maxRef.current) return false;
+      setMax(next);
+      return true;
+    },
+    [setMax]
+  );
+  const openMaxSheet = useCallback(() => setMaxSheet(true), []);
+
   const goNext = () => {
     haptic.light();
     if (isLast) return finish();
@@ -104,6 +147,8 @@ export default function Onboarding() {
 
   const skip = () => {
     haptic.selection();
+    // « PASSER » sur la page de la charge maximale : ce qui vient d'y être réglé n'est pas noté.
+    if (slide.id === 'maxload') setMax(storedMaxRef.current);
     flatListRef.current?.scrollToIndex({ index: SLIDES.length - 1, animated: true });
   };
 
@@ -113,6 +158,10 @@ export default function Onboarding() {
     try {
       await AsyncStorage.setItem('flexTimer_onboarded', '1');
     } catch {}
+    if (maxRef.current !== storedMaxRef.current) {
+      await saveMaxLoad(maxRef.current);
+      storedMaxRef.current = maxRef.current;
+    }
     // Nouvelle personne : la proposition des jeux viendra à sa 5ᵉ ouverture (lib/gamesNudge.js).
     await markGamesNudgeNewUser();
     // Page "chrono fiable" (lib/permissionPrimer.js) au lieu de la fenêtre
@@ -169,6 +218,9 @@ export default function Onboarding() {
             if (item.id === 'setup') {
               return <OnboardingSetup width={screenW} onSkip={skip} />;
             }
+            if (item.id === 'maxload') {
+              return <OnboardingMaxLoad width={screenW} kg={maxKg} onStep={stepMax} onType={openMaxSheet} />;
+            }
             const slideIsDark = item.textMode === 'dark';
             const slideText = slideIsDark ? '#0A0A0A' : '#FFFFFF';
             const slideMuted = slideIsDark ? 'rgba(10,10,10,0.55)' : 'rgba(255,255,255,0.65)';
@@ -224,7 +276,7 @@ export default function Onboarding() {
                 </Text>
 
                 {item.id === 'welcome' && (
-                  <View style={[styles.betaBadge, { borderColor: slideDim }]}>
+                  <View style={[styles.betaBadge, { backgroundColor: slideDim }]}>
                     <Text style={[styles.betaBadgeText, { color: slideMuted }]}>VERSION BÊTA</Text>
                   </View>
                 )}
@@ -262,13 +314,16 @@ export default function Onboarding() {
             variant="solid"
             tone={slide.textMode}
             fullWidth
-            label={isLast ? 'Lancer ma première séance' : 'Suivant'}
+            label={isLast ? 'Lancer mon premier chrono' : 'Suivant'}
             icon={isLast ? 'play' : 'arrow'}
             iconPosition={isLast ? 'left' : 'right'}
             onPress={goNext}
           />
         </View>
       </SafeAreaView>
+      {maxSheet && (
+        <MaxLoadSheet screenH={screenH} initial={maxKg} onSubmit={setMax} onClose={() => setMaxSheet(false)} />
+      )}
       {primer && (
         <PermissionPrimer
           moment="onboarding"
@@ -345,7 +400,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1,
   },
   betaBadgeText: {
     fontFamily: fonts.sansBold,

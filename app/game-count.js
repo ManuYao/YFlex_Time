@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BackHandler, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
@@ -13,6 +13,7 @@ import AppIcon from '../components/common/AppIcon';
 import TickRing from '../components/common/TickRing';
 import WheelPicker from '../components/common/WheelPicker';
 import BottomSheet from '../components/common/BottomSheet';
+import GameBigCard from '../components/screens/GameBigCard';
 import GameScoreList from '../components/screens/GameScoreList';
 import GameTagOverlays from '../components/screens/GameTagOverlays';
 import HoldToTag from '../components/common/HoldToTag';
@@ -20,6 +21,7 @@ import { useSettings } from '../contexts/SettingsContext';
 import { haptic } from '../hooks/useHaptic';
 import { useGameExerciseTag } from '../hooks/useGameExerciseTag';
 import { fonts } from '../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
 import { playGameGo, preloadGameSounds } from '../lib/gameSounds';
 import { createFixedNumberCaller } from '../lib/gameVoice';
@@ -37,6 +39,10 @@ import {
   planAfter,
   tempoMs,
 } from '../lib/gameCount';
+import { SOFT_EDGE } from '../lib/softEdge';
+import { buildGameCard } from '../lib/analysisBig';
+import { summarizeOneGame } from '../lib/gameStats';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const RING = 280;
@@ -62,7 +68,7 @@ const scoreValue = (s) => s.count;
  * Solo, sur la confiance : aucun capteur, aucun envoi, scores gardés sur le
  * téléphone (lib/gameScores.js) et supprimables.
  */
-export default function GameCount() {
+function GameCount() {
   const router = useRouter();
   const { height } = useWindowDimensions();
   const { announce: announceTrophy, trophySheet } = useTrophySheet('game');
@@ -296,6 +302,11 @@ export default function GameCount() {
 
   const best = bestScore(scores);
   const mine = scores;
+  const card = useMemo(() => {
+    const g = summarizeOneGame('count', { count: scores });
+    // Écran du jeu : phrases qui décrivent seulement (jamais « il t'attend »), le repos d'abord ne se lit pas ici.
+    return g ? buildGameCard(g, { rest: true }) : null;
+  }, [scores]);
   // Noter l'exercice d'un score (maintien, fenêtre « Ton exercice », bulle du menu) : tout ce qui est
   // commun aux jeux vit dans hooks/useGameExerciseTag.js et components/screens/GameTagOverlays.js.
   const tag = useGameExerciseTag({ phase, scores: mine, saveExercises });
@@ -326,7 +337,8 @@ export default function GameCount() {
         {phase === 'ready' && (
           <>
             {renderTop('Le chef d’orchestre')}
-            <ScrollView
+            <SoftScrollView
+              fadingEdgeLength={SOFT_EDGE}
               ref={tag.readyScrollRef}
               style={styles.flex}
               contentContainerStyle={styles.readyContent}
@@ -379,6 +391,13 @@ export default function GameCount() {
                 fullWidth
               />
 
+              {/* Le même bilan que l'Analyse avancée (15/12/2026) : le record en grand, tes dernières parties, trois repères. */}
+              {card ? (
+                <View style={styles.statsCard}>
+                  <GameBigCard card={card} collapsible={false} showName={false} />
+                </View>
+              ) : null}
+
               <GameScoreList
                 scores={mine}
                 accent={ACCENT}
@@ -416,7 +435,7 @@ export default function GameCount() {
                   </HoldToTag>
                 )}
               />
-            </ScrollView>
+            </SoftScrollView>
           </>
         )}
 
@@ -597,9 +616,8 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   chipText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#FFFFFF' },
   // Sélection douce (rythme) : fond blanc léger, pas de bleu plein.
@@ -613,16 +631,16 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   bestText: { fontFamily: fonts.sansSemibold, fontSize: 14, color: '#FFFFFF' },
+  statsCard: { marginTop: 18 },
   scoreRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingVertical: 10,
     paddingHorizontal: 14,
-    borderRadius: 16,
-    backgroundColor: 'rgba(77,216,232,0.07)',
-    borderWidth: 1,
-    borderColor: 'rgba(77,216,232,0.18)',
+    borderRadius: SURFACE_RADIUS.tile,
+    backgroundColor: 'rgba(77,216,232,0.10)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   // Le score de l'écran de résultat : la zone que le halo entoure et qu'on maintient.
   resultBlock: {
@@ -735,3 +753,5 @@ const styles = StyleSheet.create({
     bottom: 16,
   },
 });
+
+export default GameCount;

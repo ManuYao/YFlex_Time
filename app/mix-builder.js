@@ -9,7 +9,7 @@ import {
   StyleSheet,
   useWindowDimensions,
 } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -23,18 +23,22 @@ import Animated, {
   withTiming,
   withSpring,
   withSequence,
-  interpolateColor,
 } from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
 import MixBuilderSkeleton from '../components/screens/MixBuilderSkeleton';
+import { SkeletonLayer } from '../components/common/Skeleton';
+import WipeReveal from '../components/common/WipeReveal';
 import { useScreenReady } from '../hooks/useScreenReady';
 import BottomSheet from '../components/common/BottomSheet';
 import WheelPicker from '../components/common/WheelPicker';
 import PressTap from '../components/common/PressTap';
 import Button from '../components/common/Button';
+import Chip from '../components/common/Chip';
 import IconButton from '../components/common/IconButton';
 import ActionLinkRow from '../components/common/ActionLinkRow';
+import Segmented from '../components/common/Segmented';
+import { SoftFill } from '../components/common/SoftSurface';
 import BlockRoleIcon from '../components/common/BlockRoleIcon';
 import AppIcon from '../components/common/AppIcon';
 import MixShareSheet, { publishErrorText } from '../components/common/MixShareSheet';
@@ -53,6 +57,8 @@ import {
   countAutoRestGaps,
   insertAutoRests,
   getBlockType,
+  blockTypePatch,
+  SWITCHABLE_BLOCK_TYPES,
   getBlockDuration,
   getMixTotalDuration,
   hasEstimatedDuration,
@@ -76,6 +82,7 @@ import { DAYS, loadPlanning, formatBlockAsText } from '../lib/planning';
 import { BLOCK_ROLES, getBlockRole, resolveBlockRole } from '../lib/blockRoles';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
+import { SURFACE_END, SURFACE_HIGHLIGHT, SURFACE_START, softSurface } from '../lib/softSurface';
 import { easeImpact, springBouncy, springEnergetic } from '../lib/animations';
 import {
   BOTTOM_GAP,
@@ -85,7 +92,7 @@ import {
   TAP_SCALE,
   buttonRecipe,
 } from '../lib/buttonTokens';
-import { useLayoutLevel } from '../lib/responsive';
+import { useTallSheet } from '../lib/responsive';
 import { useTimers } from '../contexts/TimersContext';
 import { useHaptic } from '../hooks/useHaptic';
 import { useHoldProgress } from '../hooks/useHoldProgress';
@@ -95,8 +102,13 @@ import { loadMixTutorialSeen, markMixTutorialSeen, shouldShowMixTutorial } from 
 import { usePremium } from '../hooks/usePremium';
 import { usePremiumGate } from '../hooks/usePremiumGate';
 import { isDownloaded } from '../lib/libraryLimits';
+import { isPlanningLinkDead, syncMixToPlanning } from '../lib/planningLink';
+import { unlinkFromPlanning } from '../lib/planningMix';
 import { MIX_EDIT_GATE } from '../lib/premiumFeatures';
 import { useAuth } from '../contexts/AuthContext';
+import { SOFT_EDGE, SOFT_EDGE_ROOM } from '../lib/softEdge';
+import { useSoftEdges } from '../components/common/SoftScroll';
+import { SPACE } from '../lib/spacing';
 
 const ACCENT = '#9575FF';
 // Un appui sur « Enregistrer » = enregistrement direct (ou mise à jour
@@ -106,7 +118,7 @@ const ACCENT = '#9575FF';
 // (retour du 17/11 : 1,5 s paraissait interminable) : la feuille ne détruit rien.
 const SAVE_HOLD_MS = 800;
 
-export default function MixBuilder() {
+function MixBuilder() {
   const router = useRouter();
   const haptic = useHaptic();
   const { height: screenH } = useWindowDimensions();
@@ -256,7 +268,7 @@ export default function MixBuilder() {
   // Le constructeur (liste déplaçable, feuilles) est lourd à monter : un
   // squelette respire sur le fil d'interface pendant ce temps, au lieu de
   // laisser l'écran vide et figé (hooks/useScreenReady.js).
-  const { ready, skeletonGone, skeletonStyle } = useScreenReady({ dataReady: !!draft });
+  const { ready, skeletonGone, wipe } = useScreenReady({ dataReady: !!draft });
 
   // Tutoriel du MIX (lib/mixTutorial.js) : s'ouvre une seule fois à la première
   // arrivée ici, ou à la demande (Paramètres › Tutoriel, paramètre `tutorial=1`).
@@ -284,7 +296,13 @@ export default function MixBuilder() {
   if (!draft) {
     return (
       <GradientBackground colors={[ACCENT, '#0A0A0A', '#000000']} ambient textMode="light">
-        <MixBuilderSkeleton />
+        {/* Même arbre que l'écran réel (un emplacement vide puis le calque du squelette) : le
+            squelette n'est pas démonté ni remonté quand le brouillon arrive, son reflet ne
+            repart pas de zéro (c'était une saccade au démarrage du constructeur). */}
+        {null}
+        <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
+          <MixBuilderSkeleton />
+        </SkeletonLayer>
       </GradientBackground>
     );
   }
@@ -295,6 +313,8 @@ export default function MixBuilder() {
   // déplacement d'un bloc — PAS quand on règle un bloc. Passé en `extraData` à la
   // liste, il met à jour les numéros de lignes sans refaire les lignes inchangées.
   const blocksOrderSig = draft.blocks.map((b) => b.id).join('|');
+  // Bords doux de la liste des blocs : ils suivent le défilement (components/common/SoftScroll.js).
+  const softList = useSoftEdges(SOFT_EDGE);
 
   const totalSec = getMixTotalDuration(draft.blocks);
   const totalIsEstimate = hasEstimatedDuration(draft.blocks);
@@ -497,8 +517,36 @@ export default function MixBuilder() {
   // entrée est mise à jour au passage (sinon la version enregistrée là-bas
   // restait l'ancienne).
   // Rend `false` si le téléphone n'a pas pu écrire le MIX courant.
+  // Mix venu du Planning (`planning`) : à chaque enregistrement le bloc du Planning est remis à
+  // jour d'après les exercices du mix (ajoutés, retirés, réordonnés, réglés : lib/planningLink.js).
+  // Rend le mix dont les blocs portent leur lien (`planRef`) vers les étiquettes du Planning ; le
+  // brouillon reçoit les mêmes liens, sinon le prochain enregistrement créerait des doublons.
+  const syncPlanning = async (source) => {
+    if (!source?.planning) return source;
+    const res = await syncMixToPlanning(source);
+    if (!res) {
+      // Bloc supprimé depuis : le lien tombe (brouillon compris), le mix ne se ré-accroche pas à un bloc fantôme.
+      if (await isPlanningLinkDead(source)) {
+        setDraft((d) => unlinkFromPlanning(d));
+        return unlinkFromPlanning(source);
+      }
+      return source;
+    }
+    const refs = new Map(res.blocks.map((b) => [b.id, b.planRef]));
+    setDraft((d) => ({
+      ...d,
+      planning: res.planning,
+      blocks: d.blocks.map((b) => {
+        const r = refs.get(b.id);
+        return r && (b.planRef?.tagId !== r.tagId || b.planRef?.dayKey !== r.dayKey) ? { ...b, planRef: r } : b;
+      }),
+    }));
+    return { ...source, blocks: res.blocks, planning: res.planning };
+  };
+
   const persistDraft = async (source = draft) => {
-    const mix = keepTemp(withLatestPublishedId(cloneMix(source)), source);
+    const synced = await syncPlanning(source);
+    const mix = keepTemp(withLatestPublishedId(cloneMix(synced)), source);
     const written = await saveCurrentMix(mix);
     if (inLibrary) {
       await saveAsLibraryEntry({ ...mix, name: mix.name?.trim() ? mix.name : 'Sans nom' });
@@ -517,10 +565,14 @@ export default function MixBuilder() {
     // (il devient alors le mien) — plus besoin de maintenir.
     if (preview) return handleSavePreview();
     if (lockedMix) return denyEdit();
+    // Un mix déjà rangé dans Mes mix ne peut pas prendre le nom d'un autre.
     if (inLibrary && nameTaken()) return refuseTakenName();
     // Mix neuf (pas encore dans Mes mix) qui porte le nom d'un mix existant :
-    // jamais d'écrasement silencieux, on demande d'abord.
-    if (!inLibrary && !overwriteConfirmed) {
+    // jamais d'écrasement silencieux, on demande d'abord. SAUF un mix venu du Planning : un simple
+    // appui ne l'écrit pas dans Mes mix (il met seulement le bloc du Planning à jour), donc son nom
+    // (celui du bloc, ex. « Jambes ») n'a pas à être unique : le nom ne compte qu'au maintien de 3 s,
+    // quand il entre vraiment dans la liste (retour du 10/12/2026).
+    if (!inLibrary && !draft.planning && !overwriteConfirmed) {
       const clash = findNameClash();
       if (clash) return askOverwrite(clash, meta);
     }
@@ -581,8 +633,8 @@ export default function MixBuilder() {
       return;
     }
     // Un mix pas encore dans la liste : on dit comment l'y mettre (le maintien).
-    if (inLibrary) flashSaved('saved', 'Enregistré · Mes mix mis à jour');
-    else flashSaved('saved', "Ton mix est enregistré, mais pas dans ta liste de mix. Maintiens le bouton pour l'y ajouter.", 5000);
+    if (inLibrary) flashSaved('saved', source.planning ? 'Enregistré · Planning mis à jour' : 'Enregistré · Mes mix mis à jour');
+    else flashSaved('saved', source.planning ? 'Planning mis à jour' : 'Enregistré · maintiens pour l\'ajouter à Mes mix', 3500);
   };
 
   // Maintien 2 s : archiver dans « Mes mix », sous un nom qui n'y existe pas
@@ -654,16 +706,20 @@ export default function MixBuilder() {
     if (library.some((m) => (m.name || '').trim().toLowerCase() === baseName.toLowerCase())) {
       // Copie d'un mix de Mes mix : le nom doit changer. Mix neuf : on propose
       // d'écraser celui qui porte ce nom (jamais en silence).
-      if (inLibrary) return refuseTakenName();
+      if (inLibrary || draft.planning) return refuseTakenName();
       const clash = findNameClash();
       return clash ? askOverwrite(clash, meta) : refuseTakenName();
     }
     haptic.success();
     // Couleur et note choisies dans la feuille : elles vont sur l'entrée créée
     // (la copie, ou le mix qui entre dans Mes mix).
-    const base = withLatestPublishedId(cloneMix(meta ? { ...draft, ...meta } : draft));
+    const base0 = withLatestPublishedId(cloneMix(meta ? { ...draft, ...meta } : draft));
+    // Un mix du Planning qui entre dans Mes mix remet d'abord son bloc à jour. Une COPIE, elle,
+    // n'est plus liée au Planning (un seul mix par bloc).
+    const base = inLibrary ? base0 : await syncPlanning(base0);
     const entry = { ...base, id: `mix_${Date.now()}`, name: baseName.slice(0, 28) };
     if (inLibrary) {
+      delete entry.planning;
       // La copie est à moi, et n'est pas publiée. C'est un AUTRE mix : clé unique
       // neuve, sinon elle serait prise pour l'original (anti-doublon).
       delete entry.publishedId;
@@ -753,7 +809,7 @@ export default function MixBuilder() {
       });
       return;
     }
-    const mix = withLatestPublishedId(cloneMix(draft));
+    const mix = withLatestPublishedId(cloneMix(await syncPlanning(draft)));
     const name = mix.name?.trim() ? mix.name : 'Sans nom';
     await saveAsLibraryEntry(inLibrary ? { ...mix, name } : { ...mix, id: `mix_${Date.now()}`, name });
     await pending.action();
@@ -1012,14 +1068,14 @@ export default function MixBuilder() {
         <ActionLinkRow
           icon="globe"
           title="Publier ce mix"
-          sub="Mets-le dans le fil public pour que tout le monde puisse le tester."
+          sub="Dans le fil public."
           onPress={() => openShare(draft, { isDraft: true, focus: 'publish', silent: true })}
         />
       )}
       <ActionLinkRow
         icon="share"
         title="Parcourir le fil public"
-        sub="Teste ou enregistre un mix fait par un autre sportif."
+        sub="Teste ceux des autres."
         onPress={() => setFeedOpen(true)}
       />
     </View>
@@ -1029,30 +1085,34 @@ export default function MixBuilder() {
     <View>
       {preview && (
         <View style={styles.pubBanner}>
+          {/* Verre doux teinté (plus de cadre au trait violet) : même matière que les rangées de blocs. */}
+          <SoftFill color={ACCENT} level={2} />
           <View style={styles.pubBannerHead}>
             <AppIcon name="expand" size={13} color={ACCENT} />
             <Text style={styles.pubBannerKicker}>APERÇU</Text>
           </View>
           <Text style={styles.pubBannerText}>
             {userIsPremium
-              ? "Ce mix ne t'appartient pas encore : tu peux le lancer ou l'enregistrer. Une fois enregistré dans Mes mix, il est à toi : tu peux le modifier et le partager."
-              : "Ce mix ne t'appartient pas : tu peux le lancer ou l'enregistrer dans Mes mix. Il reste en lecture seule ; pour en faire ta version, crée ton propre mix."}
+              ? "Ce mix n'est pas encore à toi : lance-le, ou enregistre-le pour le modifier."
+              : "Ce mix n'est pas à toi : lance-le, ou enregistre-le dans Mes mix (lecture seule)."}
           </Text>
         </View>
       )}
       {lockedMix && (
         <View style={styles.pubBanner}>
+          <SoftFill color={ACCENT} level={2} />
           <View style={styles.pubBannerHead}>
             <AppIcon name="lock" size={13} color={ACCENT} />
             <Text style={styles.pubBannerKicker}>LECTURE SEULE</Text>
           </View>
           <Text style={styles.pubBannerText}>
-            Ce mix vient de la communauté : tu peux le lancer, mais pas le modifier. Crée ton propre mix pour le refaire à ta façon.
+            Mix de la communauté : tu peux le lancer, pas le modifier.
           </Text>
         </View>
       )}
       {!!publishedLink && !preview && (
         <View style={styles.pubBanner}>
+          <SoftFill color={ACCENT} level={2} />
           <View style={styles.pubBannerHead}>
             <AppIcon name="globe" size={13} color={ACCENT} />
             <Text style={styles.pubBannerKicker}>MIX PUBLIÉ</Text>
@@ -1062,17 +1122,17 @@ export default function MixBuilder() {
           <View style={styles.pubBannerChips}>
             {DISCIPLINES.map((d) => {
               const active = d.id === publishedLink.category;
+              // La vraie puce de l'app (verre doux, choix teinté), plus des capsules faites à la main avec un contour.
               return (
-                <PressTap
+                <Chip
                   key={d.id}
-                  tapScale={0.94}
-                  onHapticIn={haptic.selection}
+                  label={d.short}
+                  icon={d.icon}
+                  size="sm"
+                  color={ACCENT}
+                  selected={active}
                   onPress={() => handleChangeCategory(d.id)}
-                  style={[styles.pubChip, active && styles.pubChipActive]}
-                >
-                  <AppIcon name={d.icon} size={11} color={active ? '#0A0A0A' : 'rgba(255,255,255,0.70)'} />
-                  <Text style={[styles.pubChipText, active && styles.pubChipTextActive]}>{d.short}</Text>
-                </PressTap>
+                />
               );
             })}
           </View>
@@ -1092,17 +1152,15 @@ export default function MixBuilder() {
           <View style={styles.heroKickerRow}>
             <Text style={styles.heroKicker}>Ton MIX</Text>
             {!readOnly && (
-              <Pressable
-                onPress={() => {
-                  haptic.light();
-                  setMetaOpen(true);
-                }}
-                hitSlop={10}
+              // Rond plein de la couleur choisie (ou un rond de verre tant qu'aucune n'est posée) : plus de pointillé,
+              // appui doux de l'app, zone d'appui élargie.
+              <PressTap
+                onPress={() => setMetaOpen(true)}
+                onHapticIn={haptic.light}
+                tapScale={TAP_SCALE.round}
+                hitSlop={14}
                 accessibilityLabel="Choisir la couleur et la note du mix"
-                style={[
-                  styles.heroSwatch,
-                  draft.color ? { backgroundColor: draft.color, borderColor: draft.color } : styles.heroSwatchEmpty,
-                ]}
+                style={[styles.heroSwatch, draft.color ? { backgroundColor: draft.color } : styles.heroSwatchEmpty]}
               />
             )}
           </View>
@@ -1171,7 +1229,7 @@ export default function MixBuilder() {
         <View style={styles.sectionHeadText}>
           <Text style={styles.sectionTitle}>Blocs de la séance</Text>
           <Text style={styles.sectionHint}>
-            {readOnly ? 'Lecture seule' : 'Tap édite · Glisse ← supprime · Maintiens drag'}
+            {readOnly ? 'Lecture seule' : 'Touche pour modifier · glisse pour supprimer'}
           </Text>
         </View>
         {draft.blocks.length > 0 && !readOnly && (
@@ -1192,11 +1250,11 @@ export default function MixBuilder() {
     <GradientBackground colors={[ACCENT, '#0A0A0A', '#000000']} ambient textMode="light">
       {ready && (
       <>
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <View style={styles.statusBar}>
-          <Text style={styles.statusText}>BUILDER MIX</Text>
-        </View>
-
+      {/* Caché derrière le squelette, posé seulement quand il a fini de s'éteindre (WipeReveal,
+          comme le Profil et les Trophées) : avant, le vrai écran se voyait à travers le squelette
+          translucide dès qu'il était monté. */}
+      <WipeReveal wipe={wipe} style={styles.safe}>
+      <View style={[styles.safe, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={styles.topBar}>
           <IconButton icon="close" onPress={handleCancel} accessibilityLabel="Annuler" />
           <Text style={styles.topTitle}>Constructeur</Text>
@@ -1215,10 +1273,8 @@ export default function MixBuilder() {
               icon="list"
               label={String(library.length)}
               accessibilityLabel="Mes mix enregistrés"
-              onPress={() => {
-                haptic.light();
-                setLibraryOpen(true);
-              }}
+              haptic={haptic.light}
+              onPress={() => setLibraryOpen(true)}
             />
           </View>
         </View>
@@ -1231,6 +1287,10 @@ export default function MixBuilder() {
             ListHeaderComponent={ListHeader}
             ListFooterComponent={ListFooter}
             contentContainerStyle={styles.listContent}
+            fadingEdgeLength={softList.fadingEdgeLength}
+            onScrollOffsetChange={softList.setOffset}
+            onLayout={softList.onLayout}
+            onContentSizeChange={softList.onContentSizeChange}
             style={styles.listInner}
             containerStyle={styles.listInner}
             activationDistance={6}
@@ -1249,10 +1309,8 @@ export default function MixBuilder() {
               fullWidth
               icon="plus"
               label="Ajouter un bloc"
-              onPress={() => {
-                haptic.light();
-                setAddOpen(true);
-              }}
+              haptic={haptic.light}
+              onPress={() => setAddOpen(true)}
             />
           )}
           {/* Lancer en premier plan (accent, plus large) : c'est l'action
@@ -1307,7 +1365,8 @@ export default function MixBuilder() {
             )}
           </View>
         </View>
-      </SafeAreaView>
+      </View>
+      </WipeReveal>
 
       {/* Petit message (enregistré, builder vidé…) juste au-dessus de la barre du bas. */}
       {!!toast && (
@@ -1442,9 +1501,9 @@ export default function MixBuilder() {
       </>
       )}
       {!skeletonGone && (
-        <Animated.View style={[StyleSheet.absoluteFill, skeletonStyle]} pointerEvents="none">
+        <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
           <MixBuilderSkeleton />
-        </Animated.View>
+        </SkeletonLayer>
       )}
     </GradientBackground>
   );
@@ -1457,28 +1516,22 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
   const swipeRef = useRef(null);
   if (!type) return null;
 
+  // Une pastille ronde rouge (bouton rond de l'app, variante « accent »), sans le mot « Supprimer » : plus de
+  // rectangle plein à bords droits ni de bouton nu. La croix dit « supprimer », comme dans Mes mix.
   const renderRightActions = () => (
-    <Pressable
-      onPress={() => {
-        swipeRef.current?.close();
-        onDelete?.(block.id);
-      }}
-      style={({ pressed }) => [
-        styles.swipeDelete,
-        pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-      ]}
-    >
-      <Svg width={18} height={18} viewBox="0 0 18 18" fill="none">
-        <Path
-          d="M3 5h12M7 5V3h4v2M5 5l1 10h6l1-10M8 8v5M10 8v5"
-          stroke="#FFFFFF"
-          strokeWidth={1.6}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </Svg>
-      <Text style={styles.swipeDeleteLabel}>Supprimer</Text>
-    </Pressable>
+    <View style={styles.swipeDelete}>
+      <IconButton
+        icon={<AppIcon name="close" size={20} color="#FFFFFF" />}
+        size={ROUND_SIZE.nav + 4}
+        variant="accent"
+        color="#FF5454"
+        onPress={() => {
+          swipeRef.current?.close();
+          onDelete?.(block.id);
+        }}
+        accessibilityLabel="Supprimer ce bloc"
+      />
+    </View>
   );
 
   return (
@@ -1492,32 +1545,24 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
         enabled={!isActive && !readOnly}
         containerStyle={styles.swipeWrap}
       >
-        <Pressable
+        <View style={styles.rowGap}>
+        <PressTap
           onLongPress={readOnly ? undefined : drag}
           delayLongPress={250}
           onPress={readOnly ? undefined : () => onEdit?.(block.id)}
-          style={({ pressed }) => [
-            styles.row,
-            isActive && {
-              backgroundColor: 'rgba(149,117,255,0.18)',
-              borderColor: ACCENT,
-            },
-            pressed && !isActive && { opacity: 0.92 },
-          ]}
+          tapScale={0.985}
+          accessibilityLabel={`${blockDisplayName(block)}, bloc ${index + 1}`}
+          style={[styles.row, isActive && styles.rowActive]}
         >
-          <View
-            style={[styles.rowBlob, { backgroundColor: type.color }]}
+          {/* Verre doux (piste D, 08/12) : un dégradé teinté par le type du bloc, plus de cercle dans le coin. */}
+          <LinearGradient
+            colors={softSurface(type.color, 2)}
+            start={SURFACE_START}
+            end={SURFACE_END}
+            style={StyleSheet.absoluteFill}
             pointerEvents="none"
           />
-          <View
-            style={[
-              styles.rowIndex,
-              {
-                backgroundColor: `${type.color}22`,
-                borderColor: `${type.color}66`,
-              },
-            ]}
-          >
+          <View style={[styles.rowIndex, { backgroundColor: `${type.color}26` }]}>
             <Text style={[styles.rowIndexText, { color: type.color }]}>{index + 1}</Text>
           </View>
 
@@ -1562,7 +1607,8 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
               />
             </Svg>
           </View>
-        </Pressable>
+        </PressTap>
+        </View>
       </Swipeable>
     </ScaleDecorator>
   );
@@ -1615,13 +1661,10 @@ function RoleChip({ role, selected, onPress, onLayout }) {
     }
   }, [selected]);
 
+  // Plus de contour qui passe du gris au blanc : le choix se lit par le fond blanc qui apparaît (`onStyle`) ;
+  // le reste de la puce est un verre doux.
   const chipStyle = useAnimatedStyle(() => ({
     transform: [{ scale: pop.value }],
-    borderColor: interpolateColor(
-      progress.value,
-      [0, 1],
-      ['rgba(255,255,255,0.16)', '#FFFFFF']
-    ),
   }));
 
   const onStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
@@ -1792,7 +1835,8 @@ function AddBlockSheet({ screenH, onClose, onPick, autoRestCount = 0, draftBlock
 
           <View style={sheetStyles.grid}>
             {BLOCK_TYPES.map((t) => (
-              <Pressable
+              // Verre doux teinté du type (plus de cercle décoratif dans le coin), appui doux de l'app.
+              <PressTap
                 key={t.id}
                 onPress={() => {
                   if (pickedRef.current) return;
@@ -1800,12 +1844,13 @@ function AddBlockSheet({ screenH, onClose, onPick, autoRestCount = 0, draftBlock
                   onPick(t.id);
                   close();
                 }}
-                style={({ pressed }) => [
-                  sheetStyles.gridCell,
-                  pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-                ]}
+                onHapticIn={haptic.light}
+                tapScale={TAP_SCALE.md}
+                accessibilityLabel={`${t.name} : ${t.hint}`}
+                containerStyle={sheetStyles.gridCellWrap}
+                style={sheetStyles.gridCell}
               >
-                <View style={[sheetStyles.gridBlob, { backgroundColor: t.color }]} pointerEvents="none" />
+                <SoftFill color={t.color} level={2} />
                 <View
                   style={[
                     sheetStyles.gridIcon,
@@ -1816,12 +1861,12 @@ function AddBlockSheet({ screenH, onClose, onPick, autoRestCount = 0, draftBlock
                 </View>
                 <Text style={sheetStyles.gridName}>{t.name}</Text>
                 <Text style={[sheetStyles.gridHint, { color: t.color }]}>{t.hint}</Text>
-              </Pressable>
+              </PressTap>
             ))}
             {/* La case libre de la grille : « Repos auto » ajoute un repos entre
                 tous les blocs voisins qui n'en ont pas encore. Grisée quand il
                 n'y a rien à insérer (moins de deux blocs, ou déjà tous séparés). */}
-            <Pressable
+            <PressTap
               disabled={autoRestCount === 0}
               onPress={() => {
                 if (pickedRef.current) return;
@@ -1829,14 +1874,13 @@ function AddBlockSheet({ screenH, onClose, onPick, autoRestCount = 0, draftBlock
                 onAutoRest();
                 close();
               }}
+              onHapticIn={haptic.light}
+              tapScale={TAP_SCALE.md}
               accessibilityLabel="Repos auto : ajouter un repos entre tous les blocs"
-              style={({ pressed }) => [
-                sheetStyles.gridCell,
-                autoRestCount === 0 && { opacity: 0.4 },
-                pressed && { opacity: 0.85, transform: [{ scale: 0.96 }] },
-              ]}
+              containerStyle={sheetStyles.gridCellWrap}
+              style={[sheetStyles.gridCell, autoRestCount === 0 && { opacity: 0.4 }]}
             >
-              <View style={[sheetStyles.gridBlob, { backgroundColor: REST_COLOR }]} pointerEvents="none" />
+              <SoftFill color={REST_COLOR} level={2} />
               <View style={[sheetStyles.gridIcon, { backgroundColor: `${REST_COLOR}22` }]}>
                 <AppIcon name="reset" size={20} color={REST_COLOR} />
               </View>
@@ -1848,11 +1892,91 @@ function AddBlockSheet({ screenH, onClose, onPick, autoRestCount = 0, draftBlock
                     ? 'Il faut 2 blocs'
                     : 'Déjà séparés'}
               </Text>
-            </Pressable>
+            </PressTap>
           </View>
         </View>
       )}
     </BottomSheet>
+  );
+}
+
+// Les trois zones de la feuille d'un bloc : une seule visible à la fois (onglets `Segmented`).
+const BLOCK_TABS = [
+  { value: 'settings', label: 'Réglages' },
+  { value: 'role', label: 'Rôle' },
+  { value: 'note', label: 'Note' },
+];
+
+// Titre d'une roue : le toucher bascule entre la roue et le clavier numérique (un petit crayon le dit, une
+// flèche ramène à la roue). Il remplace les trois boutons « Clavier » posés sous les roues.
+function FieldLabel({ text, typing, onPress }) {
+  const haptic = useHaptic();
+  return (
+    <PressTap
+      onPress={onPress}
+      onHapticIn={haptic.selection}
+      tapScale={TAP_SCALE.sm}
+      hitSlop={8}
+      accessibilityLabel={typing ? `${text} : revenir à la roue` : `${text} : saisir au clavier`}
+      style={sheetStyles.fieldLabel}
+    >
+      <Text style={sheetStyles.pickerLabelInline}>{text}</Text>
+      <AppIcon name={typing ? 'back' : 'edit'} size={10} color="rgba(255,255,255,0.45)" />
+    </PressTap>
+  );
+}
+
+// Les points de couleur d'en-tête : un par type (AMRAP, BASIC, EMOM, TABATA). Toucher un point change le type du
+// bloc sans le refaire (nom, note et rôle restent). Le type en cours est cerclé ; le retoucher ne fait rien.
+function TypeDots({ current, onPick }) {
+  const haptic = useHaptic();
+  return (
+    <View style={sheetStyles.typeDots} accessibilityRole="radiogroup" accessibilityLabel="Type du bloc">
+      {SWITCHABLE_BLOCK_TYPES.map((id) => {
+        const t = getBlockType(id);
+        const active = id === current;
+        return (
+          <PressTap
+            key={id}
+            selected={active}
+            onPress={() => {
+              if (!active) onPick(id);
+            }}
+            onHapticIn={active ? undefined : haptic.selection}
+            tapScale={0.88}
+            hitSlop={6}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={t.name}
+          >
+            <View style={[sheetStyles.typeDotRing, active && { borderColor: t.color }]}>
+              <View style={[sheetStyles.typeDot, { backgroundColor: t.color }]} />
+            </View>
+          </PressTap>
+        );
+      })}
+    </View>
+  );
+}
+
+// Champ de nom d'une seule ligne qui montre toujours le DÉBUT du texte tant qu'on ne le touche pas : sur Android, un
+// nom plus long que le champ s'ouvrait sur sa fin (le curseur est posé en fin de texte). Au toucher, le champ redevient
+// normal (on peut déplacer le curseur et faire défiler) ; en le quittant, il revient au début.
+function StartAlignedInput(props) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <TextInput
+      {...props}
+      selection={focused ? undefined : { start: 0, end: 0 }}
+      onFocus={(e) => {
+        setFocused(true);
+        props.onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        props.onBlur?.(e);
+      }}
+    />
   );
 }
 
@@ -1861,6 +1985,9 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
   const [labelDraft, setLabelDraft] = useState(block?.label || '');
   const [noteDraft, setNoteDraft] = useState(block?.note || '');
   const [importOpen, setImportOpen] = useState(false);
+  // UNE seule zone visible à la fois (retour du 10/12 : « trop d'éléments quand on touche un bloc ») :
+  // Réglages (les roues), Rôle ou Note.
+  const [tab, setTab] = useState('settings');
   // Un réglage à la fois peut être tapé au clavier numérique plutôt qu'à la
   // roue : 'duration' | 'rest' | 'rounds' (null = toutes les roues).
   const [typingField, setTypingField] = useState(null);
@@ -1875,21 +2002,32 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
   // (V) Même contrainte que PickerSheet : en fenêtre réduite les roues
   // passent à 3 valeurs, sinon la feuille dépasse par le haut. Les trois
   // sont côte à côte, donc c'est bien la hauteur d'une seule qui compte.
-  const level = useLayoutLevel();
-  const wheelItems = level === 'full' ? 5 : 3;
+  const tall = useTallSheet();
+  const wheelItems = tall ? 5 : 3;
   // En réduit, une seule rangée qui défile : trois rangées de chips feraient déborder la feuille.
-  const rolesInline = level !== 'full';
+  const rolesInline = !tall;
+  // Hauteur fixe de la zone des onglets = celle des roues (52 dp par valeur, voir WheelPicker) + leur titre :
+  // la feuille ne saute pas quand on change d'onglet.
+  const bodyMin = wheelItems * 52 + 28;
 
   useEffect(() => {
     setLabelDraft(block?.label || '');
     setNoteDraft(block?.note || '');
     setImportOpen(false);
     setTypingField(null);
+    setTab('settings');
     roleRevealedFor.current = null;
   }, [block?.id]);
 
   if (!block) return null;
   const type = getBlockType(block.type);
+  // Le retour referme d'abord ce qui est ouvert DANS la feuille (clavier d'un réglage, liste d'import).
+  const stepBack = () => {
+    if (typingField) setTypingField(null);
+    else if (importOpen) setImportOpen(false);
+    else return false;
+    return true;
+  };
 
   const ranges = getRangesForType(block.type, block);
   // BASIC se règle comme le BASIC normal : travail libre, donc pas de roue
@@ -1923,13 +2061,29 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
   ));
 
   return (
-    <BottomSheet screenH={screenH} onClose={onClose} keyboardAware>
+    <BottomSheet screenH={screenH} onClose={onClose} onBack={stepBack} keyboardAware>
       {({ close }) => (
         <View>
-          <View style={sheetStyles.headerRow}>
+          <View style={[sheetStyles.headerRow, { alignItems: 'center' }]}>
             <View style={{ flex: 1, paddingRight: 12 }}>
-              <Text style={sheetStyles.kicker}>BLOC {type.name}</Text>
-              <TextInput
+              {/* Petit titre à gauche, points de type à droite : le nom garde toute la largeur dessous. */}
+              <View style={sheetStyles.kickerRow}>
+                <Text style={[sheetStyles.kicker, { marginBottom: 0 }]}>BLOC {type.name}</Text>
+                {block.type !== 'rest' && (
+                  <TypeDots
+                    current={block.type}
+                    onPick={(id) => {
+                      const patch = blockTypePatch(block, id);
+                      if (!patch) return;
+                      // Un clavier numérique ouvert viserait un réglage qui n'existe peut-être plus.
+                      Keyboard.dismiss();
+                      setTypingField(null);
+                      onUpdate(patch);
+                    }}
+                  />
+                )}
+              </View>
+              <StartAlignedInput
                 value={labelDraft}
                 onChangeText={(v) => {
                   setLabelDraft(v);
@@ -1951,206 +2105,208 @@ function EditBlockSheet({ screenH, block, onClose, onUpdate }) {
             />
           </View>
 
-          <View style={sheetStyles.roleSection}>
-            <Text style={sheetStyles.pickerLabel}>RÔLE</Text>
-            {rolesInline ? (
-              // "handled" : clavier ouvert, un tap sur une pastille la choisit
-              // au lieu de seulement fermer le clavier.
-              <ScrollView
-                ref={roleScrollRef}
-                horizontal
-                keyboardShouldPersistTaps="handled"
-                showsHorizontalScrollIndicator={false}
-                style={sheetStyles.roleScroll}
-                contentContainerStyle={sheetStyles.roleScrollContent}
-              >
-                {roleChips}
-              </ScrollView>
-            ) : (
-              <View style={sheetStyles.roleWrap}>{roleChips}</View>
-            )}
+          <View style={sheetStyles.tabsWrap}>
+            <Segmented
+              options={BLOCK_TABS}
+              value={tab}
+              color={type.color}
+              accessibilityLabel="Réglages du bloc"
+              onChange={(v) => {
+                if (v === tab) return;
+                haptic.selection();
+                Keyboard.dismiss();
+                setTypingField(null);
+                setImportOpen(false);
+                if (v === 'role') roleRevealedFor.current = null;
+                setTab(v);
+              }}
+            />
           </View>
 
-          <View style={sheetStyles.pickersRow}>
-            {showWork && (
-              <View style={sheetStyles.pickerCol}>
-                <Text style={sheetStyles.pickerLabel}>
-                  {block.type === 'rest' ? 'DURÉE'
-                    : block.type === 'amrap' ? 'DURÉE'
-                    : block.type === 'emom' ? 'INTERVALLE'
-                    : 'TRAVAIL'}
-                </Text>
-                {typingField === 'duration' ? (
-                  // Durée tapée au clavier numérique. Seule une valeur valide
-                  // remplace le réglage du bloc.
-                  block.type === 'amrap' ? (
-                    <DurationKeypad
-                      seconds={block.duration}
-                      withSeconds
-                      minTotalSeconds={10}
-                      maxMinutes={60}
-                      color={type.color}
-                      onChange={(total, valid) => {
-                        if (valid) onUpdate({ duration: total });
-                      }}
+          {/* Une seule zone à la fois, sur une hauteur fixe. */}
+          <View style={[sheetStyles.tabBody, { minHeight: bodyMin }]}>
+            {tab === 'settings' && (
+              <View style={sheetStyles.pickersRow}>
+                {showWork && (
+                  <View style={sheetStyles.pickerCol}>
+                    <FieldLabel
+                      text={
+                        block.type === 'rest' ? 'DURÉE'
+                          : block.type === 'amrap' ? 'DURÉE'
+                          : block.type === 'emom' ? 'INTERVALLE'
+                          : 'TRAVAIL'
+                      }
+                      typing={typingField === 'duration'}
+                      onPress={() => toggleTyping('duration')}
                     />
-                  ) : (
-                    <NumberKeypad
-                      value={block.duration}
-                      min={block.type === 'emom' ? 10 : 5}
-                      max={block.type === 'rest' ? 600 : 300}
-                      unit="s"
-                      color={type.color}
-                      compact
-                      onChange={(n, valid) => {
-                        if (valid) onUpdate({ duration: n });
-                      }}
-                    />
-                  )
-                ) : (
-                  <WheelPicker
-                    values={ranges.duration}
-                    selectedValue={block.duration}
-                    type="seconds"
-                    accentColor={type.color}
-                    onChange={(v) => onUpdate({ duration: v })}
-                    visibleItems={wheelItems}
-                  />
+                    {typingField === 'duration' ? (
+                      // Durée tapée au clavier numérique. Seule une valeur valide
+                      // remplace le réglage du bloc.
+                      block.type === 'amrap' ? (
+                        <DurationKeypad
+                          seconds={block.duration}
+                          withSeconds
+                          minTotalSeconds={10}
+                          maxMinutes={60}
+                          color={type.color}
+                          onChange={(total, valid) => {
+                            if (valid) onUpdate({ duration: total });
+                          }}
+                        />
+                      ) : (
+                        <View style={[sheetStyles.typingBox, { height: wheelItems * 52 }]}>
+                          <NumberKeypad
+                            value={block.duration}
+                            min={block.type === 'emom' ? 10 : 5}
+                            max={block.type === 'rest' ? 600 : 300}
+                            unit="s"
+                            color={type.color}
+                            compact
+                            onChange={(n, valid) => {
+                              if (valid) onUpdate({ duration: n });
+                            }}
+                          />
+                        </View>
+                      )
+                    ) : (
+                      <WheelPicker
+                        values={ranges.duration}
+                        selectedValue={block.duration}
+                        type="seconds"
+                        accentColor={type.color}
+                        onChange={(v) => onUpdate({ duration: v })}
+                        visibleItems={wheelItems}
+                      />
+                    )}
+                  </View>
                 )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={typingField === 'duration' ? 'back' : 'plus'}
-                  label={typingField === 'duration' ? 'Roue' : 'Clavier'}
-                  onPress={() => toggleTyping('duration')}
-                  style={sheetStyles.keypadToggle}
-                />
+
+                {showRest && (
+                  <View style={sheetStyles.pickerCol}>
+                    <FieldLabel text="REPOS" typing={typingField === 'rest'} onPress={() => toggleTyping('rest')} />
+                    {typingField === 'rest' ? (
+                      <View style={[sheetStyles.typingBox, { height: wheelItems * 52 }]}>
+                        <NumberKeypad
+                          value={block.rest || 0}
+                          min={5}
+                          max={block.type === 'basic' ? 600 : 300}
+                          unit="s"
+                          color={type.color}
+                          compact
+                          onChange={(n, valid) => {
+                            if (valid) onUpdate({ rest: n });
+                          }}
+                        />
+                      </View>
+                    ) : (
+                      <WheelPicker
+                        values={ranges.rest}
+                        selectedValue={block.rest || 0}
+                        type="seconds"
+                        accentColor={type.color}
+                        onChange={(v) => onUpdate({ rest: v })}
+                        visibleItems={wheelItems}
+                      />
+                    )}
+                  </View>
+                )}
+
+                {showRounds && (
+                  <View style={sheetStyles.pickerCol}>
+                    <FieldLabel text="TOURS" typing={typingField === 'rounds'} onPress={() => toggleTyping('rounds')} />
+                    {typingField === 'rounds' ? (
+                      <View style={[sheetStyles.typingBox, { height: wheelItems * 52 }]}>
+                        <NumberKeypad
+                          value={block.rounds || 1}
+                          min={1}
+                          max={30}
+                          color={type.color}
+                          compact
+                          onChange={(n, valid) => {
+                            if (valid) onUpdate({ rounds: n });
+                          }}
+                        />
+                      </View>
+                    ) : (
+                      <WheelPicker
+                        values={ranges.rounds}
+                        selectedValue={block.rounds || 1}
+                        type="rounds"
+                        accentColor={type.color}
+                        onChange={(v) => onUpdate({ rounds: v })}
+                        visibleItems={wheelItems}
+                      />
+                    )}
+                  </View>
+                )}
               </View>
             )}
 
-            {showRest && (
-              <View style={sheetStyles.pickerCol}>
-                <Text style={sheetStyles.pickerLabel}>REPOS</Text>
-                {typingField === 'rest' ? (
-                  <NumberKeypad
-                    value={block.rest || 0}
-                    min={5}
-                    max={block.type === 'basic' ? 600 : 300}
-                    unit="s"
-                    color={type.color}
-                    compact
-                    onChange={(n, valid) => {
-                      if (valid) onUpdate({ rest: n });
-                    }}
-                  />
-                ) : (
-                  <WheelPicker
-                    values={ranges.rest}
-                    selectedValue={block.rest || 0}
-                    type="seconds"
-                    accentColor={type.color}
-                    onChange={(v) => onUpdate({ rest: v })}
-                    visibleItems={wheelItems}
-                  />
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={typingField === 'rest' ? 'back' : 'plus'}
-                  label={typingField === 'rest' ? 'Roue' : 'Clavier'}
-                  onPress={() => toggleTyping('rest')}
-                  style={sheetStyles.keypadToggle}
-                />
-              </View>
-            )}
-
-            {showRounds && (
-              <View style={sheetStyles.pickerCol}>
-                <Text style={sheetStyles.pickerLabel}>TOURS</Text>
-                {typingField === 'rounds' ? (
-                  <NumberKeypad
-                    value={block.rounds || 1}
-                    min={1}
-                    max={30}
-                    color={type.color}
-                    compact
-                    onChange={(n, valid) => {
-                      if (valid) onUpdate({ rounds: n });
-                    }}
-                  />
-                ) : (
-                  <WheelPicker
-                    values={ranges.rounds}
-                    selectedValue={block.rounds || 1}
-                    type="rounds"
-                    accentColor={type.color}
-                    onChange={(v) => onUpdate({ rounds: v })}
-                    visibleItems={wheelItems}
-                  />
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon={typingField === 'rounds' ? 'back' : 'plus'}
-                  label={typingField === 'rounds' ? 'Roue' : 'Clavier'}
-                  onPress={() => toggleTyping('rounds')}
-                  style={sheetStyles.keypadToggle}
-                />
-              </View>
-            )}
-          </View>
-
-          {/* Note libre : quelle séance/quel exercice ce bloc contient — la
-              seule information "avant le lancement" qu'un MIX porte, puisqu'il
-              se lance directement depuis Home (v15.0.0, voir CLAUDE.md). */}
-          <View style={sheetStyles.noteSection}>
-            <View style={sheetStyles.noteHeaderRow}>
-              <Text style={sheetStyles.pickerLabel}>NOTE</Text>
-              {/* Le planning est une fonction Premium : sans lui, pas d'import. */}
-              {isPremium && (
-                <Pressable
-                  hitSlop={8}
-                  onPress={() => {
-                    haptic.light();
-                    setImportOpen((v) => !v);
-                  }}
+            {tab === 'role' &&
+              (rolesInline ? (
+                // "handled" : clavier ouvert, un tap sur une pastille la choisit
+                // au lieu de seulement fermer le clavier.
+                <ScrollView
+                  ref={roleScrollRef}
+                  horizontal
+                  keyboardShouldPersistTaps="handled"
+                  showsHorizontalScrollIndicator={false}
+                  style={sheetStyles.roleScroll}
+                  contentContainerStyle={sheetStyles.roleScrollContent}
                 >
-                  <Text style={[sheetStyles.noteImportLink, { color: type.color }]}>
-                    {importOpen ? 'Annuler' : 'Importer depuis le Planning'}
-                  </Text>
-                </Pressable>
-              )}
-            </View>
+                  {roleChips}
+                </ScrollView>
+              ) : (
+                <View style={sheetStyles.roleWrap}>{roleChips}</View>
+              ))}
 
-            {importOpen ? (
-              <PlanningImportPicker
-                accentColor={type.color}
-                onPick={(text) => {
-                  if (!text) return;
-                  haptic.success();
-                  const merged = noteDraft.trim() ? `${noteDraft.trim()}\n${text}` : text;
-                  const clamped = merged.slice(0, MAX_BLOCK_NOTE_LENGTH);
-                  setNoteDraft(clamped);
-                  onUpdate({ note: clamped });
-                  setImportOpen(false);
-                }}
-              />
-            ) : (
-              <TextInput
-                value={noteDraft}
-                onChangeText={(v) => {
-                  const clamped = v.slice(0, MAX_BLOCK_NOTE_LENGTH);
-                  setNoteDraft(clamped);
-                  onUpdate({ note: clamped });
-                }}
-                style={sheetStyles.noteInput}
-                multiline
-                maxLength={MAX_BLOCK_NOTE_LENGTH}
-                placeholder="Ex : Pompes 3x15, Dips 3x12…"
-                placeholderTextColor="rgba(255,255,255,0.30)"
-                selectionColor={type.color}
-                textAlignVertical="top"
-              />
+            {/* Note libre : quelle séance/quel exercice ce bloc contient — la
+                seule information "avant le lancement" qu'un MIX porte, puisqu'il
+                se lance directement depuis Home (v15.0.0, voir CLAUDE.md). */}
+            {tab === 'note' && (
+              <View>
+                {importOpen ? (
+                  <PlanningImportPicker
+                    accentColor={type.color}
+                    onPick={(text) => {
+                      if (!text) return;
+                      haptic.success();
+                      const merged = noteDraft.trim() ? `${noteDraft.trim()}\n${text}` : text;
+                      const clamped = merged.slice(0, MAX_BLOCK_NOTE_LENGTH);
+                      setNoteDraft(clamped);
+                      onUpdate({ note: clamped });
+                      setImportOpen(false);
+                    }}
+                  />
+                ) : (
+                  <TextInput
+                    value={noteDraft}
+                    onChangeText={(v) => {
+                      const clamped = v.slice(0, MAX_BLOCK_NOTE_LENGTH);
+                      setNoteDraft(clamped);
+                      onUpdate({ note: clamped });
+                    }}
+                    style={sheetStyles.noteInput}
+                    multiline
+                    maxLength={MAX_BLOCK_NOTE_LENGTH}
+                    placeholder="Ex : Pompes 3x15, Dips 3x12…"
+                    placeholderTextColor="rgba(255,255,255,0.30)"
+                    selectionColor={type.color}
+                    textAlignVertical="top"
+                  />
+                )}
+                {/* Le planning est une fonction Premium : sans lui, pas d'import. */}
+                {isPremium && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    icon={importOpen ? 'back' : 'calendar'}
+                    label={importOpen ? 'Annuler' : 'Importer depuis le Planning'}
+                    onPress={() => setImportOpen((v) => !v)}
+                    style={sheetStyles.noteImportBtn}
+                  />
+                )}
+              </View>
             )}
           </View>
 
@@ -2218,36 +2374,27 @@ function PlanningImportPicker({ accentColor, onPick }) {
         {daysWithBlocks.map((d) => {
           const selected = d.key === dayKey;
           return (
-            <Pressable
+            <Chip
               key={d.key}
-              onPress={() => {
-                haptic.selection();
-                setDayKey(d.key);
-              }}
-              style={[
-                sheetStyles.importDayChip,
-                selected && { backgroundColor: accentColor, borderColor: accentColor },
-              ]}
-            >
-              <Text
-                style={[sheetStyles.importDayChipText, selected && { color: '#0A0A0A' }]}
-              >
-                {d.short}
-              </Text>
-            </Pressable>
+              label={d.short}
+              size="sm"
+              color={accentColor}
+              selected={selected}
+              onPress={() => setDayKey(d.key)}
+            />
           );
         })}
       </ScrollView>
 
       <View style={sheetStyles.importBlockList}>
         {dayBlocks.map((b) => (
-          <Pressable
+          <PressTap
             key={b.id}
             onPress={() => onPick(formatBlockAsText(b))}
-            style={({ pressed }) => [
-              sheetStyles.importBlockRow,
-              pressed && { opacity: 0.85 },
-            ]}
+            onHapticIn={haptic.light}
+            tapScale={TAP_SCALE.md}
+            accessibilityLabel={`${b.name || 'Bloc'}, ${b.tags.length} exercice${b.tags.length > 1 ? 's' : ''}`}
+            style={sheetStyles.importBlockRow}
           >
             <Text style={sheetStyles.importBlockName} numberOfLines={1}>
               {b.name || 'Bloc'}
@@ -2255,7 +2402,7 @@ function PlanningImportPicker({ accentColor, onPick }) {
             <Text style={sheetStyles.importBlockCount}>
               {b.tags.length} exercice{b.tags.length > 1 ? 's' : ''}
             </Text>
-          </Pressable>
+          </PressTap>
         ))}
       </View>
     </View>
@@ -2275,32 +2422,20 @@ const formatTotalShort = (s) => {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
 
-  statusBar: {
-    paddingHorizontal: 24,
-    paddingTop: 4,
-    alignItems: 'center',
-  },
-  statusText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 4,
-    color: 'rgba(255,255,255,0.55)',
-  },
-
+  // UN seul titre (le petit libellé « BUILDER MIX » en double a disparu), comme sur Mix et Partage.
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.sm,
   },
   topTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    textTransform: 'uppercase',
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 20,
+    letterSpacing: -0.4,
+    color: '#FFFFFF',
   },
   topBarRight: {
     flexDirection: 'row',
@@ -2315,30 +2450,32 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 24,
+    paddingHorizontal: SPACE.xl,
+    // Place sous la brume du haut (lib/softEdge.js).
+    paddingTop: SOFT_EDGE_ROOM,
+    paddingBottom: SPACE.xl,
   },
   // Entrées « Publier » / « Parcourir le fil » au bas de la liste des blocs.
   feedLinks: {
-    gap: 8,
-    marginTop: 12,
+    gap: SPACE.lg,
+    marginTop: SPACE.xl,
   },
 
-  // Bandeau « MIX PUBLIÉ » : liseré violet du mode MIX, aucune couleur nouvelle.
+  // Bandeau « MIX PUBLIÉ / APERÇU / LECTURE SEULE » : verre doux teinté du violet du mode MIX (SoftFill posé
+  // dedans), aucune couleur nouvelle et plus de trait dur.
   pubBanner: {
-    marginTop: 4,
-    marginBottom: 6,
-    padding: 14,
-    borderRadius: 16,
-    backgroundColor: 'rgba(149,117,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(149,117,255,0.40)',
+    marginTop: SPACE.sm,
+    marginBottom: SPACE.xl,
+    padding: SPACE.xl,
+    borderRadius: 24,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   pubBannerHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
+    gap: SPACE.sm,
+    marginBottom: SPACE.sm,
   },
   pubBannerKicker: {
     fontFamily: fonts.sansBold,
@@ -2348,72 +2485,48 @@ const styles = StyleSheet.create({
   },
   pubBannerText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 13,
+    lineHeight: 19,
     color: 'rgba(255,255,255,0.72)',
   },
   pubBannerBtn: {
     alignSelf: 'flex-start',
-    marginTop: 12,
+    marginTop: SPACE.lg,
   },
   pubBannerLabel: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
     letterSpacing: 2.6,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 12,
-    marginBottom: 8,
+    marginTop: SPACE.xl,
+    marginBottom: SPACE.md,
   },
   pubBannerChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-  },
-  pubChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  pubChipActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
-  },
-  pubChipText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    color: 'rgba(255,255,255,0.75)',
-  },
-  pubChipTextActive: {
-    color: '#0A0A0A',
+    gap: SPACE.md,
   },
   pubBannerFeedback: {
     fontFamily: fonts.sansSemibold,
-    fontSize: 12,
-    lineHeight: 17,
-    marginTop: 10,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: SPACE.md,
   },
 
   hero: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     paddingHorizontal: 4,
-    paddingTop: 8,
-    paddingBottom: 18,
-    gap: 12,
+    paddingTop: SPACE.sm,
+    paddingBottom: SPACE.xl,
+    gap: SPACE.md,
   },
   heroLeft: { flex: 1, minWidth: 0 },
   heroKickerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 6,
+    gap: SPACE.sm,
+    marginBottom: SPACE.sm,
   },
   heroKicker: {
     fontFamily: fonts.sansBold,
@@ -2421,18 +2534,16 @@ const styles = StyleSheet.create({
     letterSpacing: 3,
     color: ACCENT,
   },
-  // Pastille du code couleur : un cercle plein de la teinte choisie, ou un
-  // cercle vide en pointillé tant qu'aucune n'est posée.
+  // Pastille du code couleur : un rond plein de la teinte choisie, ou un rond de verre tant qu'aucune n'est
+  // posée (plus de pointillé ni de contour).
   heroSwatch: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    borderWidth: 1.5,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
   },
   heroSwatchEmpty: {
-    borderColor: 'rgba(255,255,255,0.35)',
-    borderStyle: 'dashed',
-    backgroundColor: 'transparent',
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   heroNote: {
     fontFamily: fonts.sansMedium,
@@ -2471,7 +2582,8 @@ const styles = StyleSheet.create({
     fontFamily: fonts.display,
     fontSize: 38,
     letterSpacing: -1.5,
-    lineHeight: 38,
+    // Piège n° 15 : pas de lineHeight ≤ fontSize sur la police des chiffres (le glyphe dépasse sa boîte) : × 1,18.
+    lineHeight: 45,
     includeFontPadding: false,
     color: '#FFFFFF',
   },
@@ -2501,8 +2613,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 10,
+    gap: SPACE.md,
+    marginBottom: SPACE.lg,
     paddingHorizontal: 4,
   },
   sectionHeadText: {
@@ -2519,41 +2631,37 @@ const styles = StyleSheet.create({
   sectionHint: {
     fontFamily: fonts.sansMedium,
     fontSize: 10,
-    color: 'rgba(255,255,255,0.30)',
+    color: 'rgba(255,255,255,0.50)',
   },
 
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderWidth: 1,
-    borderRadius: 16,
-    padding: 14,
+    gap: SPACE.lg,
+    // Verre doux : le fond est le dégradé posé dans la ligne, sans bordure.
+    borderRadius: 24,
+    boxShadow: SURFACE_HIGHLIGHT,
+    padding: SPACE.lg,
     overflow: 'hidden',
-    minHeight: 72,
+    minHeight: 84,
   },
-  rowBlob: {
-    position: 'absolute',
-    top: -16,
-    left: -16,
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    opacity: 0.18,
+  // Bloc qu'on est en train de déplacer : un fond violet plus marqué et une lueur douce (plus de trait violet dur).
+  rowActive: {
+    backgroundColor: 'rgba(149,117,255,0.18)',
+    boxShadow: '0 14px 30px -14px rgba(149,117,255,0.65)',
   },
   rowIndex: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    width: 40,
+    height: 40,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rowIndexText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 13,
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 26,
+    includeFontPadding: false,
   },
   rowInfo: {
     flex: 1,
@@ -2566,19 +2674,19 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   rowBadge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 8,
   },
   rowBadgeText: {
     fontFamily: fonts.sansBold,
-    fontSize: 9,
-    letterSpacing: 1.3,
+    fontSize: 10,
+    letterSpacing: 1.6,
   },
   rowLabel: {
     flex: 1,
     fontFamily: fonts.sansBold,
-    fontSize: 13,
+    fontSize: 15,
     color: '#FFFFFF',
     letterSpacing: -0.2,
   },
@@ -2593,10 +2701,8 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingHorizontal: 6,
     paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.10)',
     flexShrink: 0,
   },
   roleBadgeText: {
@@ -2638,39 +2744,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // L'interligne (10) n'est PAS une marge : une marge est hors du Swipeable, donc
+  // sur le vide entre deux blocs seul le geste de glisser-déposer de la liste
+  // recevait le doigt et bloquait le défilement (retour du 08/12). Il vit
+  // maintenant dans `rowGap` (dedans), comme le bloc lui-même.
   swipeWrap: {
-    marginBottom: 10,
-    borderRadius: 16,
     overflow: 'hidden',
   },
-  swipeDelete: {
-    width: 96,
-    backgroundColor: '#FF5454',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderTopRightRadius: 16,
-    borderBottomRightRadius: 16,
-    gap: 4,
+  rowGap: {
+    paddingBottom: SPACE.lg,
   },
-  swipeDeleteLabel: {
-    color: '#FFFFFF',
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
+  // Zone qui se découvre quand on glisse un bloc vers la gauche : la pastille ronde est centrée sur la rangée
+  // (marginBottom = l'écart sous la rangée), sans fond plein ni coins droits.
+  swipeDelete: {
+    marginBottom: SPACE.lg,
+    width: 72,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
   },
 
 
   bottomBar: {
-    paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.md,
     paddingBottom: BOTTOM_GAP,
-    backgroundColor: 'rgba(0,0,0,0.62)',
+    // Pas de fond : une bande noire opaque ne suit pas le dégradé de la page (coupure nette vue le
+    // 08/12). La liste s'efface en douceur au-dessus (fadingEdgeLength).
+    backgroundColor: 'transparent',
   },
   bottomActions: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 10,
+    gap: SPACE.md,
+    marginTop: SPACE.lg,
   },
   saveSlot: {
     flex: 1,
@@ -2682,8 +2787,8 @@ const styles = StyleSheet.create({
   },
   toastLayer: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: SPACE.xl,
+    right: SPACE.xl,
     height: 52,
     zIndex: 50,
   },
@@ -2746,20 +2851,46 @@ const sheetStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: 18,
+    marginBottom: SPACE.xl,
   },
   kicker: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   title: {
     fontFamily: fonts.sansExtraBold,
     fontSize: 22,
     color: '#FFFFFF',
     letterSpacing: -0.5,
+  },
+  kickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: SPACE.xs,
+  },
+  typeDots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  // Cercle de 26 dp : le contour (transparent tant que le type n'est pas le bon) évite que la rangée saute.
+  typeDotRing: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  typeDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
   },
   titleInput: {
     fontFamily: fonts.sansExtraBold,
@@ -2768,45 +2899,40 @@ const sheetStyles = StyleSheet.create({
     letterSpacing: -0.5,
     padding: 0,
     margin: 0,
+    textAlign: 'left',
+    includeFontPadding: false,
   },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    columnGap: SPACE.md,
+    rowGap: SPACE.lg,
   },
-  gridCell: {
+  gridCellWrap: {
     width: '48%',
-    minHeight: 110,
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    overflow: 'hidden',
   },
-  gridBlob: {
-    position: 'absolute',
-    top: -20,
-    right: -20,
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    opacity: 0.30,
+  // Verre doux teinté du type de bloc (SoftFill posé dedans) : plus de fond plein, de bordure ni de cercle dans le coin.
+  gridCell: {
+    minHeight: 124,
+    padding: SPACE.lg,
+    borderRadius: 24,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   gridIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
+    marginBottom: SPACE.lg,
   },
   gridName: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 15,
+    fontSize: 16,
     color: '#FFFFFF',
     letterSpacing: -0.3,
-    marginBottom: 4,
+    marginBottom: SPACE.xs,
   },
   gridHint: {
     fontFamily: fonts.sansBold,
@@ -2815,13 +2941,17 @@ const sheetStyles = StyleSheet.create({
     textTransform: 'uppercase',
   },
 
-  roleSection: {
-    marginBottom: 16,
+  // Onglets Réglages / Rôle / Note : un seul groupe visible à la fois, sur une hauteur fixe.
+  tabsWrap: {
+    marginBottom: SPACE.xl,
+  },
+  tabBody: {
+    marginBottom: SPACE.xl,
   },
   roleWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    gap: SPACE.md,
   },
   roleScroll: {
     flexGrow: 0,
@@ -2838,8 +2968,9 @@ const sheetStyles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 999,
-    borderWidth: 1,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   roleChipOn: {
     ...StyleSheet.absoluteFill,
@@ -2863,94 +2994,78 @@ const sheetStyles = StyleSheet.create({
   pickersRow: {
     flexDirection: 'row',
     gap: 4,
-    marginBottom: 16,
-  },
-  keypadToggle: {
-    alignSelf: 'center',
-    marginTop: 6,
   },
   pickerCol: {
     flex: 1,
     alignItems: 'center',
   },
-  pickerLabel: {
+  // Clavier numérique d'une colonne : même hauteur que la roue, centré dessus (la saisie tombe au niveau de la valeur
+  // choisie des autres roues, pas collée sous le titre).
+  typingBox: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Titre d'une roue, touchable : bascule roue ↔ clavier numérique.
+  fieldLabel: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: SPACE.sm,
+  },
+  pickerLabelInline: {
     fontFamily: fonts.sansBold,
     fontSize: 9,
     letterSpacing: 2,
     color: 'rgba(255,255,255,0.45)',
-    marginBottom: 6,
   },
   doneCta: {
-    marginTop: 4,
+    marginTop: SPACE.sm,
   },
 
-  noteSection: {
-    marginBottom: 18,
-  },
-  noteHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 8,
-  },
-  noteImportLink: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 0.2,
-  },
+  // Champ de la note : fond doux sans contour (même champ que « Nouveau mix »), assez haut pour écrire.
   noteInput: {
-    minHeight: 64,
-    maxHeight: 110,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    minHeight: 120,
+    maxHeight: 160,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
     fontFamily: fonts.sansMedium,
-    fontSize: 13,
+    fontSize: 14,
     color: '#FFFFFF',
+  },
+  noteImportBtn: {
+    alignSelf: 'flex-start',
+    marginTop: SPACE.md,
   },
   importEmpty: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
+    fontSize: 13,
     color: 'rgba(255,255,255,0.45)',
-    paddingVertical: 12,
+    paddingVertical: SPACE.lg,
   },
   importPicker: {
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    padding: 10,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    padding: SPACE.lg,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   importDayRow: {
-    gap: 6,
-    paddingBottom: 10,
-  },
-  importDayChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.16)',
-  },
-  importDayChipText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 1,
-    color: 'rgba(255,255,255,0.75)',
+    gap: SPACE.md,
+    paddingBottom: SPACE.lg,
   },
   importBlockList: {
-    gap: 6,
+    gap: SPACE.md,
   },
   importBlockRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.lg,
+    borderRadius: 16,
     backgroundColor: 'rgba(255,255,255,0.05)',
   },
   importBlockName: {
@@ -2967,3 +3082,5 @@ const sheetStyles = StyleSheet.create({
   },
 
 });
+
+export default MixBuilder;

@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 
@@ -8,6 +8,8 @@ import { goBackSafe } from '../../lib/navigation';
 import { fonts } from '../../lib/fonts';
 import { ROUND_SIZE } from '../../lib/buttonTokens';
 import { haptic } from '../../hooks/useHaptic';
+import { SOFT_EDGE } from '../../lib/softEdge';
+import SoftScrollView from './SoftScroll';
 
 export default function LegalScreen({ title, updatedAt, sections }) {
   const router = useRouter();
@@ -27,7 +29,8 @@ export default function LegalScreen({ title, updatedAt, sections }) {
           <View style={styles.iconBtnGhost} />
         </View>
 
-        <ScrollView
+        <SoftScrollView
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
@@ -42,7 +45,7 @@ export default function LegalScreen({ title, updatedAt, sections }) {
               ))}
             </View>
           ))}
-        </ScrollView>
+        </SoftScrollView>
       </SafeAreaView>
     </GradientBackground>
   );

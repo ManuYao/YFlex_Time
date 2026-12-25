@@ -8,6 +8,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 
+import PressSheen from './PressSheen';
 import PressTap from './PressTap';
 import AppIcon from './AppIcon';
 import DotsLoader from './DotsLoader';
@@ -138,12 +139,13 @@ function PlainButton({
       disabled={inactive}
       tapScale={TAP_SCALE[size]}
       onHapticIn={inactive ? undefined : haptic}
+      quietRepeat
       pressValue={press}
       accessibilityLabel={accessibilityLabel ?? label}
       containerStyle={[fullWidth && styles.fullWidth, style]}
       style={[
         { borderRadius: radius, opacity: disabled ? 0.38 : 1 },
-        !disabled && r.outer ? { boxShadow: r.outer } : null,
+        !disabled && (r.finish?.outer ?? r.outer) ? { boxShadow: r.finish?.outer ?? r.outer } : null,
       ]}
     >
       <View
@@ -159,11 +161,21 @@ function PlainButton({
             paddingHorizontal: BUTTON_PAD_X[size],
             backgroundColor: r.backgroundColor,
             borderColor: rimColor ?? r.borderColor,
-            borderWidth: r.borderWidth,
+            // Le liseré de l'ambiance de saison reste visible même sur un bouton à plat.
+            borderWidth: rimColor ? Math.max(r.borderWidth, 1) : r.borderWidth,
           },
-          r.inner ? { boxShadow: r.inner } : null,
+          r.finish?.inner ? { boxShadow: r.finish.inner } : r.inner ? { boxShadow: r.inner } : null,
         ]}
       >
+        {/* Finition des boutons pleins : dégradé tonal de la même teinte (lib/buttonTokens.js, buttonFinish). */}
+        {r.finish ? (
+          <LinearGradient
+            colors={r.finish.gradient}
+            start={{ x: 0.5, y: 0 }}
+            end={{ x: 0.5, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : null}
         {r.fill ? (
           <LinearGradient
             colors={r.fill}
@@ -184,6 +196,8 @@ function PlainButton({
         {hasShine ? <ShineSweep width={box.w} height={box.h} active={!inactive} /> : null}
         {/* Reflet de l'ambiance : sous le contenu (posé avant lui), découpé à la capsule. */}
         {renderAmbient ? renderAmbient(box.w) : null}
+        {/* Un reflet de lumière passe une fois au toucher (components/common/PressSheen.js). */}
+        {r.finish && !inactive ? <PressSheen press={press} width={box.w} /> : null}
         <Animated.View
           pointerEvents="none"
           style={[StyleSheet.absoluteFill, { backgroundColor: r.overlay }, overlayStyle]}

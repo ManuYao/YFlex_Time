@@ -1,10 +1,15 @@
 import { useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import AppIcon from './AppIcon';
+import Chip from './Chip';
 import DotsLoader from './DotsLoader';
+import PressTap from './PressTap';
+import { SoftFill } from './SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { previewVoice, STYLE_SAMPLES } from '../../lib/voiceCoach';
@@ -88,19 +93,18 @@ export default function CoachSheet({
           {COACH_STYLES.map((opt) => {
             const active = opt.value === style;
             return (
-              <Pressable
+              <PressTap
                 key={opt.value}
+                selected={active}
+                onHapticIn={haptic.selection}
                 onPress={() => {
-                  haptic.selection();
                   onChangeStyle(opt.value);
                   play(`style:${opt.value}`, { style: opt.value, gender, detail });
                 }}
-                style={({ pressed }) => [
-                  styles.card,
-                  active && styles.cardActive,
-                  pressed && { opacity: 0.7 },
-                ]}
+                style={styles.card}
               >
+                {/* Verre doux : le choix actif passe au niveau fort (plus de contour blanc). */}
+                <SoftFill level={active ? 3 : 1} />
                 <View style={styles.cardHead}>
                   <Text style={[styles.cardLabel, !active && styles.dim]}>{opt.label}</Text>
                   {loadingKey === `style:${opt.value}` ? (
@@ -115,28 +119,27 @@ export default function CoachSheet({
                 <Text style={[styles.cardSample, !active && styles.dim]}>
                   {sampleText(opt.value, detail)}
                 </Text>
-              </Pressable>
+              </PressTap>
             );
           })}
 
-          <Text style={[styles.sectionLabel, { marginTop: 8 }]}>NIVEAU D'ANNONCES</Text>
+          <Text style={[styles.sectionLabel, styles.sectionLabelNext]}>NIVEAU D'ANNONCES</Text>
           <View style={styles.detailRow}>
             {COACH_DETAILS.map((opt) => {
               const active = opt.value === detail;
               return (
-                <Pressable
+                <PressTap
                   key={opt.value}
+                  selected={active}
+                  onHapticIn={haptic.selection}
+                  containerStyle={styles.detailCell}
                   onPress={() => {
-                    haptic.selection();
                     onChangeDetail?.(opt.value);
                     play(`detail:${opt.value}`, { style, gender, detail: opt.value });
                   }}
-                  style={({ pressed }) => [
-                    styles.detailCard,
-                    active && styles.cardActive,
-                    pressed && { opacity: 0.7 },
-                  ]}
+                  style={styles.detailCard}
                 >
+                  <SoftFill level={active ? 3 : 1} />
                   <View style={styles.detailHead}>
                     <AppIcon
                       name="bulb"
@@ -151,7 +154,7 @@ export default function CoachSheet({
                   <Text style={[styles.cardSample, !active && styles.dim]}>
                     {sampleText(style, opt.value)}
                   </Text>
-                </Pressable>
+                </PressTap>
               );
             })}
           </View>
@@ -160,29 +163,22 @@ export default function CoachSheet({
               français — sinon on reste en voix femme, sans option. */}
           {maleVoiceAvailable && (
             <>
-              <Text style={[styles.sectionLabel, { marginTop: 18 }]}>VOIX</Text>
+              <Text style={[styles.sectionLabel, styles.sectionLabelNext]}>VOIX</Text>
               <View style={styles.genderRow}>
                 {GENDERS.map((opt) => {
                   const active = opt.value === gender;
                   return (
-                    <Pressable
+                    <Chip
                       key={opt.value}
+                      label={opt.label}
+                      selected={active}
+                      loading={loadingKey === `gender:${opt.value}`}
                       onPress={() => {
-                        haptic.selection();
                         onChangeGender(opt.value);
                         play(`gender:${opt.value}`, { style, gender: opt.value, detail });
                       }}
-                      style={[styles.genderChip, active && styles.genderChipActive]}
-                      hitSlop={4}
-                    >
-                      {loadingKey === `gender:${opt.value}` ? (
-                        <DotsLoader size={4} color={active ? '#0A0A0A' : '#FFFFFF'} />
-                      ) : (
-                        <Text style={[styles.genderLabel, active && styles.genderLabelActive]}>
-                          {opt.label}
-                        </Text>
-                      )}
-                    </Pressable>
+                      style={styles.genderChip}
+                    />
                   );
                 })}
               </View>
@@ -195,8 +191,8 @@ export default function CoachSheet({
             variant="solid"
             label="C'est bon"
             fullWidth
+            haptic={haptic.light}
             onPress={() => {
-              haptic.light();
               close();
             }}
             style={styles.cta}
@@ -212,40 +208,40 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansBold,
     fontSize: 17,
     color: '#FFFFFF',
-    marginBottom: 14,
+    marginBottom: SPACE.lg,
   },
   subtitle: {
     fontFamily: fonts.monoRegular,
     fontSize: 10.5,
     letterSpacing: 1.2,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: -10,
-    marginBottom: 18,
+    marginTop: -SPACE.md,
+    marginBottom: SPACE.xl,
   },
   sectionLabel: {
     fontFamily: fonts.monoBold,
-    fontSize: 10.5,
+    fontSize: 11,
     letterSpacing: 1.4,
     color: 'rgba(255,255,255,0.50)',
-    marginBottom: 10,
+    marginBottom: SPACE.lg,
   },
+  // Titre d'un groupe qui en suit un autre : 32 au-dessus.
+  sectionLabelNext: {
+    marginTop: SPACE.xxl,
+  },
+  // Carte : verre doux posé dedans (SoftFill), sans contour, 24 de marge, 16 jusqu'à la suivante.
   card: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 20,
-    padding: 16,
-    marginBottom: 10,
-  },
-  cardActive: {
-    borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 24,
+    overflow: 'hidden',
+    padding: SPACE.xl,
+    marginBottom: SPACE.lg,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   cardHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   cardLabel: {
     fontFamily: fonts.sansBold,
@@ -263,7 +259,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 6,
+    marginTop: SPACE.md,
     fontStyle: 'italic',
   },
   dim: {
@@ -289,17 +285,18 @@ const styles = StyleSheet.create({
   },
   detailRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginBottom: 6,
+    gap: SPACE.md,
+  },
+  // Zone d'appui : prend la moitié de la rangée (PressTap pose `style` sur la vue interne).
+  detailCell: {
+    flex: 1,
   },
   detailCard: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    backgroundColor: 'rgba(255,255,255,0.03)',
-    borderRadius: 20,
-    padding: 16,
-    gap: 6,
+    borderRadius: 24,
+    overflow: 'hidden',
+    padding: SPACE.lg,
+    gap: SPACE.sm,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   detailHead: {
     flexDirection: 'row',
@@ -315,30 +312,13 @@ const styles = StyleSheet.create({
   },
   genderRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: SPACE.md,
   },
+  // La puce elle-même vient de components/common/Chip.js (lot 3) ; ici seulement sa place dans la rangée.
   genderChip: {
     flexGrow: 1,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    borderRadius: 14,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  genderChipActive: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#FFFFFF',
-  },
-  genderLabel: {
-    fontFamily: fonts.sansBold,
-    fontSize: 12,
-    letterSpacing: 1.2,
-    color: 'rgba(255,255,255,0.75)',
-  },
-  genderLabelActive: {
-    color: '#0A0A0A',
   },
   cta: {
-    marginTop: 22,
+    marginTop: SPACE.xxl,
   },
 });

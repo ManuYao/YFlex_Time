@@ -5,6 +5,7 @@ import BottomSheet from './BottomSheet';
 import Button from './Button';
 import BadgeMedal, { TIER_PALETTE } from './BadgeMedal';
 import { fonts } from '../../lib/fonts';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
 import { haptic } from '../../hooks/useHaptic';
 
 /**
@@ -44,7 +45,7 @@ export default function BadgeDetailSheet({ screenH, timer, tier, sessionCount, o
               <Text style={styles.status}>
                 {tier.unlocked
                   ? 'Débloqué'
-                  : `Plus que ${remaining} séance${remaining > 1 ? 's' : ''}`}
+                  : `Plus que ${remaining} chrono${remaining > 1 ? 's' : ''}`}
               </Text>
             </View>
           </View>
@@ -85,8 +86,8 @@ export default function BadgeDetailSheet({ screenH, timer, tier, sessionCount, o
             variant="glass"
             fullWidth
             label="Fermer"
+            haptic={haptic.light}
             onPress={() => {
-              haptic.light();
               close();
             }}
           />
@@ -161,14 +162,14 @@ const styles = StyleSheet.create({
   rewardBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    paddingVertical: 14,
-    paddingHorizontal: 14,
+    gap: 12,
+    borderRadius: SURFACE_RADIUS.tile,
+    boxShadow: SURFACE_HIGHLIGHT,
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
     marginBottom: 24,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   rewardText: {
     flex: 1,

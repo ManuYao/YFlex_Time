@@ -82,16 +82,17 @@ export default function ProfileGamification({ evaluation, onOpenAllTrophies, onO
 }
 
 const styles = StyleSheet.create({
+  // Style « Ta couleur » (08/12/2026) : titre en casse normale, tuiles très arrondies.
+  // Le haut est déjà espacé par le bloc d'au-dessus (24) : pas de marge en plus.
   section: {
+    marginTop: 0,
     marginBottom: 24,
   },
   sectionTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    textTransform: 'uppercase',
-    marginBottom: 8,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 17,
+    color: '#FFFFFF',
+    marginBottom: 4,
     paddingHorizontal: 4,
   },
   sectionHint: {
@@ -102,14 +103,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 24,
   },
 
   blurZone: {
-    borderRadius: 18,
+    borderRadius: 28,
     overflow: 'hidden',
   },
   grid: {
@@ -132,9 +131,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
+    backgroundColor: 'rgba(255,255,255,0.09)',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.07)',
   },
   soonBadgeText: {
     fontFamily: fonts.monoBold,
@@ -189,9 +187,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: 'rgba(255,255,255,0.07)',
   },
   soonText: {
     fontFamily: fonts.monoBold,

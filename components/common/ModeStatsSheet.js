@@ -18,6 +18,7 @@ import BadgeDetailSheet from './BadgeDetailSheet';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { getBadgeProgress } from '../../lib/badges';
+import { reactivateHomeHints } from '../../lib/homeHints';
 import BadgeMedal, { TIER_PALETTE } from './BadgeMedal';
 import { D, easeImpact, springSheet } from '../../lib/animations';
 
@@ -128,7 +129,7 @@ export default function ModeStatsSheet({ timer, stats, screenH, blurTargetRef, o
           <View style={styles.statBox}>
             <View style={styles.statLabelRow}>
               <AppIcon name="sessions" size={12} opacity={0.85} />
-              <Text style={styles.statLabel}>SÉANCES</Text>
+              <Text style={styles.statLabel}>CHRONOS</Text>
             </View>
             <Text style={styles.statValue}>{count}</Text>
           </View>
@@ -180,7 +181,12 @@ export default function ModeStatsSheet({ timer, stats, screenH, blurTargetRef, o
           icon="help"
           label="Comment ça marche ?"
           haptic={haptic.light}
-          onPress={() => setShowHowTo(true)}
+          onPress={() => {
+            setShowHowTo(true);
+            // Il se renseigne sur un mode : les aides de l'accueil reviennent, le cercle repart
+            // de zéro (lib/homeHints.js).
+            reactivateHomeHints();
+          }}
         />
       </Animated.View>
 
@@ -210,7 +216,7 @@ export default function ModeStatsSheet({ timer, stats, screenH, blurTargetRef, o
 // qu'est-ce que c'est »).
 function medalCaption(tier, count) {
   if (tier.unlocked) return 'OBTENU';
-  if (count <= 0) return `${tier.threshold} SÉANCES`;
+  if (count <= 0) return `${tier.threshold} CHRONOS`;
   return `${count} / ${tier.threshold}`;
 }
 
@@ -218,8 +224,8 @@ function Medal({ tier, count, onPress }) {
   return (
     <PressTap
       style={styles.medalItem}
+      onHapticIn={haptic.light}
       onPress={() => {
-        haptic.light();
         onPress?.();
       }}
       accessibilityLabel={`Trophée ${tier.label}`}

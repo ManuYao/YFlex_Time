@@ -1,9 +1,13 @@
 import { View, Text, StyleSheet } from 'react-native';
 
 import Button from '../common/Button';
-import { TrophyRing, TrophyChips, NextTrophy, RecentTrophies } from './TrophyParts';
+import { SoftFill } from '../common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { NextTrophy, RecentTrophies } from './TrophyParts';
+import { MetalRing, MetalCounts, RingCount } from './TrophyShelf';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
+import { tileTitleStyle, TILE_RADIUS, TILE_GAP } from './profileTheme';
 
 /**
  * Section « Trophées » du Profil : un résumé (anneau, décompte, « le prochain », « derniers
@@ -14,22 +18,27 @@ import { haptic } from '../../hooks/useHaptic';
  */
 export default function ProfileTrophies({ evaluation, onOpenAll, onOpenTrophy }) {
   if (!evaluation) return null;
-  const { counts, total, unlockedCount, next } = evaluation;
+  // Le même compte que la page Trophées (refonte du 22/12/2026) : tous les trophées, platines compris.
+  const { grandTotal: total, grandUnlocked: unlockedCount, metalCounts, next } = evaluation;
+  const ringValues = [metalCounts.bronze, metalCounts.argent, metalCounts.or, metalCounts.platine];
   const now = Date.now();
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Trophées</Text>
       <View style={styles.card}>
+        <SoftFill level={1} />
+        <Text style={[tileTitleStyle, styles.title]}>Trophées</Text>
         <View style={styles.head}>
-          <TrophyRing size={84} counts={counts} total={total} unlocked={unlockedCount} />
+          <MetalRing size={84} values={ringValues} total={total}>
+            <RingCount value={unlockedCount} small />
+          </MetalRing>
           <View style={styles.headText}>
             <Text style={styles.headTitle}>
               {unlockedCount} sur {total}
             </Text>
             <Text style={styles.headSub}>trophées gagnés</Text>
             <View style={styles.chipsWrap}>
-              <TrophyChips counts={counts} compact />
+              <MetalCounts counts={metalCounts} compact />
             </View>
           </View>
         </View>
@@ -61,35 +70,22 @@ export default function ProfileTrophies({ evaluation, onOpenAll, onOpenTrophy })
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 24 },
-  sectionTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    textTransform: 'uppercase',
-    marginBottom: 8,
-    paddingHorizontal: 4,
-  },
-  sectionHint: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 12.5,
-    color: 'rgba(255,255,255,0.55)',
-    marginBottom: 10,
-    paddingHorizontal: 4,
-  },
+  // Style « Ta couleur » (08/12/2026) : tuile sans bordure, titre dans la tuile.
+  section: { marginBottom: TILE_GAP },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 18,
+    borderRadius: TILE_RADIUS,
     overflow: 'hidden',
+    paddingTop: 20,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
+  title: { paddingHorizontal: 20 },
   head: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
-    padding: 14,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 14,
   },
   headText: { flex: 1, minWidth: 0 },
   headTitle: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 19, color: '#FFFFFF' },
@@ -101,10 +97,10 @@ const styles = StyleSheet.create({
   },
   chipsWrap: { marginTop: 8 },
   recent: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 20,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.06)',
+    borderTopColor: 'rgba(255,255,255,0.04)',
   },
   recentLabel: {
     fontFamily: fonts.monoBold,
@@ -114,8 +110,8 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   cta: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 20,
     paddingTop: 14,
-    paddingBottom: 14,
+    paddingBottom: 20,
   },
 });

@@ -1,19 +1,24 @@
 import { useRef, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
+import NewMixDialog from '../components/common/NewMixDialog';
 import PressTap from '../components/common/PressTap';
 import AppIcon from '../components/common/AppIcon';
 import MixLibrarySheet from '../components/common/MixLibrarySheet';
 import MixShareSheet from '../components/common/MixShareSheet';
 import MixPublicSheet from '../components/common/MixPublicSheet';
 import { MIX_COLOR } from '../components/common/MixPill';
+import RevealBox from '../components/common/RevealBox';
+import { ScrollRevealGroup, ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
+import { SoftFill } from '../components/common/SoftSurface';
+import { SURFACE_END, SURFACE_HIGHLIGHT, SURFACE_START, tint } from '../lib/softSurface';
 import { useTimers } from '../contexts/TimersContext';
 import { useCooldown } from '../hooks/useCooldown';
 import { usePremium } from '../hooks/usePremium';
@@ -21,11 +26,13 @@ import { useMixLauncher } from '../hooks/useMixLauncher';
 import { haptic } from '../hooks/useHaptic';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
-import { D, slideInY } from '../lib/animations';
 import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDuration } from '../lib/mix-blocks';
 import { formatMixClock } from '../lib/formatters';
 import { shouldStashMix } from '../lib/mixes';
 import { findLibraryMatch } from '../lib/mixIdentity';
+import { SOFT_EDGE } from '../lib/softEdge';
+import { SPACE } from '../lib/spacing';
+import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
 
@@ -46,6 +53,7 @@ const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
  */
 export default function MixHub() {
   const router = useRouter();
+  const revealScroll = useScrollReveal();
   const { height: screenH } = useWindowDimensions();
   const {
     timers,
@@ -67,6 +75,7 @@ export default function MixHub() {
 
   const mixTimer = timers.find((t) => t.id === 'mix');
   const mixBg = mixTimer?.bgColors ?? FALLBACK_MIX_BG;
+  const mixSoftBg = [tint(mixBg[0], 0.34), tint(mixBg[1] ?? mixBg[0], 0.16), tint(mixBg[2] ?? mixBg[0], 0.04)];
   const blocks = currentMix?.blocks ?? [];
   const hasMix = blocks.length > 0;
   const totalSec = hasMix ? getMixTotalDuration(blocks) : 0;
@@ -121,7 +130,6 @@ export default function MixHub() {
       haptic.warning();
       return;
     }
-    haptic.light();
     setSheet({ type: 'share', tab, mix, focus });
   };
 
@@ -142,10 +150,6 @@ export default function MixHub() {
   return (
     <GradientBackground colors={[MIX_COLOR, '#0A0A0A', '#000000']} ambient textMode="light">
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <View style={styles.statusBar}>
-          <Text style={styles.statusText}>MIX ET PARTAGE</Text>
-        </View>
-
         <View style={styles.topBar}>
           <IconButton
             icon="back"
@@ -162,18 +166,28 @@ export default function MixHub() {
           />
         </View>
 
-        <ScrollView
+        <AnimatedSoftScrollView
+          {...revealScroll.scrollProps}
+          fadingEdgeLength={SOFT_EDGE}
           style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
+          {/* Les boîtes arrivent en cascade ; celles qui sont sous le bord du bas se révèlent au fil du doigt
+              (components/common/RevealBox.js, effet E24, 15/12/2026). */}
+          <ScrollRevealScope scroll={revealScroll}>
           {/* ── Ton MIX ── */}
-          <Animated.View entering={slideInY(24, D.big, 0)} style={styles.current}>
+          <RevealBox
+            index={0}
+            innerStyle={[styles.current, { boxShadow: `${SURFACE_HIGHLIGHT}, 0 14px 34px -18px ${tint(mixBg[0], 0.4)}` }]}
+          >
+            {/* Fond translucide (08/12/2026, « trop fort ») : la couleur du MIX se fond dans le décor
+                au lieu d'un aplat saturé cerné d'un trait. */}
             <LinearGradient
-              colors={mixBg}
+              colors={mixSoftBg}
               locations={[0, 0.5, 1]}
-              start={{ x: 0.2, y: 0 }}
-              end={{ x: 0.8, y: 1 }}
+              start={SURFACE_START}
+              end={SURFACE_END}
               style={StyleSheet.absoluteFill}
             />
             <Text style={styles.currentKicker}>{notOwned ? 'APERÇU · PAS ENCORE À TOI' : 'TON MIX'}</Text>
@@ -185,7 +199,7 @@ export default function MixHub() {
                 ? `${blocks.length} bloc${blocks.length > 1 ? 's' : ''} · ${
                     hasEstimatedDuration(blocks) ? '~' : ''
                   }${formatMixClock(totalSec)}`
-                : 'Compose ta séance bloc par bloc : AMRAP, EMOM, TABATA, repos…'}
+                : 'Compose ta séance bloc par bloc.'}
             </Text>
 
             {hasMix && (
@@ -209,143 +223,127 @@ export default function MixHub() {
             )}
 
             {hasMix ? (
-              <View style={styles.currentActions}>
-                {notOwned ? (
-                  <Button variant="glass" icon="plus" label={saveLabel} onPress={handleSaveCurrent} />
-                ) : (
+              <>
+                <View style={styles.currentActions}>
+                  {notOwned ? (
+                    <Button variant="glass" icon="plus" label={saveLabel} onPress={handleSaveCurrent} />
+                  ) : (
+                    <Button
+                      variant="glass"
+                      label="Modifier"
+                      haptic={haptic.light}
+                      onPress={() => router.push('/mix-builder')}
+                    />
+                  )}
                   <Button
-                    variant="glass"
-                    label="Modifier"
-                    haptic={haptic.light}
-                    onPress={() => router.push('/mix-builder')}
+                    variant={locked ? 'glass' : 'accent'}
+                    color={MIX_COLOR}
+                    icon={locked ? 'crown' : 'play'}
+                    label={locked ? 'Illimité avec Premium' : 'Lancer'}
+                    onPress={handleLaunch}
+                    accessibilityLabel={locked ? 'Débloquer avec Premium' : 'Lancer ce mix'}
+                    style={styles.launchSlot}
                   />
-                )}
-                <Button
-                  variant={locked ? 'glass' : 'accent'}
-                  color={MIX_COLOR}
-                  icon={locked ? 'crown' : 'play'}
-                  label={locked ? 'Illimité avec Premium' : 'Lancer'}
-                  onPress={handleLaunch}
-                  accessibilityLabel={locked ? 'Débloquer avec Premium' : 'Lancer ce mix'}
-                  style={styles.launchSlot}
-                />
-              </View>
+                </View>
+                {/* Un autre mix en plus de celui-ci : le bouton s'ouvre en formulaire (E12). Discret, pour ne pas faire
+                    concurrence à « Lancer ». */}
+                <NewMixDialog label="Nouveau mix" color="rgba(255,255,255,0.12)" style={styles.newMixSlot} />
+              </>
             ) : (
-              <Button
-                variant="solid"
-                icon="plus"
-                label="Créer mon premier mix"
-                haptic={haptic.light}
-                onPress={() => router.push('/mix-builder')}
-                fullWidth
-                style={styles.createCta}
-              />
+              <NewMixDialog label="Créer mon premier mix" style={styles.createCta} />
             )}
 
             {status?.limited && (
               <Text style={styles.quota}>
                 {locked
-                  ? 'Quota MIX atteint · il revient lundi, ou passe en Premium.'
-                  : `${status.remaining} lancement${status.remaining > 1 ? 's' : ''} MIX gratuit${
+                  ? 'Quota atteint · retour lundi, ou Premium.'
+                  : `${status.remaining} lancement${status.remaining > 1 ? 's' : ''} gratuit${
                       status.remaining > 1 ? 's' : ''
                     } cette semaine`}
               </Text>
             )}
-          </Animated.View>
+          </RevealBox>
 
           {/* ── Bibliothèque et partage ── */}
           <Text style={styles.sectionTitle}>RETROUVER ET PARTAGER</Text>
-          <View style={styles.tiles}>
+          {/* Le groupe ajoute la place de la grille à celle de ses tuiles. */}
+          <ScrollRevealGroup style={styles.tiles}>
             <Tile
-              delay={80}
+              index={1}
               icon="list"
               title="Mes mix"
               summary={`${library.length} enregistré${library.length > 1 ? 's' : ''}`}
-              onPress={() => {
-                haptic.light();
-                setSheet('library');
-              }}
+              onPress={() => setSheet('library')}
             />
             <Tile
-              delay={130}
+              index={2}
               icon="globe"
               title="Fil public"
-              summary="Teste ou enregistre les mix des autres sportifs"
-              onPress={() => {
-                haptic.light();
-                setSheet('feed');
-              }}
+              summary="Teste ceux des autres"
+              onPress={() => setSheet('feed')}
             />
             <Tile
-              delay={180}
+              index={3}
               icon="link"
               title="Recevoir un mix"
-              summary="Colle un lien reçu d'un ami ou d'un coach"
+              summary="Colle un lien reçu"
               onPress={() => openShare('receive', currentMix)}
             />
             <Tile
-              delay={230}
+              index={4}
               icon="share"
               title="Envoyer mon mix"
-              summary={
-                notOwned ? "Enregistre d'abord ce mix : il sera à toi" : 'Un lien à coller à un ami, sans compte'
-              }
+              summary={notOwned ? "Enregistre-le d'abord" : 'Un lien pour un ami'}
               muted={notOwned}
               onPress={() => openShare('send', currentMix)}
             />
             {/* Règle des trois fois : publier a son entrée à part, qui dit ce
                 qu'elle fait (avant, il fallait deviner « Envoyer »). */}
             <Tile
-              delay={255}
+              index={5}
               icon="globe"
               title="Publier mon mix"
-              summary={
-                notOwned ? "Enregistre d'abord ce mix : il sera à toi" : 'Mets-le dans le fil public pour la communauté'
-              }
+              summary={notOwned ? "Enregistre-le d'abord" : 'Dans le fil public'}
               muted={notOwned}
               onPress={() => openShare('send', currentMix, 'publish')}
             />
             {/* Ce que j'ai publié : modifier, tester, retirer — sans passer par
                 la suppression du compte (v16.3.0). */}
             <Tile
-              delay={280}
+              index={6}
               icon="user"
               title="Mes publications"
-              summary="Modifier, tester ou retirer tes mix publiés"
-              onPress={() => {
-                haptic.light();
-                setSheet('mine');
-              }}
+              summary="Tes mix en ligne"
+              onPress={() => setSheet('mine')}
             />
-          </View>
+          </ScrollRevealGroup>
 
           {/* ── Depuis le planning ── */}
-          <Animated.View entering={slideInY(24, D.big, 340)}>
+          <RevealBox index={7}>
             <PressTap
-              onPress={() => {
-                haptic.light();
-                router.push({ pathname: '/history', params: { page: 'planning' } });
-              }}
+              onPress={() => router.push({ pathname: '/history', params: { page: 'planning' } })}
+              onHapticIn={haptic.light}
+              quietRepeat
               tapScale={0.98}
               accessibilityLabel="Ouvrir mon planning"
               style={styles.planningRow}
             >
+              <SoftFill level={2} />
               <View style={styles.planningIcon}>
                 <AppIcon name="calendar" size={22} color="#FFFFFF" />
               </View>
               <View style={styles.planningText}>
                 <Text style={styles.planningTitle}>Depuis ton planning</Text>
                 <Text style={styles.planningSub}>
-                  {isPremium
-                    ? 'Maintiens un bloc 2 s : il devient un MIX prêt à lancer.'
-                    : 'Organise ta semaine. Lancer un bloc en MIX d\'un maintien : Premium.'}
+                  {isPremium ? 'Maintiens un bloc 2 s pour le lancer.' : 'Organise ta semaine.'}
                 </Text>
               </View>
               {!isPremium && <AppIcon name="crown" size={14} color="#F0C954" />}
               <Text style={styles.chevron}>›</Text>
             </PressTap>
-          </Animated.View>
-        </ScrollView>
+          </RevealBox>
+          </ScrollRevealScope>
+        </AnimatedSoftScrollView>
       </SafeAreaView>
 
       {/* Feuilles hors SafeAreaView : elles ajoutent elles-mêmes la zone sûre du bas. */}
@@ -365,8 +363,8 @@ export default function MixHub() {
             await removeFromLibrary(id);
           }}
           onShare={(m) => setSheet({ type: 'share', tab: 'send', mix: m })}
-          hint="Tap = en faire ton MIX · croix = supprimer"
-          emptyText="Aucun mix enregistré. Dans le constructeur, maintiens « Enregistrer » 3 s pour en ajouter un à Mes mix."
+          hint="Touche un mix pour en faire ton MIX."
+          emptyText="Aucun mix enregistré. Maintiens « Enregistrer » 3 s dans le constructeur."
         />
       )}
 
@@ -403,16 +401,24 @@ export default function MixHub() {
   );
 }
 
-function Tile({ icon, title, summary, onPress, delay, muted = false }) {
+function Tile({ icon, title, summary, onPress, index, muted = false }) {
   return (
-    <Animated.View entering={slideInY(24, D.big, delay)} style={[styles.tileWrap, muted && styles.tileMuted]}>
+    <RevealBox index={index} style={styles.tileWrap} innerStyle={styles.tileFill}>
+      {/* La tuile grisée porte sa transparence sur sa propre vue : posée sur la boîte qui arrive, elle était
+          écrasée par l'animation d'arrivée (qui finit à 1) et la tuile ne paraissait plus grisée. */}
+      <View style={[styles.tileFill, muted && styles.tileMuted]}>
       <PressTap
         onPress={onPress}
+        // Vibre au toucher (une seule fois de suite) ; une tuile grisée n'en a pas : openShare
+        // donne alors son propre refus.
+        onHapticIn={muted ? undefined : haptic.light}
+        quietRepeat
         tapScale={0.97}
         accessibilityLabel={title}
         containerStyle={styles.tileContainer}
         style={styles.tile}
       >
+        <SoftFill color={MIX_COLOR} level={2} />
         <View style={styles.tileIcon}>
           <AppIcon name={icon} size={22} color={MIX_COLOR} />
         </View>
@@ -423,7 +429,8 @@ function Tile({ icon, title, summary, onPress, delay, muted = false }) {
           {summary}
         </Text>
       </PressTap>
-    </Animated.View>
+      </View>
+    </RevealBox>
   );
 }
 
@@ -431,24 +438,14 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   // Tuile pas disponible pour l'instant (mix qui n'est pas encore à moi).
   tileMuted: { opacity: 0.45 },
-  statusBar: {
-    paddingHorizontal: 24,
-    paddingTop: 4,
-    alignItems: 'center',
-  },
-  statusText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 11,
-    letterSpacing: 4,
-    color: 'rgba(255,255,255,0.55)',
-  },
+  tileFill: { flexGrow: 1 },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 24,
-    paddingTop: 12,
-    paddingBottom: 16,
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.md,
+    paddingBottom: SPACE.xl,
   },
   topTitle: {
     fontFamily: fonts.sansExtraBold,
@@ -457,25 +454,24 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   list: { flex: 1 },
+  // Échelle d'espacements (lib/spacing.js) : côté 24, blocs côte à côte 12, grandes sections 32.
   listContent: {
-    paddingHorizontal: 20,
-    paddingBottom: 32,
+    paddingHorizontal: SPACE.xl,
+    paddingBottom: SPACE.xxl,
   },
 
   // « Ton MIX » : overflow hidden pour découper le dégradé aux coins.
   current: {
     borderRadius: 28,
     overflow: 'hidden',
-    padding: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.22)',
+    padding: SPACE.xl,
   },
   currentKicker: {
     fontFamily: fonts.sansBold,
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.78)',
-    marginBottom: 8,
+    marginBottom: SPACE.md,
   },
   currentName: {
     fontFamily: fonts.sansExtraBold,
@@ -490,7 +486,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     letterSpacing: 0.3,
     color: 'rgba(255,255,255,0.85)',
-    marginTop: 6,
+    marginTop: SPACE.sm,
   },
   timeline: {
     flexDirection: 'row',
@@ -498,7 +494,7 @@ const styles = StyleSheet.create({
     gap: 2,
     borderRadius: 3,
     overflow: 'hidden',
-    marginTop: 16,
+    marginTop: SPACE.xl,
   },
   timelineSeg: {
     height: 6,
@@ -506,22 +502,25 @@ const styles = StyleSheet.create({
   },
   currentActions: {
     flexDirection: 'row',
-    gap: 10,
-    marginTop: 18,
+    gap: SPACE.md,
+    marginTop: SPACE.xl,
   },
   launchSlot: {
     flex: 1,
   },
   createCta: {
-    marginTop: 18,
+    marginTop: SPACE.xl,
+  },
+  newMixSlot: {
+    marginTop: SPACE.lg,
   },
   quota: {
     fontFamily: fonts.sansSemibold,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.72)',
     textAlign: 'center',
-    marginTop: 12,
+    marginTop: SPACE.lg,
   },
 
   sectionTitle: {
@@ -529,13 +528,13 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
-    marginTop: 26,
-    marginBottom: 12,
+    marginTop: SPACE.xxl,
+    marginBottom: SPACE.lg,
   },
   tiles: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: SPACE.lg,
   },
   tileWrap: {
     flexGrow: 1,
@@ -547,54 +546,50 @@ const styles = StyleSheet.create({
   },
   tile: {
     flex: 1,
-    minHeight: 132,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    minHeight: 148,
+    padding: SPACE.xl,
+    borderRadius: 24,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   tileIcon: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: `${MIX_COLOR}26`,
-    borderWidth: 1,
-    borderColor: `${MIX_COLOR}59`,
+    backgroundColor: tint(MIX_COLOR, 0.2),
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+    marginBottom: SPACE.lg,
   },
   tileTitle: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 15,
+    fontSize: 16,
     letterSpacing: -0.2,
     color: '#FFFFFF',
   },
   tileSummary: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11.5,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: 'rgba(255,255,255,0.55)',
-    marginTop: 4,
+    marginTop: SPACE.sm,
   },
 
   planningRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    marginTop: 14,
-    padding: 16,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    gap: SPACE.lg,
+    marginTop: SPACE.lg,
+    padding: SPACE.xl,
+    borderRadius: 24,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   planningIcon: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },

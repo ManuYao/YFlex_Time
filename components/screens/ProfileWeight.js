@@ -4,6 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import Button from '../common/Button';
 import IconButton from '../common/IconButton';
 import WeightChart from '../common/WeightChart';
+import { SoftFill } from '../common/SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import {
@@ -19,9 +21,9 @@ const RECENT_ROWS = 4;
 // teinte neutre. Aucune couleur « bon / mauvais » : monter ou descendre n'est
 // bon ou mauvais que selon l'objectif de chacun.
 const TREND_TEXT = {
-  up: (d) => `↑ +${formatKg(Math.abs(d))} kg`,
-  down: (d) => `↓ −${formatKg(Math.abs(d))} kg`,
-  stable: () => '= Stable',
+  up: (d, n) => `↑ +${formatKg(Math.abs(d))} kg en ${n} j`,
+  down: (d, n) => `↓ −${formatKg(Math.abs(d))} kg en ${n} j`,
+  stable: (d, n) => `= Stable en ${n} j`,
 };
 
 /**
@@ -37,8 +39,9 @@ export default function ProfileWeight({ entries, onAdd, onRemove }) {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>POIDS</Text>
+      <Text style={styles.sectionTitle}>Poids</Text>
       <View style={styles.card}>
+        <SoftFill level={2} />
         <View style={styles.head}>
           <View style={styles.headText}>
             <Text style={styles.cardTitle}>Suivi du poids</Text>
@@ -68,9 +71,8 @@ export default function ProfileWeight({ entries, onAdd, onRemove }) {
               {trend.direction !== 'none' ? (
                 <View style={styles.trendWrap}>
                   <View style={styles.trendChip}>
-                    <Text style={styles.trendText}>{TREND_TEXT[trend.direction](trend.delta)}</Text>
+                    <Text style={styles.trendText}>{TREND_TEXT[trend.direction](trend.delta, trend.days)}</Text>
                   </View>
-                  <Text style={styles.trendCaption}>{`sur ${trend.days} jours`}</Text>
                 </View>
               ) : null}
             </View>
@@ -108,21 +110,20 @@ export default function ProfileWeight({ entries, onAdd, onRemove }) {
 }
 
 const styles = StyleSheet.create({
+  // Style « Ta couleur » du Profil (08/12/2026) : titre en casse normale, tuile sans bordure.
   section: { marginBottom: 24 },
   sectionTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    marginBottom: 8,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 17,
+    color: '#FFFFFF',
+    marginBottom: 10,
     paddingHorizontal: 4,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 18,
-    padding: 16,
+    borderRadius: 24,
+    padding: 20,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   head: { flexDirection: 'row', alignItems: 'center' },
   headText: { flexGrow: 1, flexShrink: 1, paddingRight: 8 },
@@ -142,15 +143,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: 'rgba(255,255,255,0.09)',
   },
   trendText: { fontFamily: fonts.monoBold, fontSize: 12, color: '#FFFFFF' },
-  trendCaption: {
-    marginTop: 4,
-    fontFamily: fonts.monoRegular,
-    fontSize: 10,
-    color: 'rgba(255,255,255,0.45)',
-  },
   hint: {
     marginTop: 14,
     fontFamily: fonts.sansMedium,
@@ -161,7 +156,7 @@ const styles = StyleSheet.create({
   rows: {
     marginTop: 10,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
+    borderTopColor: 'rgba(255,255,255,0.05)',
     paddingTop: 6,
   },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },

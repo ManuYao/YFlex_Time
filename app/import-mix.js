@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 
@@ -16,6 +16,8 @@ import { fonts } from '../lib/fonts';
 import { BOTTOM_GAP, PAIR_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
 import { useTimers } from '../contexts/TimersContext';
 import { haptic } from '../hooks/useHaptic';
+import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const ACCENT = '#9575FF'; // couleur MIX, cf. lib/timers-config.js
 
@@ -29,6 +31,8 @@ const ACCENT = '#9575FF'; // couleur MIX, cf. lib/timers-config.js
  */
 export default function ImportMix() {
   const router = useRouter();
+  // Le mix ajouté s'ouvre dans le constructeur.
+  const afterAddRoute = '/mix-builder';
   const { m } = useLocalSearchParams();
   const { receiveMix, saveCurrentMix, library } = useTimers();
   const [saving, setSaving] = useState(false);
@@ -53,7 +57,7 @@ export default function ImportMix() {
       setSaving(true);
       haptic.light();
       await saveCurrentMix(match.entry);
-      router.replace('/mix-builder');
+      router.replace(afterAddRoute);
       return;
     }
     setSaving(true);
@@ -64,7 +68,7 @@ export default function ImportMix() {
       return;
     }
     await saveCurrentMix(res.entry);
-    router.replace('/mix-builder');
+    router.replace(afterAddRoute);
   };
 
   const handleIgnore = () => {
@@ -110,7 +114,7 @@ export default function ImportMix() {
           <View style={{ width: ROUND_SIZE.nav }} />
         </View>
 
-        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <SoftScrollView fadingEdgeLength={SOFT_EDGE} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
           <View style={styles.nameRow}>
             <MixColorBar color={mix.color} height={26} style={styles.nameBar} />
             <Text style={[styles.name, styles.nameText]} numberOfLines={2}>{mix.name}</Text>
@@ -153,7 +157,7 @@ export default function ImportMix() {
               );
             })}
           </View>
-        </ScrollView>
+        </SoftScrollView>
 
         <View style={styles.actions}>
           <Button
@@ -245,11 +249,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderColor: 'transparent',
     borderRadius: 14,
     padding: 12,
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   rowIconBox: {
     width: 34,
@@ -273,7 +278,7 @@ const styles = StyleSheet.create({
   rowIndex: {
     fontFamily: fonts.monoBold,
     fontSize: 11,
-    color: 'rgba(255,255,255,0.30)',
+    color: 'rgba(255,255,255,0.50)',
   },
 
   errorBody: {

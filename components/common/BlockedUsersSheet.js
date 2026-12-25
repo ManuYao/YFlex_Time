@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import BottomSheet from './BottomSheet';
 import Button from './Button';
-import AppIcon from './AppIcon';
+import EmptyState from './EmptyState';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { useBlockedUsers } from '../../hooks/useBlockedUsers';
+import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
+import { SPACE } from '../../lib/spacing';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../../lib/softSurface';
+import SoftScrollView from './SoftScroll';
 
 // Paramètres > Compte > Personnes bloquées. La liste de ceux que JE bloque (depuis
 // le fil public ou les commentaires) : leurs mix et leurs commentaires sont
@@ -39,20 +43,20 @@ export default function BlockedUsersSheet({ screenH, onClose }) {
             Tu ne vois plus leurs mix ni leurs commentaires. Elles ne savent pas que tu les as bloquées.
           </Text>
 
-          <ScrollView
+          <SoftScrollView
+            fadingEdgeLength={SOFT_EDGE_SHEET}
             style={{ maxHeight: Math.min(320, screenH * 0.4) }}
             contentContainerStyle={styles.list}
             nestedScrollEnabled
             showsVerticalScrollIndicator={false}
           >
             {blocks.list.length === 0 ? (
-              <View style={styles.empty}>
-                <AppIcon name="user" size={22} color="rgba(255,255,255,0.40)" />
-                <Text style={styles.emptyTitle}>Personne n'est bloqué</Text>
-                <Text style={styles.emptyText}>
-                  Pour bloquer quelqu'un, touche « Bloquer » sur l'un de ses mix ou de ses commentaires.
-                </Text>
-              </View>
+              <EmptyState
+                compact
+                icon="user"
+                title="Personne n'est bloqué"
+                hint="Pour bloquer quelqu'un, touche « Bloquer » sur l'un de ses mix ou de ses commentaires."
+              />
             ) : (
               blocks.list.map((b) => (
                 <View key={b.id} style={styles.row}>
@@ -70,11 +74,11 @@ export default function BlockedUsersSheet({ screenH, onClose }) {
                 </View>
               ))
             )}
-          </ScrollView>
+          </SoftScrollView>
 
           {!!error && <Text style={styles.error}>{error}</Text>}
 
-          <Button variant="glass" size="lg" label="Fermer" onPress={close} style={{ marginTop: 16 }} />
+          <Button variant="glass" size="lg" label="Fermer" haptic={haptic.light} onPress={close} style={styles.closeBtn} />
         </View>
       )}
     </BottomSheet>
@@ -93,24 +97,27 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     lineHeight: 18,
     color: 'rgba(255,255,255,0.60)',
-    marginTop: 6,
-    marginBottom: 14,
+    marginTop: SPACE.sm,
+    marginBottom: SPACE.xl,
   },
   list: {
-    gap: 8,
+    gap: SPACE.md,
   },
+  // Respiration (14/12) : ligne en verre doux sans contour, plus d'air.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
-    paddingLeft: 14,
-    paddingRight: 8,
-    paddingVertical: 8,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.09)',
+    gap: SPACE.md,
+    paddingLeft: SPACE.lg,
+    paddingRight: SPACE.sm,
+    paddingVertical: SPACE.sm,
+    borderRadius: SURFACE_RADIUS.tile,
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  closeBtn: {
+    marginTop: SPACE.xl,
   },
   name: {
     flex: 1,
@@ -118,25 +125,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#FFFFFF',
   },
-  empty: {
-    alignItems: 'center',
-    paddingVertical: 24,
-    paddingHorizontal: 16,
-    gap: 6,
-  },
-  emptyTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 14,
-    color: '#FFFFFF',
-    marginTop: 6,
-  },
-  emptyText: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    lineHeight: 17,
-    color: 'rgba(255,255,255,0.55)',
-    textAlign: 'center',
-  },
+
   error: {
     fontFamily: fonts.sansSemibold,
     fontSize: 12,

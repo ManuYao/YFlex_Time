@@ -15,8 +15,10 @@ import { formatValue, formatSecondsCompact } from '../../lib/formatters';
 import { getCategory } from '../../lib/exercises';
 import { BLOCK_TYPES, getBlockType, getRangesForType } from '../../lib/mix-blocks';
 import { PLANNING_TIMER_TYPES, carryTimerParams } from '../../lib/planningMix';
-import { useLayoutLevel } from '../../lib/responsive';
+import { useTallSheet } from '../../lib/responsive';
 import { DANGER, ROUND_SIZE } from '../../lib/buttonTokens';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
+import { SPACE } from '../../lib/spacing';
 import { haptic } from '../../hooks/useHaptic';
 import { useSubmitGuard } from '../../hooks/useSubmitGuard';
 
@@ -54,12 +56,14 @@ const nearest = (list, v) =>
 // Texte d'une case : "PDC" à 0 kg, "1 min 30" plutôt que "90 s".
 const displayOf = (key, v) => {
   if (key === 'weight') return formatValue(v, 'weight');
-  if (key === 'sets') return { main: String(v), unit: '' };
+  if (key === 'sets' || key === 'reps') return { main: String(v), unit: '' };
   return formatSecondsCompact(v);
 };
 
 const FIELDS = [
   { key: 'weight', label: 'CHARGE', unit: 'kg', pickerType: 'weight', fallback: 20 },
+  // Répétitions par série : avec la charge, elles donnent la force estimée des courbes du Profil.
+  { key: 'reps', label: 'RÉPÉTITIONS', unit: '', pickerType: 'repetitions', fallback: 8 },
   { key: 'sets', label: 'SÉRIES', unit: '', pickerType: 'sets', fallback: 4 },
   { key: 'rest', label: 'REPOS', unit: 's', pickerType: 'seconds', fallback: 90 },
 ];
@@ -88,13 +92,15 @@ export default function ExerciseDetailSheet({
   onClose,
   onSave,
   onRemove,
+  // Appelé juste avant la fermeture quand on REVIENT à ce qui était ouvert avant (retour, Enregistrer,
+  // Retirer) — pas quand on touche à côté de la feuille, qui ferme tout.
+  onReturn,
   // Conseil « tu peux monter » (lib/loadAdviceShape.js), seulement pour un Premium ; null sinon.
   advice = null,
 }) {
   // (V) Même contrainte que PickerSheet : en fenêtre réduite la roue passe
   // à 3 valeurs, sinon la feuille dépasse par le haut (voir lib/responsive.js).
-  const level = useLayoutLevel();
-  const wheelItems = level === 'full' ? 5 : 3;
+  const wheelItems = useTallSheet() ? 5 : 3;
 
   // Copie figée à l'ouverture : "Retirer cet exercice" supprime l'étiquette du
   // planning avant la fin de l'animation de fermeture, donc la prop `tag`
@@ -106,6 +112,7 @@ export default function ExerciseDetailSheet({
   const [draft, setDraft] = useState(() => ({
     label: tag.label,
     weight: tag.weight,
+    reps: tag.reps ?? null,
     sets: tag.sets,
     rest: tag.rest,
   }));
@@ -144,6 +151,7 @@ export default function ExerciseDetailSheet({
       // Kilos ENTIERS : les poids réels d'une salle (haltères, machines) vont de
       // 1 en 1. Les demi-kilos (rondelles) passent par la case « + 0,5 kg ».
       weight: range(0, 200, 1),
+      reps: range(1, 30, 1),
       sets: range(1, 20, 1),
       rest: range(0, 300, 5),
     }),
@@ -220,15 +228,40 @@ export default function ExerciseDetailSheet({
   const showTimerRounds = hasRounds(timerType);
   const timerRanges = timerType ? getRangesForType(timerType, timerParams) : null;
 
+  // Une étape à la fois : roue ou nom → fiche → ce qui était ouvert avant.
+  const stepBack = () => {
+    if (renaming || editing || timerEditing) {
+      setRenaming(false);
+      setEditing(null);
+      setTimerEditing(null);
+      return true;
+    }
+    onReturn?.();
+    return false;
+  };
+
   return (
     // keyboardAware : la feuille contient désormais un champ texte (nom de
     // l'exercice) — obligatoire, sinon le clavier recouvre le champ et le bouton.
-    <BottomSheet screenH={screenH} onClose={handleClose} zIndex={94} keyboardAware>
+    <BottomSheet screenH={screenH} onClose={handleClose} onBack={stepBack} zIndex={94} keyboardAware>
       {({ close }) => (
         <View>
           <View style={styles.header}>
             <View style={styles.titleRow}>
-              <Text style={styles.title} numberOfLines={1}>{draft.label}</Text>
+              {/* Ouverte depuis la liste du bloc : une flèche pour y revenir. */}
+              {!!onReturn && !field && !timerEditing && !renaming && (
+                <IconButton
+                  icon="back"
+                  size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
+                  accessibilityLabel="Retour à la liste"
+                  onPress={() => {
+                    onReturn();
+                    close();
+                  }}
+                />
+              )}
+              <Text style={[styles.title, !!onReturn && styles.titleFill]} numberOfLines={1}>{draft.label}</Text>
               {/* Renommer : visible sur la fiche principale seulement, pas
                   pendant le réglage d'une roue. */}
               {!field && !timerEditing && !renaming && (
@@ -240,8 +273,8 @@ export default function ExerciseDetailSheet({
                   hitSlop={10}
                   accessibilityLabel="Modifier le nom"
                   style={styles.renameBtn}
+                  haptic={haptic.light}
                   onPress={() => {
-                    haptic.light();
                     setNameDraft(draft.label);
                     setRenaming(true);
                   }}
@@ -259,8 +292,8 @@ export default function ExerciseDetailSheet({
                 <IconButton
                   icon="back"
                   size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
                   onPress={() => {
-                    haptic.light();
                     setRenaming(false);
                   }}
                   accessibilityLabel="Retour"
@@ -298,8 +331,8 @@ export default function ExerciseDetailSheet({
                 <IconButton
                   icon="back"
                   size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
                   onPress={() => {
-                    haptic.light();
                     setEditing(null);
                   }}
                   accessibilityLabel="Retour"
@@ -339,7 +372,7 @@ export default function ExerciseDetailSheet({
                       )
                     }
                     accessibilityLabel="Ajouter 0,5 kilo"
-                    style={[styles.halfBtn, isHalf(draft.weight) && { borderColor: category.color, backgroundColor: `${category.color}26` }]}
+                    style={[styles.halfBtn, isHalf(draft.weight) && { backgroundColor: `${category.color}33` }]}
                   >
                     <AppIcon
                       name={isHalf(draft.weight) ? 'check' : 'plus'}
@@ -356,7 +389,7 @@ export default function ExerciseDetailSheet({
                       updateDraft('weight', 0);
                     }}
                     accessibilityLabel="Poids de corps, sans charge"
-                    style={[styles.halfBtn, draft.weight === 0 && { borderColor: category.color, backgroundColor: `${category.color}26` }]}
+                    style={[styles.halfBtn, draft.weight === 0 && { backgroundColor: `${category.color}33` }]}
                   >
                     {draft.weight === 0 && <AppIcon name="check" size={14} color={category.color} />}
                     <Text style={[styles.halfText, draft.weight === 0 && { color: '#FFFFFF' }]}>PDC</Text>
@@ -379,8 +412,8 @@ export default function ExerciseDetailSheet({
                 <IconButton
                   icon="back"
                   size={ROUND_SIZE.sheet}
+                  haptic={haptic.light}
                   onPress={() => {
-                    haptic.light();
                     setTimerEditing(null);
                   }}
                   accessibilityLabel="Retour"
@@ -421,21 +454,22 @@ export default function ExerciseDetailSheet({
                         weight: w,
                         timerConfig: timerType ? { type: timerType, ...timerParams } : null,
                       });
+                      onReturn?.();
                       close();
                     })
                   }
                 />
               )}
-              <View style={styles.grid}>
+              <View style={styles.fieldsGrid}>
                 {FIELDS.map((f) => (
                   // PressTap applique `style` à sa vue interne, pas au
-                  // Pressable : en ligne, sans ce wrapper, les trois cases se
-                  // réduisent à la largeur de leur texte au lieu d'occuper un
-                  // tiers chacune.
-                  <View key={f.key} style={styles.cellWrap}>
+                  // Pressable : sans ce wrapper, les cases se réduisent à la
+                  // largeur de leur texte au lieu d'occuper chacune la moitié
+                  // de la ligne (voir gridCell).
+                  <View key={f.key} style={styles.gridCell}>
                   <PressTap
+                    onHapticIn={haptic.selection}
                     onPress={() => {
-                      haptic.selection();
                       // La molette s'ouvre sur `fallback` quand rien n'est
                       // saisi : sans ça, valider sans faire tourner la molette
                       // laisserait la valeur à "—" alors qu'un nombre s'affiche.
@@ -485,7 +519,7 @@ export default function ExerciseDetailSheet({
                         tapScale={0.95}
                         style={[
                           styles.typeCell,
-                          selected && { backgroundColor: `${t.color}22`, borderColor: t.color },
+                          selected && { backgroundColor: `${t.color}33` },
                         ]}
                       >
                         <AppIcon name={t.icon} size={28} color={selected ? t.color : 'rgba(255,255,255,0.5)'} />
@@ -503,8 +537,8 @@ export default function ExerciseDetailSheet({
                   {showTimerDuration && (
                     <View style={styles.cellWrap}>
                       <PressTap
+                        onHapticIn={haptic.selection}
                         onPress={() => {
-                          haptic.selection();
                           setTimerEditing('duration');
                         }}
                         tapScale={0.95}
@@ -521,8 +555,8 @@ export default function ExerciseDetailSheet({
                   {showTimerRest && (
                     <View style={styles.cellWrap}>
                       <PressTap
+                        onHapticIn={haptic.selection}
                         onPress={() => {
-                          haptic.selection();
                           setTimerEditing('rest');
                         }}
                         tapScale={0.95}
@@ -539,8 +573,8 @@ export default function ExerciseDetailSheet({
                   {showTimerRounds && (
                     <View style={styles.cellWrap}>
                       <PressTap
+                        onHapticIn={haptic.selection}
                         onPress={() => {
-                          haptic.selection();
                           setTimerEditing('rounds');
                         }}
                         tapScale={0.95}
@@ -567,6 +601,7 @@ export default function ExerciseDetailSheet({
                         ...draft,
                         timerConfig: timerType ? { type: timerType, ...timerParams } : null,
                       });
+                      onReturn?.();
                       close();
                     },
                     haptic.medium
@@ -580,9 +615,10 @@ export default function ExerciseDetailSheet({
                 size="md"
                 label="Retirer cet exercice"
                 labelStyle={styles.removeText}
+                haptic={haptic.warning}
                 onPress={() => {
-                  haptic.warning();
                   onRemove();
+                  onReturn?.();
                   close();
                 }}
                 style={styles.removeLink}
@@ -603,33 +639,34 @@ export default function ExerciseDetailSheet({
 
 const styles = StyleSheet.create({
   header: {
-    marginBottom: 18,
+    marginBottom: SPACE.xl,
   },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: SPACE.md,
   },
   // Bouton rond de 32 dp qui n'agrandit pas l'en-tête : marge négative
   // verticale, même principe que le ⋮ des cartes de bloc (PlanningPage).
   renameBtn: {
     marginVertical: -6,
   },
+  titleFill: { flex: 1 },
   title: {
     flexShrink: 1,
     fontFamily: fonts.sansBold,
     fontSize: 17,
     color: '#FFFFFF',
   },
+  // Champ du nom : fond doux sans contour (même champ que « Nouveau mix » et le nom d'un bloc).
   nameInput: {
-    marginTop: 8,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    marginTop: SPACE.md,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    boxShadow: SURFACE_HIGHLIGHT,
+    borderRadius: 16,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.lg,
     fontFamily: fonts.sansSemibold,
     fontSize: 15,
     color: '#FFFFFF',
@@ -639,30 +676,41 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     letterSpacing: 1.2,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: 3,
+    marginTop: SPACE.xs,
   },
 
+  // Quatre cases (charge, répétitions, séries, repos) : deux par ligne, « RÉPÉTITIONS »
+  // est trop long pour une case de quart de largeur.
   grid: {
     flexDirection: 'row',
-    gap: 8,
+    gap: SPACE.md,
+  },
+  fieldsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACE.md,
+  },
+  gridCell: {
+    flexBasis: '47%',
+    flexGrow: 1,
   },
   cellWrap: {
     flex: 1,
   },
+  // Cases en verre doux, sans contour.
   cell: {
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.09)',
+    paddingVertical: SPACE.lg,
+    paddingHorizontal: SPACE.xs,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   cellLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   cellLabel: {
     fontFamily: fonts.sansBold,
@@ -690,22 +738,21 @@ const styles = StyleSheet.create({
     fontSize: 9,
     letterSpacing: 1.5,
     color: 'rgba(255,255,255,0.40)',
-    marginTop: 18,
-    marginBottom: 8,
+    marginTop: SPACE.xl,
+    marginBottom: SPACE.md,
   },
   typeGrid: {
     flexDirection: 'row',
-    gap: 8,
+    gap: SPACE.md,
   },
   typeCell: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 16,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.09)',
+    gap: SPACE.md,
+    paddingVertical: SPACE.xl,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   typeCellText: {
     fontFamily: fonts.sansBold,
@@ -714,14 +761,14 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.55)',
   },
   timerParamsGrid: {
-    marginTop: 10,
+    marginTop: SPACE.md,
   },
 
   editHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 4,
+    gap: SPACE.md,
+    marginBottom: SPACE.sm,
   },
   editLabel: {
     fontFamily: fonts.sansBold,
@@ -735,19 +782,18 @@ const styles = StyleSheet.create({
   weightQuickRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: 10,
-    marginTop: 4,
+    gap: SPACE.md,
+    marginTop: SPACE.sm,
   },
   halfBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 16,
-    height: 38,
+    gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    height: 40,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   halfText: {
     fontFamily: fonts.sansBold,
@@ -755,10 +801,10 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.75)',
   },
   cta: {
-    marginTop: 20,
+    marginTop: SPACE.xl,
   },
   removeLink: {
-    marginTop: 4,
+    marginTop: SPACE.md,
   },
   removeText: {
     color: DANGER,

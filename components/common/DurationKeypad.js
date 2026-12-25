@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
 
 import { fonts } from '../../lib/fonts';
+import { SOFT_FIELD } from '../../lib/softSurface';
 
 /**
  * Saisie d'une durée au clavier numérique du système, à la place de la roue :
@@ -99,9 +100,11 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 10,
     borderRadius: 16,
+    // Verre doux (SOFT_FIELD) : plus de contour clair ; le bord reste en place, transparent, pour le rouge d'une saisie hors bornes.
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.18)',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderColor: 'transparent',
+    backgroundColor: SOFT_FIELD.backgroundColor,
+    boxShadow: SOFT_FIELD.boxShadow,
     fontFamily: fonts.display,
     fontSize: 52,
     color: '#FFFFFF',

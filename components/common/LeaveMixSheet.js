@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import BottomSheet from './BottomSheet';
 import Button from './Button';
 import { fonts } from '../../lib/fonts';
+import { SPACE } from '../../lib/spacing';
 import { haptic } from '../../hooks/useHaptic';
 
 const DANGER = '#FF5454';
@@ -25,8 +26,7 @@ export default function LeaveMixSheet({ screenH, onKeep, onDiscard, onClose }) {
         <View>
           <Text style={styles.title}>Quitter la séance ?</Text>
           <Text style={styles.body}>
-            Tu as déjà fait au moins 30 % de ta séance. Tu peux la garder dans ton historique avant
-            de partir.
+            Tu as fait au moins 30 % de ta séance : tu peux la garder dans ton historique.
           </Text>
 
           <View style={styles.actions}>
@@ -78,10 +78,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: 'rgba(255,255,255,0.60)',
-    marginTop: 10,
+    marginTop: SPACE.md,
   },
   actions: {
-    gap: 8,
-    marginTop: 22,
+    gap: SPACE.md,
+    marginTop: SPACE.xl,
   },
 });

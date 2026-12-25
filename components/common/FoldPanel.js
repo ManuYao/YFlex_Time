@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import PressTap from './PressTap';
+import { SoftFill } from './SoftSurface';
+import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 
@@ -69,10 +71,11 @@ export default function FoldPanel({
 
   return (
     <View style={block ? styles.block : styles.card}>
+      <SoftFill level={block ? 3 : 2} />
       {foldable ? (
         <PressTap
+          onHapticIn={haptic.selection}
           onPress={() => {
-            haptic.selection();
             setOpen((v) => !v);
           }}
           tapScale={0.99}
@@ -101,20 +104,19 @@ export function FoldGap() {
 
 const styles = StyleSheet.create({
   gap: { height: 12 },
+  // Surface douce (piste D) : un SoftFill translucide, sans bordure dure ni fond plein.
   card: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
+    borderRadius: 22,
+    padding: 14,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  // Un bloc dans un petit groupe : un cran plus marqué que la carte autour.
+  block: {
     borderRadius: 18,
     padding: 14,
-  },
-  // Un bloc dans un petit groupe : plus clair que la carte autour, sans bord marqué.
-  block: {
-    backgroundColor: 'rgba(255,255,255,0.055)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.06)',
-    borderRadius: 14,
-    padding: 14,
+    overflow: 'hidden',
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   head: { flexDirection: 'row', alignItems: 'center' },
   headOpen: { alignItems: 'flex-start', marginBottom: 16 },

@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackHandler,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,6 +19,7 @@ import Button from '../components/common/Button';
 import PressTap from '../components/common/PressTap';
 import AppIcon from '../components/common/AppIcon';
 import TickRing from '../components/common/TickRing';
+import GameBigCard from '../components/screens/GameBigCard';
 import GameScoreList from '../components/screens/GameScoreList';
 import GameTagOverlays from '../components/screens/GameTagOverlays';
 import HoldToTag from '../components/common/HoldToTag';
@@ -33,6 +33,8 @@ import { GAME_GATES } from '../lib/premiumFeatures';
 import { useKeyboardHeight, scrollToFocusedInput } from '../hooks/useKeyboardHeight';
 import { fonts } from '../lib/fonts';
 import { goBackSafe } from '../lib/navigation';
+import { buildGameCard } from '../lib/analysisBig';
+import { summarizeOneGame } from '../lib/gameStats';
 import { DEFAULT_TEMPO, TEMPOS } from '../lib/gameCount';
 import { playGameGo, preloadGameSounds } from '../lib/gameSounds';
 import {
@@ -66,6 +68,8 @@ import {
   planCalls,
   setupProblem,
 } from '../lib/gameCombo';
+import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 const KEEP_AWAKE_TAG = 'flextimer-game';
 const RING = 280;
@@ -98,7 +102,7 @@ const wordSize = (len) => (len <= 4 ? 104 : len <= 6 ? 80 : len <= 8 ? 62 : len 
  * entendus. Solo, sur la confiance : aucun capteur, aucun envoi, scores gardés
  * sur le téléphone (lib/gameComboStore.js) et supprimables.
  */
-export default function GameCombo() {
+function GameCombo() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -402,6 +406,11 @@ export default function GameCombo() {
   const problem = setupProblem(setup);
   const loadingAudio = !problem && !audioReady;
   const best = bestComboScore(scores, tempoId);
+  const card = useMemo(() => {
+    const g = summarizeOneGame('combo', { combo: scores });
+    // Écran du jeu : phrases qui décrivent seulement (jamais « il t'attend »), le repos d'abord ne se lit pas ici.
+    return g ? buildGameCard(g, { rest: true }) : null;
+  }, [scores]);
   // Noter l'exercice d'un score (maintien, fenêtre « Ton exercice », bulle du menu) : tout ce qui est
   // commun aux jeux vit dans hooks/useGameExerciseTag.js et components/screens/GameTagOverlays.js.
   // Le défilement du menu sert aussi au clavier des mots : un seul `scrollRef`, celui du hook.
@@ -481,7 +490,8 @@ export default function GameCombo() {
         {phase === 'ready' && (
           <>
             {renderTop('Combo Bi-Exo')}
-            <ScrollView
+            <SoftScrollView
+              fadingEdgeLength={SOFT_EDGE}
               ref={scrollRef}
               style={styles.flex}
               contentContainerStyle={styles.readyContent}
@@ -547,6 +557,13 @@ export default function GameCombo() {
                   fullWidth
                 />
 
+                {/* Le même bilan que l'Analyse avancée (15/12/2026) : le record en grand, tes dernières parties, trois repères. */}
+                {card ? (
+                  <View style={styles.statsCard}>
+                    <GameBigCard card={card} collapsible={false} showName={false} />
+                  </View>
+                ) : null}
+
                 <GameScoreList
                   scores={scores}
                   accent={ACCENT}
@@ -583,7 +600,7 @@ export default function GameCombo() {
                 />
               </View>
               <Animated.View style={liftStyle} />
-            </ScrollView>
+            </SoftScrollView>
           </>
         )}
 
@@ -770,9 +787,10 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   chipOn: { backgroundColor: ACCENT, borderColor: ACCENT },
   chipText: { fontFamily: fonts.sansBold, fontSize: 13, color: '#FFFFFF' },
@@ -816,9 +834,10 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   suggestionOn: { backgroundColor: 'rgba(255,255,255,0.16)', borderColor: 'rgba(255,255,255,0.7)' },
   suggestionText: { fontFamily: fonts.sansSemibold, fontSize: 12, color: 'rgba(255,255,255,0.8)' },
@@ -837,6 +856,7 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   bestText: { fontFamily: fonts.sansSemibold, fontSize: 14, color: '#FFFFFF', flex: 1 },
+  statsCard: { marginTop: 18 },
   scoreRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -915,9 +935,10 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 16,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255,255,255,0.055)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: 'transparent',
+    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
   },
   recapPillOn: { backgroundColor: 'rgba(255,95,162,0.18)', borderColor: ACCENT },
   recapWord: { fontFamily: fonts.sansExtraBold, fontSize: 14, color: 'rgba(255,255,255,0.7)' },
@@ -965,3 +986,5 @@ const styles = StyleSheet.create({
     bottom: 16,
   },
 });
+
+export default GameCombo;

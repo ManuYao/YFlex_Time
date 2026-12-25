@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { setCurtainAccent } from '../lib/pageCurtain';
 import {
   BackHandler,
   Keyboard,
@@ -6,13 +7,14 @@ import {
   Text,
   Pressable,
   InteractionManager,
-  ScrollView,
   Dimensions,
   StyleSheet,
   AppState,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { usePendingRequests } from '../hooks/usePendingRequests';
 import { BlurView, BlurTargetView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path, Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
@@ -40,8 +42,11 @@ import LaunchTransition from '../components/common/LaunchTransition';
 import { WIND_SPRING } from '../components/common/AmbianceHalo';
 import useAmbiance from '../hooks/useAmbiance';
 import useSeasonIcon from '../hooks/useSeasonIcon';
+import useHomeHints from '../hooks/useHomeHints';
+import { setHomePillGap } from '../lib/homePillAnchor';
 import { AMBIANCE_WIND_MAX, ambianceWind } from '../lib/ambianceMotion';
 import HomeSkeleton from '../components/screens/HomeSkeleton';
+import { SkeletonLayer } from '../components/common/Skeleton';
 import TickRing from '../components/common/TickRing';
 import WheelPicker from '../components/common/WheelPicker';
 import DurationKeypad from '../components/common/DurationKeypad';
@@ -67,27 +72,26 @@ import { shouldShowGamesNudge } from '../lib/gamesNudgeShape';
 import { isGameSession } from '../lib/gameHistoryShape';
 import { loadHoldTip, markHoldTipSeen } from '../lib/holdTip';
 import { HOLD_TOUR_STEPS, shouldShowHoldTip } from '../lib/holdTipShape';
+import { openTutorialSettings } from '../lib/navigation';
 import TutorialInviteSheet from '../components/common/TutorialInviteSheet';
 import ModePickerSheet from '../components/common/ModePickerSheet';
 import '../components/common/ConfirmSheet';
 import PermissionPrimer from '../components/common/PermissionPrimer';
 import { shouldShowPermissionPrimer } from '../lib/permissionPrimer';
-import { pendingBadges, markBadgeSeen } from '../lib/badgeCelebration';
+import { announceTrophies, pendingBadges, markBadgeSeen } from '../lib/badgeCelebration';
 import { loadHistory, countSessionsByTimer } from '../lib/history';
 import { ensureSessionRecovered, takeRecoveredNotice } from '../lib/sessionDraft';
+import { whenCalmAsync } from '../lib/calmAsync';
 import MiniToast from '../components/common/MiniToast';
 import { formatDuration } from '../lib/formatters';
 import { getTimerHero, getTimerDescription, getTimerBar } from '../lib/timers-config';
 import PhaseBar from '../components/common/PhaseBar';
-import { loadArchives, loadPlanning } from '../lib/planning';
+import { loadArchives } from '../lib/planning';
+import { setCarriedLaunching } from '../lib/carriedBlock';
 import { loadIsPremium } from '../lib/premium';
 import { denyCooldown } from '../hooks/usePremiumGate';
-import {
-  findProgressionAdvice,
-  loadProgressionSeen,
-  locateExerciseInPlanning,
-  markProgressionSuggested,
-} from '../lib/progression';
+import { applyLoadChoices, findProgressionAdvice, pauseProgression } from '../lib/progression';
+import { recordTrophyFlag } from '../lib/trophyFacts';
 import {
   loadCoachNudgeState,
   shouldShowCoachNudge,
@@ -113,11 +117,14 @@ import { getTimeRange } from '../lib/timeRanges';
 import { getTokens } from '../lib/tokens';
 import { fonts } from '../lib/fonts';
 import { BOTTOM_GAP, buttonRecipe } from '../lib/buttonTokens';
-import { useUiScale, scaled, useLayoutLevel, useLayoutSize, useWindowSize, homeStatsMode } from '../lib/responsive';
+import { useUiScale, scaled, useLayoutLevel, useLayoutSize, useWindowSize, useUsableHeight, homeFit, homeStatsMode } from '../lib/responsive';
 import { createLatestThrottle, RESIZE_THROTTLE_MS } from '../lib/throttleLatest';
 import { useTimers } from '../contexts/TimersContext';
 import { useSettings } from '../contexts/SettingsContext';
 import HoldOverlay from '../components/common/HoldOverlay';
+import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
+import WordReveal from '../components/common/WordReveal';
+import { SPACE } from '../lib/spacing';
 import { holdDurations } from '../lib/rainMode';
 import { useHaptic } from '../hooks/useHaptic';
 import { useTimerHeat } from '../hooks/useTimerHeat';
@@ -125,6 +132,7 @@ import { useScreenReady } from '../hooks/useScreenReady';
 import { resolveStartIndex } from '../lib/smartStart';
 import { useLongPress } from '../hooks/useLongPress';
 import { useLightLevel, slowFactor } from '../lib/lightMode';
+import useScreenActive from '../hooks/useScreenActive';
 import { useCooldown } from '../hooks/useCooldown';
 import { usePremium } from '../hooks/usePremium';
 
@@ -139,6 +147,8 @@ import {
   springBouncy,
   springSheet,
 } from '../lib/animations';
+import { SOFT_EDGE } from '../lib/softEdge';
+import SoftScrollView from '../components/common/SoftScroll';
 
 // Dimensions.get n'est lu qu'une fois, comme valeur de depart pour rootW/rootH
 // ci-dessous : la source de verite reactive est l'onLayout de la racine (Q9).
@@ -206,14 +216,13 @@ export default function Home() {
   const { timers, hydrated } = useTimers();
   const { heatMap, statsMap, loaded: heatLoaded } = useTimerHeat();
   const { lastTimerId } = useLocalSearchParams();
-  const { ready, skeletonGone, skeletonStyle } = useScreenReady({
+  const { ready, skeletonGone, wipe } = useScreenReady({
     dataReady: hydrated && (!!lastTimerId || heatLoaded),
     waitForInteractions: false,
     // Retour d'une séance : tout est déjà en mémoire, mais monter l'accueil d'un coup dans la
     // transition faisait un micro-gel sans rien à voir. On montre d'abord le squelette du
-    // démarrage (peint avant le montage), l'accueil se monte derrière lui puis le remplace en fondu.
+    // démarrage (peint avant le montage), l'accueil se monte derrière lui puis le squelette fond.
     paintFirst: !!lastTimerId,
-    fadeMs: 240,
   });
 
   // Figé une fois pour toutes à la première fois qu'on est prêt : relire
@@ -235,12 +244,12 @@ export default function Home() {
   return (
     <Animated.View style={[styles.root, revealStyle]}>
       {ready && (
-        <HomeScreen initialIndex={startIndexRef.current ?? 0} heatMap={heatMap} statsMap={statsMap} />
+        <HomeScreen initialIndex={startIndexRef.current ?? 0} heatMap={heatMap} statsMap={statsMap} skeletonGone={skeletonGone} />
       )}
       {!skeletonGone && (
-        <Animated.View style={[StyleSheet.absoluteFill, skeletonStyle]} pointerEvents="none">
+        <SkeletonLayer wipe={wipe} style={StyleSheet.absoluteFill}>
           <HomeSkeleton />
-        </Animated.View>
+        </SkeletonLayer>
       )}
     </Animated.View>
   );
@@ -268,7 +277,7 @@ function useChromeReveal(scrollX, pageW, appear, start, end, rise, shrink) {
   });
 }
 
-function HomeScreen({ initialIndex, heatMap, statsMap }) {
+function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   useSeasonIcon(); // icône du lanceur selon la saison (hooks/useSeasonIcon.js)
   // L'accueil est monté, mesuré et posé : l'intro de démarrage peut se refermer sur un écran déjà
   // prêt (lib/appReady.js). Après les interactions et une image, pas au premier rendu.
@@ -398,6 +407,50 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
   const ctaReveal = useChromeReveal(scrollX, pageW, appear, 0.32, 1, 16, 0.06, 1);
   const hintReveal = useChromeReveal(scrollX, pageW, appear, 0.55, 1, 0, 0, 1);
   const emberReveal = useChromeReveal(scrollX, pageW, appear, 0.3, 1, 0, 0, 0);
+  // Accueil épuré au fil du temps (lib/homeHintsShape.js) : les textes d'aide (étiquette du haut,
+  // phrase du mode, « Glisse ou tape ») puis les points s'effacent chez un habitué. Fondu doux,
+  // la place reste réservée : l'anneau et le bouton ne bougent jamais.
+  const homeHints = useHomeHints(settledIndex);
+  const hintsFade = useSharedValue(0);
+  const dotsFade = useSharedValue(0);
+  useEffect(() => {
+    hintsFade.value = withTiming(homeHints.hints ? 1 : 0, { duration: 700, easing: Easing.out(Easing.cubic) });
+    dotsFade.value = withTiming(homeHints.dots ? 1 : 0, { duration: 700, easing: Easing.out(Easing.cubic) });
+  }, [homeHints.hints, homeHints.dots]);
+  // Place de l'épingle (pastille du bloc emporté) : espace libre entre le bas de l'anneau et le haut des
+  // cases Repos / Tours, mesuré en vrai (il change quand les aides s'effacent et que l'anneau grandit).
+  // On re-mesure jusqu'à ce que ça ne bouge plus (au plus ~3 s) ; rien n'est publié si une des deux zones
+  // n'est pas à l'écran, et la pastille retombe alors sur sa place de secours.
+  useEffect(() => {
+    let cancelled = false;
+    const read = (ref) =>
+      new Promise((resolve) => {
+        const node = ref.current;
+        if (!node?.measureInWindow) return resolve(null);
+        node.measureInWindow((x, y, w, h) => resolve(w > 0 && h > 0 ? { y, h } : null));
+      });
+    (async () => {
+      // 16 relevés sur ~2,4 s : le fondu des aides dure 0,75 s, puis l'anneau grandit.
+      for (let i = 0; i < 16 && !cancelled; i += 1) {
+        await new Promise((r) => setTimeout(r, 150));
+        const [ring, stats] = await Promise.all([read(ringRef), read(statsRef)]);
+        if (cancelled) return;
+        if (!ring || !stats) {
+          setHomePillGap(null);
+          return;
+        }
+        const cur = { top: ring.y + ring.h, bottom: stats.y };
+        setHomePillGap(cur);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [settledIndex, homeHints.hints, homeHints.dots, rootW, rootH]);
+  // En quittant l'accueil, on oublie la mesure (elle ne vaut plus rien ailleurs).
+  useEffect(() => () => setHomePillGap(null), []);
+  const hintsStyle = useAnimatedStyle(() => ({ opacity: hintsFade.value }));
+  const dotsStyle = useAnimatedStyle(() => ({ opacity: dotsFade.value }));
   const [picker, setPicker] = useState(null);
   const [statsOpen, setStatsOpen] = useState(false);
   // Aperçu rapide des 5 formats (components/common/ModePickerSheet.js) —
@@ -423,6 +476,15 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
     });
     return () => sub.remove();
   }, [isLaunching, haptic]);
+  // La pastille du bloc emporté s'efface d'un coup dès qu'on lance (demande du 14/12/2026) ; elle revient en
+  // fondu quand la séance est lancée, après le décompte.
+  // Même chose tant qu'une feuille de l'accueil est ouverte (temps, trophées d'un mode, choix du mode, roue) et tant que le squelette de l'accueil est là :
+  // la pastille ne reste pas par-dessus (demande du 14/12/2026).
+  const carriedHidden = isLaunching || statsOpen || modePickerOpen || !!picker || !skeletonGone;
+  useEffect(() => {
+    setCarriedLaunching(carriedHidden);
+    return () => setCarriedLaunching(false);
+  }, [carriedHidden]);
   const [progression, setProgression] = useState(null);
   // Popup de découverte du coach vocal (lib/coachNudge.js) — proposée tant
   // que settings.voiceCoach est faux, avec un délai de 7 jours entre deux
@@ -450,7 +512,9 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
   // régler, lancer), sans rien lancer. 'off' | 'wait' (on laisse les animations
   // d'entrée finir) | 'on'. Déclenché par « C'est parti » du pop-up ci-dessus ou
   // par le paramètre `tour=1` (Paramètres › Revoir le tutoriel, via /tutorial).
-  const { tour: tourParam, preview: previewParam } = useLocalSearchParams();
+  const { tour: tourParam, preview: previewParam, from: fromParam } = useLocalSearchParams();
+  // Tutoriel ou aperçu lancé depuis Paramètres : à la fin, on y retourne (lib/navigation.js).
+  const tourFromSettings = tourParam === '1' && fromParam === 'settings';
   const [tourPhase, setTourPhase] = useState(tourParam === '1' ? 'wait' : 'off');
   // Quelle visite en bulles : 'intro' = le tutoriel de démarrage, 'hold' = l'astuce du maintien
   // (lib/holdTipShape.js : maintenir le cercle d'un chrono pour voir ses trophées).
@@ -517,6 +581,10 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
   const activeIndexRef = useRef(initialIndex);
 
   const active = timers[activeIndex];
+  // Le rideau entre les pages prend la couleur du mode affiché quand on revient ici (lib/pageCurtain.js).
+  useEffect(() => {
+    setCurtainAccent('/home', active.color);
+  }, [active.color]);
   const activeHeat = heatMap[active.id] || 0;
   // Mode allégé (lib/lightMode.js) : braises (décor) ralenties au niveau 1, coupées au
   // niveau 2 (téléphone chaud ou batterie à 20 % ou moins). Les flammes de série restent.
@@ -576,6 +644,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
         if (cancelled || overlayBusyRef.current) return;
         await waitForUpdateGateSettled();
         if (cancelled || overlayBusyRef.current) return;
+        await whenCalmAsync(); // 14/12 : relire l'historique seulement quand l'accueil est posé
+        if (cancelled || overlayBusyRef.current) return;
         await ensureSessionRecovered(); // une séance interrompue compte dans l'historique lu ici
         const totalRuns = Object.values(countSessionsByTimer(await loadHistory())).reduce((a, b) => a + b, 0);
         const tutorialState = await loadTutorialState();
@@ -619,6 +689,10 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
         // suivant — et surtout on n'empile jamais deux feuilles.
         // Une séance interrompue (batterie vide, plantage) est d'abord
         // récupérée : elle compte pour les trophées comme n'importe quelle autre.
+        // 14/12 : tout ce qui relit l'historique (récupération, comptage, trophées) attend que
+        // l'accueil soit posé, pour ne pas tomber pendant la transition qui vient de l'écran de fin.
+        await whenCalmAsync();
+        if (cancelled || overlayBusyRef.current) return;
         await ensureSessionRecovered();
         const countsByTimer = countSessionsByTimer(await loadHistory());
         const totalRuns = Object.values(countsByTimer).reduce((a, b) => a + b, 0);
@@ -653,17 +727,15 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
           return;
         }
 
-        const [archives, seen, premium] = await Promise.all([
-          loadArchives(),
-          loadProgressionSeen(),
-          loadIsPremium(),
-        ]);
+        const [archives, premium] = await Promise.all([loadArchives(), loadIsPremium()]);
         if (cancelled || overlayBusyRef.current) return;
         // Le conseil de charge s'appuie sur le planning, réservé à Premium : sans
         // lui il enverrait vers une page verrouillée.
         // Règle et journal des charges : lib/loadAdviceShape.js, lib/loadJournal.js.
-        const found = premium ? (await findProgressionAdvice({ archives, seen })).best : null;
-        if (found) {
+        // Une seule fenêtre avec TOUS les exercices prêts à monter, une fois par semaine au plus.
+        const found = premium ? (await findProgressionAdvice({ archives })).all : [];
+        if (cancelled || overlayBusyRef.current) return;
+        if (found.length) {
           setProgression(found);
           return;
         }
@@ -753,23 +825,22 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
     }, [hydrated, router])
   );
 
-  // « Pas maintenant », voile ou retour Android : on note la charge du moment,
-  // le conseil ne revient que si elle n'a pas bougé après deux semaines
-  // (lib/progression.js). Appelé aussi après « Ajuster » (la feuille se ferme).
-  const handleProgressionClose = useCallback(() => {
-    if (progression) markProgressionSuggested(progression.key, progression.weight);
-    setProgression(null);
-  }, [progression]);
+  // Charges choisies dans la fenêtre « Et si tu montais un peu ? » : notées tout de suite dans le
+  // Planning (la fenêtre le confirme). La pause de 7 jours commence là aussi : une app fermée sur la
+  // confirmation ne doit pas reproposer le reste au prochain lancement.
+  const handleProgressionApply = useCallback((choices) => {
+    applyLoadChoices(choices);
+    pauseProgression();
+    // Trophée « Surcharge acceptée » : on a suivi le conseil (annoncé à la fermeture de la fenêtre).
+    if (choices.some((c) => c.to > c.from)) recordTrophyFlag('overload');
+  }, []);
 
-  // Téléportation vers l'étiquette vivante du planning (2ᵉ page de /history).
-  // Si elle a été retirée du planning entre-temps, on ouvre quand même le
-  // planning : l'utilisateur voit où la remettre.
-  const handleProgressionAdjust = useCallback(async () => {
-    if (!progression) return;
-    const planning = await loadPlanning();
-    const target = locateExerciseInPlanning(planning, progression);
-    router.push({ pathname: '/history', params: { page: 'planning', ...(target || {}) } });
-  }, [progression, router]);
+  // « Pas maintenant », voile ou retour Android : plus aucune proposition pendant 7 jours, nulle part.
+  const handleProgressionClose = useCallback((applied) => {
+    setProgression(null);
+    if (applied) announceTrophies('any');
+    else pauseProgression();
+  }, []);
 
   // Fin de l'animation de fermeture du pop-up du tutoriel (voir
   // TutorialInviteSheet) : « C'est parti » lance le tour (replace, comme le
@@ -893,22 +964,29 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
       // plus — sauf en aperçu depuis les Paramètres, où rien n'est enregistré.
       if (tourKind === 'hold') {
         setTourKind('intro');
-        if (previewRef.current) previewRef.current = false;
-        else markHoldTipSeen();
+        if (previewRef.current) {
+          previewRef.current = false;
+          openTutorialSettings(router);
+        } else markHoldTipSeen();
         return;
       }
       // Le paramètre est retiré pour qu'un prochain « Revoir le tutoriel » rejoue les bulles.
-      if (tourParam === '1') router.setParams({ tour: undefined });
+      if (tourParam === '1') router.setParams({ tour: undefined, from: undefined });
       if (reason === 'skip' && index === 0) {
         markTutorialOutcome('declined');
       } else if (reason === 'more') {
         markTutorialOutcome('done1');
-        router.replace({ pathname: '/tutorial', params: { step: 'tour' } });
+        router.replace({
+          pathname: '/tutorial',
+          params: { step: 'tour', ...(tourFromSettings ? { from: 'settings' } : null) },
+        });
+        return;
       } else {
         markTutorialOutcome('done1');
       }
+      if (tourFromSettings) openTutorialSettings(router);
     },
-    [router, tourParam, tourKind, stopTourCycle]
+    [router, tourParam, tourFromSettings, tourKind, stopTourCycle]
   );
 
   // Rectangle d'une zone du tour, en coordonnées de fenêtre ; null si elle n'est
@@ -983,11 +1061,19 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
     // Aperçu depuis les Paramètres : rien n'est enregistré, la vraie proposition viendra encore.
     if (previewRef.current) {
       previewRef.current = false;
+      if (!gamesOpenedRef.current) openTutorialSettings(router);
+      gamesOpenedRef.current = false;
       return;
     }
     markGamesNudgeSeen();
-  }, []);
+  }, [router]);
+  const gamesOpenedRef = useRef(false);
   const handleGamesNudgeOpen = useCallback(() => {
+    // En aperçu, Paramètres se glisse sous les jeux : leur retour y ramène.
+    if (previewRef.current) {
+      gamesOpenedRef.current = true;
+      openTutorialSettings(router);
+    }
     router.push('/games');
   }, [router]);
 
@@ -1387,9 +1473,12 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
         onGoPremium={handleGoPremium}
         holdBus={holdBusRef.current}
         isCarouselBusy={isCarouselBusy}
+        hintsStyle={hintsStyle}
+        roomy={homeHints.hintsGone}
+        dotsGone={homeHints.dotsGone}
       />
     ),
-    [settledIndex, rootW, heatMap, getCooldownStatus, handleStatPress, handleMixEdit, haptic, handleOpenStats, handleGoPremium, isCarouselBusy]
+    [settledIndex, rootW, heatMap, getCooldownStatus, handleStatPress, handleMixEdit, haptic, handleOpenStats, handleGoPremium, isCarouselBusy, hintsStyle, homeHints.hintsGone, homeHints.dotsGone]
   );
 
   if (!hydrated) {
@@ -1475,6 +1564,11 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
             dotsReveal={dotsReveal}
             ctaReveal={ctaReveal}
             hintReveal={hintReveal}
+            hintsStyle={hintsStyle}
+            dotsStyle={dotsStyle}
+            dotsOn={homeHints.dots}
+            hintsGone={homeHints.hintsGone}
+            dotsGone={homeHints.dotsGone}
           />
         </SafeAreaView>
         </Animated.View>
@@ -1553,8 +1647,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
       {progression && (
         <ProgressionSheet
           screenH={rootH}
-          suggestion={progression}
-          onAdjust={handleProgressionAdjust}
+          items={progression}
+          onApply={handleProgressionApply}
           onClose={handleProgressionClose}
         />
       )}
@@ -1616,7 +1710,7 @@ function HomeScreen({ initialIndex, heatMap, statsMap }) {
         <View pointerEvents="box-none" style={styles.recoveredToastWrap}>
           <MiniToast
             icon="check"
-            text={`Séance ${recoveredSession.name} récupérée (${formatDuration(recoveredSession.durationSeconds)})`}
+            text={`Chrono ${recoveredSession.name} récupéré (${formatDuration(recoveredSession.durationSeconds)})`}
           />
         </View>
       )}
@@ -1733,22 +1827,43 @@ function EmberField({ color, heatCount, slow = false }) {
       }),
     [count, baseDuration]
   );
+  // L'accueil reste monté sous le Menu, le Profil, le constructeur… (la pile ne démonte rien) : sans ça, les braises
+  // continuaient à tourner derrière l'écran affiché (lot 11, fluidité, 25/12/2026). Lu ici, une fois pour toutes les braises,
+  // et pas dans HomeScreen (un changement d'état y referait tout l'accueil au moment de la navigation).
+  const run = useScreenActive();
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {embers.map((e) => (
-        <Ember key={e.id} {...e} color={color} />
+        <Ember key={e.id} {...e} color={color} run={run} />
       ))}
     </View>
   );
 }
 
-function Ember({ id, xPct, yPct, size, drift, duration, delay, peakOpacity, color }) {
+function Ember({ id, xPct, yPct, size, drift, duration, delay, peakOpacity, color, run = true }) {
   const translateY = useSharedValue(0);
   const opacity = useSharedValue(0);
   const scale = useSharedValue(1);
+  const wasPaused = useRef(false);
 
   useEffect(() => {
+    if (!run) {
+      // Écran caché : la braise s'éteint en douceur (l'accueil est encore visible pendant le glissé de la page qui
+      // s'ouvre), puis plus rien ne tourne. Au retour, elle repart de zéro, comme à la première arrivée.
+      wasPaused.current = true;
+      cancelAnimation(translateY);
+      cancelAnimation(scale);
+      opacity.value = withTiming(0, { duration: 300, easing: easeInOut });
+      return () => cancelAnimation(opacity);
+    }
+    if (wasPaused.current) {
+      // Invisible (la braise est éteinte) ; sans ça, la boucle repartirait de la position figée.
+      wasPaused.current = false;
+      translateY.value = 0;
+      scale.value = 1;
+      opacity.value = 0;
+    }
     translateY.value = withDelay(
       delay,
       withRepeat(withTiming(-drift, { duration, easing: easeInOut }), -1, false)
@@ -1782,7 +1897,7 @@ function Ember({ id, xPct, yPct, size, drift, duration, delay, peakOpacity, colo
       cancelAnimation(opacity);
       cancelAnimation(scale);
     };
-  }, [delay, duration, drift, peakOpacity]);
+  }, [delay, duration, drift, peakOpacity, run]);
 
   const animStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
@@ -1820,15 +1935,15 @@ function Ember({ id, xPct, yPct, size, drift, duration, delay, peakOpacity, colo
 /* ─────────────────────────────────────────────────────────────────
    (B+C) Top bar — status + tag central + boutons ronds
    ────────────────────────────────────────────────────────────────*/
-function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, isLaunching }) {
-  // (V) Fenêtre réduite : la ligne « FLEX TIMER » n'apporte rien, elle prend
-  // ~22 dp qui reviennent au bouton Lancer (voir lib/responsive.js).
-  const isReducedWindow = useLayoutLevel() !== 'full';
+// Point qui pulse devant « FLEX TIMER ». À part de TopBar : il s'arrête quand l'accueil est caché (useScreenActive) sans
+// que la barre entière se refasse à chaque navigation (lot 11, fluidité, 25/12/2026).
+function StatusDot({ color }) {
   const dotPulse = useSharedValue(0.4);
   // Mode allégé : pulsation deux fois plus lente au niveau 1, fixe au niveau 2.
   const dotFactor = slowFactor(useLightLevel());
+  const screenOn = useScreenActive();
   useEffect(() => {
-    if (dotFactor == null) {
+    if (dotFactor == null || !screenOn) {
       dotPulse.value = withTiming(0.7, { duration: D.base });
       return undefined;
     }
@@ -1841,8 +1956,49 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
       false
     );
     return () => cancelAnimation(dotPulse);
-  }, [dotFactor]);
+  }, [dotFactor, screenOn]);
   const dotStyle = useAnimatedStyle(() => ({ opacity: dotPulse.value }));
+  return <Animated.View style={[styles.statusDot, { backgroundColor: color }, dotStyle]} />;
+}
+
+// Flèche du bouton Lancer qui va et vient. À part de BottomBar, pour la même raison que StatusDot.
+function PlayArrow({ color }) {
+  const arrowX = useSharedValue(0);
+  // Mode allégé : va-et-vient deux fois plus lent au niveau 1, flèche fixe au niveau 2.
+  const arrowFactor = slowFactor(useLightLevel());
+  const screenOn = useScreenActive();
+  useEffect(() => {
+    if (arrowFactor == null || !screenOn) {
+      arrowX.value = withTiming(1, { duration: D.base });
+      return undefined;
+    }
+    arrowX.value = withRepeat(
+      withSequence(
+        withTiming(2, { duration: 750 * arrowFactor, easing: easeInOut }),
+        withTiming(0, { duration: 750 * arrowFactor, easing: easeInOut })
+      ),
+      -1,
+      false
+    );
+    return () => cancelAnimation(arrowX);
+  }, [arrowFactor, screenOn]);
+  const arrowStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: arrowX.value }],
+  }));
+  return (
+    <Animated.View style={arrowStyle}>
+      <AppIcon name="play" size={16} color={color} />
+    </Animated.View>
+  );
+}
+
+function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, isLaunching }) {
+  // (V) Fenêtre réduite : la ligne « FLEX TIMER » n'apporte rien, elle prend
+  // ~22 dp qui reviennent au bouton Lancer (voir lib/responsive.js).
+  const isReducedWindow = useLayoutLevel() !== 'full';
+
+  // Demandes de suivi en attente : un point sur le bouton Profil.
+  const pendingRequests = usePendingRequests();
 
   if (isLaunching) return null;
 
@@ -1855,9 +2011,7 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
           style={styles.statusBar}
         >
           <View style={styles.statusRight}>
-            <Animated.View
-              style={[styles.statusDot, { backgroundColor: tokens.secondary }, dotStyle]}
-            />
+            <StatusDot color={tokens.secondary} />
             <Text style={[styles.statusText, { color: tokens.tertiary }]}>FLEX TIMER</Text>
           </View>
         </Animated.View>
@@ -1878,6 +2032,9 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
           accessibilityLabel="Menu"
         />
 
+        {/* Étiquette du mode (« INTERSÉRIE »…) : GARDÉE pour tout le monde, même un habitué
+            (décision du 15/12/2026) ; seuls la phrase du mode, « Glisse ou tape » et les
+            points s'effacent (lib/homeHintsShape.js). */}
         <Animated.Text
           key={tag}
           entering={slideInY(8, D.medium, 0)}
@@ -1895,8 +2052,9 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
             tone={tone}
             onPress={onProfile}
             haptic={onTapHaptic}
-            accessibilityLabel="Profil"
+            accessibilityLabel={pendingRequests > 0 ? `Profil, ${pendingRequests} demande${pendingRequests > 1 ? 's' : ''} en attente` : 'Profil'}
           />
+          {pendingRequests > 0 && <View pointerEvents="none" style={styles.requestDot} />}
         </View>
       </Animated.View>
     </>
@@ -1906,7 +2064,11 @@ function TopBar({ tag, tokens, tone, profileRef, onProfile, onHub, onTapHaptic, 
 /* ─────────────────────────────────────────────────────────────────
    TimerCard — orchestration des animations sur isActive
    ────────────────────────────────────────────────────────────────*/
-const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, heatCount, cooldown, ringRef, statsRef, onStatPress, onMixEdit, onStatHaptic, onOpenStats, onGoPremium, holdBus, isCarouselBusy }) {
+// Combien l'anneau peut grandir (dp) quand les aides ont disparu : environ 60 % de la place rendue
+// (phrase du mode, « Glisse ou tape », points) ; le reste sert à centrer le contenu.
+const ROOMY_RING_GROW = 56;
+
+const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, heatCount, cooldown, ringRef, statsRef, onStatPress, onMixEdit, onStatHaptic, onOpenStats, onGoPremium, holdBus, isCarouselBusy, hintsStyle, roomy, dotsGone }) {
   const t = getTokens(timer.textMode);
   const hero = getTimerHero(timer);
   const description = getTimerDescription(timer);
@@ -1950,6 +2112,11 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
   const introRef = useRef(isActive);
   const wasActiveRef = useRef(isActive);
   const animateEnter = introRef.current || wasActiveRef.current;
+  // Phrase d'accueil mot par mot (E17) : seulement pour la carte affichée au démarrage, et une seule
+  // fois : dès que la carte cesse d'être l'active, on revient à la phrase normale.
+  const wordIntroRef = useRef(isActive);
+  if (!isActive) wordIntroRef.current = false;
+  const wordIntro = wordIntroRef.current;
   useEffect(() => {
     introRef.current = false;
     wasActiveRef.current = isActive;
@@ -1963,9 +2130,41 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
   const isCompact = level === 'compact';
   const isReduced = isMini || isCompact;
 
+  // Fondu léger quand `roomy` change (la mise en page bouge d'un coup ; l'effet joue seulement
+  // après le premier affichage).
+  const roomyDip = useSharedValue(1);
+  const roomyFirstRef = useRef(true);
+  useEffect(() => {
+    if (roomyFirstRef.current) {
+      roomyFirstRef.current = false;
+      return;
+    }
+    roomyDip.value = 0.35;
+    roomyDip.value = withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) });
+  }, [!!roomy]);
+  const roomyDipStyle = useAnimatedStyle(() => ({ opacity: roomyDip.value }));
+
   // L'anneau perd sa raison d'être bien avant de devenir illisible : en
   // mini, le chiffre passe en ligne et récupère toute la hauteur gagnée.
-  const ring = scaled(isCompact ? 260 : 320, ui);
+  // Quand les aides de l'accueil ont disparu (lib/homeHintsShape.js), l'anneau reprend la place
+  // rendue au lieu de la laisser vide (demande du 15/12/2026) : plus grand, plafonné par la largeur.
+  // Jamais en fenêtre réduite (la place y manque déjà).
+  const roomyOn = !!roomy && !isReduced;
+  const roomyBonus = roomyOn ? Math.max(0, Math.min(ROOMY_RING_GROW, cardWidth - 40 - scaled(320, ui))) : 0;
+  // Mise en page complète : l'anneau et les espaces suivent la hauteur utile (lib/phoneFit.js). Avec
+  // assez de hauteur : 320 + roomyBonus et les espaces d'origine.
+  const usableH = useUsableHeight();
+  const { fontScale } = useWindowDimensions();
+  const fit = homeFit({
+    usable: usableH,
+    bonus: roomyBonus,
+    hints: !roomyOn,
+    dots: !dotsGone,
+    slotUsed: !!cooldown?.limited,
+    fontScale,
+  });
+  const ring = isReduced ? scaled(isCompact ? 260 : 320, ui) : fit.ring;
+  const heroScale = isReduced ? 1 : ring / 320;
   // HH:MM:SS (TABATA de plus d'une heure) ne tient pas dans l'anneau à 110.
   const heroBase = hero.number.length > 5 ? 76 : hero.number.length > 3 ? 110 : 140;
   // Garde-fou : la taille est plafonnée pour que le chiffre tienne sur UNE
@@ -1976,9 +2175,12 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
     0,
   );
   const heroFontSize = Math.min(
-    scaled(isCompact ? Math.round(heroBase * 0.62) : heroBase, ui),
+    scaled(isCompact ? Math.round(heroBase * 0.62) : heroBase, ui) * heroScale,
     Math.floor((ring * 0.84) / Math.max(heroEm, 1)),
   );
+  // Resserrement des chiffres : -5 à la taille d'origine (110) ; figé, il les faisait se chevaucher
+  // dès que le chiffre rapetissait.
+  const heroTracking = -Math.min(5, heroFontSize / 22);
 
   // (V) Réglages : sous ce seuil de largeur par chip, le label/la valeur
   // (ex: "01:30 min") n'a plus la place de rester lisible en row — bascule
@@ -2009,9 +2211,21 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
           deux lignes, centrée, pour que l'anneau ne bouge pas d'un timer à
           l'autre (certaines descriptions tiennent sur une ligne, d'autres sur
           deux). */}
-      {isMini ? null : (
-        <View style={isReduced ? null : styles.descriptionSlot}>
-          {isActive ? (
+      {isMini ? null : roomyOn ? (
+        // Phrase du mode disparue : une simple marge, la place revient à l'anneau.
+        <View style={styles.roomySpacer} />
+      ) : (
+        <Animated.View style={[isReduced ? null : styles.descriptionSlot, hintsStyle]}>
+          {isActive && !isReduced && wordIntro ? (
+            // E17 (lot 8) : au démarrage seulement, la phrase de la carte affichée arrive mot par mot.
+            <Animated.View key={`words-${timer.id}`} exiting={slideOutY(-10, D.base)}>
+              <WordReveal
+                text={description}
+                play
+                style={[styles.description, styles.descriptionFull, { color: t.tertiary }]}
+              />
+            </Animated.View>
+          ) : isActive ? (
             <Animated.Text
               key={`full-${timer.id}`}
               entering={animateEnter ? slideInY(10, D.big, 100) : undefined}
@@ -2029,7 +2243,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
               {description}
             </Text>
           )}
-        </View>
+        </Animated.View>
       )}
 
       {/* (V) Mini — plus d'anneau : il mangeait toute la hauteur pour une
@@ -2086,7 +2300,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
         t={t}
         timerId={timer.id}
         size={ring}
-        gap={scaled(24, ui)}
+        gap={isReduced ? scaled(24, ui) : fit.ringGap}
         innerRef={isActive ? ringRef : undefined}
       >
         <View style={styles.ringCenter} pointerEvents="none">
@@ -2114,7 +2328,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
               exiting={popOut(1.4, D.base)}
               style={[
                 styles.heroNumber,
-                { color: t.primary, fontSize: heroFontSize, lineHeight: heroFontSize },
+                { color: t.primary, fontSize: heroFontSize, lineHeight: heroFontSize, letterSpacing: heroTracking },
               ]}
             >
               {hero.number}
@@ -2125,7 +2339,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
               numberOfLines={1}
               style={[
                 styles.heroNumber,
-                { color: t.primary, fontSize: heroFontSize, lineHeight: heroFontSize },
+                { color: t.primary, fontSize: heroFontSize, lineHeight: heroFontSize, letterSpacing: heroTracking },
               ]}
             >
               {hero.number}
@@ -2181,7 +2395,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
         // (un des deux modes limités) « PRO » blanc ne se lisait pas.
         <Pressable
           onPress={onGoPremium}
-          style={[styles.proBadge, { backgroundColor: t.chipBg, borderColor: t.chipBorder }]}
+          style={[styles.proBadge, { backgroundColor: t.chipBg }]}
           hitSlop={6}
         >
           <Text style={[styles.proBadgeText, { color: t.tertiary }]}>PRO</Text>
@@ -2195,7 +2409,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
           ou bandeau "Premium requis" une fois verrouillé */}
       {/* Mise en page complète : emplacement de hauteur fixe, occupé ou non —
           TABATA et MIX (places gratuites) ne décalent plus les autres. */}
-      <View style={isReduced ? null : styles.cooldownSlot}>
+      <View style={isReduced ? null : [styles.cooldownSlot, { height: fit.slot }]}>
         <CooldownPips
           cooldown={cooldown}
           t={t}
@@ -2217,7 +2431,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
         collapsable={false}
         style={[
           statsCompact ? styles.statsRowCompact : styles.statsRow,
-          isReduced && styles.statsRowReduced,
+          isReduced ? styles.statsRowReduced : { marginBottom: fit.statsGap },
           isSingleStat && !statsCompact && styles.statsRowSingle,
         ]}
       >
@@ -2255,13 +2469,13 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
                   onHapticIn={tappable || isMix ? onStatHaptic : undefined}
                   style={[
                     chipStyle,
-                    { backgroundColor: t.chipBg, borderColor: t.chipBorder },
+                    { backgroundColor: t.chipBg },
                     !onPress && styles.statChipStatic,
                   ]}
                 >
                   <StatChipContent stat={stat} t={t} editable={editable || isMix} compact={statsCompact} />
                   {statHold > 0 && !!onPress && (
-                    <HoldOverlay color={t.primary} radius={14} duration={statHold} onComplete={onPress} />
+                    <HoldOverlay color={t.primary} radius={SURFACE_RADIUS.tile} duration={statHold} onComplete={onPress} />
                   )}
                 </PressTap>
               </Animated.View>
@@ -2272,7 +2486,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
               key={`stat-${timer.id}-${stat.key}`}
               style={[
                 chipStyle,
-                { backgroundColor: t.chipBg, borderColor: t.chipBorder },
+                { backgroundColor: t.chipBg },
                 !onPress && styles.statChipStatic,
                 statsCompact
                   ? styles.statWrapCompact
@@ -2304,7 +2518,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
             key={`phases-bar-${timer.id}`}
             entering={animateEnter ? FadeIn.delay(650).duration(D.base) : undefined}
             exiting={FadeOut.duration(D.fast)}
-            style={styles.phasesBarWrap}
+            style={[styles.phasesBarWrap, { height: fit.phasesBar }]}
           >
             <PhaseBar segments={phaseBar} active={t.muted} inactive={t.ringInactive} />
           </Animated.View>
@@ -2312,7 +2526,7 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
       ) : (
         <>
           <Text style={[styles.phasesLabel, { color: t.muted }]}>Déroulé</Text>
-          <View style={styles.phasesBarWrap}>
+          <View style={[styles.phasesBarWrap, { height: fit.phasesBar }]}>
             <PhaseBar segments={phaseBar} active={t.muted} inactive={t.ringInactive} />
           </View>
         </>
@@ -2327,7 +2541,8 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
   // FlatList horizontale : axes différents, aucun conflit de geste.
   if (isReduced) {
     return (
-      <ScrollView
+      <SoftScrollView
+        fadingEdgeLength={SOFT_EDGE}
         style={{ width: cardWidth }}
         contentContainerStyle={[
           styles.card,
@@ -2337,11 +2552,18 @@ const TimerCard = React.memo(function TimerCard({ timer, isActive, cardWidth, he
         ]}
       >
         {content}
-      </ScrollView>
+      </SoftScrollView>
     );
   }
 
-  return <View style={[styles.card, { width: cardWidth }]}>{content}</View>;
+  // Le changement de taille (aides disparues) se fait derrière un léger fondu : pas de saut sec.
+  return (
+    <Animated.View
+      style={[styles.card, { width: cardWidth }, roomyOn && styles.cardRoomy, roomyDipStyle]}
+    >
+      {content}
+    </Animated.View>
+  );
 });
 
 /* ─────────────────────────────────────────────────────────────────
@@ -2422,14 +2644,14 @@ function StreakBadge({ heatCount, isActive, animateEnter, t, timerId }) {
         key={`streak-${timerId}`}
         entering={animateEnter ? popIn(0.3, D.slow, 500) : undefined}
         exiting={popOut(1.2, D.base)}
-        style={[styles.streakBadge, { backgroundColor: t.chipBg, borderColor: t.chipBorder }]}
+        style={[styles.streakBadge, { backgroundColor: t.chipBg }]}
       >
         {content}
       </Animated.View>
     );
   }
   return (
-    <View style={[styles.streakBadge, { backgroundColor: t.chipBg, borderColor: t.chipBorder }]}>
+    <View style={[styles.streakBadge, { backgroundColor: t.chipBg }]}>
       {content}
     </View>
   );
@@ -2512,9 +2734,12 @@ function BreathingRing({ isActive, t, timerId, size = 320, gap = 24, innerRef, c
   // Mode allégé (lib/lightMode.js) : respiration deux fois plus lente au niveau 1, arrêtée
   // au niveau 2 (`null`). À 0,8 % d'amplitude, l'arrêt ne se voit pas.
   const factor = slowFactor(useLightLevel());
+  // Arrêtée quand l'accueil est caché sous une autre page (lot 11, fluidité, 25/12/2026). Seule la carte active respire et
+  // écoute le focus : les autres anneaux ne se refont pas à chaque navigation.
+  const screenOn = useScreenActive(isActive);
 
   useEffect(() => {
-    if (isActive && factor != null) {
+    if (isActive && screenOn && factor != null) {
       scale.value = withRepeat(
         withSequence(
           withTiming(1.008, { duration: 1750 * factor, easing: easeInOut }),
@@ -2527,7 +2752,7 @@ function BreathingRing({ isActive, t, timerId, size = 320, gap = 24, innerRef, c
       scale.value = withTiming(1, { duration: D.base });
     }
     return () => cancelAnimation(scale);
-  }, [isActive, factor]);
+  }, [isActive, screenOn, factor]);
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -2554,7 +2779,7 @@ function BreathingRing({ isActive, t, timerId, size = 320, gap = 24, innerRef, c
 /* ─────────────────────────────────────────────────────────────────
    (M+N+O) Bottom bar — indicators + CTA + hint
    ────────────────────────────────────────────────────────────────*/
-function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOpenModePicker, onLaunch, isLaunching, dotsReveal, ctaReveal, hintReveal }) {
+function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOpenModePicker, onLaunch, isLaunching, dotsReveal, ctaReveal, hintReveal, hintsStyle, dotsStyle, dotsOn, hintsGone, dotsGone }) {
   // Mode pluie « orage » : maintenir le bouton Lancer au lieu de le toucher.
   const { settings: rainSettings } = useSettings();
   const launchHold = holdDurations(rainSettings.rainMode).launch;
@@ -2581,28 +2806,7 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
     ? 'rgba(255,255,255,0.72)'
     : buttonRecipe({ variant: ctaVariant, tone: ctaTone, color: active.color }).textColor;
 
-  // (O) Flèche de lecture qui pulse horizontalement
-  const arrowX = useSharedValue(0);
-  // Mode allégé : va-et-vient deux fois plus lent au niveau 1, flèche fixe au niveau 2.
-  const arrowFactor = slowFactor(useLightLevel());
-  useEffect(() => {
-    if (arrowFactor == null) {
-      arrowX.value = withTiming(1, { duration: D.base });
-      return undefined;
-    }
-    arrowX.value = withRepeat(
-      withSequence(
-        withTiming(2, { duration: 750 * arrowFactor, easing: easeInOut }),
-        withTiming(0, { duration: 750 * arrowFactor, easing: easeInOut })
-      ),
-      -1,
-      false
-    );
-    return () => cancelAnimation(arrowX);
-  }, [arrowFactor]);
-  const arrowStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: arrowX.value }],
-  }));
+  // (O) Flèche de lecture qui pulse horizontalement : PlayArrow (plus haut).
 
   // (Q7) Bottom bar fade quand isLaunching
   const fade = useSharedValue(1);
@@ -2622,7 +2826,10 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
           l'écran (IndicatorDot). Le saut direct par simple tap a été retiré
           (demande utilisateur, v14.15.0) : glisser le carrousel reste le
           moyen le plus rapide pour qui connaît déjà les formats. */}
-      {!isTiny && (
+      {/* Chez un habitué (60 jours et plus, lib/homeHintsShape.js) les points s'effacent : la place
+          reste, le bouton Lancer ne bouge pas, et ils ne répondent plus au toucher. */}
+      {!isTiny && !dotsGone && (
+        <Animated.View style={dotsStyle} pointerEvents={dotsOn ? 'auto' : 'none'}>
         <Animated.View style={[styles.indicatorRow, isReduced && styles.indicatorRowReduced, dotsReveal]}>
           {timers.map((timer, i) => (
             <IndicatorDot
@@ -2635,6 +2842,7 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
             />
           ))}
         </Animated.View>
+        </Animated.View>
       )}
 
       {/* (O) CTA Lancer — capsule de lib/buttonTokens.js (couleur du mode en
@@ -2643,9 +2851,15 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
           position exacte du bouton : collapsable={false} pour qu'Android ne
           l'aplatisse pas (measureInWindow échouerait). */}
       <Animated.View style={ctaReveal}>
+      {/* Forme (15/12/2026 : « il fait un vrai contraste sur ce qu'on a mis en place ») : une
+          capsule centrée plus courte au lieu d'une barre pleine largeur. Même couleur du mode
+          (on le repère toujours au premier coup d'œil), moins de masse claire en bas d'écran.
+          En fenêtre réduite il reprend toute la largeur (la place manque). La transition de
+          lancement part de cette vue mesurée : elle suit la nouvelle forme d'elle-même. */}
       <View
         ref={ctaRef}
         collapsable={false}
+        style={isReduced ? null : styles.ctaShape}
         onLayout={(e) => setCtaSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
         <Button
@@ -2661,9 +2875,7 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
             isLocked ? (
               <AppIcon name="crown" size={15} color={ctaTextColor} />
             ) : (
-              <Animated.View style={arrowStyle}>
-                <AppIcon name="play" size={16} color={ctaTextColor} />
-              </Animated.View>
+              <PlayArrow color={ctaTextColor} />
             )
           }
         >
@@ -2689,10 +2901,12 @@ function BottomBar({ ctaRef, timers, activeIndex, active, tokens, cooldown, onOp
       </View>
       </Animated.View>
 
-      {!isMini && (
-        <Animated.Text style={[styles.hint, isReduced && styles.hintReduced, { color: tokens.muted }, hintReveal]}>
-          ← Glisse ou tape pour explorer →
-        </Animated.Text>
+      {!isMini && !hintsGone && (
+        <Animated.View style={hintsStyle} pointerEvents="none">
+          <Animated.Text style={[styles.hint, isReduced && styles.hintReduced, { color: tokens.muted }, hintReveal]}>
+            ← Glisse ou tape pour explorer →
+          </Animated.Text>
+        </Animated.View>
       )}
       </Animated.View>
     </Animated.View>
@@ -2740,7 +2954,7 @@ function IndicatorDot({ timer, isActive, tokens, onPress, ambiance, index }) {
           style={styles.dotTooltipWrap}
           pointerEvents="none"
         >
-          <View style={[styles.dotTooltip, { backgroundColor: tokens.chipBg, borderColor: tokens.chipBorder }]}>
+          <View style={[styles.dotTooltip, { backgroundColor: tokens.chipBg }]}>
             <Text style={[styles.dotTooltipName, { color: tokens.primary }]}>{timer.name}</Text>
             <Text style={[styles.dotTooltipText, { color: tokens.tertiary }]}>{timer.full}</Text>
           </View>
@@ -2870,9 +3084,22 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
   const translateY = useSharedValue(screenH);
   const backdropOpacity = useSharedValue(0);
 
+  // Retour d'Android : du clavier à la roue, puis la feuille se ferme (il quittait l'application).
+  const backRef = useRef(null);
+  backRef.current = () => {
+    if (typing) {
+      Keyboard.dismiss();
+      setTyping(false);
+    } else handleClose();
+  };
   useEffect(() => {
     backdropOpacity.value = withTiming(1, { duration: D.big, easing: easeImpact });
     translateY.value = withSpring(0, springSheet);
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      backRef.current();
+      return true;
+    });
+    return () => sub.remove();
   }, []);
 
   const handleClose = () => {
@@ -3046,7 +3273,7 @@ const styles = StyleSheet.create({
   statusRight: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: SPACE.sm,
   },
   statusDot: {
     width: 4,
@@ -3055,6 +3282,8 @@ const styles = StyleSheet.create({
   },
 
   // Top bar (C)
+  // Point d'alerte (demandes de suivi) posé sur le coin du bouton Profil, avec un liseré sombre.
+  requestDot: { position: 'absolute', top: 2, right: 2, width: 12, height: 12, borderRadius: 6, backgroundColor: '#FF4F64', boxShadow: '0 0 0 2px #0B0B0E' },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -3106,12 +3335,12 @@ const styles = StyleSheet.create({
   // CooldownPips), pour suivre le texte noir de TABATA.
   proBadge: {
     position: 'absolute',
-    top: 8,
-    left: 4,
-    borderWidth: 1,
+    top: SPACE.sm,
+    left: SPACE.xs,
     borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   proBadgeText: {
     fontFamily: fonts.sansExtraBold,
@@ -3149,6 +3378,15 @@ const styles = StyleSheet.create({
     marginBottom: 0,
     lineHeight: 16,
   },
+  // Aides disparues (lib/homeHintsShape.js) : la carte centre son contenu dans la hauteur
+  // disponible, au lieu de laisser tout le vide en bas.
+  roomySpacer: {
+    height: 8,
+  },
+  cardRoomy: {
+    justifyContent: 'center',
+    paddingTop: 0,
+  },
   cooldownPip: {
     width: 8,
     height: 8,
@@ -3184,19 +3422,19 @@ const styles = StyleSheet.create({
   },
   streakBadge: {
     position: 'absolute',
-    top: 8,
-    right: 4,
+    top: SPACE.sm,
+    right: SPACE.xs,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
+    gap: SPACE.xs,
+    paddingHorizontal: SPACE.md,
+    paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   streakCount: {
     fontFamily: fonts.monoBold,
-    fontSize: 12,
+    fontSize: 13,
   },
   ringCenter: {
     ...StyleSheet.absoluteFill,
@@ -3208,7 +3446,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 3.3,
     textTransform: 'uppercase',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   heroNumber: {
     fontFamily: fonts.display,
@@ -3224,12 +3462,14 @@ const styles = StyleSheet.create({
   },
 
   // Stats
+  // Respiration (11/12) : cases sans contour, verre doux (fond du jeton + reflet d'un pixel),
+  // rayon des tuiles, plus d'air entre elles.
   statsRow: {
     flexDirection: 'row',
     width: '100%',
     maxWidth: 320,
-    gap: 8,
-    marginBottom: 24,
+    gap: SPACE.md,
+    marginBottom: SPACE.xl,
   },
   statsRowSingle: {
     justifyContent: 'center',
@@ -3238,10 +3478,10 @@ const styles = StyleSheet.create({
     width: 150,
   },
   statChip: {
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderRadius: 14,
+    paddingVertical: SPACE.md,
+    paddingHorizontal: SPACE.sm,
+    borderRadius: SURFACE_RADIUS.tile,
+    boxShadow: SURFACE_HIGHLIGHT,
     alignItems: 'center',
   },
   // Case qu'on ne peut pas toucher (TOTAL de l'EMOM : calculé, pas réglable) :
@@ -3252,13 +3492,13 @@ const styles = StyleSheet.create({
   statLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    marginBottom: 4,
+    gap: SPACE.xs,
+    marginBottom: SPACE.xs,
   },
   statLabel: {
     fontFamily: fonts.sansSemibold,
-    fontSize: 9,
-    letterSpacing: 1.8,
+    fontSize: 10,
+    letterSpacing: 1.6,
     textTransform: 'uppercase',
   },
   statValueRow: {
@@ -3267,11 +3507,11 @@ const styles = StyleSheet.create({
   },
   statValue: {
     fontFamily: fonts.monoBold,
-    fontSize: 15,
+    fontSize: 17,
   },
   statUnit: {
     fontFamily: fonts.monoRegular,
-    fontSize: 11,
+    fontSize: 12,
     marginLeft: 2,
   },
 
@@ -3282,7 +3522,7 @@ const styles = StyleSheet.create({
   miniHero: {
     width: '100%',
     maxWidth: 320,
-    marginBottom: 14,
+    marginBottom: SPACE.lg,
   },
   // flexWrap : dans une fenêtre très étroite, nom + valeur + unité ne tiennent
   // plus sur une ligne — ils passent à la ligne au lieu de sortir de l'écran.
@@ -3364,8 +3604,8 @@ const styles = StyleSheet.create({
     flexDirection: 'column',
     width: '100%',
     maxWidth: 320,
-    gap: 8,
-    marginBottom: 24,
+    gap: SPACE.sm,
+    marginBottom: SPACE.xl,
   },
   statWrapCompact: {
     width: '100%',
@@ -3375,10 +3615,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     width: '100%',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderWidth: 1,
-    borderRadius: 14,
+    paddingVertical: SPACE.lg,
+    paddingHorizontal: SPACE.lg,
+    borderRadius: SURFACE_RADIUS.tile,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   // Mini : mêmes cases, resserrées pour que la rangée / la liste tienne dans une fenêtre basse.
   statChipMini: {
@@ -3426,11 +3666,18 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
     paddingTop: 8,
   },
+  // Bouton Lancer : capsule centrée, plus courte que la barre pleine largeur d'avant.
+  ctaShape: {
+    alignSelf: 'center',
+    width: '68%',
+    minWidth: 220,
+    maxWidth: '100%',
+  },
   indicatorRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: SPACE.sm,
     marginBottom: 16,
     height: 12,
   },
@@ -3454,22 +3701,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dotTooltip: {
-    maxWidth: 220,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    maxWidth: 240,
+    borderRadius: SPACE.lg,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.md,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   dotTooltipName: {
     fontFamily: fonts.sansBold,
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 0.5,
-    marginBottom: 2,
+    marginBottom: SPACE.xs,
   },
   dotTooltipText: {
     fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 12,
+    lineHeight: 16,
   },
   // Même typo que le label d'un Button lg : le morph reprend ce texte tel quel.
   ctaText: {
@@ -3500,107 +3747,24 @@ const styles = StyleSheet.create({
   sheetTap: {
     flex: 1,
   },
+  // Plus de liseré dur en haut : le reflet d'un pixel du verre doux le remplace.
   sheet: {
     backgroundColor: 'rgba(10,10,10,0.92)',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
-    paddingTop: 12,
-    paddingHorizontal: 20,
-    borderTopWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    paddingTop: SPACE.md,
+    paddingHorizontal: SPACE.xl,
+    boxShadow: SURFACE_HIGHLIGHT,
   },
   sheetHandleWrap: {
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: SPACE.lg,
   },
   sheetHandle: {
     width: 40,
     height: 4,
     borderRadius: 2,
     backgroundColor: 'rgba(255,255,255,0.30)',
-  },
-  sheetHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
-  sheetKicker: {
-    fontFamily: fonts.sansBold,
-    fontSize: 10,
-    letterSpacing: 3,
-    color: 'rgba(255,255,255,0.50)',
-    marginBottom: 4,
-  },
-  sheetTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 22,
-    letterSpacing: -0.44,
-    color: '#FFFFFF',
-  },
-  sheetClose: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.10)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.15)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sheetGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  sheetCardWrap: {
-    width: '48.5%',
-  },
-  sheetCard: {
-    padding: 16,
-    borderRadius: 18,
-    borderWidth: 1,
-    overflow: 'hidden',
-    minHeight: 120,
-  },
-  sheetIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    marginBottom: 12,
-  },
-  sheetCardName: {
-    fontFamily: fonts.sansBold,
-    fontSize: 18,
-    color: '#FFFFFF',
-    letterSpacing: -0.36,
-  },
-  sheetCardTag: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 9,
-    letterSpacing: 1.8,
-    textTransform: 'uppercase',
-    marginTop: 4,
-  },
-  sheetCardFull: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.50)',
-    marginTop: 8,
-    lineHeight: 14,
-  },
-  sheetActiveBadge: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  sheetActiveText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 8,
-    letterSpacing: 1.6,
   },
   sheetFooter: {
     fontFamily: fonts.sansMedium,
@@ -3635,7 +3799,7 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 3,
     color: 'rgba(255,255,255,0.50)',
-    marginBottom: 6,
+    marginBottom: SPACE.sm,
   },
   pickerTitle: {
     fontFamily: fonts.sansBold,
@@ -3648,6 +3812,6 @@ const styles = StyleSheet.create({
   },
   pickerKeypadBtn: {
     alignSelf: 'center',
-    marginTop: 6,
+    marginTop: SPACE.sm,
   },
 });
