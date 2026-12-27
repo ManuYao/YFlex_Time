@@ -355,7 +355,7 @@ export default function Hub() {
                 />
               </View>
             </Reveal>
-            <Reveal index={3} style={styles.tileWrapFull}>
+            <Reveal index={3} style={styles.tileWrap}>
               <View ref={targets.games} collapsable={false} style={styles.tileMeasure}>
                 <HubTile
                   icon="puzzle"
@@ -364,6 +364,19 @@ export default function Hub() {
                   tint={tileTint}
                   compact
                   onPress={() => go('/games')}
+                />
+              </View>
+            </Reveal>
+            <Reveal index={4} style={styles.tileWrap}>
+              <View style={styles.tileMeasure}>
+                <HubTile
+                  icon="home"
+                  title="Maison"
+                  summary="Sans matériel"
+                  tag="NOUVEAU"
+                  tint={tileTint}
+                  compact
+                  onPress={() => go('/maison')}
                 />
               </View>
             </Reveal>
@@ -380,7 +393,7 @@ export default function Hub() {
 // Tuile du menu en verre doux : un dégradé translucide (teinté par l'ambiance de saison quand il y en
 // a une) et un reflet d'un pixel, jamais de liseré dur. La flèche est en haut à droite, sur la ligne de
 // l'icône : elle ne peut plus recouvrir le résumé.
-function HubTile({ icon, title, summary, onPress, tint, compact = false }) {
+function HubTile({ icon, title, summary, onPress, tint, compact = false, tag }) {
   return (
     <PressTap
       onPress={onPress}
@@ -396,7 +409,10 @@ function HubTile({ icon, title, summary, onPress, tint, compact = false }) {
         <View style={styles.tileIcon}>
           <AppIcon name={icon} size={26} color="#FFFFFF" />
         </View>
-        <Text style={styles.tileChevron}>›</Text>
+        <View style={styles.tileEnd}>
+          {tag ? <Text style={styles.tileTag}>{tag}</Text> : null}
+          <Text style={styles.tileChevron}>›</Text>
+        </View>
       </View>
       <Text style={styles.tileTitle} numberOfLines={2}>
         {title}
@@ -551,10 +567,6 @@ const styles = StyleSheet.create({
     flexBasis: '45%',
     minWidth: 150,
   },
-  // Tuile pleine largeur (Jeux), sous la rangée Historique / Planning.
-  tileWrapFull: {
-    flexBasis: '100%',
-  },
   tileCompact: {
     minHeight: 0,
   },
@@ -604,6 +616,17 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: 'rgba(255,255,255,0.68)',
     marginTop: SPACE.sm,
+  },
+  tileEnd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  tileTag: {
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 10,
+    letterSpacing: 2,
+    color: '#8AC4FF',
   },
   tileChevron: {
     fontFamily: fonts.sansBold,

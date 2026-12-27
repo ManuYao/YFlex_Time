@@ -498,6 +498,11 @@ export default function AppIcon({ name, size = 20, color = '#FFFFFF', opacity = 
       body = <Path {...line} d="M4 8h4.2a2.3 2.3 0 1 1 3.6 0H17v4.2a2.3 2.3 0 1 1 0 3.6V20H4z" />;
       break;
 
+    // Séance « Maison » (version 23).
+    case 'home':
+      body = <Path {...line} d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6" />;
+      break;
+
     case 'voice':
       body = (
         <>

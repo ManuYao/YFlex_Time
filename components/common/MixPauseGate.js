@@ -16,7 +16,7 @@ import { waitForUpdateGateSettled } from '../../lib/updateGateSignal';
 const WAS_PRO_KEY = 'flexTimer_mixPauseWasPro';
 
 // Écrans où une feuille ne doit pas surgir (mêmes que UpdateGate).
-const HIDDEN_ROUTES = new Set(['/', '/index', '/onboarding', '/tutorial', '/season-recap', '/countdown', '/running', '/game-count', '/game-pyramid', '/game-combo']);
+const HIDDEN_ROUTES = new Set(['/', '/index', '/onboarding', '/tutorial', '/season-recap', '/countdown', '/running', '/game-count', '/game-pyramid', '/game-combo', '/maison-seance']);
 
 /**
  * Perte de Premium : propose UNE fois de choisir les mix qu'on garde actifs

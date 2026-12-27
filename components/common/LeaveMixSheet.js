@@ -19,15 +19,20 @@ const DANGER = '#FF5454';
  *
  * Une seule vibration par appui : les deux actions ne vibrent pas elles-mêmes.
  */
-export default function LeaveMixSheet({ screenH, onKeep, onDiscard, onClose }) {
+export default function LeaveMixSheet({
+  screenH,
+  onKeep,
+  onDiscard,
+  onClose,
+  // La séance Maison pose la même question avec sa propre phrase (app/maison-seance.js).
+  message = 'Tu as fait au moins 30 % de ta séance : tu peux la garder dans ton historique.',
+}) {
   return (
     <BottomSheet screenH={screenH} onClose={onClose} zIndex={130}>
       {({ close }) => (
         <View>
           <Text style={styles.title}>Quitter la séance ?</Text>
-          <Text style={styles.body}>
-            Tu as fait au moins 30 % de ta séance : tu peux la garder dans ton historique.
-          </Text>
+          <Text style={styles.body}>{message}</Text>
 
           <View style={styles.actions}>
             <Button
