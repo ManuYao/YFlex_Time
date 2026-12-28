@@ -1,16 +1,23 @@
+import { useEffect, useRef, useState } from 'react';
 import { Image, View, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { VideoView, useVideoPlayer } from 'expo-video';
+
+import { HOME_PAGE } from '../../lib/homeWorkoutShape';
 
 /**
  * ExerciseFigure — le personnage d'un exercice (séance Maison, version 23).
  *
- * PROVISOIRE (mission M7) : une image fixe, la position de départ. La mission M6 la remplacera par la
- * petite vidéo en boucle (expo-video, donc une nouvelle APK) SANS changer cette interface :
  *   - `id`         : la clé de l'exercice (lib/homeWorkoutShape.js, EXERCISES) ;
- *   - `playing`    : le personnage bouge (faux = position de départ, ou pause) ;
+ *   - `playing`    : le personnage bouge. ABSENT = image fixe (vignettes), sans lecteur vidéo.
+ *                    Faux avant le départ = position de départ ; faux en cours = arrêt sur image ;
  *   - `restartKey` : change quand l'exercice repart de zéro ;
  *   - `width`, `height` : la place disponible ; le personnage y est cadré au plus grand.
  * Le compte des répétitions reste à l'écran de séance (horloge), jamais ici.
+ *
+ * La vidéo est muette et ne prend pas le son du téléphone : la musique de la personne continue.
  * La page autour doit avoir la couleur du fond des images (HOME_PAGE) : aucun rectangle visible.
+ * Images et vidéos : E:\ftb\maison\scripts\videos-app.js (l'image est la première image de la vidéo).
  */
 
 // Boîte occupée par le personnage pendant toute sa boucle : [x0, x1, y0, y1], fractions de l'image
@@ -53,6 +60,10 @@ const FULL_FRAME = [0, 1, 0, 1];
 // les pieds, et elle ne doit pas être coupée net.
 const AIR_X = 0.04;
 const AIR_Y = 0.12;
+// Bords de la vidéo fondus dans la page (fraction du côté) : un téléphone peut convertir la couleur
+// d'une vidéo avec un niveau d'écart, et aucun rectangle ne doit se deviner.
+const FEATHER = '5%';
+const PAGE_CLEAR = `${HOME_PAGE}00`;
 
 // Taille et position de l'image carrée pour que le personnage remplisse au mieux la place.
 export const frameFigure = (id, width, height) => {
@@ -65,6 +76,7 @@ export const frameFigure = (id, width, height) => {
     top: height / 2 - ((y0 + y1) / 2) * side,
   };
 };
+
 const STILLS = {
   'pompes-mur': require('../../assets/maison/pompes-mur.webp'),
   'push-up-genoux': require('../../assets/maison/push-up-genoux.webp'),
@@ -99,6 +111,40 @@ const STILLS = {
   'hollow-rock': require('../../assets/maison/hollow-rock.webp'),
 };
 
+const VIDEOS = {
+  'pompes-mur': require('../../assets/maison/video/pompes-mur.mp4'),
+  'push-up-genoux': require('../../assets/maison/video/push-up-genoux.mp4'),
+  'plank-epaules-genoux': require('../../assets/maison/video/plank-epaules-genoux.mp4'),
+  'push-up': require('../../assets/maison/video/push-up.mp4'),
+  'pompes-mains-levees': require('../../assets/maison/video/pompes-mains-levees.mp4'),
+  'plank-epaules': require('../../assets/maison/video/plank-epaules.mp4'),
+  'pompes-poings': require('../../assets/maison/video/pompes-poings.mp4'),
+  'push-up-diamant': require('../../assets/maison/video/push-up-diamant.mp4'),
+  'pompes-tempo': require('../../assets/maison/video/pompes-tempo.mp4'),
+  'air-squat': require('../../assets/maison/video/air-squat.mp4'),
+  fentes: require('../../assets/maison/video/fentes.mp4'),
+  'squats-sumo': require('../../assets/maison/video/squats-sumo.mp4'),
+  'jumping-jacks': require('../../assets/maison/video/jumping-jacks.mp4'),
+  walking: require('../../assets/maison/video/walking.mp4'),
+  'sitting-idle': require('../../assets/maison/video/sitting-idle.mp4'),
+  'squats-pulse': require('../../assets/maison/video/squats-pulse.mp4'),
+  'burpees-sans-saut': require('../../assets/maison/video/burpees-sans-saut.mp4'),
+  burpee: require('../../assets/maison/video/burpee.mp4'),
+  'plank-genoux': require('../../assets/maison/video/plank-genoux.mp4'),
+  'releve-genoux-plies': require('../../assets/maison/video/releve-genoux-plies.mp4'),
+  'hollow-genoux-plies': require('../../assets/maison/video/hollow-genoux-plies.mp4'),
+  'bicycle-crunch': require('../../assets/maison/video/bicycle-crunch.mp4'),
+  chandelles: require('../../assets/maison/video/chandelles.mp4'),
+  'battements-de-jambes': require('../../assets/maison/video/battements-de-jambes.mp4'),
+  'releve-jambes': require('../../assets/maison/video/releve-jambes.mp4'),
+  'leg-down-stop': require('../../assets/maison/video/leg-down-stop.mp4'),
+  'mountain-climbers-coudes': require('../../assets/maison/video/mountain-climbers-coudes.mp4'),
+  'etoile-de-mer': require('../../assets/maison/video/etoile-de-mer.mp4'),
+  'hollow-hold': require('../../assets/maison/video/hollow-hold.mp4'),
+  'gainage-coudes': require('../../assets/maison/video/gainage-coudes.mp4'),
+  'hollow-rock': require('../../assets/maison/video/hollow-rock.mp4'),
+};
+
 // Devant et dos, les muscles travaillés en couleur (« Tu travailles »).
 export const ZONE_VIEWS = {
   haut: [require('../../assets/maison/zone-haut-devant.webp'), require('../../assets/maison/zone-haut-dos.webp')],
@@ -108,25 +154,92 @@ export const ZONE_VIEWS = {
 
 export const exerciseImage = (id) => STILLS[id] || null;
 
-export default function ExerciseFigure({ id, width, height, label }) {
-  const source = exerciseImage(id);
+export default function ExerciseFigure({ id, width, height, label, playing, restartKey }) {
+  const still = exerciseImage(id);
+  const ready = still && width > 0 && height > 0;
+  const animated = playing !== undefined && VIDEOS[id];
+
   return (
     <View style={[styles.box, { width, height }]}>
-      {source && width > 0 && height > 0 ? (
-        <Image
-          source={source}
-          style={[styles.image, frameFigure(id, width, height)]}
-          resizeMode="contain"
-          fadeDuration={0}
-          accessible
-          accessibilityLabel={label}
-        />
+      {ready ? (
+        <View style={[styles.frame, frameFigure(id, width, height)]} accessible accessibilityLabel={label}>
+          {animated ? (
+            <Loop source={VIDEOS[id]} still={still} playing={playing} restartKey={restartKey} />
+          ) : (
+            <Image source={still} style={styles.fill} resizeMode="contain" fadeDuration={0} />
+          )}
+        </View>
       ) : null}
+    </View>
+  );
+}
+
+// La boucle. Tant qu'elle n'a pas démarré (ou que sa première image n'est pas prête), l'image de
+// départ reste posée dessus : jamais de trou noir ni de saut.
+function Loop({ source, still, playing, restartKey }) {
+  const player = useVideoPlayer(source, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.audioMixingMode = 'mixWithOthers';
+  });
+  const [rendered, setRendered] = useState(false);
+  const [started, setStarted] = useState(false);
+  const restartSeen = useRef(restartKey);
+
+  useEffect(() => {
+    if (playing) {
+      player.play();
+      setStarted(true);
+    } else {
+      player.pause();
+    }
+  }, [playing, player]);
+
+  // « Recommencer l'exercice » : la boucle repart avec le compteur.
+  useEffect(() => {
+    if (restartSeen.current === restartKey) return;
+    restartSeen.current = restartKey;
+    player.currentTime = 0;
+    if (!playing) setStarted(false);
+  }, [restartKey]);
+
+  return (
+    <>
+      <VideoView
+        player={player}
+        style={styles.fill}
+        contentFit="contain"
+        nativeControls={false}
+        surfaceType="textureView"
+        allowsPictureInPicture={false}
+        fullscreenOptions={{ enable: false }}
+        onFirstFrameRender={() => setRendered(true)}
+      />
+      {rendered && started ? null : (
+        <Image source={still} style={styles.fill} resizeMode="contain" fadeDuration={0} />
+      )}
+      <Feather />
+    </>
+  );
+}
+
+function Feather() {
+  return (
+    <View style={styles.fill} pointerEvents="none">
+      <LinearGradient colors={[HOME_PAGE, PAGE_CLEAR]} style={styles.featherTop} />
+      <LinearGradient colors={[PAGE_CLEAR, HOME_PAGE]} style={styles.featherBottom} />
+      <LinearGradient colors={[HOME_PAGE, PAGE_CLEAR]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.featherLeft} />
+      <LinearGradient colors={[PAGE_CLEAR, HOME_PAGE]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.featherRight} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   box: { overflow: 'hidden' },
-  image: { position: 'absolute' },
+  frame: { position: 'absolute' },
+  fill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  featherTop: { position: 'absolute', top: 0, left: 0, right: 0, height: FEATHER },
+  featherBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: FEATHER },
+  featherLeft: { position: 'absolute', top: 0, bottom: 0, left: 0, width: FEATHER },
+  featherRight: { position: 'absolute', top: 0, bottom: 0, right: 0, width: FEATHER },
 });
