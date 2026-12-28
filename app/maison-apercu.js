@@ -9,7 +9,8 @@ import Button from '../components/common/Button';
 import Reveal from '../components/common/Reveal';
 import SoftScrollView from '../components/common/SoftScroll';
 import ExerciseFigure, { ZONE_VIEWS } from '../components/common/ExerciseFigure';
-import { HOME_PAGE, buildHomeSession, targetLabel } from '../lib/homeWorkoutShape';
+import { HOME_PAGE, buildHomeSession, targetLabel, variationTurn } from '../lib/homeWorkoutShape';
+import { usePremium } from '../hooks/usePremium';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
 import { BOTTOM_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
@@ -23,7 +24,9 @@ const FLAT = [HOME_PAGE, HOME_PAGE, HOME_PAGE];
 export default function MaisonApercu() {
   const router = useRouter();
   const { zone, level } = useLocalSearchParams();
-  const session = useMemo(() => buildHomeSession(zone, level), [zone, level]);
+  const { isPremium } = usePremium();
+  const turn = isPremium ? variationTurn() : undefined;
+  const session = useMemo(() => buildHomeSession(zone, level, { turn }), [zone, level, turn]);
   const { color, text, muscles } = session.zone;
 
   return (

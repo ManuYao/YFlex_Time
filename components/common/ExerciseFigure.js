@@ -25,10 +25,10 @@ import { HOME_PAGE } from '../../lib/homeWorkoutShape';
 const FRAMES = {
   'pompes-mur': [0.27, 0.79, 0.12, 0.94],
   'push-up-genoux': [0.06, 0.94, 0.25, 0.75],
-  'plank-epaules-genoux': [0.06, 0.94, 0.19, 0.81],
+  'pompes-epaules-genoux': [0.06, 0.94, 0.2, 0.8],
   'push-up': [0.06, 0.94, 0.28, 0.71],
   'pompes-mains-levees': [0.06, 0.94, 0.29, 0.71],
-  'plank-epaules': [0.06, 0.94, 0.23, 0.77],
+  'pompes-epaules': [0.06, 0.94, 0.25, 0.75],
   'pompes-poings': [0.06, 0.94, 0.26, 0.73],
   'push-up-diamant': [0.06, 0.94, 0.3, 0.7],
   'pompes-tempo': [0.06, 0.94, 0.28, 0.71],
@@ -54,6 +54,8 @@ const FRAMES = {
   'hollow-hold': [0.06, 0.94, 0.32, 0.68],
   'gainage-coudes': [0.06, 0.94, 0.33, 0.67],
   'hollow-rock': [0.06, 0.94, 0.28, 0.72],
+  mollets: [0.39, 0.61, 0.06, 0.94],
+  'montees-genoux': [0.31, 0.69, 0.06, 0.94],
 };
 const FULL_FRAME = [0, 1, 0, 1];
 // Souffle autour du personnage (fraction de l'image). Plus haut et bas : l'ombre au sol dépasse sous
@@ -80,10 +82,10 @@ export const frameFigure = (id, width, height) => {
 const STILLS = {
   'pompes-mur': require('../../assets/maison/pompes-mur.webp'),
   'push-up-genoux': require('../../assets/maison/push-up-genoux.webp'),
-  'plank-epaules-genoux': require('../../assets/maison/plank-epaules-genoux.webp'),
+  'pompes-epaules-genoux': require('../../assets/maison/pompes-epaules-genoux.webp'),
   'push-up': require('../../assets/maison/push-up.webp'),
   'pompes-mains-levees': require('../../assets/maison/pompes-mains-levees.webp'),
-  'plank-epaules': require('../../assets/maison/plank-epaules.webp'),
+  'pompes-epaules': require('../../assets/maison/pompes-epaules.webp'),
   'pompes-poings': require('../../assets/maison/pompes-poings.webp'),
   'push-up-diamant': require('../../assets/maison/push-up-diamant.webp'),
   'pompes-tempo': require('../../assets/maison/pompes-tempo.webp'),
@@ -109,15 +111,17 @@ const STILLS = {
   'hollow-hold': require('../../assets/maison/hollow-hold.webp'),
   'gainage-coudes': require('../../assets/maison/gainage-coudes.webp'),
   'hollow-rock': require('../../assets/maison/hollow-rock.webp'),
+  mollets: require('../../assets/maison/mollets.webp'),
+  'montees-genoux': require('../../assets/maison/montees-genoux.webp'),
 };
 
 const VIDEOS = {
   'pompes-mur': require('../../assets/maison/video/pompes-mur.mp4'),
   'push-up-genoux': require('../../assets/maison/video/push-up-genoux.mp4'),
-  'plank-epaules-genoux': require('../../assets/maison/video/plank-epaules-genoux.mp4'),
+  'pompes-epaules-genoux': require('../../assets/maison/video/pompes-epaules-genoux.mp4'),
   'push-up': require('../../assets/maison/video/push-up.mp4'),
   'pompes-mains-levees': require('../../assets/maison/video/pompes-mains-levees.mp4'),
-  'plank-epaules': require('../../assets/maison/video/plank-epaules.mp4'),
+  'pompes-epaules': require('../../assets/maison/video/pompes-epaules.mp4'),
   'pompes-poings': require('../../assets/maison/video/pompes-poings.mp4'),
   'push-up-diamant': require('../../assets/maison/video/push-up-diamant.mp4'),
   'pompes-tempo': require('../../assets/maison/video/pompes-tempo.mp4'),
@@ -143,6 +147,8 @@ const VIDEOS = {
   'hollow-hold': require('../../assets/maison/video/hollow-hold.mp4'),
   'gainage-coudes': require('../../assets/maison/video/gainage-coudes.mp4'),
   'hollow-rock': require('../../assets/maison/video/hollow-rock.mp4'),
+  mollets: require('../../assets/maison/video/mollets.mp4'),
+  'montees-genoux': require('../../assets/maison/video/montees-genoux.mp4'),
 };
 
 // Devant et dos, les muscles travaillés en couleur (« Tu travailles »).

@@ -22,8 +22,10 @@ import {
   repsAt,
   secondsLeft,
   targetLabel,
+  variationTurn,
   workMs,
 } from '../lib/homeWorkoutShape';
+import { getCachedPremium } from '../lib/premium';
 import { recordHomeSession } from '../lib/homeHistory';
 import { formatClock } from '../lib/formatters';
 import { SPACE } from '../lib/spacing';
@@ -48,7 +50,9 @@ const RING_OFF = 'rgba(255,255,255,0.16)';
 export default function MaisonSeance() {
   const router = useRouter();
   const { zone, level } = useLocalSearchParams();
-  const session = useMemo(() => buildHomeSession(zone, level), [zone, level]);
+  // Lu une fois à l'ouverture : l'ordre ne doit pas changer au milieu d'une séance.
+  const [turn] = useState(() => (getCachedPremium() === true ? variationTurn() : undefined));
+  const session = useMemo(() => buildHomeSession(zone, level, { turn }), [zone, level, turn]);
   const { width: screenW, height: screenH } = useWindowDimensions();
   const { playCountdown, playGo } = useSound();
   const { announce, trophySheet } = useTrophySheet('timer');
@@ -191,9 +195,9 @@ export default function MaisonSeance() {
     };
   }, []);
 
-  const toMenu = useCallback(() => {
-    if (router.dismissTo) router.dismissTo('/hub');
-    else router.replace('/hub');
+  const toMaison = useCallback(() => {
+    if (router.dismissTo) router.dismissTo('/maison');
+    else router.replace('/maison');
   }, [router]);
 
   // Ce qui a été fait jusqu'ici, l'exercice en cours compris.
@@ -225,7 +229,7 @@ export default function MaisonSeance() {
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (leaving || (phase === 'done' && trophySheet)) return false;
-      if (phase === 'done') toMenu();
+      if (phase === 'done') toMaison();
       else askToLeave();
       return true;
     });
@@ -282,7 +286,7 @@ export default function MaisonSeance() {
               }}
               style={styles.flex}
             />
-            <Button variant="solid" label="Terminé" haptic={haptic.medium} onPress={toMenu} style={styles.flex} />
+            <Button variant="solid" label="Terminé" haptic={haptic.medium} onPress={toMaison} style={styles.flex} />
           </View>
         </SafeAreaView>
         {trophySheet}
@@ -327,7 +331,7 @@ export default function MaisonSeance() {
 
         {working ? (
           <View style={styles.titleBlock}>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {item.name}
             </Text>
             <Text style={[styles.muscles, { color: session.zone.text }]} numberOfLines={1}>
@@ -355,7 +359,7 @@ export default function MaisonSeance() {
         {!working ? (
           <View style={styles.next}>
             <Text style={styles.nextLabel}>{preparing ? 'PREMIER EXERCICE' : 'PROCHAIN EXERCICE'}</Text>
-            <Text style={styles.name} numberOfLines={1}>
+            <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {shown.name}
             </Text>
             <Text style={[styles.muscles, { color: session.zone.text }]} numberOfLines={1}>
@@ -377,9 +381,9 @@ export default function MaisonSeance() {
             id={shown.id}
             width={figureW}
             height={areaH}
-            playing={working && !paused}
-            restartKey={restartKey}
-            label={working ? shown.name : `Position de départ : ${shown.name}`}
+            playing={!paused}
+            restartKey={`${restartKey}-${working ? 'work' : 'preview'}`}
+            label={working ? shown.name : `Mouvement à venir : ${shown.name}`}
           />
         </View>
 
@@ -428,7 +432,7 @@ export default function MaisonSeance() {
           </>
         ) : (
           <>
-            <Text style={styles.hint}>{paused ? 'En pause' : 'Mets-toi en position'}</Text>
+            <Text style={styles.hint}>{paused ? 'En pause' : 'Regarde le mouvement et mets-toi en position'}</Text>
             <View style={styles.pair}>
               <Button
                 variant="glass"
@@ -504,7 +508,7 @@ const styles = StyleSheet.create({
   segment: { width: 22, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)' },
   segmentOn: { backgroundColor: '#FFFFFF' },
   titleBlock: { alignItems: 'center', paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg },
-  name: { fontFamily: fonts.sansExtraBold, fontSize: 24, letterSpacing: -0.5, color: '#FFFFFF', textAlign: 'center' },
+  name: { fontFamily: fonts.sansExtraBold, fontSize: 24, letterSpacing: -0.5, color: '#FFFFFF', textAlign: 'center', alignSelf: 'stretch' },
   muscles: { fontFamily: fonts.sansSemibold, fontSize: 13, marginTop: 2, textAlign: 'center' },
   ringWrap: { alignSelf: 'center', marginTop: SPACE.md },
   ringCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
