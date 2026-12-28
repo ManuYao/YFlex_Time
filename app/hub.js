@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -23,7 +23,14 @@ import { GAP_STACK, SPACE } from '../lib/spacing';
 import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
-import { loadPlanning, todayKey } from '../lib/planning';
+import { loadPlanning, todayKey, DAYS } from '../lib/planning';
+import {
+  loadHistory,
+  computeTotals,
+  computeStreak,
+  historyReadStamp,
+  isHistoryStampFresh,
+} from '../lib/history';
 import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDuration } from '../lib/mix-blocks';
 import { formatMixClock } from '../lib/formatters';
 import { SOFT_EDGE } from '../lib/softEdge';
@@ -59,9 +66,21 @@ export default function Hub() {
   // d'afficher « Rien de prévu » une fraction de seconde.
   const [planning, setPlanning] = useState(null);
 
+  const [sessions, setSessions] = useState(null);
+  // L'historique n'est relu au retour sur le Menu que s'il a pu changer (lib/history.js).
+  const historyStampRef = useRef(null);
+
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
+      if (!isHistoryStampFresh(historyStampRef.current)) {
+        const stamp = historyReadStamp();
+        loadHistory().then((list) => {
+          if (cancelled) return;
+          historyStampRef.current = stamp;
+          setSessions(list.filter((s) => !s.pendingDelete));
+        });
+      }
       loadPlanning().then((p) => {
         if (!cancelled) setPlanning(p);
       });
@@ -87,7 +106,7 @@ export default function Hub() {
     games: React.createRef(),
   }).current;
   const [tipsOn, setTipsOn] = useState(false);
-  const dataReady = planning !== null;
+  const dataReady = sessions !== null && planning !== null;
 
   // Elles démarrent une fois les tuiles remplies (leur hauteur ne bouge plus) et
   // les animations d'entrée finies, jamais pendant un retour depuis une sous-page
@@ -158,12 +177,24 @@ export default function Hub() {
   const mixBg = mixTimer?.bgColors ?? FALLBACK_MIX_BG;
 
   // Le planning est libre pour tous (seul le lancement depuis lui est Premium).
-  const planningSummary = useMemo(() => {
-    if (planning === null) return null;
-    const blocks = planning?.[todayKey()]?.blocks ?? [];
-    if (blocks.length === 0) return 'Rien de prévu aujourd\'hui';
-    return `Aujourd'hui · ${blocks.length} bloc${blocks.length > 1 ? 's' : ''}`;
-  }, [planning]);
+  const today = todayKey();
+  const todayCount = planning?.[today]?.blocks?.length ?? 0;
+  const planningSummary =
+    planning === null
+      ? null
+      : todayCount === 0
+        ? 'Rien aujourd\'hui'
+        : `${todayCount} bloc${todayCount > 1 ? 's' : ''} aujourd'hui`;
+
+  // La petite ligne sous « Historique » : la série en cours, sinon le nombre de chronos.
+  const historyNote = useMemo(() => {
+    if (sessions === null) return ' ';
+    if (sessions.length === 0) return 'Aucun chrono';
+    const streak = computeStreak(sessions);
+    if (streak >= 2) return `${streak} jours de suite`;
+    const { count } = computeTotals(sessions);
+    return `${count} chrono${count > 1 ? 's' : ''}`;
+  }, [sessions]);
 
   const blocks = currentMix?.blocks ?? [];
   const hasMix = blocks.length > 0;
@@ -298,34 +329,36 @@ export default function Hub() {
           </Reveal>
 
           {/* ── Planning : un bloc sur toute la largeur ── */}
-          {/* Il prend la place libre de l'écran (jusqu'à un plafond) : pas de vide sous les ronds. */}
-          <Reveal index={1} style={styles.rowWrap}>
-            <View ref={targets.planning} collapsable={false} style={styles.rowMeasure}>
-              <HubRow
-                icon="calendar"
-                title="Mon planning"
+          {/* ── Planning : toute la largeur, avec la semaine ── */}
+          <Reveal index={1}>
+            <View ref={targets.planning} collapsable={false}>
+              <HubPlanning
                 summary={planningSummary}
+                planning={planning}
+                today={today}
                 tint={tileTint}
                 onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
               />
             </View>
           </Reveal>
 
-          {/* ── Historique, Jeux, Maison : trois ronds sur la même ligne ── */}
-          <View style={styles.rounds}>
-            <Reveal index={2} style={styles.roundWrap}>
-              <View ref={targets.history} collapsable={false}>
-                <HubRound icon="history" title="Historique" tint={tileTint} onPress={() => go('/history')} />
-              </View>
-            </Reveal>
-            <Reveal index={3} style={styles.roundWrap}>
-              <View ref={targets.games} collapsable={false}>
-                <HubRound icon="puzzle" title="Jeux" tint={tileTint} onPress={() => go('/games')} />
-              </View>
-            </Reveal>
-            <Reveal index={4} style={styles.roundWrap}>
-              <HubRound icon="home" title="Maison" tint={tileTint} onPress={() => go('/maison')} />
-            </Reveal>
+          {/* ── Historique, Jeux, Maison : trois ronds, centrés dans la place qui reste ── */}
+          <View style={styles.roundsArea}>
+            <View style={styles.rounds}>
+              <Reveal index={2} style={styles.roundWrap}>
+                <View ref={targets.history} collapsable={false}>
+                  <HubRound icon="history" title="Historique" note={historyNote} tint={tileTint} onPress={() => go('/history')} />
+                </View>
+              </Reveal>
+              <Reveal index={3} style={styles.roundWrap}>
+                <View ref={targets.games} collapsable={false}>
+                  <HubRound icon="puzzle" title="Jeux" note="3 jeux" tint={tileTint} onPress={() => go('/games')} />
+                </View>
+              </Reveal>
+              <Reveal index={4} style={styles.roundWrap}>
+                <HubRound icon="home" title="Maison" note="Sans matériel" tint={tileTint} onPress={() => go('/maison')} />
+              </Reveal>
+            </View>
           </View>
         </SoftScrollView>
       </SafeAreaView>
@@ -337,45 +370,52 @@ export default function Hub() {
 }
 
 // Verre doux : un dégradé translucide (teinté par l'ambiance de saison quand il y en a une) et un
-// reflet d'un pixel, jamais de liseré dur.
-function HubRow({ icon, title, summary, onPress, tint }) {
+// reflet d'un pixel, jamais de liseré dur. La semaine reprend les codes du Planning : aujourd'hui en
+// blanc avec un point rouge, un point blanc sur les jours qui ont un bloc.
+function HubPlanning({ summary, planning, today, onPress, tint }) {
   return (
     <PressTap
       onPress={onPress}
       onHapticIn={haptic.light}
       quietRepeat
-      tapScale={0.97}
-      accessibilityLabel={title}
-      containerStyle={styles.rowMeasure}
-      style={styles.row}
+      tapScale={0.98}
+      accessibilityLabel="Mon planning"
+      style={styles.plan}
     >
       <SoftFill color={tint} level={2} />
-      <View style={styles.rowIcon}>
-        <AppIcon name={icon} size={34} color="#FFFFFF" />
-      </View>
-      <View style={styles.rowText}>
-        <Text style={styles.rowTitle} numberOfLines={1}>
-          {title}
+      <View style={styles.planHead}>
+        <Text style={styles.planTitle} numberOfLines={1}>
+          MON PLANNING
         </Text>
         {summary == null ? (
-          <SkeletonGroup style={styles.rowSkeleton}>
-            <SkeletonBlock width="70%" height={11} radius={6} />
+          <SkeletonGroup style={styles.planSkeleton}>
+            <SkeletonBlock width="100%" height={11} radius={6} />
           </SkeletonGroup>
         ) : (
-          <Text style={styles.rowSummary} numberOfLines={2}>
-            {summary}
+          <Text style={styles.planSummary} numberOfLines={1}>
+            {summary} ›
           </Text>
         )}
       </View>
-      <Text style={styles.rowChevron}>›</Text>
+      <View style={styles.week}>
+        {DAYS.map((d) => {
+          const isToday = d.key === today;
+          const full = (planning?.[d.key]?.blocks?.length ?? 0) > 0;
+          return (
+            <View key={d.key} style={[styles.day, isToday ? styles.dayToday : null]}>
+              <Text style={[styles.dayLetter, isToday ? styles.dayLetterToday : null]}>
+                {d.short.charAt(0)}
+              </Text>
+              <View style={[styles.dayDot, full ? styles.dayDotFull : null, isToday ? styles.dayDotToday : null]} />
+            </View>
+          );
+        })}
+      </View>
     </PressTap>
   );
 }
 
-function HubRound({ icon, title, onPress, tint }) {
-  // Trois ronds sur la largeur : aussi grands que l'écran le permet (marges 24, écarts 12), 112 au plus.
-  const { width } = useWindowDimensions();
-  const size = Math.min(112, Math.floor((width - SPACE.xl * 2 - SPACE.md * 2) / 3));
+function HubRound({ icon, title, note, onPress, tint }) {
   return (
     <PressTap
       onPress={onPress}
@@ -385,12 +425,15 @@ function HubRound({ icon, title, onPress, tint }) {
       accessibilityLabel={title}
       style={styles.roundItem}
     >
-      <View style={[styles.round, { width: size, height: size, borderRadius: size / 2 }]}>
+      <View style={styles.round}>
         <SoftFill color={tint} level={2} />
-        <AppIcon name={icon} size={Math.round(size * 0.38)} color="#FFFFFF" />
+        <AppIcon name={icon} size={28} color="#FFFFFF" />
       </View>
       <Text style={styles.roundTitle} numberOfLines={1}>
         {title}
+      </Text>
+      <Text style={styles.roundNote} numberOfLines={1}>
+        {note}
       </Text>
     </PressTap>
   );
@@ -398,9 +441,6 @@ function HubRound({ icon, title, onPress, tint }) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  rowSkeleton: {
-    paddingTop: SPACE.sm,
-  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -519,60 +559,79 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // Bloc Planning : toute la largeur, et la hauteur laissée libre (entre 128 et 190).
-  rowWrap: {
-    flexGrow: 1,
-    maxHeight: 190,
-  },
-  rowMeasure: {
-    flexGrow: 1,
-  },
-  row: {
-    flexGrow: 1,
-    minHeight: 128,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.lg,
-    padding: SPACE.xl,
-    backgroundColor: 'rgba(255,255,255,0.05)',
+  // Bloc Planning : même écriture de titre que la carte Mix, la semaine dessous.
+  plan: {
     borderRadius: 28,
     overflow: 'hidden',
+    padding: SPACE.xl,
+    gap: SPACE.lg,
     boxShadow: SURFACE_HIGHLIGHT,
   },
-  rowIcon: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+  planHead: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    boxShadow: SURFACE_HIGHLIGHT,
+    justifyContent: 'space-between',
+    gap: SPACE.md,
   },
-  // flexGrow + flexShrink (jamais flex: 1, piège n°13) : le texte prend la place entre l'icône et la flèche.
-  rowText: {
-    flexGrow: 1,
-    flexShrink: 1,
-  },
-  rowTitle: {
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 23,
-    letterSpacing: -0.4,
+  // Police des titres : lineHeight à ×1,18 de la taille au moins (piège n°15).
+  planTitle: {
+    fontFamily: fonts.display,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: 0.5,
     color: '#FFFFFF',
+    includeFontPadding: false,
   },
-  rowSummary: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 15,
-    lineHeight: 21,
-    color: 'rgba(255,255,255,0.72)',
-    marginTop: SPACE.xs,
-  },
-  rowChevron: {
+  planSummary: {
+    flexShrink: 1,
     fontFamily: fonts.sansBold,
-    fontSize: 22,
-    color: 'rgba(255,255,255,0.45)',
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.66)',
+  },
+  planSkeleton: {
+    width: 96,
+  },
+  week: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  day: {
+    width: 34,
+    alignItems: 'center',
+    gap: SPACE.sm,
+    paddingVertical: SPACE.sm,
+    borderRadius: 17,
+  },
+  dayToday: {
+    backgroundColor: '#FFFFFF',
+  },
+  dayLetter: {
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.55)',
+  },
+  dayLetterToday: {
+    color: '#0A0A0A',
+  },
+  dayDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  dayDotFull: {
+    backgroundColor: '#FFFFFF',
+  },
+  dayDotToday: {
+    backgroundColor: '#FF5454',
   },
 
   // Les trois ronds : trois parts égales, chacun centré dans la sienne.
+  roundsArea: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingTop: SPACE.sm,
+  },
   rounds: {
     flexDirection: 'row',
   },
@@ -582,10 +641,11 @@ const styles = StyleSheet.create({
   },
   roundItem: {
     alignItems: 'center',
-    gap: SPACE.sm,
   },
   round: {
-    backgroundColor: 'rgba(255,255,255,0.08)',
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -593,7 +653,14 @@ const styles = StyleSheet.create({
   },
   roundTitle: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 16,
+    fontSize: 14,
     color: '#FFFFFF',
+    marginTop: SPACE.sm,
+  },
+  roundNote: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.55)',
+    marginTop: SPACE.xs,
   },
 });
