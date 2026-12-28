@@ -19,19 +19,10 @@ import { useTimers } from '../contexts/TimersContext';
 import useAmbiance from '../hooks/useAmbiance';
 import { haptic } from '../hooks/useHaptic';
 import { SoftFill } from '../components/common/SoftSurface';
-import { GAP_SIDE, GAP_STACK, SPACE } from '../lib/spacing';
+import { GAP_STACK, SPACE } from '../lib/spacing';
 import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
-import {
-  loadHistory,
-  computeTotals,
-  computeScopedTotals,
-  computeStreak,
-  streakRemainingDays,
-  historyReadStamp,
-  isHistoryStampFresh,
-} from '../lib/history';
 import { loadPlanning, todayKey } from '../lib/planning';
 import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDuration } from '../lib/mix-blocks';
 import { formatMixClock } from '../lib/formatters';
@@ -64,24 +55,13 @@ export default function Hub() {
   // seulement le verre doux des tuiles (`SoftFill`), sans bord dur.
   const { ambiance } = useAmbiance();
   const tileTint = ambiance ? ambiance.accent : undefined;
-  // `null` tant que rien n'est lu : les tuiles montrent un petit squelette au lieu
-  // d'afficher « Aucune séance » / « Rien de prévu » une fraction de seconde.
-  const [sessions, setSessions] = useState(null);
+  // `null` tant que rien n'est lu : la carte Planning montre un petit squelette au lieu
+  // d'afficher « Rien de prévu » une fraction de seconde.
   const [planning, setPlanning] = useState(null);
 
-  // L'historique n'est relu au retour sur le Menu que s'il a pu changer (lot 11, fluidité, 25/12/2026 ; lib/history.js).
-  const historyStampRef = useRef(null);
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
-      if (!isHistoryStampFresh(historyStampRef.current)) {
-        const stamp = historyReadStamp();
-        loadHistory().then((list) => {
-          if (cancelled) return;
-          historyStampRef.current = stamp;
-          setSessions(list.filter((s) => !s.pendingDelete));
-        });
-      }
       loadPlanning().then((p) => {
         if (!cancelled) setPlanning(p);
       });
@@ -107,7 +87,7 @@ export default function Hub() {
     games: React.createRef(),
   }).current;
   const [tipsOn, setTipsOn] = useState(false);
-  const dataReady = sessions !== null && planning !== null;
+  const dataReady = planning !== null;
 
   // Elles démarrent une fois les tuiles remplies (leur hauteur ne bouge plus) et
   // les animations d'entrée finies, jamais pendant un retour depuis une sous-page
@@ -176,20 +156,6 @@ export default function Hub() {
 
   const mixTimer = timers.find((t) => t.id === 'mix');
   const mixBg = mixTimer?.bgColors ?? FALLBACK_MIX_BG;
-
-  const historySummary = useMemo(() => {
-    if (sessions === null) return null;
-    if (sessions.length === 0) return 'Aucun chrono pour l\'instant';
-    // Du jour quand une séance a été faite aujourd'hui, sinon le cumul de toujours.
-    const today = computeScopedTotals(sessions, 'day');
-    const { count, timeLabel } = today.count > 0 ? today : computeTotals(sessions);
-    const streak = computeStreak(sessions);
-    const base = `${count} chrono${count > 1 ? 's' : ''}${today.count > 0 ? " aujourd'hui" : ''} · ${timeLabel}`;
-    if (streak < 2) return base;
-    const left = streakRemainingDays(sessions);
-    // Une idée par ligne : les phrases ne se coupent plus au milieu d'une expression.
-    return `${base}\n${streak} jours de suite\nil te reste ${left} j`;
-  }, [sessions]);
 
   // Le planning est libre pour tous (seul le lancement depuis lui est Premium).
   const planningSummary = useMemo(() => {
@@ -331,54 +297,33 @@ export default function Hub() {
             </View>
           </Reveal>
 
-          {/* ── Historique et Planning : deux tuiles ── */}
-          <View style={styles.tiles}>
-            <Reveal index={1} style={styles.tileWrap}>
-              <View ref={targets.history} collapsable={false} style={styles.tileMeasure}>
-                <HubTile
-                  icon="history"
-                  title="Mon historique"
-                  summary={historySummary}
-                  tint={tileTint}
-                  onPress={() => go('/history')}
-                />
+          {/* ── Planning : un bloc sur toute la largeur ── */}
+          <Reveal index={1}>
+            <View ref={targets.planning} collapsable={false}>
+              <HubRow
+                icon="calendar"
+                title="Mon planning"
+                summary={planningSummary}
+                tint={tileTint}
+                onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
+              />
+            </View>
+          </Reveal>
+
+          {/* ── Historique, Jeux, Maison : trois ronds sur la même ligne ── */}
+          <View style={styles.rounds}>
+            <Reveal index={2} style={styles.roundWrap}>
+              <View ref={targets.history} collapsable={false}>
+                <HubRound icon="history" title="Historique" tint={tileTint} onPress={() => go('/history')} />
               </View>
             </Reveal>
-            <Reveal index={2} style={styles.tileWrap}>
-              <View ref={targets.planning} collapsable={false} style={styles.tileMeasure}>
-                <HubTile
-                  icon="calendar"
-                  title="Mon planning"
-                  summary={planningSummary}
-                  tint={tileTint}
-                  onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
-                />
+            <Reveal index={3} style={styles.roundWrap}>
+              <View ref={targets.games} collapsable={false}>
+                <HubRound icon="puzzle" title="Jeux" tint={tileTint} onPress={() => go('/games')} />
               </View>
             </Reveal>
-            <Reveal index={3} style={styles.tileWrap}>
-              <View ref={targets.games} collapsable={false} style={styles.tileMeasure}>
-                <HubTile
-                  icon="puzzle"
-                  title="Jeux"
-                  summary="Fais du sport en t’amusant"
-                  tint={tileTint}
-                  compact
-                  onPress={() => go('/games')}
-                />
-              </View>
-            </Reveal>
-            <Reveal index={4} style={styles.tileWrap}>
-              <View style={styles.tileMeasure}>
-                <HubTile
-                  icon="home"
-                  title="Maison"
-                  summary="Sans matériel"
-                  tag="NOUVEAU"
-                  tint={tileTint}
-                  compact
-                  onPress={() => go('/maison')}
-                />
-              </View>
+            <Reveal index={4} style={styles.roundWrap}>
+              <HubRound icon="home" title="Maison" tint={tileTint} onPress={() => go('/maison')} />
             </Reveal>
           </View>
         </SoftScrollView>
@@ -390,10 +335,9 @@ export default function Hub() {
   );
 }
 
-// Tuile du menu en verre doux : un dégradé translucide (teinté par l'ambiance de saison quand il y en
-// a une) et un reflet d'un pixel, jamais de liseré dur. La flèche est en haut à droite, sur la ligne de
-// l'icône : elle ne peut plus recouvrir le résumé.
-function HubTile({ icon, title, summary, onPress, tint, compact = false, tag }) {
+// Verre doux : un dégradé translucide (teinté par l'ambiance de saison quand il y en a une) et un
+// reflet d'un pixel, jamais de liseré dur.
+function HubRow({ icon, title, summary, onPress, tint }) {
   return (
     <PressTap
       onPress={onPress}
@@ -401,41 +345,56 @@ function HubTile({ icon, title, summary, onPress, tint, compact = false, tag }) 
       quietRepeat
       tapScale={0.97}
       accessibilityLabel={title}
-      containerStyle={styles.tileContainer}
-      style={[styles.tile, compact ? styles.tileCompact : null]}
+      style={styles.row}
     >
       <SoftFill color={tint} level={2} />
-      <View style={styles.tileHead}>
-        <View style={styles.tileIcon}>
-          <AppIcon name={icon} size={26} color="#FFFFFF" />
-        </View>
-        <View style={styles.tileEnd}>
-          {tag ? <Text style={styles.tileTag}>{tag}</Text> : null}
-          <Text style={styles.tileChevron}>›</Text>
-        </View>
+      <View style={styles.rowIcon}>
+        <AppIcon name={icon} size={26} color="#FFFFFF" />
       </View>
-      <Text style={styles.tileTitle} numberOfLines={2}>
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        {summary == null ? (
+          <SkeletonGroup style={styles.rowSkeleton}>
+            <SkeletonBlock width="70%" height={11} radius={6} />
+          </SkeletonGroup>
+        ) : (
+          <Text style={styles.rowSummary} numberOfLines={2}>
+            {summary}
+          </Text>
+        )}
+      </View>
+      <Text style={styles.rowChevron}>›</Text>
+    </PressTap>
+  );
+}
+
+function HubRound({ icon, title, onPress, tint }) {
+  return (
+    <PressTap
+      onPress={onPress}
+      onHapticIn={haptic.light}
+      quietRepeat
+      tapScale={0.95}
+      accessibilityLabel={title}
+      style={styles.roundItem}
+    >
+      <View style={styles.round}>
+        <SoftFill color={tint} level={2} />
+        <AppIcon name={icon} size={30} color="#FFFFFF" />
+      </View>
+      <Text style={styles.roundTitle} numberOfLines={1}>
         {title}
       </Text>
-      {summary == null ? (
-        <SkeletonGroup style={styles.tileSkeleton}>
-          <SkeletonBlock width="92%" height={11} radius={6} />
-          <SkeletonBlock width="64%" height={11} radius={6} />
-        </SkeletonGroup>
-      ) : (
-        <Text style={styles.tileSummary} numberOfLines={4}>
-          {summary}
-        </Text>
-      )}
     </PressTap>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  tileSkeleton: {
-    gap: SPACE.sm,
-    paddingTop: SPACE.xs,
+  rowSkeleton: {
+    paddingTop: SPACE.sm,
   },
   topBar: {
     flexDirection: 'row',
@@ -554,48 +513,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // Tuiles : deux colonnes (écart de côté 12), qui passent l'une sous l'autre si la fenêtre est
-  // étroite (minWidth) plutôt que de s'écraser ; écart vertical entre rangées = blocs empilés (24).
-  tiles: {
+  // Bloc Planning : large et peu haut.
+  row: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: GAP_SIDE,
-    rowGap: GAP_STACK,
-  },
-  tileWrap: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    minWidth: 150,
-  },
-  tileCompact: {
-    minHeight: 0,
-  },
-  // Repère de mesure des bulles d'explication : une vue simple autour de la
-  // tuile, qui garde la hauteur de la rangée (flexGrow, jamais flex: 1).
-  tileMeasure: {
-    flexGrow: 1,
-  },
-  // Les deux tuiles d'une rangée ont la même hauteur, même si l'une des deux
-  // résume sur plus de lignes que l'autre.
-  tileContainer: {
-    flex: 1,
-  },
-  // Verre doux : pas de fond plein ni de contour, `SoftFill` est posé en premier enfant.
-  tile: {
-    flex: 1,
-    minHeight: 170,
+    alignItems: 'center',
+    gap: SPACE.md,
     padding: SPACE.lg,
     borderRadius: 24,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
   },
-  tileHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: SPACE.lg,
-  },
-  tileIcon: {
+  rowIcon: {
     width: 46,
     height: 46,
     borderRadius: 23,
@@ -604,33 +532,54 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     boxShadow: SURFACE_HIGHLIGHT,
   },
-  tileTitle: {
+  // flexGrow + flexShrink (jamais flex: 1, piège n°13) : le texte prend la place entre l'icône et la flèche.
+  rowText: {
+    flexGrow: 1,
+    flexShrink: 1,
+  },
+  rowTitle: {
     fontFamily: fonts.sansExtraBold,
     fontSize: 17,
     letterSpacing: -0.3,
     color: '#FFFFFF',
   },
-  tileSummary: {
+  rowSummary: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
     lineHeight: 18,
     color: 'rgba(255,255,255,0.68)',
-    marginTop: SPACE.sm,
+    marginTop: SPACE.xs,
   },
-  tileEnd: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.sm,
-  },
-  tileTag: {
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 10,
-    letterSpacing: 2,
-    color: '#8AC4FF',
-  },
-  tileChevron: {
+  rowChevron: {
     fontFamily: fonts.sansBold,
     fontSize: 22,
     color: 'rgba(255,255,255,0.45)',
+  },
+
+  // Les trois ronds : trois parts égales, chacun centré dans la sienne.
+  rounds: {
+    flexDirection: 'row',
+  },
+  roundWrap: {
+    flexGrow: 1,
+    flexBasis: 0,
+  },
+  roundItem: {
+    alignItems: 'center',
+    gap: SPACE.sm,
+  },
+  round: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: SURFACE_HIGHLIGHT,
+  },
+  roundTitle: {
+    fontFamily: fonts.sansSemibold,
+    fontSize: 13,
+    color: '#FFFFFF',
   },
 });
