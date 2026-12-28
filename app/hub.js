@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -298,8 +298,9 @@ export default function Hub() {
           </Reveal>
 
           {/* ── Planning : un bloc sur toute la largeur ── */}
-          <Reveal index={1}>
-            <View ref={targets.planning} collapsable={false}>
+          {/* Il prend la place libre de l'écran (jusqu'à un plafond) : pas de vide sous les ronds. */}
+          <Reveal index={1} style={styles.rowWrap}>
+            <View ref={targets.planning} collapsable={false} style={styles.rowMeasure}>
               <HubRow
                 icon="calendar"
                 title="Mon planning"
@@ -345,11 +346,12 @@ function HubRow({ icon, title, summary, onPress, tint }) {
       quietRepeat
       tapScale={0.97}
       accessibilityLabel={title}
+      containerStyle={styles.rowMeasure}
       style={styles.row}
     >
       <SoftFill color={tint} level={2} />
       <View style={styles.rowIcon}>
-        <AppIcon name={icon} size={26} color="#FFFFFF" />
+        <AppIcon name={icon} size={34} color="#FFFFFF" />
       </View>
       <View style={styles.rowText}>
         <Text style={styles.rowTitle} numberOfLines={1}>
@@ -371,6 +373,9 @@ function HubRow({ icon, title, summary, onPress, tint }) {
 }
 
 function HubRound({ icon, title, onPress, tint }) {
+  // Trois ronds sur la largeur : aussi grands que l'écran le permet (marges 24, écarts 12), 112 au plus.
+  const { width } = useWindowDimensions();
+  const size = Math.min(112, Math.floor((width - SPACE.xl * 2 - SPACE.md * 2) / 3));
   return (
     <PressTap
       onPress={onPress}
@@ -380,9 +385,9 @@ function HubRound({ icon, title, onPress, tint }) {
       accessibilityLabel={title}
       style={styles.roundItem}
     >
-      <View style={styles.round}>
+      <View style={[styles.round, { width: size, height: size, borderRadius: size / 2 }]}>
         <SoftFill color={tint} level={2} />
-        <AppIcon name={icon} size={30} color="#FFFFFF" />
+        <AppIcon name={icon} size={Math.round(size * 0.38)} color="#FFFFFF" />
       </View>
       <Text style={styles.roundTitle} numberOfLines={1}>
         {title}
@@ -416,6 +421,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.xl,
     paddingBottom: LIST_BOTTOM_PAD,
     gap: GAP_STACK,
+    flexGrow: 1,
   },
 
   // Carte MIX — overflow hidden pour que le filigrane de l'anneau soit découpé aux coins arrondis.
@@ -513,20 +519,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // Bloc Planning : large et peu haut.
+  // Bloc Planning : toute la largeur, et la hauteur laissée libre (entre 128 et 190).
+  rowWrap: {
+    flexGrow: 1,
+    maxHeight: 190,
+  },
+  rowMeasure: {
+    flexGrow: 1,
+  },
   row: {
+    flexGrow: 1,
+    minHeight: 128,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACE.md,
-    padding: SPACE.lg,
-    borderRadius: 24,
+    gap: SPACE.lg,
+    padding: SPACE.xl,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: 28,
     overflow: 'hidden',
     boxShadow: SURFACE_HIGHLIGHT,
   },
   rowIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 66,
+    height: 66,
+    borderRadius: 33,
     backgroundColor: 'rgba(255,255,255,0.10)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -539,15 +555,15 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 17,
-    letterSpacing: -0.3,
+    fontSize: 23,
+    letterSpacing: -0.4,
     color: '#FFFFFF',
   },
   rowSummary: {
     fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    lineHeight: 18,
-    color: 'rgba(255,255,255,0.68)',
+    fontSize: 15,
+    lineHeight: 21,
+    color: 'rgba(255,255,255,0.72)',
     marginTop: SPACE.xs,
   },
   rowChevron: {
@@ -569,17 +585,15 @@ const styles = StyleSheet.create({
     gap: SPACE.sm,
   },
   round: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: SURFACE_HIGHLIGHT,
   },
   roundTitle: {
-    fontFamily: fonts.sansSemibold,
-    fontSize: 13,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 16,
     color: '#FFFFFF',
   },
 });
