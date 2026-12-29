@@ -293,6 +293,10 @@ function MixBuilder() {
     markMixTutorialSeen();
   }, []);
 
+  // Bords doux de la liste des blocs : ils suivent le défilement (components/common/SoftScroll.js).
+  // Un hook : il doit rester AVANT le `return` du squelette (sinon plantage à l'ouverture).
+  const softList = useSoftEdges(SOFT_EDGE);
+
   if (!draft) {
     return (
       <GradientBackground colors={[ACCENT, '#0A0A0A', '#000000']} ambient textMode="light">
@@ -313,8 +317,6 @@ function MixBuilder() {
   // déplacement d'un bloc — PAS quand on règle un bloc. Passé en `extraData` à la
   // liste, il met à jour les numéros de lignes sans refaire les lignes inchangées.
   const blocksOrderSig = draft.blocks.map((b) => b.id).join('|');
-  // Bords doux de la liste des blocs : ils suivent le défilement (components/common/SoftScroll.js).
-  const softList = useSoftEdges(SOFT_EDGE);
 
   const totalSec = getMixTotalDuration(draft.blocks);
   const totalIsEstimate = hasEstimatedDuration(draft.blocks);
