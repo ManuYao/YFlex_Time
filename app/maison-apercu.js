@@ -31,6 +31,7 @@ import {
   HOME_PAGE,
   HOME_REST_SECONDS,
   buildHomeSession,
+  cycleTarget,
   estimateHomeSeconds,
   getZone,
   nextHomeFormat,
@@ -44,6 +45,7 @@ import {
   selectionKey,
   selectionSlots,
   shortTarget,
+  spreadTarget,
   targetLabel,
   variationTurn,
   writePicks,
@@ -144,8 +146,16 @@ export default function MaisonApercu() {
     setDraft((current) => (current && !current.some(Boolean) ? null : current));
     setEditing(false);
   }, []);
-  // Deux zones : on explique l'ordre du jour, ou on dit que c'est celui de la personne.
-  const proposed = !slots.some(Boolean) || samePicks(slots, base);
+  // Toucher un chiffre : la série change ; le maintenir : il passe sur toutes les séries de l'exercice.
+  const tapTarget = (id, k) => changeSlots(cycleTarget(slots, id, k, session.turns));
+  const holdTarget = (id, k) => {
+    haptic.success();
+    changeSlots(spreadTarget(slots, id, k));
+  };
+  // Deux zones : on explique l'ordre du jour, ou on dit que c'est celui de la personne. Changer un
+  // chiffre ne change pas l'ordre.
+  const sameOrder = (a, b) => a.map((x) => x?.id).join() === b.map((x) => x?.id).join();
+  const proposed = !slots.some(Boolean) || sameOrder(slots, base);
   const line =
     session.zones.length > 1
       ? orderLine([...new Set(session.items.map((item) => item.zone))], order, proposed)
@@ -160,7 +170,7 @@ export default function MaisonApercu() {
 
   // Les cases des séries se partagent la largeur disponible à côté du personnage.
   const pillGap = session.turns > 4 ? 4 : 6;
-  const textW = screenW - SPACE.xl * 2 - 14 - 72 - SPACE.md * 2;
+  const textW = screenW - SPACE.xl * 2 - 14 - 72 - SPACE.md * 2 - (tours ? LOOP_W + 6 : 0);
   const pillW = Math.max(24, Math.min(42, Math.floor((textW - (session.turns - 1) * pillGap) / session.turns)));
   // Au-delà de 4 exercices, les lignes se serrent.
   const rowH = session.items.length > 4 ? 56 : ROW_H;
@@ -251,23 +261,33 @@ export default function MaisonApercu() {
                             <Text style={[styles.rank, { color: zone.color }]}>{i + 1}</Text>
                             <ExerciseFigure id={item.id} width={72} height={rowH - 14} label="" />
                             <View style={styles.rowText}>
-                              <Text style={styles.name} numberOfLines={2}>
+                              <Text style={styles.name} numberOfLines={rowH < ROW_H ? 1 : 2}>
                                 {item.name}
                               </Text>
-                              {tours ? (
-                                <Text style={styles.target}>{targetLabel(item)}</Text>
-                              ) : (
-                                <View style={[styles.pills, { gap: pillGap }]} accessibilityLabel={`${session.turns} séries de ${targetLabel(item)}`}>
-                                  {Array.from({ length: session.turns }, (_, s) => (
-                                    // Couleur #RRGGBB + 2 chiffres d'opacité.
-                                    <View key={s} style={[styles.pill, { width: pillW, backgroundColor: `${zone.color}29` }]}>
+                              <View style={[styles.pills, { gap: pillGap }]}>
+                                {Array.from({ length: session.turns }, (_, s) => {
+                                  const one = { ...item, target: item.perSet?.[s] ?? item.target };
+                                  return (
+                                    <PressTap
+                                      key={s}
+                                      onPress={() => tapTarget(item.id, s)}
+                                      onLongPress={() => holdTarget(item.id, s)}
+                                      onHapticIn={haptic.selection}
+                                      quietRepeat={false}
+                                      tapScale={0.9}
+                                      hitSlop={{ top: 8, bottom: 8, left: pillGap / 2, right: pillGap / 2 }}
+                                      accessibilityRole="button"
+                                      accessibilityLabel={`${item.name}, ${tours ? 'tour' : 'série'} ${s + 1} : ${targetLabel(one)}. Toucher pour changer, maintenir pour mettre partout`}
+                                      // Couleur #RRGGBB + 2 chiffres d'opacité.
+                                      style={[styles.pill, { width: pillW, backgroundColor: `${zone.color}29` }]}
+                                    >
                                       <Text style={[styles.pillText, { color: zone.text }]} numberOfLines={1}>
-                                        {shortTarget(item)}
+                                        {shortTarget(one)}
                                       </Text>
-                                    </View>
-                                  ))}
-                                </View>
-                              )}
+                                    </PressTap>
+                                  );
+                                })}
+                              </View>
                             </View>
                           </View>
                         );
@@ -276,7 +296,8 @@ export default function MaisonApercu() {
                         <LoopMark height={listH} rowH={rowH} turns={session.turns} label={turnsLabel} onPress={addTurn} />
                       ) : null}
                     </View>
-                    <Text style={styles.restLine}>{REST_LINE[session.format]}</Text>
+                    <Text style={styles.restLine}>Touche un chiffre pour le changer, maintiens-le pour le mettre partout.</Text>
+                    <Text style={styles.restNext}>{REST_LINE[session.format]}</Text>
                   </Reveal>
 
                   <Reveal index={3} style={styles.change}>
@@ -405,9 +426,8 @@ const styles = StyleSheet.create({
   rank: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, width: 14, includeFontPadding: false },
   rowText: { flex: 1, minWidth: 0, gap: 4 },
   name: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 19, color: '#FFFFFF' },
-  target: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 17, color: '#B4B4BE' },
   pills: { flexDirection: 'row' },
-  pill: { height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  pill: { height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   pillText: { fontFamily: fonts.display, fontSize: 18, lineHeight: 26, includeFontPadding: false },
   loop: { position: 'absolute', top: 0, right: 0, width: LOOP_W },
   loopSpot: { position: 'absolute', right: -8, width: 48 },
@@ -416,5 +436,6 @@ const styles = StyleSheet.create({
   loopNumber: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38, color: '#FFFFFF', includeFontPadding: false, textAlign: 'center' },
   loopWord: { fontFamily: fonts.sansExtraBold, fontSize: 13, lineHeight: 15, color: '#B4B4BE' },
   restLine: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 19, color: '#B4B4BE', marginTop: SPACE.md },
+  restNext: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 19, color: '#B4B4BE', marginTop: SPACE.xs },
   actions: { paddingHorizontal: SIDE_GAP, paddingTop: SPACE.sm, paddingBottom: BOTTOM_GAP },
 });
