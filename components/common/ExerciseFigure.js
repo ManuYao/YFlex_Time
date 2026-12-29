@@ -12,6 +12,7 @@ import { HOME_PAGE } from '../../lib/homeWorkoutShape';
  *   - `playing`    : le personnage bouge. ABSENT = image fixe (vignettes : le moment fort), sans lecteur vidéo.
  *                    Faux avant le départ = position de départ ; faux en cours = arrêt sur image ;
  *   - `restartKey` : change quand l'exercice repart de zéro ;
+ *   - `mirrored`   : le personnage est retourné (l'autre côté d'un exercice filmé d'un seul côté) ;
  *   - `width`, `height` : la place disponible ; le personnage y est cadré au plus grand.
  * Le compte des répétitions reste à l'écran de séance (horloge), jamais ici.
  *
@@ -32,6 +33,16 @@ const FRAMES = {
   'pompes-poings': [0.06, 0.94, 0.26, 0.73],
   'push-up-diamant': [0.06, 0.94, 0.3, 0.7],
   'pompes-tempo': [0.06, 0.94, 0.28, 0.71],
+  'cercles-bras': [0.06, 0.94, 0.07, 0.93],
+  'pike-genoux-plies': [0.06, 0.94, 0.16, 0.84],
+  'plank-epaules-genoux': [0.06, 0.94, 0.19, 0.81],
+  oiseau: [0.06, 0.94, 0.28, 0.72],
+  'plank-bras-genoux': [0.06, 0.94, 0.29, 0.71],
+  'gainage-lateral-genoux': [0.06, 0.94, 0.16, 0.84],
+  'plank-epaules': [0.06, 0.94, 0.23, 0.77],
+  'plank-bras': [0.06, 0.94, 0.32, 0.68],
+  'gainage-lateral': [0.06, 0.94, 0.25, 0.75],
+  pike: [0.06, 0.94, 0.13, 0.87],
   'air-squat': [0.28, 0.72, 0.06, 0.94],
   fentes: [0.22, 0.78, 0.06, 0.94],
   'squats-sumo': [0.28, 0.72, 0.06, 0.94],
@@ -68,8 +79,9 @@ const FEATHER = '5%';
 const PAGE_CLEAR = `${HOME_PAGE}00`;
 
 // Taille et position de l'image carrée pour que le personnage remplisse au mieux la place.
-export const frameFigure = (id, width, height) => {
-  const [x0, x1, y0, y1] = FRAMES[id] || FULL_FRAME;
+export const frameFigure = (id, width, height, mirrored = false) => {
+  const [left, right, y0, y1] = FRAMES[id] || FULL_FRAME;
+  const [x0, x1] = mirrored ? [1 - right, 1 - left] : [left, right];
   const side = Math.min(width / (x1 - x0 + AIR_X), height / (y1 - y0 + AIR_Y));
   return {
     width: side,
@@ -89,6 +101,16 @@ const STILLS = {
   'pompes-poings': require('../../assets/maison/pompes-poings.webp'),
   'push-up-diamant': require('../../assets/maison/push-up-diamant.webp'),
   'pompes-tempo': require('../../assets/maison/pompes-tempo.webp'),
+  'cercles-bras': require('../../assets/maison/cercles-bras.webp'),
+  'pike-genoux-plies': require('../../assets/maison/pike-genoux-plies.webp'),
+  'plank-epaules-genoux': require('../../assets/maison/plank-epaules-genoux.webp'),
+  oiseau: require('../../assets/maison/oiseau.webp'),
+  'plank-bras-genoux': require('../../assets/maison/plank-bras-genoux.webp'),
+  'gainage-lateral-genoux': require('../../assets/maison/gainage-lateral-genoux.webp'),
+  'plank-epaules': require('../../assets/maison/plank-epaules.webp'),
+  'plank-bras': require('../../assets/maison/plank-bras.webp'),
+  'gainage-lateral': require('../../assets/maison/gainage-lateral.webp'),
+  pike: require('../../assets/maison/pike.webp'),
   'air-squat': require('../../assets/maison/air-squat.webp'),
   fentes: require('../../assets/maison/fentes.webp'),
   'squats-sumo': require('../../assets/maison/squats-sumo.webp'),
@@ -127,6 +149,16 @@ const PEAKS = {
   'pompes-poings': require('../../assets/maison/fort/pompes-poings.webp'),
   'push-up-diamant': require('../../assets/maison/fort/push-up-diamant.webp'),
   'pompes-tempo': require('../../assets/maison/fort/pompes-tempo.webp'),
+  'cercles-bras': require('../../assets/maison/fort/cercles-bras.webp'),
+  'pike-genoux-plies': require('../../assets/maison/fort/pike-genoux-plies.webp'),
+  'plank-epaules-genoux': require('../../assets/maison/fort/plank-epaules-genoux.webp'),
+  oiseau: require('../../assets/maison/fort/oiseau.webp'),
+  'plank-bras-genoux': require('../../assets/maison/fort/plank-bras-genoux.webp'),
+  'gainage-lateral-genoux': require('../../assets/maison/fort/gainage-lateral-genoux.webp'),
+  'plank-epaules': require('../../assets/maison/fort/plank-epaules.webp'),
+  'plank-bras': require('../../assets/maison/fort/plank-bras.webp'),
+  'gainage-lateral': require('../../assets/maison/fort/gainage-lateral.webp'),
+  pike: require('../../assets/maison/fort/pike.webp'),
   'air-squat': require('../../assets/maison/fort/air-squat.webp'),
   fentes: require('../../assets/maison/fort/fentes.webp'),
   'squats-sumo': require('../../assets/maison/fort/squats-sumo.webp'),
@@ -163,6 +195,16 @@ const VIDEOS = {
   'pompes-poings': require('../../assets/maison/video/pompes-poings.mp4'),
   'push-up-diamant': require('../../assets/maison/video/push-up-diamant.mp4'),
   'pompes-tempo': require('../../assets/maison/video/pompes-tempo.mp4'),
+  'cercles-bras': require('../../assets/maison/video/cercles-bras.mp4'),
+  'pike-genoux-plies': require('../../assets/maison/video/pike-genoux-plies.mp4'),
+  'plank-epaules-genoux': require('../../assets/maison/video/plank-epaules-genoux.mp4'),
+  oiseau: require('../../assets/maison/video/oiseau.mp4'),
+  'plank-bras-genoux': require('../../assets/maison/video/plank-bras-genoux.mp4'),
+  'gainage-lateral-genoux': require('../../assets/maison/video/gainage-lateral-genoux.mp4'),
+  'plank-epaules': require('../../assets/maison/video/plank-epaules.mp4'),
+  'plank-bras': require('../../assets/maison/video/plank-bras.mp4'),
+  'gainage-lateral': require('../../assets/maison/video/gainage-lateral.mp4'),
+  pike: require('../../assets/maison/video/pike.mp4'),
   'air-squat': require('../../assets/maison/video/air-squat.mp4'),
   fentes: require('../../assets/maison/video/fentes.mp4'),
   'squats-sumo': require('../../assets/maison/video/squats-sumo.mp4'),
@@ -191,7 +233,7 @@ const VIDEOS = {
 
 export const exerciseImage = (id) => STILLS[id] || null;
 
-export default function ExerciseFigure({ id, width, height, label, playing, restartKey }) {
+export default function ExerciseFigure({ id, width, height, label, playing, restartKey, mirrored }) {
   const still = exerciseImage(id);
   const ready = still && width > 0 && height > 0;
   const animated = playing !== undefined && VIDEOS[id];
@@ -199,7 +241,11 @@ export default function ExerciseFigure({ id, width, height, label, playing, rest
   return (
     <View style={[styles.box, { width, height }]}>
       {ready ? (
-        <View style={[styles.frame, frameFigure(id, width, height)]} accessible accessibilityLabel={label}>
+        <View
+          style={[styles.frame, frameFigure(id, width, height, mirrored), mirrored && styles.mirrored]}
+          accessible
+          accessibilityLabel={label}
+        >
           {animated ? (
             <Loop source={VIDEOS[id]} still={still} playing={playing} restartKey={restartKey} />
           ) : (
@@ -274,6 +320,7 @@ function Feather() {
 const styles = StyleSheet.create({
   box: { overflow: 'hidden' },
   frame: { position: 'absolute' },
+  mirrored: { transform: [{ scaleX: -1 }] },
   fill: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   featherTop: { position: 'absolute', top: 0, left: 0, right: 0, height: FEATHER },
   featherBottom: { position: 'absolute', bottom: 0, left: 0, right: 0, height: FEATHER },
