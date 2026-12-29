@@ -570,7 +570,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
     showToast({ text: "Mets l'application à jour pour voir cette séance.", icon: 'home' });
   };
 
-  // Enregistrer une séance Maison : elle se retrouve dans « Maison ».
+  // Enregistrer une séance Maison : elle se retrouve dans « Mes mix » (volet Maison) et dans la page Maison.
   const handleSaveHome = async (item) => {
     const shared = sanitizeHomePayload(item.payload);
     if (!shared) return unreadableHome();
@@ -586,7 +586,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
     }
     haptic.success();
     setSavedHome(await loadSavedHome());
-    showToast({ text: 'Enregistrée : tu la retrouves dans Maison.', icon: 'check' });
+    showToast({ text: 'Enregistrée : tu la retrouves dans Mes mix.', icon: 'check' });
   };
 
   // « Tester » une séance Maison : toujours la page Maison, jamais le constructeur de mix.
