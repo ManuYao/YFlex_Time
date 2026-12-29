@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
@@ -24,6 +24,7 @@ import {
   zoneFills,
   zonesMessage,
 } from '../lib/homeWorkoutShape';
+import { loadHomeCatalog, syncHomeCatalog } from '../lib/homeCatalog';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
 import { BOTTOM_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
@@ -50,6 +51,20 @@ export default function Maison() {
   // Poignée stable : les silhouettes (mémoïsées) ne se redessinent que quand les couleurs changent.
   const zonesRef = useRef(zones);
   zonesRef.current = zones;
+
+  // Les exercices du catalogue en ligne : d'abord ceux déjà téléchargés, puis les nouveaux quand ils
+  // arrivent, seulement tant qu'on est sur cet écran (rien ne change pendant qu'on choisit plus loin).
+  const [, setCatalogStamp] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      let here = true;
+      const refresh = () => loadHomeCatalog().then(() => here && setCatalogStamp((n) => n + 1));
+      refresh().then(syncHomeCatalog).then((changed) => changed && here && refresh());
+      return () => {
+        here = false;
+      };
+    }, [])
+  );
 
   const apply = useCallback((touched) => {
     const next = toggleZone(zonesRef.current, touched);

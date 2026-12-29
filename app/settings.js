@@ -348,6 +348,8 @@ export default function Settings() {
         'flexTimer_bodyWeight',
         // Exercices choisis pour la séance Maison (lib/homeSelection.js) : locaux.
         'flexTimer_homeSelection',
+        // Liste des exercices venus du catalogue en ligne (lib/homeCatalog.js) : se retélécharge.
+        'flexTimer_homeCatalog',
         // Charge maximale (lib/maxLoad.js) : locale, effacée avec le reste.
         'flexTimer_maxLoad',
         // Journal des charges (lib/loadJournal.js) : local, effacé avec le reste.

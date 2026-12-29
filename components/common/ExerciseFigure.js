@@ -3,7 +3,7 @@ import { Image, View, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { VideoView, useVideoPlayer } from 'expo-video';
 
-import { HOME_PAGE } from '../../lib/homeWorkoutShape';
+import { EXERCISES, HOME_PAGE } from '../../lib/homeWorkoutShape';
 
 /**
  * ExerciseFigure — le personnage d'un exercice (séance Maison, version 23).
@@ -18,6 +18,7 @@ import { HOME_PAGE } from '../../lib/homeWorkoutShape';
  * La vidéo est muette et ne prend pas le son du téléphone : la musique de la personne continue.
  * La page autour doit avoir la couleur du fond des images (HOME_PAGE) : aucun rectangle visible.
  * Images et vidéos : E:\ftb\maison\scripts\videos-app.js (l'image est la première image de la vidéo).
+ * Un exercice venu du catalogue en ligne (lib/homeCatalog.js) porte les siennes : `media` et `frame`.
  */
 
 // Boîte occupée par le personnage pendant toute sa boucle : [x0, x1, y0, y1], fractions de l'image
@@ -79,7 +80,7 @@ const PAGE_CLEAR = `${HOME_PAGE}00`;
 
 // Taille et position de l'image carrée pour que le personnage remplisse au mieux la place.
 export const frameFigure = (id, width, height) => {
-  const [x0, x1, y0, y1] = FRAMES[id] || FULL_FRAME;
+  const [x0, x1, y0, y1] = FRAMES[id] || EXERCISES[id]?.frame || FULL_FRAME;
   const side = Math.min(width / (x1 - x0 + AIR_X), height / (y1 - y0 + AIR_Y));
   return {
     width: side,
@@ -229,21 +230,23 @@ const VIDEOS = {
   'montees-genoux': require('../../assets/maison/video/montees-genoux.mp4'),
 };
 
-export const exerciseImage = (id) => STILLS[id] || null;
+const downloaded = (id) => EXERCISES[id]?.media;
+export const exerciseImage = (id) => STILLS[id] || downloaded(id)?.still || null;
 
 export default function ExerciseFigure({ id, width, height, label, playing, restartKey }) {
   const still = exerciseImage(id);
   const ready = still && width > 0 && height > 0;
-  const animated = playing !== undefined && VIDEOS[id];
+  const video = VIDEOS[id] || downloaded(id)?.video;
+  const animated = playing !== undefined && video;
 
   return (
     <View style={[styles.box, { width, height }]}>
       {ready ? (
         <View style={[styles.frame, frameFigure(id, width, height)]} accessible accessibilityLabel={label}>
           {animated ? (
-            <Loop source={VIDEOS[id]} still={still} playing={playing} restartKey={restartKey} />
+            <Loop source={video} still={still} playing={playing} restartKey={restartKey} />
           ) : (
-            <Image source={PEAKS[id] || still} style={styles.fill} resizeMode="contain" fadeDuration={0} />
+            <Image source={PEAKS[id] || downloaded(id)?.peak || still} style={styles.fill} resizeMode="contain" fadeDuration={0} />
           )}
         </View>
       ) : null}

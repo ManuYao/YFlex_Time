@@ -50,6 +50,7 @@ const SECTIONS = [
     heading: 'Connexions techniques',
     paragraphs: [
       "Pour fonctionner, l'application contacte Expo (pour recevoir les mises à jour) et un fichier public hébergé sur GitHub (pour les messages de maintenance et la version minimale). Ces échanges contiennent des informations techniques (version de l'application, plateforme) et l'adresse IP de ton téléphone, comme toute connexion internet. Aucune donnée personnelle de l'application n'y est jointe.",
+      "Quand tu ouvres la partie Maison, l'application contacte aussi Supabase, avec ou sans compte, pour voir s'il y a de nouveaux exercices et les télécharger. Là aussi, seules les informations techniques et l'adresse IP de la connexion sont transmises.",
     ],
   },
   {
@@ -79,7 +80,7 @@ export default function Privacy() {
   return (
     <LegalScreen
       title="Politique de confidentialité"
-      updatedAt="8 décembre 2026 · version bêta"
+      updatedAt="29 décembre 2026 · version bêta"
       sections={SECTIONS}
     />
   );
