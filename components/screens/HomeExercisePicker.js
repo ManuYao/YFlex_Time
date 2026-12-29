@@ -13,11 +13,13 @@ import {
   CATALOG,
   EXERCISES,
   HOME_MAX_EXERCISES,
+  PROPOSED_TITLE,
   bumpExercise,
   catalogTarget,
   dropExercise,
   getZone,
   pickExercise,
+  pickerSections,
   samePicks,
   targetLabel,
   shortTarget,
@@ -41,8 +43,8 @@ const FREE_SPOT = 'Place libre : touche un autre exercice.';
 
 /**
  * « Tes exercices » (maquette validée le 29/12/2026) : en haut les cases de la séance, dessous tous les
- * exercices des zones choisies, du plus facile au plus dur. Remplacer et retirer sont gratuits ;
- * ajouter une case est Premium.
+ * exercices des zones choisies : la proposition de l'application d'abord, puis le reste par famille
+ * (pickerSections). Remplacer et retirer sont gratuits ; ajouter une case est Premium.
  *
  *  - zones / level  : le choix de la séance ;
  *  - slots          : les cases ({ id, t } ou null = place libre) ; `base` = la proposition ;
@@ -87,18 +89,15 @@ export default function HomeExercisePicker({ zones, level, slots, base, order, p
   const columnW = Math.floor((screenW - EDGE * 2 - COLUMN_GAP) / 2);
   const picW = columnW - (CARD_BORDER + CARD_PAD) * 2;
 
-  // Une zone : deux colonnes. Deux zones : une colonne chacune, avec son nom.
-  const columns =
-    zones.length === 1
-      ? [0, 1].map((k) => ({ key: k, zone: null, ids: CATALOG[zones[0]].map(([id]) => id).filter((_, i) => i % 2 === k) }))
-      : zones.map((z) => ({ key: z, zone: getZone(z), ids: CATALOG[z].map(([id]) => id) }));
+  // Une zone : les cartes par deux sous chaque rubrique. Deux zones : une colonne chacune, avec son nom.
+  const twoZones = zones.length > 1;
 
   const card = (id) => {
     const picked = slots.find((s) => s?.id === id);
     const zone = getZone(EXERCISES[id].zone);
     const item = { id, ...EXERCISES[id], target: picked ? picked.t : catalogTarget(id, level) };
     return (
-      <View key={id} style={[styles.card, { borderColor: picked ? zone.color : 'rgba(255,255,255,0.1)' }]}>
+      <View key={id} style={[styles.card, { width: columnW, borderColor: picked ? zone.color : 'rgba(255,255,255,0.1)' }]}>
         <PressTap
           onPress={() => (picked ? drop(id) : take(id))}
           onHapticIn={haptic.selection}
@@ -148,6 +147,19 @@ export default function HomeExercisePicker({ zones, level, slots, base, order, p
       </View>
     );
   };
+
+  const sections = (zoneId) =>
+    pickerSections(zoneId, base).map((section) => (
+      <View key={section.title} style={styles.section}>
+        <Text
+          style={[styles.sectionTitle, section.title === PROPOSED_TITLE && { color: getZone(zoneId).text }]}
+          numberOfLines={2}
+        >
+          {section.title}
+        </Text>
+        <View style={styles.grid}>{section.ids.map(card)}</View>
+      </View>
+    ));
 
   return (
     <>
@@ -223,20 +235,20 @@ export default function HomeExercisePicker({ zones, level, slots, base, order, p
       <SoftScrollView
         fadingEdgeLength={SOFT_EDGE}
         style={styles.scroll}
-        contentContainerStyle={styles.columns}
+        contentContainerStyle={[styles.list, twoZones && styles.columns]}
         showsVerticalScrollIndicator={false}
         overScrollMode="never"
       >
-        {columns.map((column) => (
-          <View key={column.key} style={[styles.column, { width: columnW }]}>
-            {column.zone ? (
-              <Text style={[styles.columnTitle, { color: column.zone.text }]}>
-                {column.zone.short} <Text style={styles.columnCount}>{column.ids.length}</Text>
-              </Text>
-            ) : null}
-            {column.ids.map(card)}
-          </View>
-        ))}
+        {twoZones
+          ? zones.map((z) => (
+              <View key={z} style={[styles.column, { width: columnW }]}>
+                <Text style={[styles.columnTitle, { color: getZone(z).text }]}>
+                  {getZone(z).short} <Text style={styles.columnCount}>{CATALOG[z].length}</Text>
+                </Text>
+                {sections(z)}
+              </View>
+            ))
+          : sections(zones[0])}
       </SoftScrollView>
 
       <View style={styles.actions}>
@@ -287,10 +299,14 @@ const styles = StyleSheet.create({
   action: { height: 44, justifyContent: 'center', paddingHorizontal: 4 },
   actionText: { fontFamily: fonts.sansExtraBold, fontSize: 13, color: '#FFFFFF', textDecorationLine: 'underline' },
   scroll: { flex: 1 },
-  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: COLUMN_GAP, paddingHorizontal: EDGE, paddingTop: SPACE.md, paddingBottom: SPACE.xl },
-  column: { gap: 10 },
+  list: { gap: SPACE.lg, paddingHorizontal: EDGE, paddingTop: SPACE.md, paddingBottom: SPACE.xl },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: COLUMN_GAP },
+  column: { gap: SPACE.lg },
   columnTitle: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 20 },
   columnCount: { color: '#9C9CA6' },
+  section: { gap: 10 },
+  sectionTitle: { fontFamily: fonts.sansExtraBold, fontSize: 13, lineHeight: 18, color: '#B4B4BE' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, columnGap: COLUMN_GAP },
   card: { borderRadius: 20, borderWidth: CARD_BORDER },
   cardTop: { padding: CARD_PAD },
   cardName: { fontFamily: fonts.sansExtraBold, fontSize: 14, lineHeight: 18, color: '#FFFFFF', marginTop: 4 },
