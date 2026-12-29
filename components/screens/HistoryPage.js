@@ -722,7 +722,8 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
           <Text style={styles.rowDurationValue}>
             {formatClock(session.durationSeconds || 0)}
           </Text>
-          <Text style={styles.rowDurationLabel}>min</Text>
+          {/* Au-delà d'une heure le chiffre porte déjà son « h » : jamais « 1h07 min ». */}
+          <Text style={styles.rowDurationLabel}>{Math.round(session.durationSeconds || 0) >= 3600 ? 'durée' : 'min'}</Text>
         </View>
 
         <Svg width={8} height={12} viewBox="0 0 8 12" fill="none">

@@ -3,7 +3,7 @@ import { AppState, BackHandler, StyleSheet, Text, View, useWindowDimensions } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { ReduceMotion, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
@@ -39,7 +39,7 @@ import { cutVoice, releaseVoiceSoon, speakPhone, stopVoiceCoach } from '../lib/v
 import { useSettings } from '../contexts/SettingsContext';
 import { getCachedPremium } from '../lib/premium';
 import { recordHomeSession } from '../lib/homeHistory';
-import { formatClock } from '../lib/formatters';
+import { formatBigSeconds, formatClock, formatSpan } from '../lib/formatters';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
 import { BOTTOM_GAP, PAIR_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
@@ -59,9 +59,9 @@ const MIN_WORK_MS = 1000;
 const RING_OFF = 'rgba(255,255,255,0.16)';
 const SEG_OFF = 'rgba(255,255,255,0.2)';
 // La confirmation verte de fin de séance : arrivée, temps affiché, départ (ms).
-const SAVED_IN_MS = 600;
-const SAVED_HOLD_MS = 3000;
-const SAVED_OUT_MS = 700;
+const SAVED_IN_MS = 900;
+const SAVED_HOLD_MS = 5000;
+const SAVED_OUT_MS = 1100;
 
 /**
  * La séance Maison : prépare-toi → série → repos → … → terminé, en tournées ou en séries
@@ -320,7 +320,11 @@ export default function MaisonSeance() {
   const reps = working ? repsAt(item, ms) : 0;
   const timed = item.kind === 'time';
   const total = working ? workMs(item) : restTotalMs;
-  const big = working ? (timed ? secondsLeft(total, ms) : reps) : secondsLeft(total, ms);
+  // Un temps (exercice tenu, repos, départ) s'écrit « 1:29 » à partir d'une minute.
+  const left = secondsLeft(total, ms);
+  const clockRing = (timed || !working) && left >= 60;
+  const big = working && !timed ? reps : formatBigSeconds(left);
+  const bigFont = clockRing ? Math.round(bigSize * 0.78) : bigSize;
   const progress = working ? (timed ? ms / total : reps / item.target) : 1 - ms / total;
   const sessionMs = done.current.reduce((sum, d) => sum + d.ms, 0) + rested.current + (preparing ? 0 : ms);
   const head = preparing ? 'PRÉPARE-TOI' : working ? stepLabel(session, step) : restLabel(session, step);
@@ -359,10 +363,10 @@ export default function MaisonSeance() {
           />
           <View style={styles.ringCenter} pointerEvents="none">
             {!working ? <Text style={styles.ringLabel}>{preparing ? 'DÉPART' : 'REPOS'}</Text> : null}
-            <Text style={[styles.ringBig, { fontSize: bigSize, lineHeight: Math.round(bigSize * 1.18) }]} numberOfLines={1}>
+            <Text style={[styles.ringBig, { fontSize: bigFont, lineHeight: Math.round(bigFont * 1.18) }]} numberOfLines={1}>
               {big}
             </Text>
-            {working ? <Text style={styles.ringSub}>{timed ? 'secondes' : `sur ${item.target}`}</Text> : null}
+            {working ? <Text style={styles.ringSub}>{timed ? (clockRing ? 'minutes' : 'secondes') : `sur ${item.target}`}</Text> : null}
           </View>
         </View>
 
@@ -446,7 +450,7 @@ export default function MaisonSeance() {
             <View style={styles.pair}>
               <Button
                 variant="glass"
-                label={paused ? 'Reprendre' : `+ ${HOME_REST_BONUS_SECONDS} s`}
+                label={paused ? 'Reprendre' : `+ ${formatSpan(HOME_REST_BONUS_SECONDS)}`}
                 haptic={haptic.light}
                 onPress={paused ? resume : () => setBonusMs((b) => b + HOME_REST_BONUS_SECONDS * 1000)}
                 style={styles.flex}
@@ -559,7 +563,7 @@ function Finished({ session, result, saved, screenW, onStats, onDone, trophyShee
                       {z.sets} {z.sets > 1 ? 'SÉRIES' : 'SÉRIE'}
                     </Text>
                     <Text style={styles.doneUnit}>
-                      {[z.reps ? `${z.reps} répétitions` : '', z.heldSeconds ? `${z.heldSeconds} s tenues` : '']
+                      {[z.reps ? `${z.reps} répétitions` : '', z.heldSeconds ? `${formatSpan(z.heldSeconds)} tenues` : '']
                         .filter(Boolean)
                         .join(' · ')}
                     </Text>
@@ -588,26 +592,34 @@ function Finished({ session, result, saved, screenW, onStats, onDone, trophyShee
   );
 }
 
-// « Ajouté à tes stats » : arrive en douceur, reste 3 s, puis s'efface. Sa place reste réservée,
-// rien ne saute en dessous. Immobile (sans mouvement) : affiché puis retiré au même moment.
+// « Ajouté à tes stats » : monte en douceur, reste 5 s, puis continue de monter en s'effaçant. Sa
+// place reste réservée, rien ne saute en dessous. Mouvement réduit ou économie d'énergie : le fondu
+// seul, jamais d'apparition sèche (sans `ReduceMotion.Never`, Reanimated saute le fondu et l'attente).
 function SavedNotice() {
   const still = useStill();
-  const p = useSharedValue(still ? 1 : 0);
+  const p = useSharedValue(0);
+  const y = useSharedValue(still ? 0 : 14);
   useEffect(() => {
-    if (still) {
-      p.value = 1;
-      const id = setTimeout(() => {
-        p.value = 0;
-      }, SAVED_HOLD_MS);
-      return () => clearTimeout(id);
-    }
+    const fade = (to, duration) =>
+      withTiming(to, { duration, easing: easeCalm, reduceMotion: ReduceMotion.Never });
     p.value = withSequence(
-      withTiming(1, { duration: SAVED_IN_MS, easing: easeCalm }),
-      withDelay(SAVED_HOLD_MS, withTiming(0, { duration: SAVED_OUT_MS, easing: easeCalm }))
+      ReduceMotion.Never,
+      fade(1, SAVED_IN_MS),
+      withDelay(SAVED_HOLD_MS, fade(0, SAVED_OUT_MS), ReduceMotion.Never)
     );
-    return () => cancelAnimation(p);
+    y.value = still
+      ? 0
+      : withSequence(
+          ReduceMotion.Never,
+          fade(0, SAVED_IN_MS),
+          withDelay(SAVED_HOLD_MS, fade(-10, SAVED_OUT_MS), ReduceMotion.Never)
+        );
+    return () => {
+      cancelAnimation(p);
+      cancelAnimation(y);
+    };
   }, [still]);
-  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * 8 }] }));
+  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: y.value }] }));
   return (
     <Animated.View style={[styles.saved, style]} accessibilityLiveRegion="polite">
       <AppIcon name="check" size={18} color="#7EE0A5" />

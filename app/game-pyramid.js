@@ -23,6 +23,7 @@ import { usePremiumGate } from '../hooks/usePremiumGate';
 import { GAME_GATES } from '../lib/premiumFeatures';
 import { useGameExerciseTag } from '../hooks/useGameExerciseTag';
 import { fonts } from '../lib/fonts';
+import { formatSpan } from '../lib/formatters';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
 import { playGameGo, preloadGameSounds } from '../lib/gameSounds';
@@ -626,7 +627,7 @@ function GamePyramid() {
               <View style={styles.preview}>
                 <PyramidBars sets={sets} activeIndex={-1} />
                 <Text style={styles.previewText}>
-                  {sets.length} séries · {total} répétitions · environ {minutes} min
+                  {sets.length} séries · {total} répétitions · environ {formatSpan(minutes * 60)}
                 </Text>
               </View>
 

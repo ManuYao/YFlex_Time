@@ -77,7 +77,7 @@ import { sanitizeImportedPayload } from '../lib/mixShare';
 import { privateCopyName, restoreFromPublication } from '../lib/publishedFork';
 import PublishedSaveSheet from '../components/common/PublishedSaveSheet';
 import { DISCIPLINES } from '../lib/disciplines';
-import { formatHoursMinutes } from '../lib/formatters';
+import { formatSpan } from '../lib/formatters';
 import { DAYS, loadPlanning, formatBlockAsText } from '../lib/planning';
 import { BLOCK_ROLES, getBlockRole, resolveBlockRole } from '../lib/blockRoles';
 import { goBackSafe } from '../lib/navigation';
@@ -2413,13 +2413,7 @@ function PlanningImportPicker({ accentColor, onPick }) {
 
 const dayHasImportable = (day) => (day?.blocks || []).some((b) => (b.tags?.length || 0) > 0);
 
-const formatTotalShort = (s) => {
-  if (s < 60) return `${s}s`;
-  if (s >= 3600) return formatHoursMinutes(s);
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return sec === 0 ? `${m}min` : `${m}min ${sec}s`;
-};
+const formatTotalShort = (s) => formatSpan(s);
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
