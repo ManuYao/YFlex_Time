@@ -67,10 +67,10 @@ const SAVED_OUT_MS = 700;
 export default function MaisonSeance() {
   const router = useRouter();
   // `picks` = la liste montrée à l'écran d'avant (ordre et objectifs compris).
-  const { zones, level, format, turns, picks } = useLocalSearchParams();
+  const { zones, level, format, turns, picks, order } = useLocalSearchParams();
   const session = useMemo(
-    () => buildHomeSession({ zones, level, format, turns, picks }),
-    [zones, level, format, turns, picks]
+    () => buildHomeSession({ zones, level, format, turns, picks, order }),
+    [zones, level, format, turns, picks, order]
   );
   const { width: screenW, height: screenH } = useWindowDimensions();
   const { playCountdown, playGo } = useSound();

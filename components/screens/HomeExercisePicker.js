@@ -18,8 +18,10 @@ import {
   catalogTarget,
   dropExercise,
   getZone,
+  moveSlot,
   pickExercise,
   pickerSections,
+  placeExercise,
   samePicks,
   targetLabel,
   shortTarget,
@@ -37,14 +39,15 @@ const SLOT_H = 60;
 const CARD_BORDER = 2;
 const CARD_PAD = 8;
 
-const HINT = 'Touche un exercice pour changer ta séance.';
+const HINT = 'Touche une case pour la déplacer ou la changer.';
 const KEPT = 'Ta sélection est gardée.';
 const FREE_SPOT = 'Place libre : touche un autre exercice.';
 
 /**
  * « Tes exercices » (maquette validée le 29/12/2026) : en haut les cases de la séance, dessous tous les
  * exercices des zones choisies : la proposition de l'application d'abord, puis le reste par famille
- * (pickerSections). Remplacer et retirer sont gratuits ; ajouter une case est Premium.
+ * (pickerSections). Ordre libre : une case touchée se déplace, se retire ou reçoit n'importe quel
+ * exercice. Remplacer, ranger et retirer sont gratuits ; ajouter une case est Premium.
  *
  *  - zones / level  : le choix de la séance ;
  *  - slots          : les cases ({ id, t } ou null = place libre) ; `base` = la proposition ;
@@ -55,17 +58,21 @@ export default function HomeExercisePicker({ zones, level, slots, base, order, p
   const { width: screenW } = useWindowDimensions();
   const [line, setLine] = useState('');
   const [undo, setUndo] = useState(null);
+  // La case choisie (son rang), ou rien.
+  const [sel, setSel] = useState(null);
   const navigation = useNavigation();
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       // Une page posée par-dessus (Premium) garde son propre retour.
       if (!navigation.isFocused()) return false;
-      onClose();
+      // Une étape à la fois : d'abord la case choisie, ensuite la page.
+      if (sel !== null) setSel(null);
+      else onClose();
       return true;
     });
     return () => sub.remove();
-  }, [onClose]);
+  }, [onClose, sel]);
 
   const count = slots.filter(Boolean).length;
   const same = samePicks(slots, base);
@@ -75,12 +82,46 @@ export default function HomeExercisePicker({ zones, level, slots, base, order, p
     setUndo(before);
     onChange(next);
   };
-  const drop = (id) => change(dropExercise(slots, id, base.length), FREE_SPOT);
-  const take = (id) => {
-    const { slots: next, replaced } = pickExercise(slots, id, { level, premium });
-    if (replaced) change(next, `${EXERCISES[id].name} à la place de ${EXERCISES[replaced].name}`, slots);
-    else change(next);
+  const drop = (id) => {
+    setSel(null);
+    change(dropExercise(slots, id, base.length), FREE_SPOT);
   };
+  const replacedLine = (id, old) => `${EXERCISES[id].name} à la place de ${EXERCISES[old].name}`;
+  // Un exercice touché : dans la case choisie s'il y en a une ; sinon il entre ou sort de la séance.
+  const tapCard = (id) => {
+    if (sel !== null) {
+      const { slots: next, replaced } = placeExercise(slots, sel, id, { level });
+      setSel(null);
+      change(next, replaced ? replacedLine(id, replaced) : '', slots);
+    } else if (slots.some((s) => s?.id === id)) {
+      drop(id);
+    } else {
+      const { slots: next, replaced } = pickExercise(slots, id, { level, premium });
+      change(next, replaced ? replacedLine(id, replaced) : '', replaced ? slots : null);
+    }
+  };
+  const move = (direction) => {
+    const moved = moveSlot(slots, sel, direction);
+    setSel(moved.at);
+    change(moved.slots);
+  };
+  const chosen = sel === null ? null : slots[sel];
+  const canMove = (direction) => !!chosen && sel + direction >= 0 && sel + direction < slots.length;
+  const arrow = (direction, label) => (
+    <PressTap
+      onPress={canMove(direction) ? () => move(direction) : undefined}
+      onHapticIn={canMove(direction) ? haptic.selection : undefined}
+      quietRepeat={false}
+      tapScale={0.95}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !canMove(direction) }}
+      accessibilityLabel={direction < 0 ? 'Placer avant' : 'Placer après'}
+      containerStyle={styles.toolSpot}
+      style={[styles.tool, !canMove(direction) && styles.toolOff]}
+    >
+      <Text style={styles.toolText}>{label}</Text>
+    </PressTap>
+  );
 
   // La case « + » : montrée tant qu'il reste de la place jusqu'à 6.
   const canGrow = slots.length < HOME_MAX_EXERCISES;
@@ -99,11 +140,13 @@ export default function HomeExercisePicker({ zones, level, slots, base, order, p
     return (
       <View key={id} style={[styles.card, { width: columnW, borderColor: picked ? zone.color : 'rgba(255,255,255,0.1)' }]}>
         <PressTap
-          onPress={() => (picked ? drop(id) : take(id))}
+          onPress={() => tapCard(id)}
           onHapticIn={haptic.selection}
           accessibilityRole="button"
           accessibilityState={{ selected: !!picked }}
-          accessibilityLabel={picked ? `Retirer ${item.name}` : `Choisir ${item.name}`}
+          accessibilityLabel={
+            sel !== null ? `Mettre ${item.name} en case ${sel + 1}` : picked ? `Retirer ${item.name}` : `Choisir ${item.name}`
+          }
           style={styles.cardTop}
         >
           <ExerciseFigure id={id} width={picW} height={84} label="" />
@@ -172,40 +215,50 @@ export default function HomeExercisePicker({ zones, level, slots, base, order, p
       <Reveal index={0}>
         <Text style={styles.title}>TES EXERCICES</Text>
         <View style={styles.strip}>
-          {slots.map((slot, i) =>
-            slot ? (
+          {slots.map((slot, i) => {
+            const on = sel === i;
+            const color = slot ? getZone(EXERCISES[slot.id].zone).color : null;
+            return (
               <PressTap
-                key={slot.id}
-                onPress={() => drop(slot.id)}
+                // eslint-disable-next-line react/no-array-index-key
+                key={slot ? slot.id : `free-${i}`}
+                onPress={() => setSel(on ? null : i)}
                 onHapticIn={haptic.selection}
                 tapScale={0.92}
                 accessibilityRole="button"
-                accessibilityLabel={`Retirer ${EXERCISES[slot.id].name}`}
-                style={[styles.slot, { width: slotW, borderColor: getZone(EXERCISES[slot.id].zone).color }]}
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={slot ? `Case ${i + 1}, ${EXERCISES[slot.id].name}` : `Case ${i + 1}, libre`}
+                style={[
+                  styles.slot,
+                  { width: slotW },
+                  slot ? { borderColor: color } : styles.slotFree,
+                  on && styles.slotOn,
+                ]}
               >
-                <ExerciseFigure id={slot.id} width={slotW - 4} height={SLOT_H - 4} label="" />
-                <View style={styles.cross}>
-                  <AppIcon name="close" size={12} color="#FFFFFF" />
-                </View>
+                {slot ? (
+                  <>
+                    <ExerciseFigure id={slot.id} width={slotW - 4} height={SLOT_H - 4} label="" />
+                    <View style={[styles.badge, { backgroundColor: color }]}>
+                      <Text style={styles.rankText}>{order.indexOf(slot.id) + 1}</Text>
+                    </View>
+                  </>
+                ) : (
+                  <AppIcon name="plus" size={20} color="#B4B4BE" />
+                )}
               </PressTap>
-            ) : (
-              <PressTap
-                // eslint-disable-next-line react/no-array-index-key
-                key={`free-${i}`}
-                onPress={() => setLine(FREE_SPOT)}
-                onHapticIn={haptic.selection}
-                accessibilityRole="button"
-                accessibilityLabel="Place libre"
-                style={[styles.slot, styles.slotFree, { width: slotW }]}
-              >
-                <AppIcon name="plus" size={20} color="#B4B4BE" />
-              </PressTap>
-            )
-          )}
+            );
+          })}
           {canGrow ? (
             // Sans Premium, le refus commun vibre lui-même : pas d'onHapticIn (jamais deux vibrations).
             <PressTap
-              onPress={premium ? () => setLine('Touche un exercice pour l’ajouter.') : onDeny}
+              onPress={
+                premium
+                  ? () => {
+                      setSel(null);
+                      setLine('Touche un exercice pour l’ajouter.');
+                    }
+                  : onDeny
+              }
               onHapticIn={premium ? haptic.selection : undefined}
               accessibilityRole="button"
               accessibilityLabel={premium ? 'Ajouter un exercice' : 'Ajouter un exercice, avec Premium'}
@@ -217,18 +270,46 @@ export default function HomeExercisePicker({ zones, level, slots, base, order, p
           ) : null}
         </View>
 
+        {/* Hauteur fixe : la liste ne bouge pas quand les boutons de la case apparaissent. */}
         <View style={styles.message} accessibilityLiveRegion="polite">
-          <Text style={styles.line}>{line || (same ? HINT : KEPT)}</Text>
-          {undo || !same ? (
-            <PressTap
-              onPress={() => change(undo || base)}
-              onHapticIn={haptic.light}
-              accessibilityRole="button"
-              style={styles.action}
-            >
-              <Text style={styles.actionText}>{undo ? 'Annuler' : 'Comme proposé'}</Text>
-            </PressTap>
-          ) : null}
+          {sel === null ? (
+            <View style={styles.messageRow}>
+              <Text style={styles.line}>{line || (same ? HINT : KEPT)}</Text>
+              {undo || !same ? (
+                <PressTap
+                  onPress={() => {
+                    const back = undo || base;
+                    change(back);
+                  }}
+                  onHapticIn={haptic.light}
+                  accessibilityRole="button"
+                  style={styles.action}
+                >
+                  <Text style={styles.actionText}>{undo ? 'Annuler' : 'Comme proposé'}</Text>
+                </PressTap>
+              ) : null}
+            </View>
+          ) : (
+            <>
+              <View style={styles.tools}>
+                {arrow(-1, '← Avant')}
+                <PressTap
+                  onPress={chosen ? () => drop(chosen.id) : () => setSel(null)}
+                  onHapticIn={haptic.selection}
+                  tapScale={0.95}
+                  accessibilityRole="button"
+                  containerStyle={styles.toolSpot}
+                  style={styles.tool}
+                >
+                  <Text style={styles.toolText}>{chosen ? 'Retirer' : 'Fermer'}</Text>
+                </PressTap>
+                {arrow(1, 'Après →')}
+              </View>
+              <Text style={styles.toolLine} numberOfLines={1}>
+                Ou touche un exercice pour la case {sel + 1}.
+              </Text>
+            </>
+          )}
         </View>
       </Reveal>
 
@@ -274,27 +355,26 @@ const styles = StyleSheet.create({
   slot: { height: SLOT_H, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   slotFree: { borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(255,255,255,0.3)' },
   slotPremium: { borderColor: 'rgba(240,201,84,0.6)' },
+  slotOn: { borderWidth: 2, borderStyle: 'solid', borderColor: '#FFFFFF', backgroundColor: 'rgba(255,255,255,0.16)' },
   // À cheval sur le liseré : la rangée garde la marge (8 entre deux cases, 12 au-dessus).
-  cross: {
+  badge: {
     position: 'absolute',
     top: -8,
-    right: -6,
+    left: -6,
     width: 22,
     height: 22,
     borderRadius: 11,
-    backgroundColor: '#3A3A44',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  message: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACE.md,
-    minHeight: 50,
-    paddingHorizontal: EDGE,
-    paddingTop: SPACE.xs,
-  },
+  message: { height: 80, paddingHorizontal: EDGE, paddingTop: SPACE.md },
+  messageRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.md },
+  tools: { flexDirection: 'row', gap: SPACE.sm },
+  toolSpot: { flex: 1 },
+  tool: { height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.1)' },
+  toolOff: { opacity: 0.35 },
+  toolText: { fontFamily: fonts.sansExtraBold, fontSize: 14, color: '#FFFFFF' },
+  toolLine: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 18, color: '#B4B4BE', textAlign: 'center', marginTop: 4 },
   line: { flex: 1, fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 18, color: '#B4B4BE' },
   action: { height: 44, justifyContent: 'center', paddingHorizontal: 4 },
   actionText: { fontFamily: fonts.sansExtraBold, fontSize: 13, color: '#FFFFFF', textDecorationLine: 'underline' },

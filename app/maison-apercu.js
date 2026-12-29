@@ -34,7 +34,9 @@ import {
   estimateHomeSeconds,
   getZone,
   nextHomeFormat,
+  nextHomeOrder,
   nextTurns,
+  orderLine,
   proposedPicks,
   readPicks,
   readZones,
@@ -80,7 +82,7 @@ export default function MaisonApercu() {
   const { zones, level } = useLocalSearchParams();
   const { isPremium, loaded: premiumLoaded, deny } = usePremiumGate();
   const { width: screenW } = useWindowDimensions();
-  // Le format proposé dépend de la dernière séance : après des tournées, des séries.
+  // Le format et l'ordre proposés dépendent des dernières séances (après des tournées, des séries).
   const [suggested, setSuggested] = useState(null);
   const [chosen, setChosen] = useState(null);
   const [turns, setTurns] = useState(null);
@@ -108,17 +110,18 @@ export default function MaisonApercu() {
   useEffect(() => {
     let cancelled = false;
     loadHistory().then((list) => {
-      if (!cancelled) setSuggested(nextHomeFormat(list));
+      if (!cancelled) setSuggested({ format: nextHomeFormat(list), order: nextHomeOrder(list) });
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const format = chosen ?? suggested;
+  const format = chosen ?? suggested?.format;
+  const order = suggested?.order;
   const ready = !!format && premiumLoaded && stored !== undefined;
   const turn = isPremium ? variationTurn() : undefined;
-  const base = useMemo(() => proposedPicks(zoneIds, level, turn), [zoneIds, level, turn]);
+  const base = useMemo(() => proposedPicks(zoneIds, level, turn, order), [zoneIds, level, turn, order]);
   const slots = draft ?? selectionSlots(stored, base);
   const session = useMemo(() => {
     const picks = slots.filter(Boolean);
@@ -128,6 +131,7 @@ export default function MaisonApercu() {
       format: format ?? 'tours',
       turns: turns ?? undefined,
       picks: picks.length ? picks : base,
+      order,
     });
   }, [zoneIds, level, format, turns, base, draft, stored]);
 
@@ -140,6 +144,12 @@ export default function MaisonApercu() {
     setDraft((current) => (current && !current.some(Boolean) ? null : current));
     setEditing(false);
   }, []);
+  // Deux zones : on explique l'ordre du jour, ou on dit que c'est celui de la personne.
+  const proposed = !slots.some(Boolean) || samePicks(slots, base);
+  const line =
+    session.zones.length > 1
+      ? orderLine([...new Set(session.items.map((item) => item.zone))], order, proposed)
+      : DAY_LINE[session.format];
   const fills = useMemo(() => zoneFills(session.zones.map((z) => z.id)), [session]);
   const minutes = Math.max(1, Math.round(estimateHomeSeconds(session) / 60));
   const tours = session.format === 'tours';
@@ -229,7 +239,7 @@ export default function MaisonApercu() {
 
                   <Reveal index={1} style={styles.side}>
                     <ProfileTabs big value={session.format} onChange={setChosen} tabs={FORMAT_TABS} rowStyle={styles.formats} />
-                    <Text style={styles.dayLine}>{DAY_LINE[session.format]}</Text>
+                    <Text style={styles.dayLine}>{line}</Text>
                   </Reveal>
 
                   <Reveal index={2} style={styles.side}>
@@ -297,6 +307,7 @@ export default function MaisonApercu() {
                       level: session.level.id,
                       format: session.format,
                       turns: String(session.turns),
+                      order: session.order,
                       picks: writePicks(session.items),
                     },
                   })
