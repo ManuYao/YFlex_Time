@@ -9,7 +9,7 @@ import { HOME_PAGE } from '../../lib/homeWorkoutShape';
  * ExerciseFigure — le personnage d'un exercice (séance Maison, version 23).
  *
  *   - `id`         : la clé de l'exercice (lib/homeWorkoutShape.js, EXERCISES) ;
- *   - `playing`    : le personnage bouge. ABSENT = image fixe (vignettes), sans lecteur vidéo.
+ *   - `playing`    : le personnage bouge. ABSENT = image fixe (vignettes : le moment fort), sans lecteur vidéo.
  *                    Faux avant le départ = position de départ ; faux en cours = arrêt sur image ;
  *   - `restartKey` : change quand l'exercice repart de zéro ;
  *   - `width`, `height` : la place disponible ; le personnage y est cadré au plus grand.
@@ -115,6 +115,44 @@ const STILLS = {
   'montees-genoux': require('../../assets/maison/montees-genoux.webp'),
 };
 
+// Vignettes (image fixe) : le moment FORT du mouvement, sinon squats, fentes et mollets ont tous la
+// même image debout (E:\ftb\maison\scripts\images-fortes.js).
+const PEAKS = {
+  'pompes-mur': require('../../assets/maison/fort/pompes-mur.webp'),
+  'push-up-genoux': require('../../assets/maison/fort/push-up-genoux.webp'),
+  'pompes-epaules-genoux': require('../../assets/maison/fort/pompes-epaules-genoux.webp'),
+  'push-up': require('../../assets/maison/fort/push-up.webp'),
+  'pompes-mains-levees': require('../../assets/maison/fort/pompes-mains-levees.webp'),
+  'pompes-epaules': require('../../assets/maison/fort/pompes-epaules.webp'),
+  'pompes-poings': require('../../assets/maison/fort/pompes-poings.webp'),
+  'push-up-diamant': require('../../assets/maison/fort/push-up-diamant.webp'),
+  'pompes-tempo': require('../../assets/maison/fort/pompes-tempo.webp'),
+  'air-squat': require('../../assets/maison/fort/air-squat.webp'),
+  fentes: require('../../assets/maison/fort/fentes.webp'),
+  'squats-sumo': require('../../assets/maison/fort/squats-sumo.webp'),
+  'jumping-jacks': require('../../assets/maison/fort/jumping-jacks.webp'),
+  walking: require('../../assets/maison/fort/walking.webp'),
+  'sitting-idle': require('../../assets/maison/fort/sitting-idle.webp'),
+  'squats-pulse': require('../../assets/maison/fort/squats-pulse.webp'),
+  'burpees-sans-saut': require('../../assets/maison/fort/burpees-sans-saut.webp'),
+  burpee: require('../../assets/maison/fort/burpee.webp'),
+  'plank-genoux': require('../../assets/maison/fort/plank-genoux.webp'),
+  'releve-genoux-plies': require('../../assets/maison/fort/releve-genoux-plies.webp'),
+  'hollow-genoux-plies': require('../../assets/maison/fort/hollow-genoux-plies.webp'),
+  'bicycle-crunch': require('../../assets/maison/fort/bicycle-crunch.webp'),
+  chandelles: require('../../assets/maison/fort/chandelles.webp'),
+  'battements-de-jambes': require('../../assets/maison/fort/battements-de-jambes.webp'),
+  'releve-jambes': require('../../assets/maison/fort/releve-jambes.webp'),
+  'leg-down-stop': require('../../assets/maison/fort/leg-down-stop.webp'),
+  'mountain-climbers-coudes': require('../../assets/maison/fort/mountain-climbers-coudes.webp'),
+  'etoile-de-mer': require('../../assets/maison/fort/etoile-de-mer.webp'),
+  'hollow-hold': require('../../assets/maison/fort/hollow-hold.webp'),
+  'gainage-coudes': require('../../assets/maison/fort/gainage-coudes.webp'),
+  'hollow-rock': require('../../assets/maison/fort/hollow-rock.webp'),
+  mollets: require('../../assets/maison/fort/mollets.webp'),
+  'montees-genoux': require('../../assets/maison/fort/montees-genoux.webp'),
+};
+
 const VIDEOS = {
   'pompes-mur': require('../../assets/maison/video/pompes-mur.mp4'),
   'push-up-genoux': require('../../assets/maison/video/push-up-genoux.mp4'),
@@ -165,7 +203,7 @@ export default function ExerciseFigure({ id, width, height, label, playing, rest
           {animated ? (
             <Loop source={VIDEOS[id]} still={still} playing={playing} restartKey={restartKey} />
           ) : (
-            <Image source={still} style={styles.fill} resizeMode="contain" fadeDuration={0} />
+            <Image source={PEAKS[id] || still} style={styles.fill} resizeMode="contain" fadeDuration={0} />
           )}
         </View>
       ) : null}

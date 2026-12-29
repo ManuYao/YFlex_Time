@@ -38,7 +38,7 @@ const SECTIONS = [
   {
     heading: '5. Fonctionnalités Pro',
     paragraphs: [
-      "Tous les modes (AMRAP, BASIC, EMOM, TABATA, MIX) se lancent gratuitement, sans limite et sans publicité. La bibliothèque « Mes mix » est limitée en gratuit : 3 mix créés par toi et 5 mix pris chez les autres (fil public ou lien), plus 3 mix publiés en même temps dans le fil public. En gratuit, un mix pris chez les autres se lance mais reste en lecture seule : le modifier est réservé au Pro. Si tu perds l'accès Pro avec plus de mix que ces limites, tu choisis ceux que tu gardes actifs : les autres sont mis en pause, jamais supprimés, et redeviennent disponibles si tu repasses en Pro. Le planning de la semaine est gratuit, et emporter un bloc avec soi (la petite pastille qui suit dans l'application) aussi ; lancer un bloc ou un mix directement depuis le planning est réservé au Pro. Dans les jeux, le jeu « Combo Bi-Exo » et les formats « Évolutif » et « Dégressif » de « La pyramide » sont réservés au Pro. Les séances à la maison sont gratuites ; en Pro, l'ordre de leurs exercices change tous les 2 jours. Un accès Pro, sans ces limites, est prévu, avec un vrai paiement via le Google Play Store à la sortie officielle de l'application.",
+      "Tous les modes (AMRAP, BASIC, EMOM, TABATA, MIX) se lancent gratuitement, sans limite et sans publicité. La bibliothèque « Mes mix » est limitée en gratuit : 3 mix créés par toi et 5 mix pris chez les autres (fil public ou lien), plus 3 mix publiés en même temps dans le fil public. En gratuit, un mix pris chez les autres se lance mais reste en lecture seule : le modifier est réservé au Pro. Si tu perds l'accès Pro avec plus de mix que ces limites, tu choisis ceux que tu gardes actifs : les autres sont mis en pause, jamais supprimés, et redeviennent disponibles si tu repasses en Pro. Le planning de la semaine est gratuit, et emporter un bloc avec soi (la petite pastille qui suit dans l'application) aussi ; lancer un bloc ou un mix directement depuis le planning est réservé au Pro. Dans les jeux, le jeu « Combo Bi-Exo » et les formats « Évolutif » et « Dégressif » de « La pyramide » sont réservés au Pro. Les séances à la maison sont gratuites, et leurs exercices peuvent être remplacés ou retirés ; en Pro, on peut en ajouter (jusqu'à 6 par séance) et leur ordre change tous les 2 jours. Un accès Pro, sans ces limites, est prévu, avec un vrai paiement via le Google Play Store à la sortie officielle de l'application.",
     ],
   },
   {
@@ -65,7 +65,7 @@ export default function Terms() {
   return (
     <LegalScreen
       title="Conditions d'utilisation"
-      updatedAt="28 décembre 2026 · version bêta"
+      updatedAt="29 décembre 2026 · version bêta"
       sections={SECTIONS}
     />
   );

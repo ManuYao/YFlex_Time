@@ -31,7 +31,6 @@ import {
   stepLabel,
   summarizeHome,
   targetLabel,
-  variationTurn,
   workMs,
   zoneFills,
 } from '../lib/homeWorkoutShape';
@@ -67,12 +66,11 @@ const SAVED_OUT_MS = 700;
  */
 export default function MaisonSeance() {
   const router = useRouter();
-  const { zones, level, format, turns } = useLocalSearchParams();
-  // Lu une fois à l'ouverture : l'ordre ne doit pas changer au milieu d'une séance.
-  const [turn] = useState(() => (getCachedPremium() === true ? variationTurn() : undefined));
+  // `picks` = la liste montrée à l'écran d'avant (ordre et objectifs compris).
+  const { zones, level, format, turns, picks } = useLocalSearchParams();
   const session = useMemo(
-    () => buildHomeSession({ zones, level, format, turns, turn }),
-    [zones, level, format, turns, turn]
+    () => buildHomeSession({ zones, level, format, turns, picks }),
+    [zones, level, format, turns, picks]
   );
   const { width: screenW, height: screenH } = useWindowDimensions();
   const { playCountdown, playGo } = useSound();
@@ -452,16 +450,20 @@ export default function MaisonSeance() {
 function Segments({ session, stepIndex, phase }) {
   const groups = session.format === 'tours' ? session.turns : session.items.length;
   const per = session.format === 'tours' ? session.items.length : session.turns;
-  const width = Math.max(3, Math.min(16, Math.floor((210 - (groups - 1) * 10) / (groups * per)) - 3));
+  // Beaucoup de séries (jusqu'à 6 × 6) : les traits se resserrent pour tenir entre les deux boutons.
+  const dense = groups * per > 24;
+  const gap = dense ? 2 : 3;
+  const groupGap = dense ? 6 : 10;
+  const width = Math.max(3, Math.min(16, Math.floor((210 - (groups - 1) * groupGap) / (groups * per)) - gap));
   const colorOf = (i) => {
     if (phase === 'prepare') return SEG_OFF;
     if (i < stepIndex || (i === stepIndex && phase === 'rest')) return '#FFFFFF';
     return i === stepIndex ? getZone(session.steps[i].item.zone).color : SEG_OFF;
   };
   return (
-    <View style={styles.segments} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[styles.segments, { gap: groupGap }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {Array.from({ length: groups }, (_, g) => (
-        <View key={g} style={styles.segmentGroup}>
+        <View key={g} style={[styles.segmentGroup, { gap }]}>
           {Array.from({ length: per }, (_, n) => (
             <View key={n} style={[styles.segment, { width, backgroundColor: colorOf(g * per + n) }]} />
           ))}
@@ -613,8 +615,8 @@ const styles = StyleSheet.create({
   ghost: { width: ROUND_SIZE.nav, height: ROUND_SIZE.nav },
   head: { alignItems: 'center', gap: SPACE.sm, flexShrink: 1 },
   headText: { fontFamily: fonts.sansExtraBold, fontSize: 12, letterSpacing: 2.2, color: '#D6D6DE' },
-  segments: { flexDirection: 'row', gap: 10 },
-  segmentGroup: { flexDirection: 'row', gap: 3 },
+  segments: { flexDirection: 'row' },
+  segmentGroup: { flexDirection: 'row' },
   segment: { height: 4, borderRadius: 2 },
   titleBlock: { alignItems: 'center', paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg },
   name: { fontFamily: fonts.sansExtraBold, fontSize: 24, letterSpacing: -0.5, color: '#FFFFFF', textAlign: 'center', alignSelf: 'stretch' },

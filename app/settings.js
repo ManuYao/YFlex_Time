@@ -346,6 +346,8 @@ export default function Settings() {
         // Pesées du suivi de poids (lib/bodyWeight.js) : données personnelles
         // locales, effacées avec le reste.
         'flexTimer_bodyWeight',
+        // Exercices choisis pour la séance Maison (lib/homeSelection.js) : locaux.
+        'flexTimer_homeSelection',
         // Charge maximale (lib/maxLoad.js) : locale, effacée avec le reste.
         'flexTimer_maxLoad',
         // Journal des charges (lib/loadJournal.js) : local, effacé avec le reste.
