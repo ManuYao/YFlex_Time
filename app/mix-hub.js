@@ -356,7 +356,9 @@ export default function MixHub() {
             haptic.medium();
             // L'ancien MIX n'est jamais perdu : rangé dans Mes mix s'il n'y est pas.
             await stashCurrent();
-            await loadFromLibrary(id);
+            const loaded = await loadFromLibrary(id);
+            // Toucher un mix ouvre directement le constructeur (plus besoin de le rouvrir à la main).
+            if (loaded !== null) router.push('/mix-builder');
           }}
           onDelete={async (id) => {
             haptic.warning();
