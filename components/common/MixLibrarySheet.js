@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
 import Svg, { Path } from 'react-native-svg';
 
 import BottomSheet from './BottomSheet';
@@ -35,6 +36,9 @@ import {
 import { DAYS, addBlockWithTags, getDay, loadPlanning } from '../../lib/planning';
 import { PLANNING_MIX_COLOR, buildBlockFromMix, buildPlannedMix } from '../../lib/planningMix';
 import { groupOfBlockLabel } from '../../lib/exercises';
+import { EXERCISES, getZone, zonesLabel } from '../../lib/homeWorkoutShape';
+import { FREE_SAVED_HOME, sessionFromShared } from '../../lib/homeShareShape';
+import { deleteSavedHome, loadSavedHome } from '../../lib/homeShared';
 
 const ONLINE = '#1FC777';
 
@@ -47,6 +51,9 @@ const ONLINE = '#1FC777';
  * mix SAUVEGARDÉS (créés par d'autres : fil public ou lien d'un ami). Un mix
  * sauvegardé reste modifiable une fois dans la bibliothèque : on le charge comme
  * les autres, mais il ne rejoint jamais Mes créations.
+ *
+ * Un volet MAISON à part liste les séances Maison des autres qu'on a gardées (les mêmes que « Mes séances » de la page
+ * Maison) : les toucher ouvre la page Maison, jamais le constructeur. Absent en mode lancement.
  *
  * Chaque création porte un repère de publication : « EN LIGNE » (publié dans le
  * fil public) ou « PRIVÉ ». Sans compte ou sans réseau on ne peut pas savoir :
@@ -153,13 +160,30 @@ export default function MixLibrarySheet({
       copyingRef.current = false;
     }
   };
+  // Les séances Maison gardées (sur le téléphone). En mode lancement on ne les lit pas : ce ne sont pas des mix.
+  const router = useRouter();
+  const [homes, setHomes] = useState([]);
+  const [askHomeKey, setAskHomeKey] = useState(null);
+  useEffect(() => {
+    if (launchMode) return undefined;
+    let here = true;
+    loadSavedHome().then((list) => here && setHomes(list));
+    return () => {
+      here = false;
+    };
+  }, [launchMode]);
+
   // Partager depuis la liste : cette feuille se referme d'abord, la feuille
   // de partage monte ensuite (jamais deux feuilles l'une sur l'autre).
+  // Même chose pour ouvrir une séance Maison : la page s'ouvre une fois la feuille fermée.
   const shareAfterCloseRef = useRef(null);
+  const openHomeRef = useRef(null);
   const handleClosed = () => {
     const m = shareAfterCloseRef.current;
+    const home = openHomeRef.current;
     onClose();
     if (m) onShare(m);
+    else if (home) router.push({ pathname: '/maison-apercu', params: { shared: home.key } });
   };
 
   // `close` (animé) n'existe que dans le rendu de BottomSheet : on le garde
@@ -211,7 +235,7 @@ export default function MixLibrarySheet({
     return { mine, published, fromFeed, planning, known };
   }, [liveLibrary, ownIds, assigned, pubs.status]);
   // Privés et publiés ouverts au départ, le reste fermé : moins de lignes à afficher.
-  const [open, setOpen] = useState({ mine: true, published: true, fromFeed: false, planning: true, paused: true });
+  const [open, setOpen] = useState({ mine: true, published: true, fromFeed: false, home: false, planning: true, paused: true });
   // La vibration vient de l'élément touché (onHapticIn du PressTap), jamais d'ici : sinon la règle « une seule vibration de suite » ne la voit pas.
   const toggle = (key) => {
     setOpen((o) => ({ ...o, [key]: !o[key] }));
@@ -398,9 +422,77 @@ export default function MixLibrarySheet({
     );
   };
 
+  // Une séance Maison gardée : la toucher ouvre sa page, la croix la retire après confirmation.
+  const renderHomeRow = (entry) => {
+    const session = sessionFromShared(entry);
+    const n = session.items.length;
+    const word = session.format === 'tours' ? 'tours' : 'séries';
+    return (
+      <View key={entry.key}>
+        <View style={styles.libRow}>
+          <SoftFill level={2} />
+          <PressTap
+            onPress={() => {
+              openHomeRef.current = entry;
+              close.current?.();
+            }}
+            onHapticIn={haptic.light}
+            tapScale={TAP_SCALE.md}
+            accessibilityLabel={entry.name}
+            containerStyle={styles.libRowMainWrap}
+            style={styles.libRowMain}
+          >
+            <View style={[styles.libDot, { backgroundColor: getZone(EXERCISES[entry.picks[0].id].zone).color }]} />
+            <View style={{ flex: 1 }}>
+              <View style={styles.nameLine}>
+                <Text style={styles.libName} numberOfLines={1}>{entry.name}</Text>
+              </View>
+              <Text style={styles.libMeta} numberOfLines={1}>
+                {n} exercice{n > 1 ? 's' : ''} · {session.turns} {word}
+                {entry.author ? ` · par ${entry.author}` : ''}
+              </Text>
+              <Text style={styles.libNote} numberOfLines={1}>{zonesLabel(entry.zones)}</Text>
+            </View>
+          </PressTap>
+          <IconButton
+            icon={<AppIcon name="close" size={14} color="#FF5454" />}
+            size={ROUND_SIZE.sheet}
+            onPress={() => setAskHomeKey((cur) => (cur === entry.key ? null : entry.key))}
+            accessibilityLabel={`Retirer ${entry.name}`}
+            style={styles.libAction}
+          />
+        </View>
+        {askHomeKey === entry.key && (
+          <View style={[styles.askBox, styles.askRow]}>
+            <SoftFill level={2} />
+            <Button
+              variant="glass"
+              size="sm"
+              label="Garder"
+              haptic={haptic.light}
+              onPress={() => setAskHomeKey(null)}
+              style={styles.askHalf}
+            />
+            <Button
+              variant="danger"
+              size="sm"
+              label="Retirer"
+              haptic={haptic.warning}
+              onPress={async () => {
+                setAskHomeKey(null);
+                setHomes(await deleteSavedHome(entry.key));
+              }}
+              style={styles.askHalf}
+            />
+          </View>
+        )}
+      </View>
+    );
+  };
+
   // Un volet : titre + compteur (n / limite en gratuit), phrase d'explication,
   // puis les lignes. Un volet vide n'est pas affiché.
-  const renderGroup = ({ key, items, title, limit, sub, color, icon, feed, parked = false, showEmpty = false }) => {
+  const renderGroup = ({ key, items, title, limit, sub, color, icon, feed, renderItem, parked = false, showEmpty = false }) => {
     if (items.length === 0 && !showEmpty) return null;
     const tint = color ? { color } : null;
     return (
@@ -422,7 +514,7 @@ export default function MixLibrarySheet({
         {open[key] && (
           <>
             {!!sub && <Text style={styles.groupSub}>{sub}</Text>}
-            <View style={styles.libList}>{items.map((m) => renderRow(m, { feed, parked }))}</View>
+            <View style={styles.libList}>{items.map(renderItem ?? ((m) => renderRow(m, { feed, parked })))}</View>
           </>
         )}
       </View>
@@ -433,12 +525,15 @@ export default function MixLibrarySheet({
   const stepBack = () => {
     if (pickFor) setPickFor(null);
     else if (askDeleteId) setAskDeleteId(null);
+    else if (askHomeKey) setAskHomeKey(null);
     else return false;
     return true;
   };
 
+  // `keyboardAware` : aucun champ ici, mais c'est ce qui borne la feuille au haut de l'écran et fait défiler la liste
+  // quand elle est longue (sinon le titre et la croix partent hors de l'écran).
   return (
-    <BottomSheet screenH={screenH} onClose={handleClosed} onBack={stepBack}>
+    <BottomSheet screenH={screenH} onClose={handleClosed} onBack={stepBack} keyboardAware>
       {({ close: sheetClose }) => {
         close.current = sheetClose;
         return (
@@ -554,6 +649,16 @@ export default function MixLibrarySheet({
               limit: FREE_DOWNLOADS,
               color: 'rgba(149,117,255,0.9)',
               feed: true,
+            })}
+
+            {renderGroup({
+              key: 'home',
+              items: homes,
+              title: 'MAISON',
+              limit: FREE_SAVED_HOME,
+              color: 'rgba(255,255,255,0.55)',
+              icon: 'home',
+              renderItem: renderHomeRow,
             })}
 
             {renderGroup({
@@ -862,6 +967,13 @@ const styles = StyleSheet.create({
   },
   askBtn: {
     marginTop: SPACE.xs,
+  },
+  // Confirmation d'une séance Maison : deux boutons côte à côte, sans phrase.
+  askRow: {
+    flexDirection: 'row',
+  },
+  askHalf: {
+    flex: 1,
   },
   askNote: {
     fontFamily: fonts.sansMedium,

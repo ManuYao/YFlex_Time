@@ -13,7 +13,7 @@ import { FREE_SAVED_HOME } from '../../lib/homeShareShape';
 const TEXTS = {
   home: {
     title: `Tu as déjà ${FREE_SAVED_HOME} séances enregistrées`,
-    body: `En gratuit, tu gardes ${FREE_SAVED_HOME} séances Maison des autres. Retire-en une dans « Mes séances », ou passe en Premium pour en garder plus.`,
+    body: `En gratuit, tu gardes ${FREE_SAVED_HOME} séances Maison des autres. Retire-en une dans « Mes mix », ou passe en Premium pour en garder plus.`,
   },
   creation: {
     title: 'Tu as déjà tes 3 mix',
