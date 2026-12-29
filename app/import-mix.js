@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useRouter, useLocalSearchParams, Redirect } from 'expo-router';
 
 import GradientBackground from '../components/common/GradientBackground';
 import Button from '../components/common/Button';
@@ -10,6 +10,7 @@ import AppIcon from '../components/common/AppIcon';
 import MixColorBar from '../components/common/MixColorBar';
 import { blockDisplayName, getBlockType, getMixTotalDuration, formatBlockSubtitle, hasEstimatedDuration } from '../lib/mix-blocks';
 import { deserializeMix, sanitizeImportedPayload } from '../lib/mixShare';
+import { isHomePayload } from '../lib/homeShareShape';
 import { findLibraryMatch } from '../lib/mixIdentity';
 import { formatMixClock } from '../lib/formatters';
 import { fonts } from '../lib/fonts';
@@ -45,6 +46,11 @@ export default function ImportMix() {
     return sanitizeImportedPayload(payload);
   }, [m]);
 
+  const isHome = useMemo(() => {
+    const { ok, payload } = deserializeMix(m);
+    return ok && isHomePayload(payload);
+  }, [m]);
+
   // Anti-doublon (clé unique du mix, lib/mixIdentity.js) : ouvrir deux fois le
   // même lien ne crée pas deux mix. Déjà là, même version → rien à ajouter ;
   // déjà là, version différente → UNIQUEMENT une mise à jour.
@@ -75,6 +81,9 @@ export default function ImportMix() {
     haptic.light();
     router.replace('/home');
   };
+
+  // Un lien de séance Maison : la page Maison, jamais le constructeur de mix.
+  if (isHome) return <Redirect href={{ pathname: '/maison-apercu', params: { s: m, from: 'link' } }} />;
 
   if (!mix) {
     return (

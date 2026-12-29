@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -13,6 +13,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
@@ -24,6 +25,14 @@ import ExerciseFigure from '../components/common/ExerciseFigure';
 import BodyMap from '../components/common/BodyMap';
 import HomeExercisePicker from '../components/screens/HomeExercisePicker';
 import ProfileTabs from '../components/screens/ProfileTabs';
+import HomeShareSheet from '../components/common/HomeShareSheet';
+import AppIcon from '../components/common/AppIcon';
+import MiniToast from '../components/common/MiniToast';
+import { useAuth } from '../contexts/AuthContext';
+import { emitLibraryLimit } from '../lib/libraryLimits';
+import { deserializeMix } from '../lib/mixShare';
+import { findSavedHome, isCustomised, sanitizeHomePayload } from '../lib/homeShareShape';
+import { loadSavedHome, saveSharedHome } from '../lib/homeShared';
 import {
   FORMATS,
   HOME_BODY_IDLE,
@@ -77,17 +86,54 @@ const REST_LINE = {
 // et « Changer les exercices » qui ouvre la page de tous les exercices (« Valider » y revient).
 export default function MaisonApercu() {
   const router = useRouter();
-  const { zones, level } = useLocalSearchParams();
+  // `s` : une séance reçue (fil public ou lien), `by` son auteur, `from` = 'feed' | 'own' | 'link' ;
+  // `shared` : une séance reçue déjà gardée sur le téléphone. Sinon : sa propre séance (zones, niveau).
+  const { zones, level: levelParam, s, by, from, shared: savedKey } = useLocalSearchParams();
+  const isReceived = !!(s || savedKey);
   const { isPremium, loaded: premiumLoaded, deny } = usePremiumGate();
-  const { width: screenW } = useWindowDimensions();
+  const { user } = useAuth();
+  const { width: screenW, height: screenH } = useWindowDimensions();
   // Le format et l'ordre proposés dépendent des dernières séances (après des tournées, des séries).
   const [suggested, setSuggested] = useState(null);
   const [chosen, setChosen] = useState(null);
   const [turns, setTurns] = useState(null);
+
+  // La séance reçue : undefined = pas encore lue, null = illisible.
+  const [received, setReceived] = useState(undefined);
+  const [savedList, setSavedList] = useState([]);
+  useEffect(() => {
+    if (!isReceived) return undefined;
+    let cancelled = false;
+    (async () => {
+      // Charge aussi le catalogue des exercices : la séance reçue peut en utiliser un venu en ligne.
+      const list = await loadSavedHome();
+      let data = null;
+      if (savedKey) {
+        const entry = list.find((e) => e.key === savedKey);
+        if (entry) data = { shared: entry, author: entry.author };
+      } else {
+        const res = deserializeMix(s);
+        const clean = res.ok ? sanitizeHomePayload(res.payload) : null;
+        if (clean) data = { shared: clean, author: String(by || '').slice(0, 20) };
+      }
+      if (!cancelled) {
+        setSavedList(list);
+        setReceived(data);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [s, savedKey]);
+  const shared = received?.shared;
+  const level = shared ? shared.level : levelParam;
+  // Une séance reçue se lance telle quelle ; la changer est Premium (ta propre séance reste à toi).
+  const readOnly = isReceived && from !== 'own' && !isPremium;
+
   const zoneIds = useMemo(() => {
-    const read = readZones(zones);
+    const read = shared ? shared.zones : readZones(zones);
     return read.length ? read : ['pecs'];
-  }, [zones]);
+  }, [zones, shared]);
   // La sélection gardée pour ces zones et ce niveau (undefined = pas encore lue), puis les cases en
   // cours de modification (une case vide = un exercice retiré, pas encore remplacé).
   const key = selectionKey(zoneIds, level);
@@ -96,6 +142,7 @@ export default function MaisonApercu() {
   const [editing, setEditing] = useState(false);
 
   useEffect(() => {
+    if (isReceived) return undefined;
     let cancelled = false;
     loadHomeSelection(key).then((list) => {
       if (!cancelled) setStored(freshTargets(readPicks(list || [], zoneIds), level));
@@ -115,27 +162,31 @@ export default function MaisonApercu() {
     };
   }, []);
 
-  const format = chosen ?? suggested?.format;
+  const format = chosen ?? shared?.format ?? suggested?.format;
   const order = suggested?.order;
-  const ready = !!format && premiumLoaded && stored !== undefined;
+  const ready = !!format && premiumLoaded && (isReceived ? !!shared : stored !== undefined);
   const turn = isPremium ? variationTurn() : undefined;
-  const base = useMemo(() => proposedPicks(zoneIds, level, turn, order), [zoneIds, level, turn, order]);
-  const slots = draft ?? selectionSlots(stored, base);
+  const base = useMemo(
+    () => (shared ? shared.picks : proposedPicks(zoneIds, level, turn, order)),
+    [zoneIds, level, turn, order, shared]
+  );
+  const slots = draft ?? (shared ? shared.picks : selectionSlots(stored, base));
   const session = useMemo(() => {
     const picks = slots.filter(Boolean);
     return buildHomeSession({
       zones: zoneIds,
       level,
       format: format ?? 'tours',
-      turns: turns ?? undefined,
+      turns: turns ?? shared?.turns,
       picks: picks.length ? picks : base,
       order,
     });
-  }, [zoneIds, level, format, turns, base, draft, stored]);
+  }, [zoneIds, level, format, turns, base, draft, stored, shared]);
 
+  // Les changements sur une séance reçue ne touchent jamais à la sélection de la personne.
   const changeSlots = (next) => {
     setDraft(next);
-    saveHomeSelection(key, samePicks(next, base) ? null : next.filter(Boolean));
+    if (!isReceived) saveHomeSelection(key, samePicks(next, base) ? null : next.filter(Boolean));
   };
   // Tout retiré puis retour : on repart de la proposition, jamais d'une séance vide.
   const closePicker = useCallback(() => {
@@ -148,10 +199,19 @@ export default function MaisonApercu() {
     const proposal = (!draft && !stored?.length) || slots.every((s) => s?.auto);
     changeSlots(proposal ? next.map((s) => s && { ...s, auto: true }) : next);
   };
-  const tapTarget = (id, k) => saveTargets(cycleTarget(slots, id, k, session.turns));
+  const refuse = () => deny('home.editShared');
+  const tapTarget = (id, k) => {
+    if (readOnly) return refuse();
+    saveTargets(cycleTarget(slots, id, k, session.turns));
+  };
   const holdTarget = (id, k) => {
+    if (readOnly) return refuse();
     haptic.success();
     saveTargets(spreadTarget(slots, id, k));
+  };
+  const chooseFormat = (next) => {
+    if (readOnly) return refuse();
+    setChosen(next);
   };
   // Un changement fait sur la page des exercices : la liste devient celle de la personne.
   const pickSlots = (next) => changeSlots(next.map((s) => (s ? { ...s, auto: undefined } : s)));
@@ -161,7 +221,61 @@ export default function MaisonApercu() {
   const word = tours ? 'TOURS' : 'SÉRIES';
   const titleSize = screenW < 380 ? 50 : 60;
   const turnsLabel = `${session.turns} ${tours ? 'tours' : 'séries'}, toucher pour en ajouter`;
-  const addTurn = () => setTurns(nextTurns(session.turns));
+  const addTurn = () => {
+    if (readOnly) return refuse();
+    setTurns(nextTurns(session.turns));
+  };
+
+  // Le partage ne s'allume que si la personne a changé quelque chose à la proposition.
+  const canShare = !isReceived && ready && isCustomised(session, base);
+  const [sharing, setSharing] = useState(false);
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
+  const showToast = (next) => {
+    clearTimeout(toastTimer.current);
+    setToast(next);
+    toastTimer.current = setTimeout(() => setToast(null), 3000);
+  };
+  const tapShare = () => {
+    if (canShare) {
+      setToast(null);
+      setSharing(true);
+      return;
+    }
+    showToast({ icon: 'share', text: "Pour partager ta séance, change d'abord un chiffre ou un exercice." });
+  };
+
+  // Garder une séance reçue (elle se retrouve dans « Maison »).
+  const alreadySaved = !!savedKey || !!(shared && findSavedHome(savedList, shared));
+  const save = async () => {
+    // Depuis le fil, enregistrer demande un compte ; le lien d'un ami, non.
+    if (from === 'feed' && !user) {
+      haptic.warning();
+      showToast({
+        icon: 'lock',
+        text: 'Connecte-toi pour enregistrer cette séance.',
+        actionLabel: 'Connexion',
+        onAction: () => {
+          haptic.light();
+          router.push('/login');
+        },
+      });
+      return;
+    }
+    const res = await saveSharedHome(shared, { premium: isPremium, author: received.author });
+    if (res.status === 'limit') {
+      haptic.warning();
+      emitLibraryLimit('home');
+      return;
+    }
+    if (res.status === 'error') {
+      haptic.error();
+      return;
+    }
+    haptic.success();
+    setSavedList(await loadSavedHome());
+  };
 
   // Les cases des séries se partagent la largeur disponible à côté du personnage.
   const pillGap = session.turns > 4 ? 4 : 6;
@@ -194,6 +308,7 @@ export default function MaisonApercu() {
               <View style={styles.ghost} />
             </View>
 
+            <View style={styles.scroll}>
             <SoftScrollView
               fadingEdgeLength={SOFT_EDGE}
               style={styles.scroll}
@@ -201,10 +316,22 @@ export default function MaisonApercu() {
               showsVerticalScrollIndicator={false}
               overScrollMode="never"
             >
+              {isReceived && received === null ? (
+                <View style={styles.unreadable}>
+                  <Text style={styles.sharedName}>Cette séance ne s'ouvre pas</Text>
+                  <Text style={styles.sub}>Mets l'application à jour, puis réessaie.</Text>
+                </View>
+              ) : null}
               {ready ? (
                 <>
                   <Reveal index={0} style={styles.head}>
                     <View style={styles.headText}>
+                      {shared ? (
+                        <>
+                          <Text style={styles.sharedName} numberOfLines={2}>{shared.name}</Text>
+                          {received.author ? <Text style={styles.sharedBy}>par {received.author}</Text> : null}
+                        </>
+                      ) : null}
                       <Text style={styles.zones}>
                         {session.zones.map((z, i) => (
                           <Text key={z.id} style={{ color: z.text }}>
@@ -215,7 +342,7 @@ export default function MaisonApercu() {
                       </Text>
                       <PressTap
                         onPress={addTurn}
-                        onHapticIn={haptic.selection}
+                        onHapticIn={readOnly ? undefined : haptic.selection}
                         quietRepeat={false}
                         tapScale={0.97}
                         accessibilityRole="button"
@@ -243,7 +370,7 @@ export default function MaisonApercu() {
                   </Reveal>
 
                   <Reveal index={1} style={styles.side}>
-                    <ProfileTabs big value={session.format} onChange={setChosen} tabs={FORMAT_TABS} rowStyle={styles.formats} />
+                    <ProfileTabs big value={session.format} onChange={chooseFormat} tabs={FORMAT_TABS} rowStyle={styles.formats} />
                   </Reveal>
 
                   <Reveal index={2} style={styles.side}>
@@ -266,7 +393,7 @@ export default function MaisonApercu() {
                                       key={s}
                                       onPress={() => tapTarget(item.id, s)}
                                       onLongPress={() => holdTarget(item.id, s)}
-                                      onHapticIn={haptic.selection}
+                                      onHapticIn={readOnly ? undefined : haptic.selection}
                                       quietRepeat={false}
                                       tapScale={0.9}
                                       hitSlop={{ top: 8, bottom: 8, left: pillGap / 2, right: pillGap / 2 }}
@@ -291,21 +418,50 @@ export default function MaisonApercu() {
                       ) : null}
                     </View>
                     <Text style={styles.restLine}>{REST_LINE[session.format]}</Text>
+                    {shared?.missing > 0 ? (
+                      <Text style={styles.missing}>
+                        {shared.missing} exercice{shared.missing > 1 ? 's' : ''} de cette séance n'
+                        {shared.missing > 1 ? 'existent' : 'existe'} pas encore sur ton téléphone.
+                      </Text>
+                    ) : null}
                   </Reveal>
 
                   <Reveal index={3} style={styles.change}>
-                    <Button
-                      variant="glass"
-                      size="md"
-                      icon="repeat"
-                      label="Changer les exercices"
-                      haptic={haptic.light}
-                      onPress={() => setEditing(true)}
-                    />
+                    {isReceived && from !== 'own' ? (
+                      <Button
+                        variant="glass"
+                        size="md"
+                        icon={alreadySaved ? 'check' : 'plus'}
+                        label={alreadySaved ? 'Enregistrée' : 'Enregistrer'}
+                        disabled={alreadySaved}
+                        haptic={haptic.medium}
+                        onPress={save}
+                      />
+                    ) : null}
+                    {readOnly ? null : (
+                      <Button
+                        variant="glass"
+                        size="md"
+                        icon={isReceived && from !== 'own' ? undefined : 'repeat'}
+                        label={isReceived && from !== 'own' ? 'Modifier' : 'Changer les exercices'}
+                        haptic={haptic.light}
+                        onPress={() => setEditing(true)}
+                      />
+                    )}
+                    {isReceived ? null : <ShareButton active={canShare} onPress={tapShare} />}
                   </Reveal>
                 </>
               ) : null}
             </SoftScrollView>
+              {toast ? (
+                <MiniToast
+                  text={toast.text}
+                  icon={toast.icon}
+                  actionLabel={toast.actionLabel}
+                  onAction={toast.onAction}
+                />
+              ) : null}
+            </View>
 
             <View style={styles.actions}>
               <Button
@@ -332,7 +488,40 @@ export default function MaisonApercu() {
           </>
         )}
       </SafeAreaView>
+      {sharing ? <HomeShareSheet screenH={screenH} session={session} onClose={() => setSharing(false)} /> : null}
     </GradientBackground>
+  );
+}
+
+// Le bouton de partage : pâle tant que la séance est celle proposée, allumé sinon (avec une lueur,
+// une seule fois). Le toucher pâle explique pourquoi.
+function ShareButton({ active, onPress }) {
+  const glow = useSharedValue(0);
+  const reduced = useReducedMotion();
+  const was = useRef(active);
+  useEffect(() => {
+    if (active && !was.current && !reduced) {
+      const half = { duration: 520, easing: Easing.inOut(Easing.sin) };
+      glow.value = withSequence(withTiming(1, half), withTiming(0, half));
+    }
+    was.current = active;
+  }, [active, reduced]);
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
+  return (
+    <View>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.shareGlow, glowStyle]} />
+      <PressTap
+        onPress={onPress}
+        onHapticIn={active ? haptic.light : haptic.warning}
+        tapScale={0.92}
+        accessibilityRole="button"
+        accessibilityLabel={active ? 'Partager la séance' : 'Partager la séance, après un changement'}
+        style={[styles.share, active ? styles.shareOn : styles.shareOff]}
+      >
+        {active ? <LinearGradient colors={['#2A2A2F', '#1E1E22']} style={StyleSheet.absoluteFill} /> : null}
+        <AppIcon name="share" size={22} color={active ? '#FFFFFF' : '#56565D'} />
+      </PressTap>
+    </View>
   );
 }
 
@@ -400,7 +589,24 @@ const styles = StyleSheet.create({
   ghost: { width: ROUND_SIZE.nav, height: ROUND_SIZE.nav },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingBottom: SPACE.md, gap: SPACE.lg },
-  change: { flexGrow: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
+  change: {
+    flexGrow: 1,
+    minHeight: 56,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACE.md,
+    paddingHorizontal: SPACE.xl,
+  },
+  share: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  shareOff: { borderColor: 'rgba(255,255,255,0.05)', backgroundColor: '#151517' },
+  shareOn: { borderColor: 'rgba(255,255,255,0.14)' },
+  shareGlow: { borderRadius: 26, boxShadow: '0 0 18px 3px rgba(255,255,255,0.35)' },
+  sharedName: { fontFamily: fonts.sansExtraBold, fontSize: 19, lineHeight: 24, letterSpacing: -0.4, color: '#FFFFFF' },
+  sharedBy: { fontFamily: fonts.sansSemibold, fontSize: 13, color: '#B4B4BE', marginBottom: SPACE.xs },
+  unreadable: { paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, gap: SPACE.sm },
+  missing: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 19, color: '#FFB347', marginTop: SPACE.sm },
   side: { paddingHorizontal: SPACE.xl },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm, paddingHorizontal: SPACE.xl },
   headText: { flex: 1, minWidth: 0 },

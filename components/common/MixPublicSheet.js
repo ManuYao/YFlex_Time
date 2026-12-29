@@ -30,8 +30,16 @@ import { shouldStashMix } from '../../lib/mixes';
 import { findLibraryMatch } from '../../lib/mixIdentity';
 import { fetchCommentCounts } from '../../lib/mixComments';
 import { fetchUsageCounts } from '../../lib/mixUsage';
+import { usePremium } from '../../hooks/usePremium';
+import { emitLibraryLimit } from '../../lib/libraryLimits';
+import { encodeSharePayload } from '../../lib/mixShare';
+import { EXERCISES, getZone } from '../../lib/homeWorkoutShape';
+import { findSavedHome, mergeFeeds, sanitizeHomePayload } from '../../lib/homeShareShape';
+import { loadSavedHome, saveSharedHome } from '../../lib/homeShared';
+import { loadHomeCatalog } from '../../lib/homeCatalog';
 import {
   fetchFeed,
+  fetchHomeFeed,
   fetchMyPublishedMixes,
   fetchPublishedMixesOf,
   fetchMyRatings,
@@ -62,18 +70,19 @@ const REST_COLOR = 'rgba(255,255,255,0.22)';
  * Bande de segments, un par bloc, à la couleur de son mode. Partagée avec le
  * Hub Profil (ProfileMixShare) et la feuille de partage du Constructeur MIX.
  */
-export function BlockStrip({ blocks, height = 6, style }) {
+// `colors` : des couleurs toutes prêtes à la place des blocs (les zones d'une séance Maison).
+export function BlockStrip({ blocks, colors, height = 6, style }) {
+  const parts = colors
+    ? colors.map((color, i) => ({ key: `c-${i}`, flex: 1, color }))
+    : blocks.map((id, i) => ({
+        key: `${id}-${i}`,
+        flex: id === 'rest' ? 0.5 : 1,
+        color: id === 'rest' ? REST_COLOR : MODE_COLOR[id] ?? REST_COLOR,
+      }));
   return (
     <View style={[styles.strip, { height }, style]}>
-      {blocks.map((id, i) => (
-        <View
-          key={`${id}-${i}`}
-          style={{
-            flex: id === 'rest' ? 0.5 : 1,
-            borderRadius: height / 2,
-            backgroundColor: id === 'rest' ? REST_COLOR : MODE_COLOR[id] ?? REST_COLOR,
-          }}
-        />
+      {parts.map((part) => (
+        <View key={part.key} style={{ flex: part.flex, borderRadius: height / 2, backgroundColor: part.color }} />
       ))}
     </View>
   );
@@ -116,9 +125,13 @@ function FeedCard({
   onConfirmBlock,
 }) {
   const isOwn = !!user && item.ownerId === user.id;
-  const discipline = getDiscipline(item.category);
+  // Une séance Maison (lib/homeShareShape.js) : ses couleurs sont celles des zones travaillées.
+  const isHome = item.kind === 'home';
+  const home = isHome ? sanitizeHomePayload(item.payload) : null;
+  const homeColors = home ? home.picks.map((p) => getZone(EXERCISES[p.id].zone).color) : null;
+  const discipline = isHome ? { icon: 'home', short: 'MAISON' } : getDiscipline(item.category);
   // L'avatar prend la couleur du premier bloc : aucune couleur inventée.
-  const tint = MODE_COLOR[item.blockTypes.find((b) => b !== 'rest')] ?? '#FFFFFF';
+  const tint = homeColors?.[0] ?? MODE_COLOR[item.blockTypes.find((b) => b !== 'rest')] ?? '#FFFFFF';
 
   return (
     <View style={styles.card}>
@@ -154,13 +167,21 @@ function FeedCard({
         </View>
       </View>
 
-      <BlockStrip blocks={item.blockTypes} style={styles.cardStrip} />
+      <BlockStrip blocks={item.blockTypes} colors={homeColors} style={styles.cardStrip} />
 
       <View style={styles.meta}>
         <AppIcon name="clock" size={12} color="rgba(255,255,255,0.55)" />
         <Text style={styles.metaText}>{formatFeedDuration(item.durationSeconds, item.estimate)}</Text>
         <Text style={styles.metaDot}>·</Text>
-        <Text style={styles.metaText}>{item.blockCount} bloc{item.blockCount > 1 ? 's' : ''}</Text>
+        <Text style={styles.metaText}>
+          {item.blockCount} {isHome ? 'exercice' : 'bloc'}{item.blockCount > 1 ? 's' : ''}
+        </Text>
+        {home && (
+          <>
+            <Text style={styles.metaDot}>·</Text>
+            <Text style={styles.metaText}>{home.turns} {home.format === 'tours' ? 'tours' : 'séries'}</Text>
+          </>
+        )}
         <Text style={styles.metaDot}>·</Text>
         <AppIcon name="star-fill" size={12} color={item.ratingCount ? STAR_ON : 'rgba(255,255,255,0.28)'} />
         <Text style={styles.metaText}>{formatRating(item.ratingAvg, item.ratingCount)}</Text>
@@ -177,42 +198,46 @@ function FeedCard({
 
       {/* Commentaires : lisibles par tous, ouverts à l'écriture avec un compte
           (MixCommentsView). Pastille « n commentaires » quand on les connaît. */}
-      <PressTap
-        tapScale={0.97}
-        hitSlop={8}
-        onHapticIn={haptic.light}
-        onPress={onOpenComments}
-        containerStyle={styles.commentsRow}
-        accessibilityLabel="Voir les commentaires"
-      >
-        <AppIcon name="chat" size={13} color="rgba(255,255,255,0.65)" />
-        <Text style={styles.commentsText}>
-          {commentCount > 0
-            ? `${commentCount} commentaire${commentCount > 1 ? 's' : ''}`
-            : 'Commenter'}
-        </Text>
-        <Text style={styles.commentsChevron}>›</Text>
-      </PressTap>
+      {!isHome && (
+        <PressTap
+          tapScale={0.97}
+          hitSlop={8}
+          onHapticIn={haptic.light}
+          onPress={onOpenComments}
+          containerStyle={styles.commentsRow}
+          accessibilityLabel="Voir les commentaires"
+        >
+          <AppIcon name="chat" size={13} color="rgba(255,255,255,0.65)" />
+          <Text style={styles.commentsText}>
+            {commentCount > 0
+              ? `${commentCount} commentaire${commentCount > 1 ? 's' : ''}`
+              : 'Commenter'}
+          </Text>
+          <Text style={styles.commentsChevron}>›</Text>
+        </PressTap>
+      )}
 
       {isOwn ? (
         <>
           <View style={styles.ownPill}>
             <AppIcon name="user" size={12} color="rgba(255,255,255,0.70)" />
-            <Text style={styles.ownText}>TON MIX</Text>
+            <Text style={styles.ownText}>{isHome ? 'TA SÉANCE' : 'TON MIX'}</Text>
           </View>
           {/* L'auteur n'est plus bloqué (v16.3.0) : il peut corriger son mix
               (nom, orthographe, blocs), le tester et le retirer du fil sans
               toucher à son compte. Noter ou signaler son propre mix n'a pas de
               sens : ces lignes restent réservées aux autres. */}
           <View style={styles.cardActions}>
-            <Button
-              variant="glass"
-              size="sm"
-              icon="sliders"
-              label="Modifier"
-              onPress={onEdit}
-              style={styles.actionBtn}
-            />
+            {!isHome && (
+              <Button
+                variant="glass"
+                size="sm"
+                icon="sliders"
+                label="Modifier"
+                onPress={onEdit}
+                style={styles.actionBtn}
+              />
+            )}
             <Button
               variant="accent"
               color={MIX_COLOR}
@@ -228,7 +253,9 @@ function FeedCard({
             <View style={styles.reportBox}>
               <Text style={styles.reportTitle}>Retirer « {item.name} » du fil ?</Text>
               <Text style={styles.removeNote}>
-                Il disparaît du fil public, avec ses notes. Ta copie sur ton téléphone reste.
+                {isHome
+                  ? 'Elle disparaît du fil public, avec ses notes.'
+                  : 'Il disparaît du fil public, avec ses notes. Ta copie sur ton téléphone reste.'}
               </Text>
               <View style={styles.cardActions}>
                 <Button variant="glass" size="sm" label="Annuler" onPress={onCancelRemove} style={styles.actionBtn} />
@@ -295,7 +322,7 @@ function FeedCard({
             </View>
           ) : reporting ? (
             <View style={styles.reportBox}>
-              <Text style={styles.reportTitle}>Pourquoi signaler ce mix ?</Text>
+              <Text style={styles.reportTitle}>{isHome ? 'Pourquoi signaler cette séance ?' : 'Pourquoi signaler ce mix ?'}</Text>
               <View style={styles.reportChips}>
                 {REPORT_REASONS.map((r) => (
                   <Chip key={r.id} label={r.label} size="sm" onPress={() => onReport(r.id)} />
@@ -350,6 +377,16 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
   const byOwner = !!ownerId && !mine;
   const openPreview = () => router.push({ pathname: '/mix-builder', params: { preview: '1' } });
   const { user } = useAuth();
+  const { isPremium } = usePremium();
+  // Les séances Maison gardées : pour dire « Enregistrée » sur leur carte.
+  const [savedHome, setSavedHome] = useState([]);
+  useEffect(() => {
+    let cancelled = false;
+    loadSavedHome().then((list) => !cancelled && setSavedHome(list));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   // Ouvrir l'aperçu monte tout le constructeur : les points montrent que ça charge.
   const guard = useSubmitGuard({ settleMs: 900 });
   const { library, currentMix, saveAsLibraryEntry, receiveMix, saveCurrentMix, clearPublication } = useTimers();
@@ -403,7 +440,8 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
           setStatus('login');
           return;
         }
-        const own = await fetchMyPublishedMixes(userId);
+        await loadHomeCatalog();
+        const own = await fetchMyPublishedMixes(userId, { withHome: true });
         if (cancelled) return;
         if (!own.ok) {
           setStatus(own.reason === 'unavailable' ? 'unavailable' : 'error');
@@ -413,7 +451,20 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
         setStatus('ok');
         return;
       }
-      const res = byOwner ? await fetchPublishedMixesOf(ownerId, 30) : await fetchFeed({ category, sort });
+      // « Maison » : les séances seules. « Tous » : les mix et les séances ensemble. Une discipline :
+      // les mix seuls. Des séances qui ne se chargent pas n'empêchent jamais de voir les mix.
+      let res;
+      if (byOwner) res = await fetchPublishedMixesOf(ownerId, 30);
+      else {
+        const wantMix = category !== 'home';
+        const wantHome = category === null || category === 'home';
+        const [mixes, homes] = await Promise.all([
+          wantMix ? fetchFeed({ category, sort }) : null,
+          wantHome ? loadHomeCatalog().then(() => fetchHomeFeed({ sort })) : null,
+        ]);
+        res = mixes ?? homes;
+        if (mixes?.ok && homes?.ok) res = { ok: true, items: mergeFeeds(mixes.items, homes.items, sort) };
+      }
       if (cancelled) return;
       if (!res.ok) {
         setStatus(res.reason === 'unavailable' ? 'unavailable' : 'error');
@@ -439,7 +490,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
   useEffect(() => {
     if (!items.length) return undefined;
     let cancelled = false;
-    fetchCommentCounts(items.map((i) => i.id)).then((res) => {
+    fetchCommentCounts(items.filter((i) => i.kind !== 'home').map((i) => i.id)).then((res) => {
       if (!cancelled && res.ok) setCommentCounts(res.counts);
     });
     return () => {
@@ -486,10 +537,14 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
       return;
     }
     haptic.success();
-    if (res.ratingAvg != null) {
-      setItems((list) =>
-        list.map((i) => (i.id === item.id ? { ...i, ratingAvg: res.ratingAvg, ratingCount: res.ratingCount } : i))
-      );
+    let { ratingAvg, ratingCount } = res;
+    // Une séance Maison des autres ne se relit pas directement : on refait la moyenne ici.
+    if (ratingAvg == null && item.kind === 'home') {
+      ratingCount = item.ratingCount + (previous ? 0 : 1);
+      ratingAvg = (item.ratingAvg * item.ratingCount - previous + stars) / Math.max(1, ratingCount);
+    }
+    if (ratingAvg != null) {
+      setItems((list) => list.map((i) => (i.id === item.id ? { ...i, ratingAvg, ratingCount } : i)));
     }
   };
 
@@ -499,18 +554,57 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
   const savedStates = useMemo(() => {
     const out = {};
     for (const item of items) {
+      if (item.kind === 'home') {
+        if (findSavedHome(savedHome, sanitizeHomePayload(item.payload))) out[item.id] = 'same';
+        continue;
+      }
       const mix = feedItemToMix(item);
       const match = mix ? findLibraryMatch(library, mix) : null;
       if (match) out[item.id] = match.status;
     }
     return out;
-  }, [items, library]);
+  }, [items, library, savedHome]);
+
+  const unreadableHome = () => {
+    haptic.error();
+    showToast({ text: "Mets l'application à jour pour voir cette séance.", icon: 'home' });
+  };
+
+  // Enregistrer une séance Maison : elle se retrouve dans « Maison ».
+  const handleSaveHome = async (item) => {
+    const shared = sanitizeHomePayload(item.payload);
+    if (!shared) return unreadableHome();
+    const res = await saveSharedHome(shared, { premium: isPremium, author: item.author });
+    if (res.status === 'limit') {
+      haptic.warning();
+      emitLibraryLimit('home');
+      return;
+    }
+    if (res.status === 'error') {
+      haptic.error();
+      return;
+    }
+    haptic.success();
+    setSavedHome(await loadSavedHome());
+    showToast({ text: 'Enregistrée : tu la retrouves dans Maison.', icon: 'check' });
+  };
+
+  // « Tester » une séance Maison : toujours la page Maison, jamais le constructeur de mix.
+  const openHome = (item) => {
+    if (!sanitizeHomePayload(item.payload)) return unreadableHome();
+    haptic.medium();
+    const from = userId && item.ownerId === userId ? 'own' : 'feed';
+    const params = { s: encodeSharePayload(item.payload), by: item.author || '', from };
+    afterClose(() => router.push({ pathname: '/maison-apercu', params }));
+    close();
+  };
 
   const handleSave = async (item) => {
     if (!userId) {
-      promptLogin('Connecte-toi pour enregistrer ce mix.');
+      promptLogin(item.kind === 'home' ? 'Connecte-toi pour enregistrer cette séance.' : 'Connecte-toi pour enregistrer ce mix.');
       return;
     }
+    if (item.kind === 'home') return handleSaveHome(item);
     const mix = feedItemToMix(item);
     if (!mix) {
       haptic.error();
@@ -545,7 +639,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
 
   const handleOpenReport = (item) => {
     if (!userId) {
-      promptLogin('Connecte-toi pour signaler un mix.');
+      promptLogin('Connecte-toi pour signaler une publication.');
       return;
     }
     setBlockingId(null);
@@ -650,6 +744,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
   };
 
   const handleTest = async (item) => {
+    if (item.kind === 'home') return openHome(item);
     const base = feedItemToMix(item);
     if (!base) {
       haptic.error();
@@ -708,7 +803,7 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
         <View style={styles.headerText}>
           <Text style={styles.kicker}>{mine ? 'MES PUBLICATIONS' : byOwner ? 'MIX PARTAGÉS' : 'FIL PUBLIC'}</Text>
           <Text style={styles.title} numberOfLines={1}>
-            {mine ? 'Tes mix publiés' : byOwner ? (ownerName ? `Les mix de ${ownerName}` : 'Ses mix') : 'Les mixes des autres'}
+            {mine ? 'Tes publications' : byOwner ? (ownerName ? `Les mix de ${ownerName}` : 'Ses mix') : 'Les mixes des autres'}
           </Text>
         </View>
         <IconButton
@@ -740,10 +835,10 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
           contentContainerStyle={styles.chips}
         >
           {/* La vraie puce de l'app (verre doux, choix teinté), plus de capsules faites à la main. */}
-          {[null, ...DISCIPLINES.map((d) => d.id)].map((id) => (
+          {[null, 'home', ...DISCIPLINES.map((d) => d.id)].map((id) => (
             <Chip
               key={id ?? 'all'}
-              label={id === null ? 'Tous' : getDiscipline(id).short}
+              label={id === null ? 'Tous' : id === 'home' ? 'Maison' : getDiscipline(id).short}
               size="sm"
               color={MIX_COLOR}
               selected={id === category}
@@ -755,7 +850,11 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
 
       <View style={styles.sortRow}>
         <Text style={styles.countText}>
-          {status === 'ok' ? `${visibleItems.length} MIX` : ' '}
+          {status !== 'ok'
+            ? ' '
+            : visibleItems.some((i) => i.kind === 'home') || category === 'home'
+              ? `${visibleItems.length} SÉANCE${visibleItems.length > 1 ? 'S' : ''}`
+              : `${visibleItems.length} MIX`}
         </Text>
         {!mine && !byOwner && (
           <View style={styles.sorts}>
@@ -794,8 +893,14 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
         {status === 'unavailable' && (
           <View style={styles.stateBox}>
             <AppIcon name="globe" size={22} color="rgba(255,255,255,0.45)" />
-            <Text style={styles.stateTitle}>Le fil public n'est pas encore ouvert</Text>
-            <Text style={styles.stateText}>Reviens bientôt : les mixes des autres apparaîtront ici.</Text>
+            <Text style={styles.stateTitle}>
+              {category === 'home' ? 'Les séances Maison arrivent' : "Le fil public n'est pas encore ouvert"}
+            </Text>
+            <Text style={styles.stateText}>
+              {category === 'home'
+                ? 'Reviens bientôt : les séances partagées apparaîtront ici.'
+                : 'Reviens bientôt : les mixes des autres apparaîtront ici.'}
+            </Text>
           </View>
         )}
         {status === 'error' && (
@@ -825,10 +930,12 @@ function PublicContent({ screenH, close, afterClose, onTest, onEdit, mine, launc
             <Text style={styles.stateTitle}>{mine ? "Tu n'as rien publié" : "Rien ici pour l'instant"}</Text>
             <Text style={styles.stateText}>
               {mine
-                ? 'Publie un mix depuis le constructeur : il apparaîtra ici.'
-                : category
-                  ? 'Aucun mix dans cette catégorie.'
-                  : 'Sois le premier à publier un mix !'}
+                ? 'Publie un mix ou partage une séance Maison : tu les retrouveras ici.'
+                : category === 'home'
+                  ? 'Aucune séance Maison pour l’instant. Partage la première !'
+                  : category
+                    ? 'Aucun mix dans cette catégorie.'
+                    : 'Sois le premier à publier un mix !'}
             </Text>
           </View>
         )}
