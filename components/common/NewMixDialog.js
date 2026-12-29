@@ -32,7 +32,7 @@ import {
  *
  * Props : label (texte du bouton, repris comme titre), color / textColor (le bouton), style.
  */
-export default function NewMixDialog({ label = 'Nouveau mix', color = MIX_COLOR, textColor = '#FFFFFF', style }) {
+export default function NewMixDialog({ label = 'Nouveau mix', color = MIX_COLOR, textColor = '#FFFFFF', coverRef, style }) {
   const router = useRouter();
   const { currentMix, library, saveCurrentMix, saveAsLibraryEntry } = useTimers();
   const [name, setName] = useState('');
@@ -70,6 +70,7 @@ export default function NewMixDialog({ label = 'Nouveau mix', color = MIX_COLOR,
       textColor={textColor}
       dialogHeight={244}
       placement="top"
+      coverRef={coverRef}
       style={style}
     >
       <NewMixForm name={name} onName={setName} place={place} onPlace={setPlace} />

@@ -69,6 +69,8 @@ export default function MixHub() {
   const { getStatus } = useCooldown();
   const launchMix = useMixLauncher();
   const launchingRef = useRef(false);
+  // La carte « Ton MIX » : le formulaire « Nouveau mix » s'ouvre exactement dessus.
+  const cardRef = useRef(null);
 
   // null | 'library' | 'feed' | 'mine' | { type: 'share', tab, mix }
   const [sheet, setSheet] = useState(null);
@@ -190,6 +192,7 @@ export default function MixHub() {
               end={SURFACE_END}
               style={StyleSheet.absoluteFill}
             />
+            <View ref={cardRef} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} />
             <Text style={styles.currentKicker}>{notOwned ? 'APERÇU · PAS ENCORE À TOI' : 'TON MIX'}</Text>
             <Text style={styles.currentName} numberOfLines={2}>
               {hasMix ? currentMix?.name || 'Mon mix' : 'Pas encore de mix'}
@@ -247,10 +250,10 @@ export default function MixHub() {
                 </View>
                 {/* Un autre mix en plus de celui-ci : le bouton s'ouvre en formulaire (E12). Discret, pour ne pas faire
                     concurrence à « Lancer ». */}
-                <NewMixDialog label="Nouveau mix" color="rgba(255,255,255,0.12)" style={styles.newMixSlot} />
+                <NewMixDialog label="Nouveau mix" color="rgba(255,255,255,0.12)" coverRef={cardRef} style={styles.newMixSlot} />
               </>
             ) : (
-              <NewMixDialog label="Créer mon premier mix" style={styles.createCta} />
+              <NewMixDialog label="Créer mon premier mix" coverRef={cardRef} style={styles.createCta} />
             )}
 
             {status?.limited && (

@@ -71,6 +71,7 @@ export default function MorphDialog({
   children,
   placement = 'center',
   onClosed,
+  coverRef,
   style,
 }) {
   const still = useStill();
@@ -85,9 +86,12 @@ export default function MorphDialog({
   const p = useSharedValue(0); // la fenêtre : 0 = le bouton, 1 = la fenêtre ouverte
   const c = useSharedValue(0); // son texte : arrive APRÈS la fin de l'agrandissement, part AVANT le rétrécissement
 
-  const DW = Math.min(W - 48, 340);
-  const DH = dialogHeight;
-  const tx = (W - DW) / 2;
+  // `coverRef` : la carte d'où vient le bouton. La fenêtre prend alors SA place et SA taille (au moins la hauteur du
+  // formulaire) : elle la recouvre exactement, rien ne dépasse autour (retour du 29/12/2026, « il superpose mal »).
+  const [cover, setCover] = useState(null);
+  const DW = cover ? cover.w : Math.min(W - 48, 340);
+  const DH = cover ? Math.max(dialogHeight, cover.h) : dialogHeight;
+  const tx = cover ? cover.x : (W - DW) / 2;
   // `top` : un formulaire avec clavier. La fenêtre est CENTRÉE dans la partie de l'écran que le clavier laisse libre
   // (≈ 62 % de la hauteur), jamais collée en haut : à 12 % elle recouvrait l'en-tête de la page (« Mix et Partage »,
   // retour du 10/12/2026). Plancher = SOUS l'en-tête d'une page (zone sûre + barre du haut ≈ 100 dp : retour du 10/12, la
@@ -95,8 +99,12 @@ export default function MorphDialog({
   // Remontée de 16 dp (retour du 10/12 : le petit titre de la carte derrière, « TON MIX », dépassait encore au-dessus de la
   // fenêtre) : la fenêtre le recouvre en entier, et la carte déborde un peu tout autour.
   const TOP_LIFT = 16;
-  const ty =
-    placement === 'top' ? Math.max(insets.top + 104 - TOP_LIFT, (H * 0.62 - DH) / 2 - TOP_LIFT) : Math.max(48, (H - DH) / 2 - 24);
+  // Sur une carte : à sa hauteur, remontée seulement si le clavier (≈ 38 % du bas) devait la cacher.
+  const ty = cover
+    ? Math.max(insets.top + 8, Math.min(cover.y, H * 0.62 - DH))
+    : placement === 'top'
+      ? Math.max(insets.top + 104 - TOP_LIFT, (H * 0.62 - DH) / 2 - TOP_LIFT)
+      : Math.max(48, (H - DH) / 2 - 24);
   const fill = danger ? DANGER : color;
 
   const openIt = () => {
@@ -105,13 +113,23 @@ export default function MorphDialog({
     node.measureInWindow((x, y, w, h) => {
       if (!(w > 0 && h > 0)) return;
       setRect({ x, y, w, h });
-      p.value = 0;
-      c.value = 0;
-      setOpen(true);
-      p.value = withTiming(1, { duration: cfg.duration, easing: easeCalm });
-      // Le texte n'apparaît que quand la fenêtre a (presque) fini de grandir : rien ne bouge pendant qu'il arrive.
-      c.value = withDelay(cfg.duration * cfg.textGap, withTiming(1, { duration: Math.max(cfg.textIn, 1), easing: easeCalm }));
+      const card = coverRef?.current;
+      if (card?.measureInWindow) {
+        card.measureInWindow((cx, cy, cw, ch) => start(cw > 0 && ch > 0 ? { x: cx, y: cy, w: cw, h: ch } : null));
+      } else {
+        start(null);
+      }
     });
+  };
+
+  const start = (box) => {
+    setCover(box);
+    p.value = 0;
+    c.value = 0;
+    setOpen(true);
+    p.value = withTiming(1, { duration: cfg.duration, easing: easeCalm });
+    // Le texte n'apparaît que quand la fenêtre a (presque) fini de grandir : rien ne bouge pendant qu'il arrive.
+    c.value = withDelay(cfg.duration * cfg.textGap, withTiming(1, { duration: Math.max(cfg.textIn, 1), easing: easeCalm }));
   };
 
   const closeIt = (after) => {
