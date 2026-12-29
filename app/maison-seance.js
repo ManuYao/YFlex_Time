@@ -3,6 +3,7 @@ import { AppState, BackHandler, StyleSheet, Text, View, useWindowDimensions } fr
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
+import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
@@ -43,6 +44,8 @@ import { BOTTOM_GAP, PAIR_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens'
 import { fonts } from '../lib/fonts';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
+import useStill from '../hooks/useStill';
+import { easeCalm } from '../lib/animations';
 import { useSound } from '../hooks/useSound';
 import useTrophySheet from '../hooks/useTrophySheet';
 
@@ -53,6 +56,10 @@ const TICK_MS = 100;
 const MIN_WORK_MS = 1000;
 const RING_OFF = 'rgba(255,255,255,0.16)';
 const SEG_OFF = 'rgba(255,255,255,0.2)';
+// La confirmation verte de fin de séance : arrivée, temps affiché, départ (ms).
+const SAVED_IN_MS = 600;
+const SAVED_HOLD_MS = 3000;
+const SAVED_OUT_MS = 700;
 
 /**
  * La séance Maison : prépare-toi → série → repos → … → terminé, en tournées ou en séries
@@ -531,12 +538,10 @@ function Finished({ session, result, saved, screenW, onStats, onDone, trophyShee
           ) : null}
         </SoftScrollView>
 
-        {saved ? (
+        {saved === 'ok' ? <SavedNotice /> : null}
+        {saved === 'short' ? (
           <View style={styles.saved}>
-            {saved === 'ok' ? <AppIcon name="check" size={18} color="#7EE0A5" /> : null}
-            <Text style={[styles.savedText, saved !== 'ok' && styles.savedShort]}>
-              {saved === 'ok' ? 'Ajouté à tes stats' : 'Trop courte pour compter dans tes stats'}
-            </Text>
+            <Text style={styles.savedShort}>Trop courte pour compter dans tes stats</Text>
           </View>
         ) : null}
         <View style={styles.pair}>
@@ -548,6 +553,34 @@ function Finished({ session, result, saved, screenW, onStats, onDone, trophyShee
       </SafeAreaView>
       {trophySheet}
     </GradientBackground>
+  );
+}
+
+// « Ajouté à tes stats » : arrive en douceur, reste 3 s, puis s'efface. Sa place reste réservée,
+// rien ne saute en dessous. Immobile (sans mouvement) : affiché puis retiré au même moment.
+function SavedNotice() {
+  const still = useStill();
+  const p = useSharedValue(still ? 1 : 0);
+  useEffect(() => {
+    if (still) {
+      p.value = 1;
+      const id = setTimeout(() => {
+        p.value = 0;
+      }, SAVED_HOLD_MS);
+      return () => clearTimeout(id);
+    }
+    p.value = withSequence(
+      withTiming(1, { duration: SAVED_IN_MS, easing: easeCalm }),
+      withDelay(SAVED_HOLD_MS, withTiming(0, { duration: SAVED_OUT_MS, easing: easeCalm }))
+    );
+    return () => cancelAnimation(p);
+  }, [still]);
+  const style = useAnimatedStyle(() => ({ opacity: p.value, transform: [{ translateY: (1 - p.value) * 8 }] }));
+  return (
+    <Animated.View style={[styles.saved, style]} accessibilityLiveRegion="polite">
+      <AppIcon name="check" size={18} color="#7EE0A5" />
+      <Text style={styles.savedText}>Ajouté à tes stats</Text>
+    </Animated.View>
   );
 }
 
@@ -633,5 +666,5 @@ const styles = StyleSheet.create({
   doneUnit: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 16, color: '#B4B4BE' },
   saved: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: SPACE.sm },
   savedText: { fontFamily: fonts.sansSemibold, fontSize: 14, color: '#7EE0A5' },
-  savedShort: { color: '#B4B4BE' },
+  savedShort: { fontFamily: fonts.sansSemibold, fontSize: 14, color: '#B4B4BE' },
 });
