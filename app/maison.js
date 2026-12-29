@@ -14,6 +14,7 @@ import BodyMap, { BODY_RATIO } from '../components/common/BodyMap';
 import SoftScrollView from '../components/common/SoftScroll';
 import ProfileTabs from '../components/screens/ProfileTabs';
 import {
+  DEFAULT_LEVEL,
   HOME_BODY_IDLE,
   HOME_PAGE,
   LEVELS,
@@ -45,7 +46,7 @@ export default function Maison() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const [zones, setZones] = useState(() => readZones(params.zones));
-  const [level, setLevel] = useState(() => getLevel(params.level).id);
+  const [level, setLevel] = useState(() => getLevel(params.level || DEFAULT_LEVEL).id);
   const [note, setNote] = useState('');
   const [area, setArea] = useState({ w: 0, h: 0 });
   // Poignée stable : les silhouettes (mémoïsées) ne se redessinent que quand les couleurs changent.
