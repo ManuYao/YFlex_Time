@@ -65,6 +65,8 @@ export default function PressTap({
   onPressEnd,
   pressRetentionOffset,
   delayLongPress,
+  // Délai avant l'appui (ms) : dans une rangée qu'on fait glisser, un glissement ne vibre pas.
+  pressDelay,
 }) {
   const scale = useSharedValue(1);
   const token = useRef({}).current; // identité de CET élément (règle « une seule vibration de suite »)
@@ -94,6 +96,7 @@ export default function PressTap({
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={delayLongPress}
+      unstable_pressDelay={pressDelay}
       disabled={disabled}
       hitSlop={hitSlop}
       pressRetentionOffset={pressRetentionOffset}
