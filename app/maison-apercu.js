@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import Animated, {
@@ -77,6 +77,11 @@ const FLAT = [HOME_PAGE, HOME_PAGE, HOME_PAGE];
 const FORMAT_TABS = FORMATS.map((f) => ({ id: f.id, label: f.name }));
 const ROW_H = 74;
 const LOOP_W = 46;
+// Les cases à côté du personnage : combien on en voit, leur écart, et le bout de la suivante.
+const PILL_SHOWN = 3;
+const PILL_GAP = 6;
+const PILL_PEEK = 16;
+const PAGE_CLEAR = 'rgba(14,14,16,0)'; // HOME_PAGE, transparent
 
 const REST_LINE = {
   tours: `Repos : ${formatSpan(HOME_REST_SECONDS)} entre les exercices, ${formatSpan(HOME_LONG_REST_SECONDS)} entre les tours.`,
@@ -278,10 +283,11 @@ export default function MaisonApercu() {
     setSavedList(await loadSavedHome());
   };
 
-  // Les cases des séries se partagent la largeur disponible à côté du personnage.
-  const pillGap = session.turns > 4 ? 4 : 6;
-  const textW = screenW - SPACE.xl * 2 - 14 - 72 - SPACE.md * 2 - (tours ? LOOP_W + 6 : 0);
-  const pillW = Math.max(24, Math.min(42, Math.floor((textW - (session.turns - 1) * pillGap) / session.turns)));
+  // La flèche « on recommence » à droite de la liste (dès qu'il y a deux exercices), et à côté du
+  // personnage trois cases au plus : les suivantes se découvrent en faisant glisser.
+  const looped = session.items.length > 1;
+  const textW = screenW - SPACE.xl * 2 - 14 - 72 - SPACE.md * 2 - (looped ? LOOP_W + 6 : 0);
+  const pillW = Math.max(24, Math.min(42, Math.floor((textW - PILL_SHOWN * PILL_GAP - PILL_PEEK) / PILL_SHOWN)));
   // Au-delà de 4 exercices, les lignes se serrent.
   const rowH = session.items.length > 4 ? 56 : ROW_H;
   const listH = session.items.length * rowH;
@@ -351,7 +357,8 @@ export default function MaisonApercu() {
                         containerStyle={styles.titleSpot}
                         style={styles.titleRow}
                       >
-                        <Blink on={!tours}>
+                        {/* Un seul chiffre clignote : celui de la flèche, sinon celui-ci. */}
+                        <Blink on={!looped}>
                           <Text style={[styles.title, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.18) }]}>
                             {session.turns}
                           </Text>
@@ -379,15 +386,17 @@ export default function MaisonApercu() {
                       {session.items.map((item, i) => {
                         const zone = getZone(item.zone);
                         return (
-                          <View key={item.id} style={[styles.row, { height: rowH }, tours && styles.rowLoop]}>
+                          <View key={item.id} style={[styles.row, { height: rowH }, looped && styles.rowLoop]}>
                             <Text style={[styles.rank, { color: zone.color }]}>{i + 1}</Text>
                             <ExerciseFigure id={item.id} width={72} height={rowH - 14} label="" />
                             <View style={styles.rowText}>
                               <Text style={styles.name} numberOfLines={rowH < ROW_H ? 1 : 2}>
                                 {item.name}
                               </Text>
-                              <View style={[styles.pills, { gap: pillGap }]}>
-                                {Array.from({ length: session.turns }, (_, s) => {
+                              <SetPills
+                                count={session.turns}
+                                width={pillW}
+                                renderPill={(s) => {
                                   const one = { ...item, target: item.perSet?.[s] ?? item.target };
                                   return (
                                     <PressTap
@@ -396,8 +405,9 @@ export default function MaisonApercu() {
                                       onLongPress={() => holdTarget(item.id, s)}
                                       onHapticIn={readOnly ? undefined : haptic.selection}
                                       quietRepeat={false}
+                                      pressDelay={session.turns > PILL_SHOWN ? 90 : undefined}
                                       tapScale={0.9}
-                                      hitSlop={{ top: 8, bottom: 8, left: pillGap / 2, right: pillGap / 2 }}
+                                      hitSlop={{ top: 8, bottom: 8, left: PILL_GAP / 2, right: PILL_GAP / 2 }}
                                       accessibilityRole="button"
                                       accessibilityLabel={`${item.name}, ${tours ? 'tour' : 'série'} ${s + 1} : ${targetLabel(one)}. Toucher pour changer, maintenir pour mettre partout`}
                                       // Couleur #RRGGBB + 2 chiffres d'opacité.
@@ -408,14 +418,14 @@ export default function MaisonApercu() {
                                       </Text>
                                     </PressTap>
                                   );
-                                })}
-                              </View>
+                                }}
+                              />
                             </View>
                           </View>
                         );
                       })}
-                      {tours && session.items.length > 1 ? (
-                        <LoopMark height={listH} rowH={rowH} turns={session.turns} label={turnsLabel} onPress={addTurn} />
+                      {looped ? (
+                        <LoopMark height={listH} rowH={rowH} turns={session.turns} word={tours ? 'fois' : 'séries'} label={turnsLabel} onPress={addTurn} />
                       ) : null}
                     </View>
                     <Text style={styles.restLine}>{REST_LINE[session.format]}</Text>
@@ -526,8 +536,48 @@ function ShareButton({ active, onPress }) {
   );
 }
 
+// Les cases d'une ligne : trois visibles, les suivantes en faisant glisser. Tant qu'il en reste, le
+// bord droit se fond dans la page (jamais une case coupée net).
+function SetPills({ count, width: pillW, renderPill }) {
+  const more = count > PILL_SHOWN;
+  const [atEnd, setAtEnd] = useState(false);
+  useEffect(() => setAtEnd(false), [more]);
+  const step = pillW + PILL_GAP;
+  const boxW = more ? PILL_SHOWN * step + PILL_PEEK : count * step - PILL_GAP;
+  const onScroll = (e) => {
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    setAtEnd(contentOffset.x + layoutMeasurement.width >= contentSize.width - 2);
+  };
+  return (
+    <View style={[styles.pillsBox, { width: boxW }]}>
+      <ScrollView
+        horizontal
+        nestedScrollEnabled
+        scrollEnabled={more}
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={step}
+        decelerationRate="fast"
+        scrollEventThrottle={32}
+        onScroll={onScroll}
+        contentContainerStyle={[styles.pills, more && { paddingRight: PILL_GAP + PILL_PEEK }]}
+      >
+        {Array.from({ length: count }, (_, s) => renderPill(s))}
+      </ScrollView>
+      {more && !atEnd ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[PAGE_CLEAR, HOME_PAGE]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 0 }}
+          style={styles.pillsFade}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 // La flèche « on recommence » à droite de la liste, avec le nombre de tours (qu'on peut toucher).
-function LoopMark({ height, rowH, turns, label, onPress }) {
+function LoopMark({ height, rowH, turns, word, label, onPress }) {
   const first = rowH / 2;
   const last = height - first;
   const d = `M6 ${last}H20a12 12 0 0 0 12-12V${first + 12}a12 12 0 0 0-12-12H8M14 ${first - 7}l-7 7 7 7`;
@@ -549,14 +599,14 @@ function LoopMark({ height, rowH, turns, label, onPress }) {
         <Blink on>
           <Text style={styles.loopNumber}>{turns}</Text>
         </Blink>
-        <Text style={styles.loopWord}>fois</Text>
+        <Text style={styles.loopWord}>{word}</Text>
       </PressTap>
     </View>
   );
 }
 
-// Le chiffre qu'on peut toucher clignote doucement. Immobile si « réduire les animations », téléphone
-// qui peine, ou écran qu'on ne regarde pas.
+// Le chiffre qu'on peut toucher respire à peine (29/12 : « vraiment subtil »). Immobile si « réduire
+// les animations », téléphone qui peine, ou écran qu'on ne regarde pas.
 function Blink({ on, children }) {
   const value = useSharedValue(1);
   const reduced = useReducedMotion();
@@ -564,8 +614,8 @@ function Blink({ on, children }) {
   const active = useScreenActive();
   useEffect(() => {
     if (on && !reduced && level < 2 && active) {
-      const half = { duration: 900, easing: Easing.inOut(Easing.sin) };
-      value.value = withRepeat(withSequence(withTiming(0.35, half), withTiming(1, half)), -1);
+      const half = { duration: 1600, easing: Easing.inOut(Easing.sin) };
+      value.value = withRepeat(withSequence(withTiming(0.72, half), withTiming(1, half)), -1);
     } else {
       cancelAnimation(value);
       value.value = 1;
@@ -625,7 +675,10 @@ const styles = StyleSheet.create({
   rank: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, width: 14, includeFontPadding: false },
   rowText: { flex: 1, minWidth: 0, gap: 4 },
   name: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 19, color: '#FFFFFF' },
-  pills: { flexDirection: 'row' },
+  // La marge haute et basse garde une zone de toucher plus grande que la case, sans rien décaler.
+  pillsBox: { marginVertical: -8 },
+  pills: { flexDirection: 'row', gap: PILL_GAP, paddingVertical: 8 },
+  pillsFade: { position: 'absolute', top: 0, bottom: 0, right: 0, width: PILL_PEEK + 4 },
   pill: { height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   pillText: { fontFamily: fonts.display, fontSize: 18, lineHeight: 26, includeFontPadding: false },
   loop: { position: 'absolute', top: 0, right: 0, width: LOOP_W },
