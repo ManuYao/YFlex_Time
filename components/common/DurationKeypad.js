@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
 
 import { fonts } from '../../lib/fonts';
+import { formatSpan } from '../../lib/formatters';
 import { SOFT_FIELD } from '../../lib/softSurface';
 
 /**
@@ -41,8 +42,8 @@ export default function DurationKeypad({
   const digits = (t) => t.replace(/\D/g, '');
 
   const limitText = withSeconds
-    ? `De ${minTotalSeconds} secondes à ${maxMinutes} minutes`
-    : `Entre ${Math.max(1, Math.round(minTotalSeconds / 60))} et ${maxMinutes} minutes`;
+    ? `De ${minTotalSeconds < 60 ? `${minTotalSeconds} secondes` : formatSpan(minTotalSeconds)} à ${maxMinutes} minutes` // durée-ok
+    : `Entre ${Math.max(1, Math.round(minTotalSeconds / 60))} et ${maxMinutes} minutes`; // durée-ok
 
   return (
     <View style={styles.wrap}>

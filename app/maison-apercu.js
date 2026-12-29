@@ -66,6 +66,7 @@ import { usePremiumGate } from '../hooks/usePremiumGate';
 import useScreenActive from '../hooks/useScreenActive';
 import { useLightLevel } from '../lib/lightMode';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { formatSpan } from '../lib/formatters';
 import { SPACE } from '../lib/spacing';
 import { BOTTOM_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
 import { fonts } from '../lib/fonts';
@@ -78,8 +79,8 @@ const ROW_H = 74;
 const LOOP_W = 46;
 
 const REST_LINE = {
-  tours: `Repos : ${HOME_REST_SECONDS} s entre les exercices, ${HOME_LONG_REST_SECONDS / 60} min entre les tours.`,
-  series: `Repos : ${HOME_REST_SECONDS} s entre les séries, ${HOME_LONG_REST_SECONDS / 60} min avant l’exercice suivant.`,
+  tours: `Repos : ${formatSpan(HOME_REST_SECONDS)} entre les exercices, ${formatSpan(HOME_LONG_REST_SECONDS)} entre les tours.`,
+  series: `Repos : ${formatSpan(HOME_REST_SECONDS)} entre les séries, ${formatSpan(HOME_LONG_REST_SECONDS)} avant l’exercice suivant.`,
 };
 
 // Séance Maison, 2e écran : le format du jour (tournées ou séries), le nombre de tours, ce qui arrive,
@@ -360,7 +361,7 @@ export default function MaisonApercu() {
                         </Text>
                       </PressTap>
                       <Text style={styles.sub}>
-                        Environ {minutes} min · {session.level.name}
+                        Environ {formatSpan(minutes * 60)} · {session.level.name}
                       </Text>
                     </View>
                     <View style={styles.bodies}>

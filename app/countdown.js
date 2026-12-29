@@ -21,6 +21,7 @@ import { buildTutorialTimer } from '../lib/tutorialShape';
 import { goHomeClean } from '../lib/navigation';
 import { recordCarriedLoads } from '../lib/loadJournal';
 import { fonts } from '../lib/fonts';
+import { formatSpan } from '../lib/formatters';
 import { isMicroWindow, useLayoutLevel, useLayoutSize, useWindowSize } from '../lib/responsive';
 import { LAUNCH_GLOW_REST, burstParticles, launchRingSize, launchTone } from '../lib/launchVisuals';
 import { useHaptic } from '../hooks/useHaptic';
@@ -418,18 +419,18 @@ const formatTimerHint = (timer) => {
   if (timer.id === 'emom') {
     const interval = timer.stats.find((s) => s.key === 'interval')?.value ?? 0;
     const rounds = timer.stats.find((s) => s.key === 'rounds')?.value ?? 0;
-    return `${rounds} × ${interval}s`;
+    return `${rounds} × ${formatSpan(interval)}`;
   }
   if (timer.id === 'tabata') {
     const work = timer.stats.find((s) => s.key === 'work')?.value ?? 0;
     const rest = timer.stats.find((s) => s.key === 'rest')?.value ?? 0;
     const rounds = timer.stats.find((s) => s.key === 'rounds')?.value ?? 0;
-    return `${rounds} × ${work}/${rest}s`;
+    return work < 60 && rest < 60 ? `${rounds} × ${work}/${rest} s` : `${rounds} × ${formatSpan(work)} / ${formatSpan(rest)}`; // durée-ok
   }
   if (timer.id === 'basic') {
     const rest = timer.stats.find((s) => s.key === 'rest')?.value ?? 0;
     const rounds = timer.stats.find((s) => s.key === 'rounds')?.value ?? 0;
-    return `${rounds} × ${rest}s repos`;
+    return `${rounds} × ${formatSpan(rest)} repos`;
   }
   if (timer.id === 'mix') {
     const blocks = timer._mix?.blocks?.length ?? 0;
