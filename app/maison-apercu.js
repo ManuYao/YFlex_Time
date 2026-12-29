@@ -165,7 +165,7 @@ export default function MaisonApercu() {
   const format = chosen ?? shared?.format ?? suggested?.format;
   const order = suggested?.order;
   const ready = !!format && premiumLoaded && (isReceived ? !!shared : stored !== undefined);
-  const turn = isPremium ? variationTurn() : undefined;
+  const turn = variationTurn();
   const base = useMemo(
     () => (shared ? shared.picks : proposedPicks(zoneIds, level, turn, order)),
     [zoneIds, level, turn, order, shared]
