@@ -28,10 +28,8 @@ import {
   repsAt,
   restLabel,
   secondsLeft,
-  sideAt,
   stepLabel,
   summarizeHome,
-  switchLeftMs,
   targetLabel,
   workMs,
   zoneFills,
@@ -95,7 +93,6 @@ export default function MaisonSeance() {
   const done = useRef([]); // séries entamées, pour l'historique et l'écran de fin
   const rested = useRef(0); // repos réellement pris (ms)
   const beeped = useRef(0);
-  const sideSeen = useRef('first'); // exercice à deux côtés : le dernier moment annoncé
   const ended = useRef(false);
   const wasPaused = useRef(false); // déjà en pause quand la question « Quitter ? » s'est ouverte
 
@@ -104,7 +101,6 @@ export default function MaisonSeance() {
   const resetClock = () => {
     clock.current = { acc: 0, since: Date.now() };
     beeped.current = 0;
-    sideSeen.current = 'first';
     setMs(0);
     setBonusMs(0);
     setPaused(false);
@@ -198,18 +194,9 @@ export default function MaisonSeance() {
       else startWork(true);
       return;
     }
-    // Deux côtés : le même signal à la fin du 1er côté et à la reprise (on n'a pas l'écran sous les yeux).
-    const now = phase === 'work' ? sideAt(item, ms) : 'first';
-    if (now !== sideSeen.current) {
-      sideSeen.current = now;
-      beeped.current = 0;
-      playGo();
-      haptic.medium();
-    }
-    // Bips des 3 dernières secondes : repos, départ, changement de côté, et les exercices au temps
-    // (pas ceux qui se comptent).
-    if (phase !== 'work' || item.kind === 'time' || now === 'switch') {
-      const left = now === 'switch' ? secondsLeft(switchLeftMs(item, ms), 0) : secondsLeft(total, ms);
+    // Bips des 3 dernières secondes : repos, départ, et les exercices au temps (pas ceux qui se comptent).
+    if (phase !== 'work' || item.kind === 'time') {
+      const left = secondsLeft(total, ms);
       if (left >= 1 && left <= 3 && beeped.current !== left) {
         beeped.current = left;
         playCountdown(left);
@@ -303,10 +290,7 @@ export default function MaisonSeance() {
   const reps = working ? repsAt(item, ms) : 0;
   const timed = item.kind === 'time';
   const total = working ? workMs(item) : restTotalMs;
-  // Un seul côté est filmé : pour l'autre, le personnage est retourné et sa boucle repart de zéro.
-  const side = working ? sideAt(item, ms) : 'first';
-  const switching = side === 'switch';
-  const big = switching ? secondsLeft(switchLeftMs(item, ms), 0) : working && !timed ? reps : secondsLeft(total, ms);
+  const big = working ? (timed ? secondsLeft(total, ms) : reps) : secondsLeft(total, ms);
   const progress = working ? (timed ? ms / total : reps / item.target) : 1 - ms / total;
   const sessionMs = done.current.reduce((sum, d) => sum + d.ms, 0) + rested.current + (preparing ? 0 : ms);
   const head = preparing ? 'PRÉPARE-TOI' : working ? stepLabel(session, step) : restLabel(session, step);
@@ -331,7 +315,7 @@ export default function MaisonSeance() {
               {item.name}
             </Text>
             <Text style={[styles.zoneLine, { color: zone.text }]} numberOfLines={1}>
-              {switching ? 'Change de côté' : item.hint && side === 'first' ? `${zone.name} · ${item.hint}` : zone.name}
+              {item.hint ? `${zone.name} · ${item.hint}` : zone.name}
             </Text>
           </View>
         ) : null}
@@ -344,13 +328,11 @@ export default function MaisonSeance() {
             colorInactive={RING_OFF}
           />
           <View style={styles.ringCenter} pointerEvents="none">
-            {!working || switching ? (
-              <Text style={styles.ringLabel}>{switching ? 'AUTRE CÔTÉ' : preparing ? 'DÉPART' : 'REPOS'}</Text>
-            ) : null}
+            {!working ? <Text style={styles.ringLabel}>{preparing ? 'DÉPART' : 'REPOS'}</Text> : null}
             <Text style={[styles.ringBig, { fontSize: bigSize, lineHeight: Math.round(bigSize * 1.18) }]} numberOfLines={1}>
               {big}
             </Text>
-            {working && !switching ? <Text style={styles.ringSub}>{timed ? 'secondes' : `sur ${item.target}`}</Text> : null}
+            {working ? <Text style={styles.ringSub}>{timed ? 'secondes' : `sur ${item.target}`}</Text> : null}
           </View>
         </View>
 
@@ -379,9 +361,8 @@ export default function MaisonSeance() {
             id={shown.item.id}
             width={screenW}
             height={areaH}
-            playing={!paused && !switching}
-            mirrored={side !== 'first'}
-            restartKey={`${restartKey}-${phase}-${stepIndex}-${side === 'first' ? 1 : 2}`}
+            playing={!paused}
+            restartKey={`${restartKey}-${phase}-${stepIndex}`}
             label={working ? shown.item.name : `Mouvement à venir : ${shown.item.name}`}
           />
         </View>
