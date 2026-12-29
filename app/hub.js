@@ -48,11 +48,11 @@ const LIST_BOTTOM_PAD = 32;
  * (v16.2.0). Il remplace l'accès direct à l'historique : trois portes, chacune
  * ouvre sa propre page avec un bouton Retour.
  *
+ *   Mon planning    — en haut, sur toute la largeur, avec la semaine à venir.
  *   Mix et Partage  — la grande carte. Le MIX est le point névralgique de l'app
  *                      (≠ le chrono de base) : c'est ce qui porte le freemium,
  *                      le partage entre utilisateurs et coachs.
  *   Mon historique  — les séances faites.
- *   Mon planning    — la semaine à venir.
  */
 export default function Hub() {
   const router = useRouter();
@@ -247,8 +247,21 @@ export default function Hub() {
             scrollYRef.current = e.nativeEvent.contentOffset.y;
           }}
         >
-          {/* ── Mix et Partage : la grande carte ── */}
+          {/* ── Planning : toute la largeur, avec la semaine ── */}
           <Reveal index={0}>
+            <View ref={targets.planning} collapsable={false}>
+              <HubPlanning
+                summary={planningSummary}
+                planning={planning}
+                today={today}
+                tint={tileTint}
+                onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
+              />
+            </View>
+          </Reveal>
+
+          {/* ── Mix et Partage : la grande carte ── */}
+          <Reveal index={1}>
             <View ref={targets.mix} collapsable={false}>
             <PressTap
               onPress={() => go('/mix-hub')}
@@ -325,20 +338,6 @@ export default function Hub() {
                 </View>
               </View>
             </PressTap>
-            </View>
-          </Reveal>
-
-          {/* ── Planning : un bloc sur toute la largeur ── */}
-          {/* ── Planning : toute la largeur, avec la semaine ── */}
-          <Reveal index={1}>
-            <View ref={targets.planning} collapsable={false}>
-              <HubPlanning
-                summary={planningSummary}
-                planning={planning}
-                today={today}
-                tint={tileTint}
-                onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
-              />
             </View>
           </Reveal>
 
