@@ -283,11 +283,16 @@ export default function MaisonApercu() {
     setSavedList(await loadSavedHome());
   };
 
-  // La flèche « on recommence » à droite de la liste (dès qu'il y a deux exercices), et à côté du
-  // personnage trois cases au plus : les suivantes se découvrent en faisant glisser.
-  const looped = session.items.length > 1;
+  // En tournées : la flèche « on recommence » à droite de la liste, et à côté du personnage trois
+  // cases au plus (les suivantes en faisant glisser). En séries : pas de flèche, toutes les cases
+  // se partagent la largeur (29/12).
+  const looped = tours && session.items.length > 1;
+  const shown = tours ? PILL_SHOWN : session.turns;
+  const pillGap = !tours && session.turns > 4 ? 4 : PILL_GAP;
+  const peek = session.turns > shown ? PILL_PEEK : 0;
   const textW = screenW - SPACE.xl * 2 - 14 - 72 - SPACE.md * 2 - (looped ? LOOP_W + 6 : 0);
-  const pillW = Math.max(24, Math.min(42, Math.floor((textW - PILL_SHOWN * PILL_GAP - PILL_PEEK) / PILL_SHOWN)));
+  const gaps = tours ? PILL_SHOWN * PILL_GAP + PILL_PEEK : (session.turns - 1) * pillGap;
+  const pillW = Math.max(24, Math.min(42, Math.floor((textW - gaps) / shown)));
   // Au-delà de 4 exercices, les lignes se serrent.
   const rowH = session.items.length > 4 ? 56 : ROW_H;
   const listH = session.items.length * rowH;
@@ -396,6 +401,8 @@ export default function MaisonApercu() {
                               <SetPills
                                 count={session.turns}
                                 width={pillW}
+                                shown={shown}
+                                gap={pillGap}
                                 renderPill={(s) => {
                                   const one = { ...item, target: item.perSet?.[s] ?? item.target };
                                   return (
@@ -405,9 +412,9 @@ export default function MaisonApercu() {
                                       onLongPress={() => holdTarget(item.id, s)}
                                       onHapticIn={readOnly ? undefined : haptic.selection}
                                       quietRepeat={false}
-                                      pressDelay={session.turns > PILL_SHOWN ? 90 : undefined}
+                                      pressDelay={peek ? 90 : undefined}
                                       tapScale={0.9}
-                                      hitSlop={{ top: 8, bottom: 8, left: PILL_GAP / 2, right: PILL_GAP / 2 }}
+                                      hitSlop={{ top: 8, bottom: 8, left: pillGap / 2, right: pillGap / 2 }}
                                       accessibilityRole="button"
                                       accessibilityLabel={`${item.name}, ${tours ? 'tour' : 'série'} ${s + 1} : ${targetLabel(one)}. Toucher pour changer, maintenir pour mettre partout`}
                                       // Couleur #RRGGBB + 2 chiffres d'opacité.
@@ -425,7 +432,7 @@ export default function MaisonApercu() {
                         );
                       })}
                       {looped ? (
-                        <LoopMark height={listH} rowH={rowH} turns={session.turns} word={tours ? 'fois' : 'séries'} label={turnsLabel} onPress={addTurn} />
+                        <LoopMark height={listH} rowH={rowH} turns={session.turns} word="fois" label={turnsLabel} onPress={addTurn} />
                       ) : null}
                     </View>
                     <Text style={styles.restLine}>{REST_LINE[session.format]}</Text>
@@ -536,14 +543,14 @@ function ShareButton({ active, onPress }) {
   );
 }
 
-// Les cases d'une ligne : trois visibles, les suivantes en faisant glisser. Tant qu'il en reste, le
+// Les cases d'une ligne : `shown` visibles, les suivantes en faisant glisser. Tant qu'il en reste, le
 // bord droit se fond dans la page (jamais une case coupée net).
-function SetPills({ count, width: pillW, renderPill }) {
-  const more = count > PILL_SHOWN;
+function SetPills({ count, width: pillW, shown, gap, renderPill }) {
+  const more = count > shown;
   const [atEnd, setAtEnd] = useState(false);
   useEffect(() => setAtEnd(false), [more]);
-  const step = pillW + PILL_GAP;
-  const boxW = more ? PILL_SHOWN * step + PILL_PEEK : count * step - PILL_GAP;
+  const step = pillW + gap;
+  const boxW = more ? shown * step + PILL_PEEK : count * step - gap;
   const onScroll = (e) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     setAtEnd(contentOffset.x + layoutMeasurement.width >= contentSize.width - 2);
@@ -559,7 +566,7 @@ function SetPills({ count, width: pillW, renderPill }) {
         decelerationRate="fast"
         scrollEventThrottle={32}
         onScroll={onScroll}
-        contentContainerStyle={[styles.pills, more && { paddingRight: PILL_GAP + PILL_PEEK }]}
+        contentContainerStyle={[styles.pills, { gap }, more && { paddingRight: gap + PILL_PEEK }]}
       >
         {Array.from({ length: count }, (_, s) => renderPill(s))}
       </ScrollView>
@@ -677,7 +684,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 19, color: '#FFFFFF' },
   // La marge haute et basse garde une zone de toucher plus grande que la case, sans rien décaler.
   pillsBox: { marginVertical: -8 },
-  pills: { flexDirection: 'row', gap: PILL_GAP, paddingVertical: 8 },
+  pills: { flexDirection: 'row', paddingVertical: 8 },
   pillsFade: { position: 'absolute', top: 0, bottom: 0, right: 0, width: PILL_PEEK + 4 },
   pill: { height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   pillText: { fontFamily: fonts.display, fontSize: 18, lineHeight: 26, includeFontPadding: false },
