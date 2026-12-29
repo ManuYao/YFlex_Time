@@ -38,7 +38,6 @@ import {
   nextHomeFormat,
   nextHomeOrder,
   nextTurns,
-  orderLine,
   proposedPicks,
   readPicks,
   readZones,
@@ -69,10 +68,6 @@ const FORMAT_TABS = FORMATS.map((f) => ({ id: f.id, label: f.name }));
 const ROW_H = 74;
 const LOOP_W = 46;
 
-const DAY_LINE = {
-  tours: 'Tous les exercices à la suite, puis on recommence. Prochaine fois : en séries.',
-  series: 'Toutes les séries d’un exercice, puis on passe au suivant. Prochaine fois : en tournées.',
-};
 const REST_LINE = {
   tours: `Repos : ${HOME_REST_SECONDS} s entre les exercices, ${HOME_LONG_REST_SECONDS / 60} min entre les tours.`,
   series: `Repos : ${HOME_REST_SECONDS} s entre les séries, ${HOME_LONG_REST_SECONDS / 60} min avant l’exercice suivant.`,
@@ -160,14 +155,6 @@ export default function MaisonApercu() {
   };
   // Un changement fait sur la page des exercices : la liste devient celle de la personne.
   const pickSlots = (next) => changeSlots(next.map((s) => (s ? { ...s, auto: undefined } : s)));
-  // Deux zones : on explique l'ordre du jour, ou on dit que c'est celui de la personne. Changer un
-  // chiffre ne change pas l'ordre.
-  const sameOrder = (a, b) => a.map((x) => x?.id).join() === b.map((x) => x?.id).join();
-  const proposed = !slots.some(Boolean) || sameOrder(slots, base);
-  const line =
-    session.zones.length > 1
-      ? orderLine([...new Set(session.items.map((item) => item.zone))], order, proposed)
-      : DAY_LINE[session.format];
   const fills = useMemo(() => zoneFills(session.zones.map((z) => z.id)), [session]);
   const minutes = Math.max(1, Math.round(estimateHomeSeconds(session) / 60));
   const tours = session.format === 'tours';
@@ -257,7 +244,6 @@ export default function MaisonApercu() {
 
                   <Reveal index={1} style={styles.side}>
                     <ProfileTabs big value={session.format} onChange={setChosen} tabs={FORMAT_TABS} rowStyle={styles.formats} />
-                    <Text style={styles.dayLine}>{line}</Text>
                   </Reveal>
 
                   <Reveal index={2} style={styles.side}>
@@ -304,8 +290,7 @@ export default function MaisonApercu() {
                         <LoopMark height={listH} rowH={rowH} turns={session.turns} label={turnsLabel} onPress={addTurn} />
                       ) : null}
                     </View>
-                    <Text style={styles.restLine}>Touche un chiffre pour le changer, maintiens-le pour le mettre partout.</Text>
-                    <Text style={styles.restNext}>{REST_LINE[session.format]}</Text>
+                    <Text style={styles.restLine}>{REST_LINE[session.format]}</Text>
                   </Reveal>
 
                   <Reveal index={3} style={styles.change}>
@@ -428,7 +413,6 @@ const styles = StyleSheet.create({
   sub: { fontFamily: fonts.sansSemibold, fontSize: 14, color: '#B4B4BE' },
   bodies: { flexDirection: 'row', gap: 4 },
   formats: { marginBottom: 0 },
-  dayLine: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 18, color: '#B4B4BE', marginTop: SPACE.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, height: ROW_H },
   rowLoop: { paddingRight: LOOP_W + 6 },
   rank: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, width: 14, includeFontPadding: false },
@@ -444,6 +428,5 @@ const styles = StyleSheet.create({
   loopNumber: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38, color: '#FFFFFF', includeFontPadding: false, textAlign: 'center' },
   loopWord: { fontFamily: fonts.sansExtraBold, fontSize: 13, lineHeight: 15, color: '#B4B4BE' },
   restLine: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 19, color: '#B4B4BE', marginTop: SPACE.md },
-  restNext: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 19, color: '#B4B4BE', marginTop: SPACE.xs },
   actions: { paddingHorizontal: SIDE_GAP, paddingTop: SPACE.sm, paddingBottom: BOTTOM_GAP },
 });
