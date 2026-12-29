@@ -33,6 +33,7 @@ import {
   buildHomeSession,
   cycleTarget,
   estimateHomeSeconds,
+  freshTargets,
   getZone,
   nextHomeFormat,
   nextHomeOrder,
@@ -102,7 +103,7 @@ export default function MaisonApercu() {
   useEffect(() => {
     let cancelled = false;
     loadHomeSelection(key).then((list) => {
-      if (!cancelled) setStored(readPicks(list || [], zoneIds));
+      if (!cancelled) setStored(freshTargets(readPicks(list || [], zoneIds), level));
     });
     return () => {
       cancelled = true;
@@ -147,11 +148,18 @@ export default function MaisonApercu() {
     setEditing(false);
   }, []);
   // Toucher un chiffre : la série change ; le maintenir : il passe sur toutes les séries de l'exercice.
-  const tapTarget = (id, k) => changeSlots(cycleTarget(slots, id, k, session.turns));
+  // Tant que la liste est celle proposée, on la note `auto` : elle sera oubliée avec ses chiffres.
+  const saveTargets = (next) => {
+    const proposal = (!draft && !stored?.length) || slots.every((s) => s?.auto);
+    changeSlots(proposal ? next.map((s) => s && { ...s, auto: true }) : next);
+  };
+  const tapTarget = (id, k) => saveTargets(cycleTarget(slots, id, k, session.turns));
   const holdTarget = (id, k) => {
     haptic.success();
-    changeSlots(spreadTarget(slots, id, k));
+    saveTargets(spreadTarget(slots, id, k));
   };
+  // Un changement fait sur la page des exercices : la liste devient celle de la personne.
+  const pickSlots = (next) => changeSlots(next.map((s) => (s ? { ...s, auto: undefined } : s)));
   // Deux zones : on explique l'ordre du jour, ou on dit que c'est celui de la personne. Changer un
   // chiffre ne change pas l'ordre.
   const sameOrder = (a, b) => a.map((x) => x?.id).join() === b.map((x) => x?.id).join();
@@ -187,7 +195,7 @@ export default function MaisonApercu() {
             base={base}
             order={session.items.map((item) => item.id)}
             premium={isPremium}
-            onChange={changeSlots}
+            onChange={pickSlots}
             onClose={closePicker}
             onDeny={() => deny('home.addExercise')}
           />
