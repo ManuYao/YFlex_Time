@@ -19,6 +19,7 @@ import { EXERCISES, HOME_PAGE } from '../../lib/homeWorkoutShape';
  * La page autour doit avoir la couleur du fond des images (HOME_PAGE) : aucun rectangle visible.
  * Images et vidéos : E:\ftb\maison\scripts\videos-app.js (l'image est la première image de la vidéo).
  * Un exercice venu du catalogue en ligne (lib/homeCatalog.js) porte les siennes : `media` et `frame`.
+ * Elles passent AVANT celles de l'application (une vidéo refaite arrive ainsi sans mise à jour).
  */
 
 // Boîte occupée par le personnage pendant toute sa boucle : [x0, x1, y0, y1], fractions de l'image
@@ -80,7 +81,7 @@ const PAGE_CLEAR = `${HOME_PAGE}00`;
 
 // Taille et position de l'image carrée pour que le personnage remplisse au mieux la place.
 export const frameFigure = (id, width, height) => {
-  const [x0, x1, y0, y1] = FRAMES[id] || EXERCISES[id]?.frame || FULL_FRAME;
+  const [x0, x1, y0, y1] = EXERCISES[id]?.frame || FRAMES[id] || FULL_FRAME;
   const side = Math.min(width / (x1 - x0 + AIR_X), height / (y1 - y0 + AIR_Y));
   return {
     width: side,
@@ -231,12 +232,12 @@ const VIDEOS = {
 };
 
 const downloaded = (id) => EXERCISES[id]?.media;
-export const exerciseImage = (id) => STILLS[id] || downloaded(id)?.still || null;
+export const exerciseImage = (id) => downloaded(id)?.still || STILLS[id] || null;
 
 export default function ExerciseFigure({ id, width, height, label, playing, restartKey }) {
   const still = exerciseImage(id);
   const ready = still && width > 0 && height > 0;
-  const video = VIDEOS[id] || downloaded(id)?.video;
+  const video = downloaded(id)?.video || VIDEOS[id];
   const animated = playing !== undefined && video;
 
   return (
@@ -246,7 +247,7 @@ export default function ExerciseFigure({ id, width, height, label, playing, rest
           {animated ? (
             <Loop source={video} still={still} playing={playing} restartKey={restartKey} />
           ) : (
-            <Image source={PEAKS[id] || downloaded(id)?.peak || still} style={styles.fill} resizeMode="contain" fadeDuration={0} />
+            <Image source={downloaded(id)?.peak || PEAKS[id] || still} style={styles.fill} resizeMode="contain" fadeDuration={0} />
           )}
         </View>
       ) : null}
