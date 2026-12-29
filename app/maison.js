@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
 
@@ -26,6 +26,8 @@ import {
   zonesMessage,
 } from '../lib/homeWorkoutShape';
 import { loadHomeCatalog, syncHomeCatalog } from '../lib/homeCatalog';
+import { loadSavedHome } from '../lib/homeShared';
+import HomeSavedSheet from '../components/common/HomeSavedSheet';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
 import { BOTTOM_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
@@ -61,6 +63,20 @@ export default function Maison() {
       let here = true;
       const refresh = () => loadHomeCatalog().then(() => here && setCatalogStamp((n) => n + 1));
       refresh().then(syncHomeCatalog).then((changed) => changed && here && refresh());
+      return () => {
+        here = false;
+      };
+    }, [])
+  );
+
+  // Les séances reçues et gardées : l'entrée n'apparaît que s'il y en a.
+  const { height: screenH } = useWindowDimensions();
+  const [saved, setSaved] = useState([]);
+  const [showSaved, setShowSaved] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      let here = true;
+      loadSavedHome().then((list) => here && setSaved(list));
       return () => {
         here = false;
       };
@@ -112,6 +128,20 @@ export default function Maison() {
         >
           <Reveal index={0} style={styles.side}>
             <Text style={styles.question}>QU'EST-CE QU'ON{'\n'}TRAVAILLE ?</Text>
+            {saved.length > 0 ? (
+              <PressTap
+                onPress={() => setShowSaved(true)}
+                onHapticIn={haptic.light}
+                tapScale={0.96}
+                hitSlop={8}
+                accessibilityRole="button"
+                containerStyle={styles.savedSpot}
+                style={styles.saved}
+              >
+                <Text style={styles.savedText}>Mes séances · {saved.length}</Text>
+                <Text style={styles.savedChevron}>›</Text>
+              </PressTap>
+            ) : null}
           </Reveal>
 
           <View
@@ -187,6 +217,15 @@ export default function Maison() {
           />
         </View>
       </SafeAreaView>
+      {showSaved ? (
+        <HomeSavedSheet
+          screenH={screenH}
+          list={saved}
+          onChange={setSaved}
+          onOpen={(entry) => router.push({ pathname: '/maison-apercu', params: { shared: entry.key } })}
+          onClose={() => setShowSaved(false)}
+        />
+      ) : null}
     </GradientBackground>
   );
 }
@@ -214,6 +253,10 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     includeFontPadding: false,
   },
+  savedSpot: { alignSelf: 'flex-start' },
+  saved: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.xs },
+  savedText: { fontFamily: fonts.sansExtraBold, fontSize: 14, lineHeight: 20, color: '#D6D6DE' },
+  savedChevron: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 20, color: '#9C9CA6' },
   area: { flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.md },
   bodies: { flexDirection: 'row', gap: BODY_GAP },
   cardioSpot: { position: 'absolute', width: 84 },

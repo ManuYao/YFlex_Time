@@ -58,6 +58,7 @@ import {
   formatRating,
   samePublishedContent,
 } from '../../lib/publicMixShape';
+import { isHomePayload } from '../../lib/homeShareShape';
 
 const ACCENT = '#9575FF'; // violet du MIX
 const OK_GREEN = '#1FC777';
@@ -186,7 +187,7 @@ function PublishCard({ mix, goLogin, publishedLink, onPublishedChange }) {
       }
       // Panne réseau : on laisse publier quand même, sans savoir s'il l'est déjà.
       const list = all.ok ? all.items : [];
-      setCount(all.ok ? list.length : null);
+      setCount(all.ok ? all.total ?? list.length : null);
       const name = String(mix?.name || '').trim().slice(0, 28);
       let item = linkId ? list.find((p) => p.id === linkId) || null : null;
       // Même clé unique (lib/mixIdentity.js) : c'est le même mix, même renommé
@@ -505,7 +506,7 @@ function PublishCard({ mix, goLogin, publishedLink, onPublishedChange }) {
 
 // Composant à part : l'effet qui fait défiler a besoin de scrollToEnd, que
 // BottomSheet ne fournit qu'à ses enfants.
-function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, openFeed, initialTab, initialFocus, publishedLink: linkProp, onPublishedChange }) {
+function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, openFeed, openHome, initialTab, initialFocus, publishedLink: linkProp, onPublishedChange }) {
   const { receiveMix, saveCurrentMix, library } = useTimers();
   // UN SEUL mix pour toute la feuille : le titre, l'aperçu, « Copier le lien » et
   // « Publier » suivent le même. Changer ici change tout, d'un coup.
@@ -589,7 +590,13 @@ function ShareContent({ mix: mixProp, close, scrollToEnd, onImported, goLogin, o
 
   const handlePreview = () => {
     haptic.light();
-    const { ok, payload } = deserializeMix(extractShareCode(pasted));
+    const code = extractShareCode(pasted);
+    const { ok, payload } = deserializeMix(code);
+    // Un lien de séance Maison : la page Maison, jamais le constructeur de mix.
+    if (ok && isHomePayload(payload)) {
+      openHome(code);
+      return;
+    }
     const sanitized = ok ? sanitizeImportedPayload(payload) : null;
     setPreview(sanitized);
     setError(!sanitized);
@@ -891,6 +898,10 @@ export default function MixShareSheet({
           onImported={onImported}
           goLogin={() => {
             afterCloseRef.current = () => router.push('/login');
+            close();
+          }}
+          openHome={(code) => {
+            afterCloseRef.current = () => router.push({ pathname: '/maison-apercu', params: { s: code, from: 'link' } });
             close();
           }}
           openFeed={
