@@ -46,12 +46,13 @@ const CHAPTER_VIEW = { time: TimeChapter, formats: FormatsChapter, rhythm: Rhyth
  * (hooks/useTabSwap.js). Le haut ne se renouvelle que pour aller aux jeux (et en revenir).
  * Monté seulement quand la page est prête et qu'il y a des séances ou des parties.
  */
-export default function AnalysisBody({ stats, gameStats, sessions, timers }) {
+export default function AnalysisBody({ stats, gameStats, sessions, timers, initialChapter }) {
   const tabs = useMemo(
     () => [...(stats.hasData ? ANALYSIS_CHAPTERS : []), ...(gameStats.hasData ? [GAMES_TAB] : [])],
     [stats.hasData, gameStats.hasData]
   );
-  const [picked, setPicked] = useState(null);
+  // `initialChapter` : arrivée directe sur un chapitre (« Voir mes stats » d'une séance Maison → Corps).
+  const [picked, setPicked] = useState(initialChapter ?? null);
   const chapter = tabs.some((t) => t.id === picked) ? picked : tabs[0].id;
   const group = chapter === 'games' ? 'games' : 'sessions';
 

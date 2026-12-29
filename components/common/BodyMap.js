@@ -24,13 +24,18 @@ export const BODY_RATIO = VB_H / VB_W;
  * Une silhouette (face ou dos). `selected` = ids de groupes allumés (dans la
  * couleur de leur groupe), `onToggle(groupId)` au toucher d'une zone. Rien
  * d'animé : un simple changement de couleur, la vibration vient de l'appelant.
+ * Sans `onToggle`, le corps ne se touche pas (il montre seulement).
+ *
+ * `fills` (facultatif) = une couleur imposée par groupe (séance Maison, stats) ;
+ * `idle` = la couleur d'un muscle au repos ; `stroke` = le trait entre les muscles,
+ * à la couleur du fond de la page.
  *
  * Le toucher n'est PAS confié à react-native-svg (ses tests d'appui sur des
  * petites zones ratent souvent, 08/11/2026) : tout le dessin est un seul
  * Pressable, et le groupe touché se lit dans la carte des touchers
  * (lib/bodyMapHit.js, avec tolérance autour des muscles).
  */
-function BodyMap({ side = 'front', height, selected = [], onToggle }) {
+function BodyMap({ side = 'front', height, selected = [], onToggle, fills, idle = MUSCLE_IDLE, stroke = MUSCLE_STROKE }) {
   const width = height / BODY_RATIO;
   const onPress = (e) => {
     const { locationX, locationY } = e.nativeEvent;
@@ -39,30 +44,39 @@ function BodyMap({ side = 'front', height, selected = [], onToggle }) {
     const group = hitGroupAt(HIT_GRID[side], HIT_CELL, HIT_LETTERS, p.x, p.y);
     if (group) onToggle?.(group);
   };
-  return (
-    <Pressable
-      onPress={onPress}
-      style={{ width, height }}
-      accessibilityRole="button"
-      accessibilityLabel={side === 'front' ? 'Corps vu de face' : 'Corps vu de dos'}
-    >
-      <View pointerEvents="none">
-        <Svg width={width} height={height} viewBox={BODY_VIEWBOX[side]}>
-          {BODY_PARTS[side].map((part) => {
-            const group = groupOfSlug(part.slug);
-            const lit = group && selected.includes(group);
-            const fill = lit ? getCategory(group).color : group ? MUSCLE_IDLE : NEUTRAL_FILL;
-            return (
-              <G key={part.slug}>
-                {part.d.map((d, i) => (
-                  <Path key={i} d={d} fill={fill} stroke={MUSCLE_STROKE} strokeWidth={3} />
-                ))}
-              </G>
-            );
-          })}
-          <Path d={BODY_OUTLINE[side]} fill="none" stroke={OUTLINE} strokeWidth={4} />
-        </Svg>
+  const colorOf = (group) => {
+    if (!group) return NEUTRAL_FILL;
+    if (fills?.[group]) return fills[group];
+    return selected.includes(group) ? getCategory(group).color : idle;
+  };
+  const label = side === 'front' ? 'Corps vu de face' : 'Corps vu de dos';
+  const drawing = (
+    <View pointerEvents="none">
+      <Svg width={width} height={height} viewBox={BODY_VIEWBOX[side]}>
+        {BODY_PARTS[side].map((part) => {
+          const fill = colorOf(groupOfSlug(part.slug));
+          return (
+            <G key={part.slug}>
+              {part.d.map((d, i) => (
+                <Path key={i} d={d} fill={fill} stroke={stroke} strokeWidth={3} />
+              ))}
+            </G>
+          );
+        })}
+        <Path d={BODY_OUTLINE[side]} fill="none" stroke={OUTLINE} strokeWidth={4} />
+      </Svg>
+    </View>
+  );
+  if (!onToggle) {
+    return (
+      <View style={{ width, height }} accessible accessibilityLabel={label}>
+        {drawing}
       </View>
+    );
+  }
+  return (
+    <Pressable onPress={onPress} style={{ width, height }} accessibilityRole="button" accessibilityLabel={label}>
+      {drawing}
     </Pressable>
   );
 }

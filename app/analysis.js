@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import WipeReveal from '../components/common/WipeReveal';
 import { ScrollRevealScope, useScrollReveal } from '../components/common/ScrollReveal';
 
@@ -38,6 +38,8 @@ import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
  */
 function Analysis() {
   const router = useRouter();
+  // Chapitre demandé à l'ouverture (ex. « Voir mes stats » d'une séance Maison → Corps).
+  const { chapter } = useLocalSearchParams();
   const revealScroll = useScrollReveal();
   const insets = useSafeAreaInsets();
   const { timers } = useTimers();
@@ -106,7 +108,13 @@ function Analysis() {
                   {isPremium ? (
                     <>
                       {stats.hasData || gameStats.hasData ? (
-                        <AnalysisBody stats={stats} gameStats={gameStats} sessions={sessions} timers={timers} />
+                        <AnalysisBody
+                          stats={stats}
+                          gameStats={gameStats}
+                          sessions={sessions}
+                          timers={timers}
+                          initialChapter={chapter}
+                        />
                       ) : (
                         <Text style={styles.empty}>
                           Dès ton premier chrono ou ta première partie, ces analyses se remplissent toutes seules.

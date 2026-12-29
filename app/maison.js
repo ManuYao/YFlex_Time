@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -9,11 +9,21 @@ import Button from '../components/common/Button';
 import PressTap from '../components/common/PressTap';
 import Reveal from '../components/common/Reveal';
 import TickRing from '../components/common/TickRing';
+import AppIcon from '../components/common/AppIcon';
+import BodyMap, { BODY_RATIO } from '../components/common/BodyMap';
 import SoftScrollView from '../components/common/SoftScroll';
-import { SoftFill } from '../components/common/SoftSurface';
 import ProfileTabs from '../components/screens/ProfileTabs';
-import { HOME_PAGE, LEVELS, ZONES, getLevel, getZone, zoneExerciseCount } from '../lib/homeWorkoutShape';
-import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
+import {
+  HOME_BODY_IDLE,
+  HOME_PAGE,
+  LEVELS,
+  getLevel,
+  getZone,
+  readZones,
+  toggleZone,
+  zoneFills,
+  zonesMessage,
+} from '../lib/homeWorkoutShape';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
 import { BOTTOM_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
@@ -23,13 +33,50 @@ import { haptic } from '../hooks/useHaptic';
 
 const FLAT = [HOME_PAGE, HOME_PAGE, HOME_PAGE];
 const LEVEL_TABS = LEVELS.map((l) => ({ id: l.id, label: l.name }));
+// Les silhouettes de la maquette : 336 de haut au plus, 10 entre la face et le dos.
+const BODY_MAX = 336;
+const BODY_GAP = 10;
+const CARDIO = getZone('cardio');
 
-// Séance Maison, 1er écran : la zone et le niveau (maquette M5 validée le 28/12/2026).
+// Séance Maison, 1er écran : on touche les muscles (le cardio est un bouton à part), 2 zones au plus,
+// puis le niveau (maquette M16 du 29/12/2026).
 export default function Maison() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const [zone, setZone] = useState(() => getZone(params.zone).id);
+  const [zones, setZones] = useState(() => readZones(params.zones));
   const [level, setLevel] = useState(() => getLevel(params.level).id);
+  const [note, setNote] = useState('');
+  const [area, setArea] = useState({ w: 0, h: 0 });
+  // Poignée stable : les silhouettes (mémoïsées) ne se redessinent que quand les couleurs changent.
+  const zonesRef = useRef(zones);
+  zonesRef.current = zones;
+
+  const apply = useCallback((touched) => {
+    const next = toggleZone(zonesRef.current, touched);
+    zonesRef.current = next.zones;
+    setZones(next.zones);
+    setNote(next.note);
+    return next;
+  }, []);
+  const touchMuscle = useCallback(
+    (group) => {
+      if (apply(group).note) haptic.warning();
+      else haptic.selection();
+    },
+    [apply]
+  );
+
+  const fills = useMemo(() => zoneFills(zones), [zones]);
+  const height =
+    area.h > 0
+      ? Math.floor(Math.min(BODY_MAX, area.h, ((area.w - BODY_GAP - SPACE.md * 2) / 2) * BODY_RATIO))
+      : 0;
+  const blockWidth = height > 0 ? Math.floor((height / BODY_RATIO) * 2) + BODY_GAP : 0;
+  // Le bouton Cardio tient dans le vide entre les jambes des deux silhouettes.
+  const cardioRing = Math.round(Math.min(76, height * 0.23));
+  const cardioOn = zones.includes('cardio');
+  const picked = zones.map(getZone);
+  const alert = note !== '';
 
   return (
     <GradientBackground colors={FLAT} inherit={false}>
@@ -47,37 +94,67 @@ export default function Maison() {
           showsVerticalScrollIndicator={false}
           overScrollMode="never"
         >
-          <Reveal index={0}>
+          <Reveal index={0} style={styles.side}>
             <Text style={styles.question}>QU'EST-CE QU'ON{'\n'}TRAVAILLE ?</Text>
           </Reveal>
 
-          {ZONES.map((z, i) => {
-            const on = z.id === zone;
-            return (
-              <Reveal key={z.id} index={i + 1}>
+          <View
+            style={styles.area}
+            onLayout={(e) => {
+              const { width: w, height: h } = e.nativeEvent.layout;
+              setArea((a) => (a.w === Math.floor(w) && a.h === Math.floor(h) ? a : { w: Math.floor(w), h: Math.floor(h) }));
+            }}
+          >
+            {height > 0 ? (
+              <View style={{ width: blockWidth, height }}>
+                <View style={styles.bodies}>
+                  <BodyMap side="front" height={height} fills={fills} idle={HOME_BODY_IDLE} stroke={HOME_PAGE} onToggle={touchMuscle} />
+                  <BodyMap side="back" height={height} fills={fills} idle={HOME_BODY_IDLE} stroke={HOME_PAGE} onToggle={touchMuscle} />
+                </View>
                 <PressTap
-                  onPress={() => setZone(z.id)}
-                  onHapticIn={haptic.light}
-                  selected={on}
-                  tapScale={0.98}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={z.name}
-                  // Couleur #RRGGBB + 2 chiffres d'opacité.
-                  style={[styles.zone, { borderColor: on ? `${z.color}B3` : 'transparent' }]}
+                  onPress={() => apply('cardio')}
+                  onHapticIn={() => (toggleZone(zonesRef.current, 'cardio').note ? haptic.warning() : haptic.selection())}
+                  tapScale={0.94}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: cardioOn }}
+                  accessibilityLabel={CARDIO.name}
+                  containerStyle={[styles.cardioSpot, { left: (blockWidth - 84) / 2, top: Math.round(height * 0.67) }]}
+                  style={styles.cardio}
                 >
-                  <SoftFill color={on ? z.color : undefined} level={on ? 1 : 2} />
-                  <TickRing progress={0.75} size={60} colorActive={z.color} colorInactive="rgba(255,255,255,0.16)" />
-                  <View style={styles.zoneText}>
-                    <Text style={styles.zoneName}>{z.name}</Text>
-                    <Text style={styles.zoneSub}>{zoneExerciseCount(z.id)} exercices</Text>
+                  <View style={{ width: cardioRing, height: cardioRing }}>
+                    <TickRing
+                      progress={1}
+                      size={cardioRing}
+                      colorActive={cardioOn ? CARDIO.color : '#4A4A56'}
+                      colorInactive="#4A4A56"
+                    />
+                    <View style={styles.cardioCenter}>
+                      <AppIcon name="heart" size={Math.round(cardioRing * 0.37)} color={cardioOn ? CARDIO.text : '#D6D6DE'} />
+                    </View>
                   </View>
+                  <Text style={[styles.cardioText, { color: cardioOn ? CARDIO.text : '#D6D6DE' }]}>{CARDIO.name}</Text>
                 </PressTap>
-              </Reveal>
-            );
-          })}
+              </View>
+            ) : null}
+          </View>
 
-          <Reveal index={4} style={styles.levelBlock}>
+          <View style={styles.message} accessibilityLiveRegion="polite">
+            <Text style={styles.picked}>
+              {picked.length ? (
+                picked.map((z, i) => (
+                  <Text key={z.id} style={{ color: z.text }}>
+                    {i ? <Text style={styles.plus}> + </Text> : null}
+                    {picked.length > 1 ? z.short : z.name}
+                  </Text>
+                ))
+              ) : (
+                'Touche ce que tu veux travailler'
+              )}
+            </Text>
+            <Text style={[styles.hint, alert && styles.hintAlert]}>{zonesMessage(zones, note)}</Text>
+          </View>
+
+          <Reveal index={1} style={[styles.side, styles.levelBlock]}>
             <Text style={styles.levelTitle}>Ton niveau</Text>
             <ProfileTabs big value={level} onChange={setLevel} tabs={LEVEL_TABS} rowStyle={styles.levelRow} />
           </Reveal>
@@ -86,9 +163,10 @@ export default function Maison() {
         <View style={styles.actions}>
           <Button
             variant="solid"
-            label="Voir la séance"
+            label={zones.length ? 'Voir la séance' : 'Choisis une zone'}
+            disabled={!zones.length}
             haptic={haptic.medium}
-            onPress={() => router.push({ pathname: '/maison-apercu', params: { zone, level } })}
+            onPress={() => router.push({ pathname: '/maison-apercu', params: { zones: zones.join(','), level } })}
             fullWidth
           />
         </View>
@@ -110,7 +188,8 @@ const styles = StyleSheet.create({
   topTitle: { fontFamily: fonts.sansExtraBold, fontSize: 20, letterSpacing: -0.4, color: '#FFFFFF' },
   ghost: { width: ROUND_SIZE.nav, height: ROUND_SIZE.nav },
   scroll: { flex: 1 },
-  content: { paddingHorizontal: SPACE.xl, paddingBottom: SPACE.xl, gap: SPACE.md },
+  content: { flexGrow: 1, paddingBottom: SPACE.md },
+  side: { paddingHorizontal: SPACE.xl },
   // Police des titres : lineHeight à ×1,18 au moins (piège n°15).
   question: {
     fontFamily: fonts.display,
@@ -118,24 +197,20 @@ const styles = StyleSheet.create({
     lineHeight: 52,
     color: '#FFFFFF',
     includeFontPadding: false,
-    marginBottom: SPACE.sm,
   },
-  zone: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACE.lg,
-    minHeight: 96,
-    paddingHorizontal: SPACE.lg,
-    borderRadius: 24,
-    borderWidth: 1,
-    overflow: 'hidden',
-    boxShadow: SURFACE_HIGHLIGHT,
-  },
-  zoneText: { flexShrink: 1 },
-  zoneName: { fontFamily: fonts.sansExtraBold, fontSize: 19, letterSpacing: -0.3, color: '#FFFFFF' },
-  zoneSub: { fontFamily: fonts.sansSemibold, fontSize: 13, color: 'rgba(255,255,255,0.66)', marginTop: 2 },
-  levelBlock: { marginTop: SPACE.lg, gap: SPACE.md },
+  area: { flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.md },
+  bodies: { flexDirection: 'row', gap: BODY_GAP },
+  cardioSpot: { position: 'absolute', width: 84 },
+  cardio: { alignItems: 'center', gap: 4 },
+  cardioCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  cardioText: { fontFamily: fonts.sansExtraBold, fontSize: 13, lineHeight: 18 },
+  message: { minHeight: 52, paddingHorizontal: SPACE.xl, paddingTop: SPACE.md, alignItems: 'center' },
+  picked: { fontFamily: fonts.sansExtraBold, fontSize: 19, lineHeight: 25, letterSpacing: -0.3, color: '#FFFFFF', textAlign: 'center' },
+  plus: { color: '#9C9CA6' },
+  hint: { fontFamily: fonts.sansSemibold, fontSize: 14, lineHeight: 20, color: '#B4B4BE', textAlign: 'center', marginTop: 2 },
+  hintAlert: { color: '#FFB347' },
+  levelBlock: { marginTop: SPACE.md, gap: SPACE.md },
   levelTitle: { fontFamily: fonts.sansExtraBold, fontSize: 15, color: '#FFFFFF' },
-  levelRow: { flexWrap: 'wrap' },
-  actions: { paddingHorizontal: SIDE_GAP, paddingBottom: BOTTOM_GAP },
+  levelRow: { flexWrap: 'wrap', marginBottom: 0 },
+  actions: { paddingHorizontal: SIDE_GAP, paddingTop: SPACE.sm, paddingBottom: BOTTOM_GAP },
 });

@@ -151,13 +151,6 @@ const VIDEOS = {
   'montees-genoux': require('../../assets/maison/video/montees-genoux.mp4'),
 };
 
-// Devant et dos, les muscles travaillés en couleur (« Tu travailles »).
-export const ZONE_VIEWS = {
-  haut: [require('../../assets/maison/zone-haut-devant.webp'), require('../../assets/maison/zone-haut-dos.webp')],
-  bas: [require('../../assets/maison/zone-bas-devant.webp'), require('../../assets/maison/zone-bas-dos.webp')],
-  abdos: [require('../../assets/maison/zone-abdos-devant.webp')],
-};
-
 export const exerciseImage = (id) => STILLS[id] || null;
 
 export default function ExerciseFigure({ id, width, height, label, playing, restartKey }) {

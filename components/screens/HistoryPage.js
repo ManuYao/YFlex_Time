@@ -610,7 +610,7 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
   const roundsLabel = isGameSession(session)
     ? `${session.reps || 0} rép.`
     : isHomeSession(session)
-      ? `${session.completedRounds} exercice${session.completedRounds > 1 ? 's' : ''}`
+      ? `${session.completedRounds} ${session.sets ? 'série' : 'exercice'}${session.completedRounds > 1 ? 's' : ''}`
       : session.totalRounds && session.completedRounds != null
         ? `${session.completedRounds} tours`
         : '∞';

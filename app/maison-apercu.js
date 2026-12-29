@@ -1,16 +1,48 @@
-import { useMemo } from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
+import PressTap from '../components/common/PressTap';
 import Reveal from '../components/common/Reveal';
 import SoftScrollView from '../components/common/SoftScroll';
-import ExerciseFigure, { ZONE_VIEWS } from '../components/common/ExerciseFigure';
-import { HOME_PAGE, buildHomeSession, targetLabel, variationTurn } from '../lib/homeWorkoutShape';
+import ExerciseFigure from '../components/common/ExerciseFigure';
+import BodyMap from '../components/common/BodyMap';
+import ProfileTabs from '../components/screens/ProfileTabs';
+import {
+  FORMATS,
+  HOME_BODY_IDLE,
+  HOME_LONG_REST_SECONDS,
+  HOME_PAGE,
+  HOME_REST_SECONDS,
+  buildHomeSession,
+  estimateHomeSeconds,
+  getZone,
+  nextHomeFormat,
+  nextTurns,
+  shortTarget,
+  targetLabel,
+  variationTurn,
+  zoneFills,
+} from '../lib/homeWorkoutShape';
+import { loadHistory } from '../lib/history';
 import { usePremium } from '../hooks/usePremium';
+import useScreenActive from '../hooks/useScreenActive';
+import { useLightLevel } from '../lib/lightMode';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
 import { BOTTOM_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
@@ -19,15 +51,60 @@ import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
 
 const FLAT = [HOME_PAGE, HOME_PAGE, HOME_PAGE];
+const FORMAT_TABS = FORMATS.map((f) => ({ id: f.id, label: f.name }));
+const ROW_H = 74;
+const LOOP_W = 46;
 
-// Séance Maison, 2e écran : avant de commencer (les muscles travaillés, ce qui arrive).
+const DAY_LINE = {
+  tours: 'Tous les exercices à la suite, puis on recommence. Prochaine fois : en séries.',
+  series: 'Toutes les séries d’un exercice, puis on passe au suivant. Prochaine fois : en tournées.',
+};
+const REST_LINE = {
+  tours: `Repos : ${HOME_REST_SECONDS} s entre les exercices, ${HOME_LONG_REST_SECONDS / 60} min entre les tours.`,
+  series: `Repos : ${HOME_REST_SECONDS} s entre les séries, ${HOME_LONG_REST_SECONDS / 60} min avant l’exercice suivant.`,
+};
+
+// Séance Maison, 2e écran : le format du jour (tournées ou séries), le nombre de tours, ce qui arrive.
 export default function MaisonApercu() {
   const router = useRouter();
-  const { zone, level } = useLocalSearchParams();
-  const { isPremium } = usePremium();
+  const { zones, level } = useLocalSearchParams();
+  const { isPremium, loaded: premiumLoaded } = usePremium();
+  const { width: screenW } = useWindowDimensions();
+  // Le format proposé dépend de la dernière séance : après des tournées, des séries.
+  const [suggested, setSuggested] = useState(null);
+  const [chosen, setChosen] = useState(null);
+  const [turns, setTurns] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadHistory().then((list) => {
+      if (!cancelled) setSuggested(nextHomeFormat(list));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const format = chosen ?? suggested;
+  const ready = !!format && premiumLoaded;
   const turn = isPremium ? variationTurn() : undefined;
-  const session = useMemo(() => buildHomeSession(zone, level, { turn }), [zone, level, turn]);
-  const { color, text, muscles } = session.zone;
+  const session = useMemo(
+    () => buildHomeSession({ zones, level, format: format ?? 'tours', turns: turns ?? undefined, turn }),
+    [zones, level, format, turns, turn]
+  );
+  const fills = useMemo(() => zoneFills(session.zones.map((z) => z.id)), [session]);
+  const minutes = Math.max(1, Math.round(estimateHomeSeconds(session) / 60));
+  const tours = session.format === 'tours';
+  const word = tours ? 'TOURS' : 'SÉRIES';
+  const titleSize = screenW < 380 ? 50 : 60;
+  const turnsLabel = `${session.turns} ${tours ? 'tours' : 'séries'}, toucher pour en ajouter`;
+  const addTurn = () => setTurns(nextTurns(session.turns));
+
+  // Les cases des séries se partagent la largeur disponible à côté du personnage.
+  const pillGap = session.turns > 4 ? 4 : 6;
+  const textW = screenW - SPACE.xl * 2 - 14 - 72 - SPACE.md * 2;
+  const pillW = Math.max(24, Math.min(42, Math.floor((textW - (session.turns - 1) * pillGap) / session.turns)));
+  const listH = session.items.length * ROW_H;
 
   return (
     <GradientBackground colors={FLAT} inherit={false}>
@@ -45,63 +122,108 @@ export default function MaisonApercu() {
           showsVerticalScrollIndicator={false}
           overScrollMode="never"
         >
-          <Reveal index={0}>
-            <Text style={[styles.kicker, { color: text }]}>
-              {session.zone.name.toUpperCase()} · {session.level.name.toUpperCase()}
-            </Text>
-            <Text style={styles.title}>AVANT DE COMMENCER</Text>
-          </Reveal>
-
-          <Reveal index={1}>
-            <Text style={styles.section}>Tu travailles</Text>
-            <View style={styles.views}>
-              {ZONE_VIEWS[session.zone.id].map((source, i) => (
-                <Image
-                  key={i}
-                  source={source}
-                  style={styles.view}
-                  resizeMode="contain"
-                  fadeDuration={0}
-                  accessible
-                  accessibilityLabel={i === 0 ? 'De face, les muscles en couleur' : 'De dos, les muscles en couleur'}
-                />
-              ))}
-            </View>
-            <View style={styles.chips}>
-              {muscles.map(([label, dot]) => (
-                <View key={label} style={styles.chip}>
-                  <View style={[styles.chipDot, { backgroundColor: dot }]} />
-                  <Text style={styles.chipText}>{label}</Text>
+          {ready ? (
+            <>
+              <Reveal index={0} style={styles.head}>
+                <View style={styles.headText}>
+                  <Text style={styles.zones}>
+                    {session.zones.map((z, i) => (
+                      <Text key={z.id} style={{ color: z.text }}>
+                        {i ? <Text style={styles.plus}> + </Text> : null}
+                        {z.short}
+                      </Text>
+                    ))}
+                  </Text>
+                  <PressTap
+                    onPress={addTurn}
+                    onHapticIn={haptic.selection}
+                    quietRepeat={false}
+                    tapScale={0.97}
+                    accessibilityRole="button"
+                    accessibilityLabel={turnsLabel}
+                    containerStyle={styles.titleSpot}
+                    style={styles.titleRow}
+                  >
+                    <Blink on={!tours}>
+                      <Text style={[styles.title, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.18) }]}>
+                        {session.turns}
+                      </Text>
+                    </Blink>
+                    <Text style={[styles.title, styles.titleWord, { fontSize: titleSize, lineHeight: Math.round(titleSize * 1.18) }]}>
+                      {word}
+                    </Text>
+                  </PressTap>
+                  <Text style={styles.sub}>
+                    Environ {minutes} min · {session.level.name}
+                  </Text>
                 </View>
-              ))}
-            </View>
-          </Reveal>
+                <View style={styles.bodies}>
+                  <BodyMap side="front" height={124} fills={fills} idle={HOME_BODY_IDLE} stroke={HOME_PAGE} />
+                  <BodyMap side="back" height={124} fills={fills} idle={HOME_BODY_IDLE} stroke={HOME_PAGE} />
+                </View>
+              </Reveal>
 
-          <Reveal index={2}>
-            <View style={styles.listHead}>
-              <Text style={styles.section}>Ce qui arrive</Text>
-              <Text style={styles.rest}>Repos {session.restSeconds} s entre chaque</Text>
-            </View>
-            {session.items.map((item, i) => (
-              <View key={`${item.id}-${i}`} style={styles.row}>
-                <Text style={[styles.rank, { color }]}>{i + 1}</Text>
-                <ExerciseFigure id={item.id} width={80} height={52} label="" />
-                <Text style={styles.name} numberOfLines={2}>
-                  {item.name}
-                </Text>
-                <Text style={styles.target}>{targetLabel(item)}</Text>
-              </View>
-            ))}
-          </Reveal>
+              <Reveal index={1} style={styles.side}>
+                <ProfileTabs big value={session.format} onChange={setChosen} tabs={FORMAT_TABS} rowStyle={styles.formats} />
+                <Text style={styles.dayLine}>{DAY_LINE[session.format]}</Text>
+              </Reveal>
+
+              <Reveal index={2} style={styles.side}>
+                <View>
+                  {session.items.map((item, i) => {
+                    const zone = getZone(item.zone);
+                    return (
+                      <View key={item.id} style={[styles.row, tours && styles.rowLoop]}>
+                        <Text style={[styles.rank, { color: zone.color }]}>{i + 1}</Text>
+                        <ExerciseFigure id={item.id} width={72} height={56} label="" />
+                        <View style={styles.rowText}>
+                          <Text style={styles.name} numberOfLines={2}>
+                            {item.name}
+                          </Text>
+                          {tours ? (
+                            <Text style={styles.target}>{targetLabel(item)}</Text>
+                          ) : (
+                            <View style={[styles.pills, { gap: pillGap }]} accessibilityLabel={`${session.turns} séries de ${targetLabel(item)}`}>
+                              {Array.from({ length: session.turns }, (_, s) => (
+                                // Couleur #RRGGBB + 2 chiffres d'opacité.
+                                <View key={s} style={[styles.pill, { width: pillW, backgroundColor: `${zone.color}29` }]}>
+                                  <Text style={[styles.pillText, { color: zone.text }]} numberOfLines={1}>
+                                    {shortTarget(item)}
+                                  </Text>
+                                </View>
+                              ))}
+                            </View>
+                          )}
+                        </View>
+                      </View>
+                    );
+                  })}
+                  {tours ? (
+                    <LoopMark height={listH} turns={session.turns} label={turnsLabel} onPress={addTurn} />
+                  ) : null}
+                </View>
+                <Text style={styles.restLine}>{REST_LINE[session.format]}</Text>
+              </Reveal>
+            </>
+          ) : null}
         </SoftScrollView>
 
         <View style={styles.actions}>
           <Button
             variant="solid"
             label="C'est parti"
+            disabled={!ready}
             haptic={haptic.medium}
             onPress={() =>
-              router.push({ pathname: '/maison-seance', params: { zone: session.zone.id, level: session.level.id } })
+              router.push({
+                pathname: '/maison-seance',
+                params: {
+                  zones: session.zones.map((z) => z.id).join(','),
+                  level: session.level.id,
+                  format: session.format,
+                  turns: String(session.turns),
+                },
+              })
             }
             fullWidth
           />
@@ -109,6 +231,55 @@ export default function MaisonApercu() {
       </SafeAreaView>
     </GradientBackground>
   );
+}
+
+// La flèche « on recommence » à droite de la liste, avec le nombre de tours (qu'on peut toucher).
+function LoopMark({ height, turns, label, onPress }) {
+  const last = height - ROW_H / 2;
+  const d = `M6 ${last}H20a12 12 0 0 0 12-12V49a12 12 0 0 0-12-12H8M14 30l-7 7 7 7`;
+  return (
+    <View style={[styles.loop, { height }]} pointerEvents="box-none">
+      <Svg width={LOOP_W} height={height} fill="none">
+        <Path d={d} stroke="#74747F" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+      <PressTap
+        onPress={onPress}
+        onHapticIn={haptic.selection}
+        quietRepeat={false}
+        tapScale={0.92}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        containerStyle={[styles.loopSpot, { top: Math.round(height / 2 - 28) }]}
+        style={styles.loopButton}
+      >
+        <Blink on>
+          <Text style={styles.loopNumber}>{turns}</Text>
+        </Blink>
+        <Text style={styles.loopWord}>fois</Text>
+      </PressTap>
+    </View>
+  );
+}
+
+// Le chiffre qu'on peut toucher clignote doucement. Immobile si « réduire les animations », téléphone
+// qui peine, ou écran qu'on ne regarde pas.
+function Blink({ on, children }) {
+  const value = useSharedValue(1);
+  const reduced = useReducedMotion();
+  const level = useLightLevel();
+  const active = useScreenActive();
+  useEffect(() => {
+    if (on && !reduced && level < 2 && active) {
+      const half = { duration: 900, easing: Easing.inOut(Easing.sin) };
+      value.value = withRepeat(withSequence(withTiming(0.35, half), withTiming(1, half)), -1);
+    } else {
+      cancelAnimation(value);
+      value.value = 1;
+    }
+    return () => cancelAnimation(value);
+  }, [on, reduced, level, active]);
+  const style = useAnimatedStyle(() => ({ opacity: value.value }));
+  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({
@@ -124,28 +295,35 @@ const styles = StyleSheet.create({
   topTitle: { fontFamily: fonts.sansExtraBold, fontSize: 20, letterSpacing: -0.4, color: '#FFFFFF' },
   ghost: { width: ROUND_SIZE.nav, height: ROUND_SIZE.nav },
   scroll: { flex: 1 },
-  content: { paddingHorizontal: SPACE.xl, paddingBottom: SPACE.xl, gap: SPACE.xl },
-  kicker: { fontFamily: fonts.sansExtraBold, fontSize: 11, letterSpacing: 2.4 },
-  title: {
-    fontFamily: fonts.display,
-    fontSize: 40,
-    lineHeight: 48,
-    color: '#FFFFFF',
-    includeFontPadding: false,
-  },
-  section: { fontFamily: fonts.sansExtraBold, fontSize: 15, color: '#FFFFFF' },
-  // Les deux vues du corps : même rapport que les images (380 × 680).
-  views: { flexDirection: 'row', justifyContent: 'center', gap: SPACE.xl, marginTop: SPACE.sm },
-  view: { width: 120, height: 215 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: SPACE.lg, rowGap: SPACE.sm, marginTop: SPACE.sm },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  chipDot: { width: 10, height: 10, borderRadius: 5 },
-  chipText: { fontFamily: fonts.sansSemibold, fontSize: 13, color: '#E8E8EE' },
-  listHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: SPACE.sm, marginBottom: SPACE.sm },
-  rest: { fontFamily: fonts.sansSemibold, fontSize: 12, color: 'rgba(255,255,255,0.62)' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 60 },
-  rank: { fontFamily: fonts.display, fontSize: 22, lineHeight: 28, width: 14, includeFontPadding: false },
-  name: { flex: 1, minWidth: 0, fontFamily: fonts.sansExtraBold, fontSize: 15, color: '#FFFFFF' },
-  target: { fontFamily: fonts.sansSemibold, fontSize: 13, color: 'rgba(255,255,255,0.66)' },
-  actions: { paddingHorizontal: SIDE_GAP, paddingBottom: BOTTOM_GAP },
+  content: { paddingBottom: SPACE.xl, gap: SPACE.lg },
+  side: { paddingHorizontal: SPACE.xl },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.sm, paddingHorizontal: SPACE.xl },
+  headText: { flex: 1, minWidth: 0 },
+  zones: { fontFamily: fonts.sansExtraBold, fontSize: 14, color: '#FFFFFF' },
+  plus: { color: '#9C9CA6' },
+  titleSpot: { alignSelf: 'flex-start' },
+  titleRow: { flexDirection: 'row', alignItems: 'center' },
+  title: { fontFamily: fonts.display, color: '#FFFFFF', includeFontPadding: false },
+  titleWord: { marginLeft: 12 },
+  sub: { fontFamily: fonts.sansSemibold, fontSize: 14, color: '#B4B4BE' },
+  bodies: { flexDirection: 'row', gap: 4 },
+  formats: { marginBottom: 0 },
+  dayLine: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 18, color: '#B4B4BE', marginTop: SPACE.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, height: ROW_H },
+  rowLoop: { paddingRight: LOOP_W + 6 },
+  rank: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, width: 14, includeFontPadding: false },
+  rowText: { flex: 1, minWidth: 0, gap: 4 },
+  name: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 19, color: '#FFFFFF' },
+  target: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 17, color: '#B4B4BE' },
+  pills: { flexDirection: 'row' },
+  pill: { height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  pillText: { fontFamily: fonts.display, fontSize: 18, lineHeight: 26, includeFontPadding: false },
+  loop: { position: 'absolute', top: 0, right: 0, width: LOOP_W },
+  loopSpot: { position: 'absolute', right: -8, width: 48 },
+  // Fond de la page : le chiffre coupe proprement le trait de la flèche au lieu de se poser dessus.
+  loopButton: { height: 56, alignItems: 'center', justifyContent: 'center', backgroundColor: HOME_PAGE },
+  loopNumber: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38, color: '#FFFFFF', includeFontPadding: false, textAlign: 'center' },
+  loopWord: { fontFamily: fonts.sansExtraBold, fontSize: 13, lineHeight: 15, color: '#B4B4BE' },
+  restLine: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 19, color: '#B4B4BE', marginTop: SPACE.md },
+  actions: { paddingHorizontal: SIDE_GAP, paddingTop: SPACE.sm, paddingBottom: BOTTOM_GAP },
 });

@@ -14,7 +14,7 @@ import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
 import { SPACE } from '../lib/spacing';
 import { loadHistory, formatMixBreakdown } from '../lib/history';
 import { GAME_ROUTES, gameTagLabel, isGameSession } from '../lib/gameHistoryShape';
-import { getLevel, getZone, isHomeSession } from '../lib/homeWorkoutShape';
+import { entryZones, getLevel, getZone, isHomeSession } from '../lib/homeWorkoutShape';
 import { sessionWorkSeconds } from '../lib/profileStats';
 import { formatClock } from '../lib/formatters';
 import { goBackSafe } from '../lib/navigation';
@@ -49,7 +49,7 @@ function SessionDetail() {
     // Une séance Maison se rouvre sur son aperçu (gratuite, ce n'est pas un chrono).
     if (isHomeSession(session)) {
       haptic.medium();
-      router.replace({ pathname: '/maison-apercu', params: { zone: session.homeZone, level: session.homeLevel } });
+      router.replace({ pathname: '/maison-apercu', params: { zones: entryZones(session).join(','), level: session.homeLevel } });
       return;
     }
     const isPremium = await loadIsPremium();
@@ -96,8 +96,10 @@ function SessionDetail() {
   const workValue = formatClock(sessionWorkSeconds(session));
   const isGame = isGameSession(session);
   const isHome = isHomeSession(session);
-  // Maison : la zone en tête, le niveau au centre de l'anneau (les deux ensemble n'y tiennent pas).
-  const badgeName = isHome ? getZone(session.homeZone).name.toUpperCase() : session.name;
+  // Maison : les zones en tête, le niveau au centre de l'anneau (les deux ensemble n'y tiennent pas).
+  const badgeName = isHome
+    ? entryZones(session).map((z) => getZone(z).short.toUpperCase()).join(' + ')
+    : session.name;
   const ringTag = isGame
     ? gameTagLabel(session)
     : isHome
@@ -172,7 +174,12 @@ function SessionDetail() {
           </View>
 
           <Reveal index={1} style={styles.statsGrid}>
-            <StatCell label={isGame ? 'RÉPÉTITIONS' : isHome ? 'EXERCICES' : 'TOURS'} value={roundsLabel} color="#FFFFFF" />
+            {/* Maison compte en séries ; les toutes premières séances comptaient en exercices. */}
+            <StatCell
+              label={isGame ? 'RÉPÉTITIONS' : isHome ? (session.sets ? 'SÉRIES' : 'EXERCICES') : 'TOURS'}
+              value={roundsLabel}
+              color="#FFFFFF"
+            />
             <StatCell label="TRAVAIL" value={workValue} color="#1FC777" />
             <StatCell label="REPOS" value={restValue} color="#4A90FF" />
           </Reveal>

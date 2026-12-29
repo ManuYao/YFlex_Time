@@ -10,24 +10,34 @@ import IconButton from '../components/common/IconButton';
 import Button from '../components/common/Button';
 import TickRing from '../components/common/TickRing';
 import Reveal from '../components/common/Reveal';
+import AppIcon from '../components/common/AppIcon';
+import BodyMap from '../components/common/BodyMap';
+import SoftScrollView from '../components/common/SoftScroll';
 import LeaveMixSheet from '../components/common/LeaveMixSheet';
 import ExerciseFigure from '../components/common/ExerciseFigure';
 import {
-  GROUP_LABELS,
+  HOME_BODY_IDLE,
   HOME_PAGE,
   HOME_PREPARE_SECONDS,
   HOME_REST_BONUS_SECONDS,
   MIN_HOME_SECONDS,
+  afterName,
   buildHomeSession,
+  getZone,
   repsAt,
+  restLabel,
   secondsLeft,
+  stepLabel,
+  summarizeHome,
   targetLabel,
   variationTurn,
   workMs,
+  zoneFills,
 } from '../lib/homeWorkoutShape';
 import { getCachedPremium } from '../lib/premium';
 import { recordHomeSession } from '../lib/homeHistory';
 import { formatClock } from '../lib/formatters';
+import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
 import { BOTTOM_GAP, PAIR_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
 import { fonts } from '../lib/fonts';
@@ -39,38 +49,43 @@ import useTrophySheet from '../hooks/useTrophySheet';
 const FLAT = [HOME_PAGE, HOME_PAGE, HOME_PAGE];
 const KEEP_AWAKE_TAG = 'maison';
 const TICK_MS = 100;
-// En dessous, l'exercice passé d'un appui n'a pas été fait : il ne compte pas.
+// En dessous, la série passée d'un appui n'a pas été faite : elle ne compte pas.
 const MIN_WORK_MS = 1000;
 const RING_OFF = 'rgba(255,255,255,0.16)';
+const SEG_OFF = 'rgba(255,255,255,0.2)';
 
 /**
- * La séance Maison : prépare-toi → exercice → repos → … → terminé (maquette M5, 28/12/2026).
- * L'horloge compte avec Date.now() ; le personnage (ExerciseFigure) ne fait qu'afficher.
+ * La séance Maison : prépare-toi → série → repos → … → terminé, en tournées ou en séries
+ * (maquette M16 du 29/12/2026). L'horloge compte avec Date.now() ; le personnage ne fait qu'afficher.
  */
 export default function MaisonSeance() {
   const router = useRouter();
-  const { zone, level } = useLocalSearchParams();
+  const { zones, level, format, turns } = useLocalSearchParams();
   // Lu une fois à l'ouverture : l'ordre ne doit pas changer au milieu d'une séance.
   const [turn] = useState(() => (getCachedPremium() === true ? variationTurn() : undefined));
-  const session = useMemo(() => buildHomeSession(zone, level, { turn }), [zone, level, turn]);
+  const session = useMemo(
+    () => buildHomeSession({ zones, level, format, turns, turn }),
+    [zones, level, format, turns, turn]
+  );
   const { width: screenW, height: screenH } = useWindowDimensions();
   const { playCountdown, playGo } = useSound();
   const { announce, trophySheet } = useTrophySheet('timer');
 
   const [phase, setPhase] = useState('prepare');
-  const [index, setIndex] = useState(0);
+  const [stepIndex, setStepIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [ms, setMs] = useState(0);
   const [bonusMs, setBonusMs] = useState(0);
   const [restartKey, setRestartKey] = useState(0);
   const [leaving, setLeaving] = useState(false);
   const [result, setResult] = useState(null);
+  const [saved, setSaved] = useState(null); // 'ok', 'short' (trop courte pour compter) ou rien
   const [areaH, setAreaH] = useState(0);
   const [areaY, setAreaY] = useState(0);
 
   // Temps de la phase en cours : `acc` + ce qui court depuis `since` (null en pause).
   const clock = useRef({ acc: 0, since: Date.now() });
-  const done = useRef([]); // exercices entamés, pour l'historique
+  const done = useRef([]); // séries entamées, pour l'historique et l'écran de fin
   const rested = useRef(0); // repos réellement pris (ms)
   const beeped = useRef(0);
   const ended = useRef(false);
@@ -98,13 +113,14 @@ export default function MaisonSeance() {
     setPaused(false);
   };
 
-  const item = session.items[index];
-  const count = session.items.length;
-  const restTotalMs =
-    (phase === 'prepare' ? HOME_PREPARE_SECONDS : session.restSeconds) * 1000 + bonusMs;
+  const count = session.steps.length;
+  const step = session.steps[Math.min(stepIndex, count - 1)];
+  const item = step.item;
+  const restTotalMs = (phase === 'prepare' ? HOME_PREPARE_SECONDS : step.restSeconds) * 1000 + bonusMs;
 
   const workEntry = (it, spent, complete) => ({
-    group: it.group,
+    id: it.id,
+    group: it.zone,
     ms: spent,
     reps: repsAt(it, spent),
     complete,
@@ -118,8 +134,8 @@ export default function MaisonSeance() {
     clock.current = { acc: elapsed(), since: null };
     setResult({
       seconds: Math.round((done.current.reduce((sum, d) => sum + d.ms, 0) + rested.current) / 1000),
-      exercises: done.current.filter((d) => d.complete).length,
-      reps: done.current.reduce((sum, d) => sum + d.reps, 0),
+      sets: done.current.filter((d) => d.complete).length,
+      zones: summarizeHome(session, done.current),
     });
     setLeaving(false);
     setPhase('done');
@@ -128,13 +144,14 @@ export default function MaisonSeance() {
       haptic.success();
     }
     const entry = await recordHomeSession({ session, done: done.current, restMs: rested.current, now: Date.now() });
+    setSaved(entry ? (entry.pendingDelete ? 'short' : 'ok') : null);
     if (entry) announce();
   };
 
-  // Fin d'un exercice (compteur plein, ou « passer »).
+  // Fin d'une série (compteur plein, ou « passer »).
   const finishWork = (spent, auto) => {
     if (spent >= MIN_WORK_MS) done.current.push(workEntry(item, spent, true));
-    if (index >= count - 1) {
+    if (stepIndex >= count - 1) {
       finishSession(auto);
       return;
     }
@@ -150,7 +167,7 @@ export default function MaisonSeance() {
   const startWork = (auto) => {
     if (phase === 'rest') {
       rested.current += elapsed();
-      setIndex((i) => i + 1);
+      setStepIndex((i) => i + 1);
     }
     playGo();
     if (auto) haptic.medium();
@@ -200,7 +217,13 @@ export default function MaisonSeance() {
     else router.replace('/maison');
   }, [router]);
 
-  // Ce qui a été fait jusqu'ici, l'exercice en cours compris.
+  // Premium : la page des statistiques (chapitre Corps) ; sinon l'historique, où la séance est rangée.
+  const toStats = () => {
+    if (getCachedPremium() === true) router.replace({ pathname: '/analysis', params: { chapter: 'body' } });
+    else router.replace('/history');
+  };
+
+  // Ce qui a été fait jusqu'ici, la série en cours comprise.
   const workedMs = () =>
     done.current.reduce((sum, d) => sum + d.ms, 0) + (phase === 'work' ? elapsed() : 0);
 
@@ -236,95 +259,47 @@ export default function MaisonSeance() {
     return () => sub.remove();
   });
 
-  const ring = Math.round(Math.min(200, screenH * 0.235, screenW * 0.55));
-  const bigSize = Math.round(ring * 0.5);
-  const figureW = screenW;
-  const color = session.zone.color;
-
   if (phase === 'done') {
     return (
-      <GradientBackground colors={FLAT} inherit={false}>
-        <Glow color={color} width={screenW} height={screenH * 0.45} />
-        <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-          <View style={styles.doneBody}>
-            <Reveal index={0}>
-              <Text style={[styles.kicker, { color: session.zone.text }]}>
-                {session.zone.name.toUpperCase()} · {session.level.name.toUpperCase()}
-              </Text>
-            </Reveal>
-            <Reveal index={1}>
-              <Text style={styles.doneTitle}>SÉANCE{'\n'}TERMINÉE</Text>
-            </Reveal>
-            <View style={{ width: 230, height: 230, marginTop: SPACE.xl }}>
-              <TickRing progress={1} size={230} colorActive={color} colorInactive={RING_OFF} animateIn />
-              <View style={styles.ringCenter} pointerEvents="none">
-                <Text style={styles.ringLabel}>DURÉE</Text>
-                <Text style={[styles.ringBig, { fontSize: 72, lineHeight: 86 }]} numberOfLines={1}>
-                  {formatClock(result?.seconds || 0)}
-                </Text>
-              </View>
-            </View>
-            <Reveal index={2} style={styles.stats}>
-              <Stat value={`${result?.exercises || 0}/${count}`} label="EXERCICES" />
-              <Stat value={String(result?.reps || 0)} label="RÉPÉTITIONS" />
-            </Reveal>
-          </View>
-          <View style={styles.pair}>
-            <Button
-              variant="glass"
-              label="Refaire"
-              haptic={haptic.light}
-              onPress={() => {
-                ended.current = false;
-                done.current = [];
-                rested.current = 0;
-                setResult(null);
-                setIndex(0);
-                setRestartKey((k) => k + 1);
-                resetClock();
-                setPhase('prepare');
-              }}
-              style={styles.flex}
-            />
-            <Button variant="solid" label="Terminé" haptic={haptic.medium} onPress={toMaison} style={styles.flex} />
-          </View>
-        </SafeAreaView>
-        {trophySheet}
-      </GradientBackground>
+      <Finished
+        session={session}
+        result={result}
+        saved={saved}
+        screenW={screenW}
+        onStats={toStats}
+        onDone={toMaison}
+        trophySheet={trophySheet}
+      />
     );
   }
 
+  const ring = Math.round(Math.min(200, screenH * 0.235, screenW * 0.55));
+  const bigSize = Math.round(ring * 0.5);
+
   const working = phase === 'work';
   const preparing = phase === 'prepare';
-  const shownIndex = phase === 'rest' ? index + 1 : index;
-  const shown = session.items[shownIndex];
+  const nextStep = session.steps[Math.min(stepIndex + 1, count - 1)];
+  // Pendant le repos, on montre déjà la série suivante.
+  const shown = phase === 'rest' ? nextStep : step;
+  const zone = getZone(shown.item.zone);
   const reps = working ? repsAt(item, ms) : 0;
   const timed = item.kind === 'time';
   const total = working ? workMs(item) : restTotalMs;
   const big = working ? (timed ? secondsLeft(total, ms) : reps) : secondsLeft(total, ms);
   const progress = working ? (timed ? ms / total : reps / item.target) : 1 - ms / total;
   const sessionMs = done.current.reduce((sum, d) => sum + d.ms, 0) + rested.current + (preparing ? 0 : ms);
-  const doneCount = phase === 'rest' ? index + 1 : index;
+  const head = preparing ? 'PRÉPARE-TOI' : working ? stepLabel(session, step) : restLabel(session, step);
 
   return (
     <GradientBackground colors={FLAT} inherit={false}>
       {/* La lueur s'arrête avant le personnage : une image posée dessus la couperait net. */}
-      {working ? <Glow color={color} width={screenW} height={areaY > 0 ? areaY - 8 : screenH * 0.3} /> : null}
+      {working ? <Glow color={zone.color} width={screenW} height={areaY > 0 ? areaY - 8 : screenH * 0.3} /> : null}
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <View style={styles.topBar}>
           <IconButton icon="close" haptic={haptic.light} onPress={askToLeave} accessibilityLabel="Quitter la séance" />
           <View style={styles.head}>
-            <Text style={styles.headText}>
-              {preparing ? 'PRÉPARE-TOI' : working ? `EXERCICE ${index + 1} SUR ${count}` : `${doneCount} SUR ${count} TERMINÉ${doneCount > 1 ? 'S' : ''}`}
-            </Text>
-            <View style={styles.segments}>
-              {session.items.map((it, i) => (
-                <View
-                  key={`${it.id}-${i}`}
-                  style={[styles.segment, i < doneCount || (working && i === index) ? styles.segmentOn : null]}
-                />
-              ))}
-            </View>
+            <Text style={styles.headText}>{head}</Text>
+            <Segments session={session} stepIndex={stepIndex} phase={phase} />
           </View>
           <View style={styles.ghost} />
         </View>
@@ -334,8 +309,8 @@ export default function MaisonSeance() {
             <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
               {item.name}
             </Text>
-            <Text style={[styles.muscles, { color: session.zone.text }]} numberOfLines={1}>
-              {item.hint ? `${GROUP_LABELS[item.group]} · ${item.hint}` : GROUP_LABELS[item.group]}
+            <Text style={[styles.zoneLine, { color: zone.text }]} numberOfLines={1}>
+              {item.hint ? `${zone.name} · ${item.hint}` : zone.name}
             </Text>
           </View>
         ) : null}
@@ -344,7 +319,7 @@ export default function MaisonSeance() {
           <TickRing
             progress={Math.max(0, Math.min(1, progress))}
             size={ring}
-            colorActive={working ? color : '#FFFFFF'}
+            colorActive={working ? zone.color : '#FFFFFF'}
             colorInactive={RING_OFF}
           />
           <View style={styles.ringCenter} pointerEvents="none">
@@ -358,12 +333,12 @@ export default function MaisonSeance() {
 
         {!working ? (
           <View style={styles.next}>
-            <Text style={styles.nextLabel}>{preparing ? 'PREMIER EXERCICE' : 'PROCHAIN EXERCICE'}</Text>
+            <Text style={styles.nextLabel}>{preparing ? 'PREMIER EXERCICE' : stepLabel(session, shown)}</Text>
             <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
-              {shown.name}
+              {shown.item.name}
             </Text>
-            <Text style={[styles.muscles, { color: session.zone.text }]} numberOfLines={1}>
-              {shown.hint ? `${targetLabel(shown)} · ${shown.hint}` : targetLabel(shown)}
+            <Text style={[styles.zoneLine, { color: zone.text }]} numberOfLines={1}>
+              {shown.item.hint ? `${targetLabel(shown.item)} · ${shown.item.hint}` : targetLabel(shown.item)}
             </Text>
           </View>
         ) : null}
@@ -377,13 +352,13 @@ export default function MaisonSeance() {
           }}
         >
           <ExerciseFigure
-            key={`${shown.id}-${shownIndex}`}
-            id={shown.id}
-            width={figureW}
+            key={shown.item.id}
+            id={shown.item.id}
+            width={screenW}
             height={areaH}
             playing={!paused}
-            restartKey={`${restartKey}-${working ? 'work' : 'preview'}`}
-            label={working ? shown.name : `Mouvement à venir : ${shown.name}`}
+            restartKey={`${restartKey}-${phase}-${stepIndex}`}
+            label={working ? shown.item.name : `Mouvement à venir : ${shown.item.name}`}
           />
         </View>
 
@@ -397,7 +372,7 @@ export default function MaisonSeance() {
               <View style={styles.infoRight}>
                 <Text style={styles.nextLabel}>ENSUITE</Text>
                 <Text style={styles.after} numberOfLines={1}>
-                  {session.items[index + 1]?.name || 'Terminé'}
+                  {afterName(session, stepIndex)}
                 </Text>
               </View>
             </View>
@@ -410,7 +385,7 @@ export default function MaisonSeance() {
                   setRestartKey((k) => k + 1);
                   resetClock();
                 }}
-                accessibilityLabel="Recommencer l'exercice"
+                accessibilityLabel="Recommencer la série"
               />
               <IconButton
                 icon={paused ? 'play' : 'pause'}
@@ -426,7 +401,7 @@ export default function MaisonSeance() {
                 size={56}
                 haptic={haptic.light}
                 onPress={() => finishWork(Math.min(elapsed(), workMs(item)), false)}
-                accessibilityLabel="Exercice terminé"
+                accessibilityLabel="Série terminée"
               />
             </View>
           </>
@@ -466,27 +441,128 @@ export default function MaisonSeance() {
   );
 }
 
-// Lueur de la couleur de la zone, en haut : elle s'éteint avant les bords de son rectangle.
+// La progression : un trait par série, rangés par tour (tournées) ou par exercice (séries).
+function Segments({ session, stepIndex, phase }) {
+  const groups = session.format === 'tours' ? session.turns : session.items.length;
+  const per = session.format === 'tours' ? session.items.length : session.turns;
+  const width = Math.max(3, Math.min(16, Math.floor((210 - (groups - 1) * 10) / (groups * per)) - 3));
+  const colorOf = (i) => {
+    if (phase === 'prepare') return SEG_OFF;
+    if (i < stepIndex || (i === stepIndex && phase === 'rest')) return '#FFFFFF';
+    return i === stepIndex ? getZone(session.steps[i].item.zone).color : SEG_OFF;
+  };
+  return (
+    <View style={styles.segments} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {Array.from({ length: groups }, (_, g) => (
+        <View key={g} style={styles.segmentGroup}>
+          {Array.from({ length: per }, (_, n) => (
+            <View key={n} style={[styles.segment, { width, backgroundColor: colorOf(g * per + n) }]} />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// L'écran de fin : ce qui a été travaillé, et ce qui part dans les statistiques.
+function Finished({ session, result, saved, screenW, onStats, onDone, trophySheet }) {
+  const worked = (result?.zones || []).filter((z) => z.names.length);
+  const fills = useMemo(() => zoneFills(worked.map((z) => z.zone.id)), [result]);
+  const total = session.steps.length;
+  const full = result?.sets === total;
+  const sub = full
+    ? `${session.turns} ${session.format === 'tours' ? 'tours' : 'séries'} de ${session.items.length} exercices`
+    : `${result?.sets || 0} séries sur ${total}`;
+
+  return (
+    <GradientBackground colors={FLAT} inherit={false}>
+      <Glow color="#FFFFFF" width={screenW} height={220} />
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <SoftScrollView
+          fadingEdgeLength={SOFT_EDGE}
+          style={styles.flex}
+          contentContainerStyle={styles.doneBody}
+          showsVerticalScrollIndicator={false}
+          overScrollMode="never"
+        >
+          <Reveal index={0} style={styles.doneHead}>
+            <Text style={styles.doneTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+              SÉANCE TERMINÉE
+            </Text>
+            <Text style={styles.doneSub}>{sub}</Text>
+          </Reveal>
+
+          <View style={styles.doneRing}>
+            <TickRing progress={1} size={190} colorActive="#FFFFFF" colorInactive={RING_OFF} animateIn />
+            <View style={styles.ringCenter} pointerEvents="none">
+              <Text style={styles.ringLabel}>DURÉE</Text>
+              <Text style={[styles.ringBig, { fontSize: 66, lineHeight: 79 }]} numberOfLines={1}>
+                {formatClock(result?.seconds || 0)}
+              </Text>
+            </View>
+          </View>
+
+          {worked.length ? (
+            <Reveal index={2} style={styles.doneList}>
+              <Text style={styles.doneSection}>Ce que tu as travaillé</Text>
+              <View style={styles.doneBodies}>
+                <BodyMap side="front" height={118} fills={fills} idle={HOME_BODY_IDLE} stroke={HOME_PAGE} />
+                <BodyMap side="back" height={118} fills={fills} idle={HOME_BODY_IDLE} stroke={HOME_PAGE} />
+              </View>
+              {worked.map((z) => (
+                <View key={z.zone.id} style={styles.doneRow}>
+                  <View style={styles.doneRowText}>
+                    <Text style={[styles.doneZone, { color: z.zone.text }]}>{worked.length > 1 ? z.zone.short : z.zone.name}</Text>
+                    <Text style={styles.doneNames}>{z.names.join(', ')}</Text>
+                  </View>
+                  <View style={styles.doneRowFigures}>
+                    <Text style={styles.doneSets}>
+                      {z.sets} {z.sets > 1 ? 'SÉRIES' : 'SÉRIE'}
+                    </Text>
+                    <Text style={styles.doneUnit}>
+                      {[z.reps ? `${z.reps} répétitions` : '', z.heldSeconds ? `${z.heldSeconds} s tenues` : '']
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </Reveal>
+          ) : null}
+        </SoftScrollView>
+
+        {saved ? (
+          <View style={styles.saved}>
+            {saved === 'ok' ? <AppIcon name="check" size={18} color="#7EE0A5" /> : null}
+            <Text style={[styles.savedText, saved !== 'ok' && styles.savedShort]}>
+              {saved === 'ok' ? 'Ajouté à tes stats' : 'Trop courte pour compter dans tes stats'}
+            </Text>
+          </View>
+        ) : null}
+        <View style={styles.pair}>
+          {saved === 'ok' ? (
+            <Button variant="glass" label="Voir mes stats" haptic={haptic.light} onPress={onStats} style={styles.flex} />
+          ) : null}
+          <Button variant="solid" label="Terminé" haptic={haptic.medium} onPress={onDone} style={styles.flex} />
+        </View>
+      </SafeAreaView>
+      {trophySheet}
+    </GradientBackground>
+  );
+}
+
+// Lueur en haut : elle s'éteint avant les bords de son rectangle.
 function Glow({ color, width, height }) {
   return (
     <Svg width={width} height={height} style={styles.glow} pointerEvents="none">
       <Defs>
         <RadialGradient id="maisonGlow" cx="50%" cy="0%" rx="50%" ry="100%" fx="50%" fy="0%">
-          <Stop offset="0" stopColor={color} stopOpacity="0.2" />
+          <Stop offset="0" stopColor={color} stopOpacity={color === '#FFFFFF' ? '0.07' : '0.2'} />
           <Stop offset="1" stopColor={color} stopOpacity="0" />
         </RadialGradient>
       </Defs>
       <Rect width="100%" height="100%" fill="url(#maisonGlow)" />
     </Svg>
-  );
-}
-
-function Stat({ value, label }) {
-  return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.nextLabel}>{label}</Text>
-    </View>
   );
 }
 
@@ -503,13 +579,13 @@ const styles = StyleSheet.create({
   },
   ghost: { width: ROUND_SIZE.nav, height: ROUND_SIZE.nav },
   head: { alignItems: 'center', gap: SPACE.sm, flexShrink: 1 },
-  headText: { fontFamily: fonts.sansExtraBold, fontSize: 11, letterSpacing: 2.4, color: 'rgba(255,255,255,0.66)' },
-  segments: { flexDirection: 'row', gap: 4 },
-  segment: { width: 22, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.22)' },
-  segmentOn: { backgroundColor: '#FFFFFF' },
+  headText: { fontFamily: fonts.sansExtraBold, fontSize: 12, letterSpacing: 2.2, color: '#D6D6DE' },
+  segments: { flexDirection: 'row', gap: 10 },
+  segmentGroup: { flexDirection: 'row', gap: 3 },
+  segment: { height: 4, borderRadius: 2 },
   titleBlock: { alignItems: 'center', paddingHorizontal: SPACE.xl, paddingTop: SPACE.lg },
   name: { fontFamily: fonts.sansExtraBold, fontSize: 24, letterSpacing: -0.5, color: '#FFFFFF', textAlign: 'center', alignSelf: 'stretch' },
-  muscles: { fontFamily: fonts.sansSemibold, fontSize: 13, marginTop: 2, textAlign: 'center' },
+  zoneLine: { fontFamily: fonts.sansSemibold, fontSize: 14, marginTop: 2, textAlign: 'center' },
   ringWrap: { alignSelf: 'center', marginTop: SPACE.md },
   ringCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   ringLabel: { fontFamily: fonts.sansExtraBold, fontSize: 12, letterSpacing: 4, color: 'rgba(255,255,255,0.66)' },
@@ -532,18 +608,30 @@ const styles = StyleSheet.create({
   },
   hint: { fontFamily: fonts.sansSemibold, fontSize: 13, color: 'rgba(255,255,255,0.62)', textAlign: 'center', marginVertical: SPACE.sm },
   pair: { flexDirection: 'row', gap: PAIR_GAP, paddingHorizontal: SIDE_GAP, paddingBottom: BOTTOM_GAP },
-  kicker: { fontFamily: fonts.sansExtraBold, fontSize: 11, letterSpacing: 2.4, textAlign: 'center' },
-  doneBody: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACE.xl },
+  doneBody: { flexGrow: 1, alignItems: 'stretch', paddingHorizontal: SPACE.xl, paddingTop: SPACE.xl, paddingBottom: SPACE.lg },
+  doneHead: { alignItems: 'center' },
   doneTitle: {
+    alignSelf: 'stretch',
     fontFamily: fonts.display,
-    fontSize: 48,
-    lineHeight: 57,
+    fontSize: 50,
+    lineHeight: 59,
     color: '#FFFFFF',
     textAlign: 'center',
     includeFontPadding: false,
-    marginTop: SPACE.sm,
   },
-  stats: { flexDirection: 'row', gap: 48, marginTop: SPACE.xl },
-  stat: { alignItems: 'center' },
-  statValue: { fontFamily: fonts.display, fontSize: 40, lineHeight: 48, color: '#FFFFFF', includeFontPadding: false },
+  doneSub: { fontFamily: fonts.sansSemibold, fontSize: 15, lineHeight: 22, color: '#B4B4BE', textAlign: 'center' },
+  doneRing: { width: 190, height: 190, alignSelf: 'center', marginTop: SPACE.lg },
+  doneList: { marginTop: SPACE.lg },
+  doneSection: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 20, color: '#FFFFFF' },
+  doneBodies: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: SPACE.sm },
+  doneRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: SPACE.lg, paddingTop: SPACE.md },
+  doneRowText: { flex: 1, minWidth: 0 },
+  doneRowFigures: { alignItems: 'flex-end' },
+  doneZone: { fontFamily: fonts.sansExtraBold, fontSize: 17, lineHeight: 22 },
+  doneNames: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 18, color: '#B4B4BE' },
+  doneSets: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: '#FFFFFF', includeFontPadding: false },
+  doneUnit: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 16, color: '#B4B4BE' },
+  saved: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: SPACE.sm },
+  savedText: { fontFamily: fonts.sansSemibold, fontSize: 14, color: '#7EE0A5' },
+  savedShort: { color: '#B4B4BE' },
 });
