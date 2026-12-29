@@ -34,6 +34,9 @@ import {
   workMs,
   zoneFills,
 } from '../lib/homeWorkoutShape';
+import { homeLine, homeTickCue } from '../lib/homeVoiceTexts';
+import { cutVoice, releaseVoiceSoon, speakPhone, stopVoiceCoach } from '../lib/voiceCoach';
+import { useSettings } from '../contexts/SettingsContext';
 import { getCachedPremium } from '../lib/premium';
 import { recordHomeSession } from '../lib/homeHistory';
 import { formatClock } from '../lib/formatters';
@@ -75,6 +78,7 @@ export default function MaisonSeance() {
   const { width: screenW, height: screenH } = useWindowDimensions();
   const { playCountdown, playGo } = useSound();
   const { announce, trophySheet } = useTrophySheet('timer');
+  const { settings } = useSettings();
 
   const [phase, setPhase] = useState('prepare');
   const [stepIndex, setStepIndex] = useState(0);
@@ -95,12 +99,21 @@ export default function MaisonSeance() {
   const beeped = useRef(0);
   const ended = useRef(false);
   const wasPaused = useRef(false); // déjà en pause quand la question « Quitter ? » s'est ouverte
+  const heard = useRef(0); // l'instant de l'horloge au repère de voix précédent
+  const endSpoken = useRef(false);
 
   const elapsed = () => clock.current.acc + (clock.current.since != null ? Date.now() - clock.current.since : 0);
+
+  // La voix dit toujours où l'on en est (lib/homeVoiceTexts.js) ; muette si le coach est coupé.
+  const tell = (moment, i) => {
+    if (!settings.voiceCoach) return;
+    speakPhone(homeLine(moment, session, i, { style: settings.voiceStyle, detail: settings.voiceDetail }));
+  };
 
   const resetClock = () => {
     clock.current = { acc: 0, since: Date.now() };
     beeped.current = 0;
+    heard.current = 0;
     setMs(0);
     setBonusMs(0);
     setPaused(false);
@@ -111,6 +124,7 @@ export default function MaisonSeance() {
     clock.current = { acc: elapsed(), since: null };
     setMs(clock.current.acc);
     setPaused(true);
+    cutVoice();
   };
   const resume = () => {
     if (clock.current.since != null) return;
@@ -157,6 +171,8 @@ export default function MaisonSeance() {
   const finishWork = (spent, auto) => {
     if (spent >= MIN_WORK_MS) done.current.push(workEntry(item, spent, true));
     if (stepIndex >= count - 1) {
+      endSpoken.current = true;
+      tell('end', stepIndex);
       finishSession(auto);
       return;
     }
@@ -166,6 +182,7 @@ export default function MaisonSeance() {
     }
     resetClock();
     setPhase('rest');
+    tell('rest', stepIndex);
   };
 
   // Fin de « prépare-toi » ou du repos.
@@ -178,6 +195,7 @@ export default function MaisonSeance() {
     if (auto) haptic.medium();
     resetClock();
     setPhase('work');
+    tell('work', phase === 'rest' ? stepIndex + 1 : stepIndex);
   };
 
   useEffect(() => {
@@ -202,7 +220,19 @@ export default function MaisonSeance() {
         playCountdown(left);
       }
     }
+    const cue = homeTickCue({ phase, item, totalMs: total, prevMs: heard.current, ms });
+    heard.current = ms;
+    if (cue) tell(cue, stepIndex);
   }, [ms]);
+
+  // La première annonce, puis la voix rendue quand on quitte l'écran (la phrase de fin, elle, se termine).
+  useEffect(() => {
+    tell('prepare', 0);
+    return () => {
+      if (!endSpoken.current) stopVoiceCoach();
+      releaseVoiceSoon();
+    };
+  }, []);
 
   useEffect(() => {
     activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
