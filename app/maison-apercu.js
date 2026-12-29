@@ -37,6 +37,7 @@ import {
   FORMATS,
   HOME_BODY_IDLE,
   HOME_LONG_REST_SECONDS,
+  HOME_MAX_EXERCISES,
   HOME_PAGE,
   HOME_REST_SECONDS,
   buildHomeSession,
@@ -435,6 +436,31 @@ export default function MaisonApercu() {
                         <LoopMark height={listH} rowH={rowH} turns={session.turns} word="fois" label={turnsLabel} onPress={addTurn} />
                       ) : null}
                     </View>
+                    {/* En gratuit : la place d'un exercice de plus, pour savoir que Premium l'ouvre. */}
+                    {premiumLoaded && !isPremium && !isReceived && session.items.length < HOME_MAX_EXERCISES ? (
+                      <PressTap
+                        onPress={() => deny('home.addExercise')}
+                        quietRepeat={false}
+                        tapScale={0.97}
+                        accessibilityRole="button"
+                        accessibilityLabel="Un exercice de plus, avec Premium"
+                        style={styles.moreRow}
+                      >
+                        <Text style={styles.moreRank}>{session.items.length + 1}</Text>
+                        <View style={styles.moreSpot}>
+                          <View style={styles.moreRing}>
+                            <AppIcon name="plus" size={18} color="#F0C954" />
+                          </View>
+                        </View>
+                        <View style={styles.rowText}>
+                          <Text style={styles.moreName}>Un exercice de plus</Text>
+                          <View style={styles.moreTag}>
+                            <AppIcon name="crown" size={14} color="#F0C954" />
+                            <Text style={styles.moreTagText}>Avec Premium</Text>
+                          </View>
+                        </View>
+                      </PressTap>
+                    ) : null}
                     <Text style={styles.restLine}>{REST_LINE[session.format]}</Text>
                     {shared?.missing > 0 ? (
                       <Text style={styles.missing}>
@@ -679,6 +705,13 @@ const styles = StyleSheet.create({
   formats: { marginBottom: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, height: ROW_H },
   rowLoop: { paddingRight: LOOP_W + 6 },
+  moreRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.md, minHeight: 56, marginTop: SPACE.xs },
+  moreRank: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, width: 14, includeFontPadding: false, color: '#6C6C74' },
+  moreSpot: { width: 72, alignItems: 'center' },
+  moreRing: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(240,201,84,0.5)', alignItems: 'center', justifyContent: 'center' },
+  moreName: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 19, color: '#8A8A93' },
+  moreTag: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  moreTagText: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 19, color: '#F0C954' },
   rank: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, width: 14, includeFontPadding: false },
   rowText: { flex: 1, minWidth: 0, gap: 4 },
   name: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 19, color: '#FFFFFF' },
