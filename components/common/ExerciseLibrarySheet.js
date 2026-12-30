@@ -551,7 +551,6 @@ export default function ExerciseLibrarySheet({
                                     : inLetter.length}
                                 </Text>
                               )}
-                              <Fold open={!folded} />
                             </PressTap>
                           )}
                           {!folded && (
@@ -693,21 +692,6 @@ export default function ExerciseLibrarySheet({
       />
     )}
     </>
-  );
-}
-
-// Chevron d'une lettre : vers le bas quand elle est ouverte, vers la droite quand elle est fermée.
-function Fold({ open }) {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 12 12" fill="none">
-      <Path
-        d={open ? 'M2.5 4.5L6 8l3.5-3.5' : 'M4.5 2.5L8 6l-3.5 3.5'}
-        stroke="#8A8A90"
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
   );
 }
 
