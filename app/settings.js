@@ -603,11 +603,9 @@ export default function Settings() {
               <LinkRow
                 label="Chrono en arrière-plan"
                 sub={
-                  batteryOptimized === null
-                    ? 'Vérification…'
-                    : batteryOptimized
-                    ? 'Pas protégé : la batterie peut le couper. Touche pour régler'
-                    : 'Protégé ✓'
+                  batteryOptimized === false
+                    ? 'Protégé ✓'
+                    : 'S’il se coupe écran éteint, touche pour vérifier la batterie'
                 }
                 onPress={() => {
                   openBatteryOptimizationSettings();
