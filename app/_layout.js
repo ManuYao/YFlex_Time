@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, View, StyleSheet } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
+import { noteVisit } from '../lib/usage';
+import { areaOfPath } from '../lib/usageShape';
 import { setHapticRoute } from '../lib/hapticRepeat';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -93,6 +95,9 @@ function HapticRouteWatcher() {
   const pathname = usePathname();
   useEffect(() => {
     setHapticRoute(pathname);
+    // Compte les pages ouvertes, sur le téléphone seulement (lib/usage.js). Historique et Planning
+    // sont comptés par leur pager (app/history.js).
+    if (pathname !== '/history') noteVisit(areaOfPath(pathname));
   }, [pathname]);
   return null;
 }
