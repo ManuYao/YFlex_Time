@@ -166,7 +166,7 @@ export default function Permissions() {
             title="Microphone"
             body="Flex Timer ne l'utilise pas et ne le demande jamais — ton téléphone ne t'affichera aucun dialogue à ce sujet."
             status="Jamais demandé"
-            statusOk
+            statusOk={false}
             muted
           />
 
