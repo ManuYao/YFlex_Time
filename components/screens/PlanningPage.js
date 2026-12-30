@@ -20,6 +20,7 @@ import AppIcon from '../common/AppIcon';
 import MixPill from '../common/MixPill';
 import IconButton from '../common/IconButton';
 import BlockSheet from '../common/BlockSheet';
+import ConfirmSheet from '../common/ConfirmSheet';
 import PlanningLinkedMixSheet from '../common/PlanningLinkedMixSheet';
 import ExerciseLibrarySheet from '../common/ExerciseLibrarySheet';
 import ExerciseDetailSheet from '../common/ExerciseDetailSheet';
@@ -470,17 +471,17 @@ function PlanningContent({
   };
   const requestDeleteBlock = async (blockId, { fromSheet = false } = {}) => {
     const mix = linkedMixOfBlock(library, blockId);
-    if (!mix) {
+    // Plus de 2 exercices : on demande avant de tout jeter. (Avec un mix lié, la question existe déjà.)
+    const block = findBlock(blockId);
+    const count = block?.tags?.length ?? 0;
+    if (!mix && count <= CONFIRM_DELETE_ABOVE) {
       await deleteBlockNow(dayKey, blockId);
       return;
     }
-    const ask = {
-      type: 'linkedMix',
-      blockId,
-      dayKey,
-      mixId: mix.id,
-      back: fromSheet ? { type: 'block', blockId } : null,
-    };
+    const back = fromSheet ? { type: 'block', blockId } : null;
+    const ask = mix
+      ? { type: 'linkedMix', blockId, dayKey, mixId: mix.id, back }
+      : { type: 'confirmBlock', blockId, dayKey, name: block?.name ?? '', count, back };
     if (fromSheet) pendingLinkedRef.current = ask;
     else openSheet(ask);
   };
@@ -844,6 +845,17 @@ function PlanningContent({
         />
       )}
 
+      {sheet?.type === 'confirmBlock' && screenH > 0 && (
+        <ConfirmSheet
+          screenH={screenH}
+          title="Supprimer ce bloc ?"
+          body={`« ${sheet.name} » et ses ${sheet.count} exercices seront retirés du planning.`}
+          onConfirm={() => deleteBlockNow(sheet.dayKey, sheet.blockId)}
+          onReturn={returnTo(sheet.back)}
+          onClose={closeSheet}
+        />
+      )}
+
       {sheet?.type === 'linkedMix' && screenH > 0 && (
         <PlanningLinkedMixSheet
           screenH={screenH}
@@ -1007,6 +1019,9 @@ function PlanningContent({
  * bloc). Tant que le réglage n'est pas lu, une page vide : jamais un éclair de
  * bouton déverrouillé chez quelqu'un qui n'y a pas droit.
  */
+// Au-delà de ce nombre d’exercices, supprimer un bloc demande confirmation.
+const CONFIRM_DELETE_ABOVE = 2;
+
 export default function PlanningPage(props) {
   const { isPremium, loaded } = usePremium();
   if (!loaded) return <View style={{ width: props.width, height: props.height }} />;

@@ -24,9 +24,23 @@ export default function ConfirmSheet({
   destructive = true,
   onConfirm,
   onClose,
+  // Facultatif : ouverte depuis une autre feuille, le retour (et « Annuler ») y ramène.
+  onReturn,
 }) {
   return (
-    <BottomSheet screenH={screenH} onClose={onClose} zIndex={130}>
+    <BottomSheet
+      screenH={screenH}
+      onClose={onClose}
+      onBack={
+        onReturn
+          ? () => {
+              onReturn();
+              return false;
+            }
+          : undefined
+      }
+      zIndex={130}
+    >
       {({ close }) => (
         <View>
           <Text style={styles.title}>{title}</Text>
@@ -35,7 +49,15 @@ export default function ConfirmSheet({
           {/* Système de boutons (lib/buttonTokens.js) : « Annuler » en verre à
               la largeur de son texte, la confirmation prend le reste. */}
           <View style={styles.actions}>
-            <Button variant="glass" label={cancelLabel} haptic={haptic.light} onPress={close} />
+            <Button
+              variant="glass"
+              label={cancelLabel}
+              haptic={haptic.light}
+              onPress={() => {
+                onReturn?.();
+                close();
+              }}
+            />
             <Button
               variant={destructive ? 'danger' : 'solid'}
               label={confirmLabel}
