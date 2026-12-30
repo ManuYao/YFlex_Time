@@ -606,8 +606,8 @@ export default function Settings() {
                   batteryOptimized === null
                     ? 'Vérification…'
                     : batteryOptimized
-                    ? "Optimisation batterie active — touche pour l'exclure"
-                    : 'Exclu de l’optimisation batterie ✓'
+                    ? 'Pas protégé : la batterie peut le couper. Touche pour régler'
+                    : 'Protégé ✓'
                 }
                 onPress={() => {
                   openBatteryOptimizationSettings();
