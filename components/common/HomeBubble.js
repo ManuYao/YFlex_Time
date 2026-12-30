@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, PanResponder, StyleSheet, Text, View } from 'react-native';
+import { AppState, Keyboard, PanResponder, StyleSheet, Text, View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
@@ -28,6 +28,7 @@ import {
   bubblePoint,
   isBubbleHiddenRoute,
   snapBubble,
+  snoozeLeft,
 } from '../../lib/homeBubbleShape';
 
 const DIM_OPACITY = 0.5;
@@ -40,7 +41,7 @@ const CARD_CLOSE_MS = 6000;
  *
  *  - toucher : l'accueil ;
  *  - maintenir puis glisser : elle suit le doigt et se pose sur le bord le plus proche (place gardée) ;
- *  - maintenir sans bouger : « Masquer 3 min » ;
+ *  - maintenir sans bouger : « Masquer 24 h » ;
  *  - Paramètres › Apparence : la couper ou la remettre.
  *
  * Règles de place et pages où elle se cache : lib/homeBubbleShape.js.
@@ -54,7 +55,7 @@ export default function HomeBubble() {
 
   const [saved, setSaved] = useState(null); // { place, seen }, null tant que rien n'est lu
   const [box, setBox] = useState(null); // taille réelle de la fenêtre
-  const [snoozeUntil, setSnoozeUntil] = useState(0);
+  const [, setTick] = useState(0); // redessine quand le masquage se termine
   const [keyboard, setKeyboard] = useState(false);
   const [card, setCard] = useState(null); // null | 'intro' | 'hide'
   const [dim, setDim] = useState(false);
@@ -69,18 +70,41 @@ export default function HomeBubble() {
     };
   }, []);
 
-  // Masquée 3 minutes : elle revient toute seule.
+  // Masquée 24 h (gardé sur le téléphone, même après avoir fermé l'application) : elle revient toute seule.
+  const until = saved?.until ?? 0;
+  const snoozed = snoozeLeft(until, Date.now()) > 0;
   useEffect(() => {
-    if (!snoozeUntil) return undefined;
-    const t = setTimeout(() => setSnoozeUntil(0), Math.max(0, snoozeUntil - Date.now()));
-    return () => clearTimeout(t);
-  }, [snoozeUntil]);
+    const left = snoozeLeft(until, Date.now());
+    if (!left) return undefined;
+    const back = () => setTick((n) => n + 1);
+    const t = setTimeout(back, left);
+    // Les minuteries dorment quand l'application est en arrière-plan : on revérifie au retour.
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && back());
+    return () => {
+      clearTimeout(t);
+      sub.remove();
+    };
+  }, [until]);
+
+  const snooze = useCallback((value) => {
+    setSaved((s) => {
+      if (!s) return s;
+      const next = { ...s, until: value };
+      saveHomeBubble(next);
+      return next;
+    });
+  }, []);
+
+  // Coupée puis remise dans les Paramètres : elle réapparaît tout de suite.
+  useEffect(() => {
+    if (hydrated && settings.homeBubble === false && until) snooze(0);
+  }, [hydrated, settings.homeBubble, until, snooze]);
 
   const visible =
     hydrated &&
     settings.homeBubble !== false &&
     !!saved &&
-    !snoozeUntil &&
+    !snoozed &&
     !blocked &&
     !keyboard &&
     !launching &&
@@ -317,8 +341,8 @@ export default function HomeBubble() {
                       variant="solid"
                       size="sm"
                       tone="light"
-                      label="Masquer 3 min"
-                      onPress={() => setSnoozeUntil(Date.now() + SNOOZE_MS)}
+                      label="Masquer 24 h"
+                      onPress={() => snooze(Date.now() + SNOOZE_MS)}
                     />
                   </>
                 )}
