@@ -544,6 +544,10 @@ export default function EndSession() {
 }
 
 function StatCell({ index, label, value, color }) {
+  // Une seule ligne, quel que soit le téléphone (« 0/4 blocs ») : la taille suit la largeur de la case.
+  const { width: screenW } = useWindowDimensions();
+  const cellW = (Math.min(360, screenW - 48) - 2 * SPACE.md) / 3 - 2 * SPACE.sm;
+  const valueSize = Math.max(10, Math.min(17, cellW / (0.61 * Math.max(1, String(value ?? '').length))));
   const y = useSharedValue(20);
   const opacity = useSharedValue(0);
   const scale = useSharedValue(0.9);
@@ -560,7 +564,7 @@ function StatCell({ index, label, value, color }) {
   return (
     <Animated.View style={[styles.statCell, animStyle]}>
       <Text style={styles.statCellLabel}>{label}</Text>
-      <Text style={[styles.statCellValue, { color }]}>
+      <Text style={[styles.statCellValue, { color, fontSize: valueSize }]} numberOfLines={1}>
         <CountUp text={value} delay={900 + index * 120} />
       </Text>
     </Animated.View>
