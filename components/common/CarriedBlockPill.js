@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
@@ -11,6 +11,9 @@ import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { useCarriedBlock } from '../../hooks/useCarriedBlock';
 import { refreshCarried } from '../../lib/carriedBlock';
+import { haptic } from '../../hooks/useHaptic';
+import { loadPillPlace, setPillPlace, setPillSpot, usePillPlace } from '../../lib/pillPlace';
+import { DRAG_SLOP, bubbleBounds, bubblePoint, snapBubble } from '../../lib/homeBubbleShape';
 import { getHomePillGap, pillBottomInGap, subscribeHomePillGap } from '../../lib/homePillAnchor';
 import {
   DOT_DIM_MS,
@@ -35,6 +38,9 @@ const DIM_OPACITY = 0.5;
  *  1. l'épingle seule — plus discrète après un moment sans y toucher ;
  *  2. un toucher : elle se déplie (nom du bloc, « 7 exos · jeudi »), et se replie sur l'épingle après 10 s ;
  *  3. un toucher sur le nom : la fiche s'ouvre (CarriedBlockSheet) ; en la fermant on retrouve l'étape 2.
+ *
+ * On la déplace au doigt (30/12/2026) sur le contour de l'écran, sauf sur l'accueil et la séance où elle est
+ * au centre et ne bouge pas. Tant qu'on n'y touche pas : en bas à droite.
  *
  * Gratuite pour tout le monde (décision du 11/12/2026). Cachée sur le Profil, les
  * Paramètres, dans le Planning lui-même (la fiche du bloc y est déjà), à la fin de séance et sur les
@@ -128,7 +134,72 @@ export default function CarriedBlockPill() {
     setStage((s) => nextStage(s, 'closeCard'));
   }, []);
 
-  if (!visible || !carried) return null;
+  // ── Déplacement au doigt (partout sauf l'accueil et la séance) ──
+  const movable = !isPillRaisedRoute(pathname);
+  const { place } = usePillPlace();
+  useEffect(loadPillPlace, []);
+  const [box, setBox] = useState(null);
+  const onLayout = (e) => {
+    const { width: w, height: h } = e.nativeEvent.layout;
+    setBox((b) => (b && b.width === w && b.height === h ? b : { width: w, height: h }));
+  };
+  const bounds = useMemo(
+    () => (box ? bubbleBounds({ ...box, top: insets.top, bottom: insets.bottom, size: PILL_DOT_SIZE }) : null),
+    [box, insets.top, insets.bottom]
+  );
+  const point = useMemo(() => {
+    if (!bounds) return null;
+    if (!place) return { x: box.width - SIDE - PILL_DOT_SIZE, y: box.height - insets.bottom - 28 - PILL_DOT_SIZE };
+    return bubblePoint(place, bounds);
+  }, [bounds, box, insets.bottom, place]);
+
+  const x = useSharedValue(0);
+  const y = useSharedValue(0);
+  const settleRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!point) return;
+    if (settleRef.current) {
+      settleRef.current = false;
+      x.value = withTiming(point.x, { duration: 260, easing: easeImpact });
+      y.value = withTiming(point.y, { duration: 260, easing: easeImpact });
+    } else {
+      x.value = point.x;
+      y.value = point.y;
+    }
+  }, [point, x, y]);
+
+  const shown = visible && !!carried;
+  useEffect(() => {
+    setPillSpot(shown && movable && point ? { x: point.x, y: point.y } : null);
+  }, [shown, movable, point]);
+
+  // Le toucher reste à l'épingle ; on ne prend le doigt que lorsqu'il glisse.
+  const live = useRef({});
+  live.current = { movable, bounds, point };
+  const pan = useMemo(() => {
+    const follow = (g) => {
+      const { bounds: b, point: p } = live.current;
+      x.value = Math.max(b.minX, Math.min(b.maxX, p.x + g.dx));
+      y.value = Math.max(b.minY, Math.min(b.maxY, p.y + g.dy));
+    };
+    const drop = (_, g) => {
+      const { bounds: b, point: p } = live.current;
+      if (!b || !p) return;
+      settleRef.current = true;
+      haptic.light();
+      setPillPlace(snapBubble(p.x + g.dx, p.y + g.dy, b));
+    };
+    return PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        live.current.movable && !!live.current.bounds && Math.hypot(g.dx, g.dy) > DRAG_SLOP,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => setDim(false),
+      onPanResponderMove: (_, g) => follow(g),
+      onPanResponderRelease: drop,
+      onPanResponderTerminate: drop,
+    });
+  }, [x, y]);
+  const dragStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { translateY: y.value }] }));
 
   // Sur l'écran de séance : centrée, au-dessus des commandes ; ailleurs : en bas à droite.
   // Sur l'accueil : au milieu de l'espace libre MESURÉ entre l'anneau et les cases Repos / Tours (il change
@@ -142,12 +213,30 @@ export default function CarriedBlockPill() {
         alignItems: 'center',
         bottom: homeBottom != null ? homeBottom : Math.round(winH * pillRaisedFraction(pathname)),
       }
-    : { bottom: insets.bottom + 28 };
+    : null;
+  // Déplaçable : un calque de la largeur de l'écran dont le bord suit l'épingle ; dans la moitié droite son nom
+  // se déplie vers la gauche, dans la moitié gauche vers la droite.
+  const onRight = !!point && !!box && point.x + PILL_DOT_SIZE / 2 > box.width / 2;
+  const movablePlace =
+    movable && point
+      ? {
+          top: 0,
+          left: onRight ? PILL_DOT_SIZE - box.width : 0,
+          width: box.width,
+          alignItems: onRight ? 'flex-end' : 'flex-start',
+        }
+      : null;
 
   return (
     <>
-      <Animated.View pointerEvents="box-none" style={[styles.layer, layerPlace, layerStyle]}>
-        <Animated.View style={[styles.shell, shellStyle]}>
+      <View pointerEvents="box-none" style={styles.screen} onLayout={onLayout}>
+      {shown && (!movable || !!point) && (
+      <Animated.View
+        key={movable ? 'libre' : 'fixe'}
+        pointerEvents="box-none"
+        style={[styles.layer, movable ? movablePlace : layerPlace, layerStyle, movable && dragStyle]}
+      >
+        <Animated.View style={[styles.shell, shellStyle]} {...pan.panHandlers}>
           <PressTap
             tapScale={0.97}
             onPress={press}
@@ -173,8 +262,10 @@ export default function CarriedBlockPill() {
           </PressTap>
         </Animated.View>
       </Animated.View>
+      )}
+      </View>
 
-      {stage === 'card' && winH > 0 && (
+      {shown && stage === 'card' && winH > 0 && (
         <CarriedBlockSheet screenH={winH} carried={carried} onClose={closeCard} />
       )}
     </>
@@ -182,11 +273,12 @@ export default function CarriedBlockPill() {
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 80,
+  },
   layer: {
     position: 'absolute',
-    right: SIDE,
-    zIndex: 80,
-    alignItems: 'flex-end',
   },
   shell: {
     height: PILL_DOT_SIZE,

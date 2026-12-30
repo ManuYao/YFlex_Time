@@ -12,6 +12,7 @@ import { goHomeClean } from '../../lib/navigation';
 import { haptic } from '../../hooks/useHaptic';
 import { useSettings } from '../../contexts/SettingsContext';
 import { useCarriedBlock } from '../../hooks/useCarriedBlock';
+import { usePillPlace } from '../../lib/pillPlace';
 import { PILL_DOT_SIZE, isPillHiddenRoute } from '../../lib/carriedBlockShape';
 import { loadHomeBubble, saveHomeBubble, useHomeBubbleBlocked } from '../../lib/homeBubble';
 import {
@@ -52,6 +53,7 @@ export default function HomeBubble() {
   const { settings, update, hydrated } = useSettings();
   const { carried, planningInView, launching } = useCarriedBlock();
   const blocked = useHomeBubbleBlocked();
+  const { spot: pinSpot } = usePillPlace();
 
   const [saved, setSaved] = useState(null); // { place, seen }, null tant que rien n'est lu
   const [box, setBox] = useState(null); // taille réelle de la fenêtre
@@ -124,15 +126,9 @@ export default function HomeBubble() {
   const pinShown = !!carried && !planningInView && !isPillHiddenRoute(pathname);
   const point = useMemo(() => {
     if (!bounds) return null;
-    const pin = pinShown
-      ? {
-          x: box.width - 16 - PILL_DOT_SIZE,
-          y: box.height - insets.bottom - 28 - PILL_DOT_SIZE,
-          size: PILL_DOT_SIZE,
-        }
-      : null;
+    const pin = pinShown && pinSpot ? { ...pinSpot, size: PILL_DOT_SIZE } : null;
     return bubblePoint(place, bounds, pin);
-  }, [bounds, box, insets.bottom, pinShown, place]);
+  }, [bounds, pinShown, pinSpot, place]);
 
   const x = useSharedValue(0);
   const y = useSharedValue(0);

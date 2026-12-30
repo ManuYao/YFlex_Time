@@ -264,6 +264,8 @@ export default function Settings() {
         'flexTimer_usage',
         // Place de la bulle « retour à l'accueil » et son explication (lib/homeBubble.js).
         'flexTimer_homeBubble',
+        // Place de l'épingle quand on l'a déplacée (lib/pillPlace.js).
+        'flexTimer_pillPlace',
         // Caches et repères techniques (sans contenu personnel) : une remise à zéro
         // repart d'un état neuf (lot 5 du nettoyage, 07/12/2026).
         'flexTimer_batteryCrit',
