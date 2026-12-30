@@ -3053,6 +3053,14 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
   // remonte avec le clavier (même mécanique que BottomSheet keyboardAware).
   const canType = stat.type === 'minutes' || stat.type === 'seconds' || stat.type === 'rounds';
   const [typing, setTyping] = useState(false);
+  // Saisie hors limites : « Enregistrer » attend (sinon on gardait l'ancien nombre sans le dire).
+  const [invalid, setInvalid] = useState(false);
+  const haptic = useHaptic();
+  const openKeyboard = () => {
+    haptic.light();
+    setInvalid(false);
+    setTyping(true);
+  };
   const keyboardHeight = useKeyboardHeight();
   const lift = useDerivedValue(() => Math.max(0, keyboardHeight.value - insets.bottom - 12));
 
@@ -3176,8 +3184,10 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
               // Une saisie en cours (« 1 » avant « 12 ») ne remplace le réglage
               // que si elle est dans les bornes.
               onChange={(total, valid) => {
+                setInvalid(!valid);
                 if (valid) setDraft(Math.round(total / 60));
               }}
+              onSubmit={handleValidate}
             />
           ) : typing ? (
             // Secondes (travail, repos, intervalle) et tours : un seul nombre.
@@ -3188,8 +3198,10 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
               unit={stat.type === 'seconds' ? 's' : ''}
               color={accentColor || '#FFFFFF'}
               onChange={(n, valid) => {
+                setInvalid(!valid);
                 if (valid) setDraft(n);
               }}
+              onSubmit={handleValidate}
             />
           ) : (
             <WheelPicker
@@ -3199,19 +3211,21 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
               accentColor={accentColor || '#FFFFFF'}
               onChange={setDraft}
               visibleItems={wheelItems}
+              onPressSelected={canType ? openKeyboard : undefined}
             />
           )}
-          {canType && (
+          {typing && (
             <Button
               variant="ghost"
               size="sm"
               // La feuille est toujours sombre : texte clair même sur TABATA (textMode 'dark').
               tone="light"
-              icon={typing ? 'back' : 'plus'}
-              label={typing ? 'Revenir à la roue' : 'Saisir au clavier'}
+              icon="back"
+              label="Revenir à la roue"
               onPress={() => {
-                if (typing) Keyboard.dismiss();
-                setTyping((v) => !v);
+                Keyboard.dismiss();
+                setInvalid(false);
+                setTyping(false);
               }}
               style={styles.pickerKeypadBtn}
             />
@@ -3225,20 +3239,21 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
             tone={textMode}
             size={isReduced ? 'md' : 'lg'}
             icon="check"
-            label="Valider"
+            label="Enregistrer"
             fullWidth
+            disabled={invalid}
             onPress={handleValidate}
           />
         </Animated.View>
 
         {/* Le rappel disparaît en mini : la roue est alors le seul élément
             au-dessus du bouton, le geste est évident. */}
-        {!isMini && (
+        {!isMini && !typing && (
           <Animated.Text
             entering={FadeIn.delay(500).duration(D.base)}
             style={[styles.sheetFooter, isReduced && styles.sheetFooterReduced]}
           >
-            Fais défiler pour choisir
+            {canType ? 'Touche le chiffre pour l’écrire' : 'Fais défiler pour choisir'}
           </Animated.Text>
         )}
       </Animated.View>
@@ -3749,7 +3764,8 @@ const styles = StyleSheet.create({
   },
   // Plus de liseré dur en haut : le reflet d'un pixel du verre doux le remplace.
   sheet: {
-    backgroundColor: 'rgba(10,10,10,0.92)',
+    // Opaque : l'écran derrière se lisait à travers (le total et des bandes sombres).
+    backgroundColor: '#0A0A0A',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: SPACE.md,

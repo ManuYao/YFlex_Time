@@ -20,6 +20,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { formatValue } from '../../lib/formatters';
+import AppIcon from './AppIcon';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { easeImpact, springBouncy } from '../../lib/animations';
@@ -132,7 +133,8 @@ function sameWheelProps(a, b) {
   if (
     a.type !== b.type ||
     a.accentColor !== b.accentColor ||
-    a.visibleItems !== b.visibleItems
+    a.visibleItems !== b.visibleItems ||
+    !a.onPressSelected !== !b.onPressSelected
   ) {
     return false;
   }
@@ -158,6 +160,8 @@ function WheelPickerBase({
   // ITEM_HEIGHT ne bouge PAS : tout le centrage et le recalage en dépendent.
   // Impair uniquement, sinon la valeur sélectionnée n'a pas de ligne centrale.
   visibleItems = VISIBLE_ITEMS,
+  // Facultatif : toucher la valeur choisie (ou le bouton clavier posé dessus) l'appelle.
+  onPressSelected,
 }) {
   const visible = visibleItems % 2 === 0 ? visibleItems - 1 : visibleItems;
   const paddingItems = Math.floor(visible / 2);
@@ -180,6 +184,8 @@ function WheelPickerBase({
   // il appellerait un onChange périmé (liaison séries ↔ tours de la fiche).
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const pressSelectedRef = useRef(onPressSelected);
+  pressSelectedRef.current = onPressSelected;
   // Même principe pour le tableau de valeurs : `commit` (et donc le gestionnaire
   // de défilement) ne doit PAS dépendre de lui, sinon il est reconstruit.
   const valuesRef = useRef(values);
@@ -327,6 +333,11 @@ function WheelPickerBase({
       // Seul un élan NATIF (lancer du doigt) bloque le tap ; nos propres glissades
       // n'émettent pas ces événements, des taps rapprochés s'enchaînent donc.
       if (movingRef.current || Date.now() - lastMotionRef.current < 200) return;
+      // La valeur déjà choisie, retouchée : on propose de l'écrire.
+      if (idx === lastIdxShared.value && pressSelectedRef.current) {
+        pressSelectedRef.current();
+        return;
+      }
       glideTo(idx * ITEM_HEIGHT, 200);
     },
     [glideTo]
@@ -384,7 +395,7 @@ function WheelPickerBase({
           end={{ x: 0, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
-        {showChevrons && (
+        {showChevrons && !onPressSelected && (
           <>
             <View style={[styles.chevron, styles.chevronLeft, { borderLeftColor: accentColor }]} />
             <View style={[styles.chevron, styles.chevronRight, { borderRightColor: accentColor }]} />
@@ -439,6 +450,20 @@ function WheelPickerBase({
         colors={['transparent', 'rgba(10,10,10,0.98)']}
         style={[styles.fadeBottom, { height: railTop }]}
       />
+
+      {!!onPressSelected && (
+        <Pressable
+          onPress={() => pressSelectedRef.current?.()}
+          accessibilityRole="button"
+          accessibilityLabel="Écrire au clavier"
+          style={({ pressed }) => [
+            styles.keyboardBtn,
+            { top: railTop + 4, backgroundColor: accentColor, opacity: pressed ? 0.75 : 1 },
+          ]}
+        >
+          <AppIcon name="keyboard" size={26} color="#0A0A0A" />
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -485,6 +510,17 @@ const styles = StyleSheet.create({
   chevronRight: {
     right: 10,
     borderRightWidth: 7,
+  },
+  // Gros bouton clavier au bout de la ligne choisie : impossible à manquer.
+  keyboardBtn: {
+    position: 'absolute',
+    right: 22,
+    width: 52,
+    height: ITEM_HEIGHT - 8,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 3,
   },
   item: {
     position: 'absolute',

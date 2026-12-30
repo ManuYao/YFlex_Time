@@ -133,7 +133,7 @@ export const ICON_NAMES = [
   'user', 'bar', 'swim', 'run',
   'star', 'star-fill', 'globe', 'flag', 'heart', 'heart-fill',
   'hub', 'expand', 'history', 'calendar', 'chat',
-  'edit', 'move', 'bulb', 'season', 'up', 'down',
+  'edit', 'move', 'bulb', 'season', 'up', 'down', 'keyboard',
   // Trophées (18.16.0)
   'question', 'five', 'weekfull', 'tag', 'tri', 'record', 'trend', 'scale', 'hourglass',
   'chart', 'sunrise', 'moon', 'weekend', 'target', 'quarters',
@@ -651,6 +651,15 @@ export default function AppIcon({ name, size = 20, color = '#FFFFFF', opacity = 
       break;
     case 'down':
       body = <Path {...line} strokeWidth={strokeWidth ?? 2.4} d="M5.5 9.5 12 16l6.5-6.5" />;
+      break;
+    // Clavier (écrire un temps au lieu de tourner la roue).
+    case 'keyboard':
+      body = (
+        <Path
+          {...line}
+          d="M5 6h14a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 19 18H5a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 5 6M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8.5 14.5h7"
+        />
+      );
       break;
     // Liste (bibliothèque des mix enregistrés).
     case 'list':
