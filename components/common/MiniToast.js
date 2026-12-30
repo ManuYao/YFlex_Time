@@ -7,6 +7,7 @@ import { SoftFill } from './SoftSurface';
 import { fonts } from '../../lib/fonts';
 import { SURFACE_HIGHLIGHT } from '../../lib/softSurface';
 import { SPACE } from '../../lib/spacing';
+import { useBlockHomeBubble } from '../../lib/homeBubble';
 
 /**
  * Petit message qui apparaît puis disparaît tout seul (c'est le parent qui le
@@ -21,6 +22,8 @@ import { SPACE } from '../../lib/spacing';
  * (petit lien à droite, facultatif).
  */
 export default function MiniToast({ text, icon = 'lock', actionLabel, onAction }) {
+  // Un message passe toujours devant la bulle « accueil » : elle se retire pendant ce temps.
+  useBlockHomeBubble(true);
   return (
     <Animated.View
       entering={FadeInDown.duration(180)}
