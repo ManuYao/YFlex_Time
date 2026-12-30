@@ -109,6 +109,9 @@ import SpotlightTips from '../components/screens/SpotlightTips';
 import { onSplashCleared } from '../lib/splash';
 import { markAppReady } from '../lib/appReady';
 import useIntroReveal from '../hooks/useIntroReveal';
+import useStill from '../hooks/useStill';
+import { easeCalm } from '../lib/animations';
+import { MOTION } from '../lib/motionRules';
 import { pendingSeasonKey } from '../lib/seasonRecap';
 import { loadSeenSeasons } from '../lib/seasonRecapState';
 import { waitForUpdateGateSettled } from '../lib/updateGateSignal';
@@ -407,6 +410,40 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   const ctaReveal = useChromeReveal(scrollX, pageW, appear, 0.32, 1, 16, 0.06, 1);
   const hintReveal = useChromeReveal(scrollX, pageW, appear, 0.55, 1, 0, 0, 1);
   const emberReveal = useChromeReveal(scrollX, pageW, appear, 0.3, 1, 0, 0, 0);
+  // Retour sur l'accueil (depuis le Menu, le Profil…) : le timer et les commandes arrivent en douceur au lieu de
+  // surgir. L'accueil reste monté dessous : on le remet à zéro une fois caché, et il rejoue au retour.
+  const still = useStill();
+  const arrive = useSharedValue(1);
+  const leftHome = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (leftHome.current) {
+        leftHome.current = false;
+        const c = MOTION.enter;
+        arrive.value = 0;
+        arrive.value = withDelay(c.base, withTiming(1, { duration: c.duration, easing: easeCalm }));
+        appear.value = 0;
+        appear.value = withDelay(c.base, withTiming(1, { duration: REVEAL_MS, easing: Easing.linear }));
+        appearing.value = 1;
+      }
+      return () => {
+        if (still) return;
+        leftHome.current = true;
+        // Après le fondu de l'écran qui s'ouvre par-dessus : rien ne disparaît sous les yeux.
+        const hide = () => withDelay(400, withTiming(0, { duration: 0 }));
+        arrive.value = hide();
+        appear.value = hide();
+        appearing.value = 1;
+      };
+    }, [still])
+  );
+  const arriveStyle = useAnimatedStyle(() => {
+    const c = MOTION.enter;
+    return {
+      opacity: arrive.value,
+      transform: [{ translateY: (1 - arrive.value) * c.rise }, { scale: c.scaleFrom + (1 - c.scaleFrom) * arrive.value }],
+    };
+  });
   // Accueil épuré au fil du temps (lib/homeHintsShape.js) : les textes d'aide (étiquette du haut,
   // phrase du mode, « Glisse ou tape ») puis les points s'effacent chez un habitué. Fondu doux,
   // la place reste réservée : l'anneau et le bouton ne bougent jamais.
@@ -1547,7 +1584,7 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
             // doit alors tout redessiner (anneau, 105 traits, textes…) pendant le geste.
             // Seulement 5 cartes, déjà montées : on les laisse en place.
             removeClippedSubviews={false}
-            style={styles.list}
+            style={[styles.list, arriveStyle]}
             scrollEnabled={!hideChrome}
           />
 
