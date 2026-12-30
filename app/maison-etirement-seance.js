@@ -3,14 +3,6 @@ import { AppState, StyleSheet, Text, View, useWindowDimensions } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import Animated, {
-  Easing,
-  cancelAnimation,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
@@ -29,7 +21,6 @@ import { BOTTOM_GAP, PAIR_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens'
 import { fonts } from '../lib/fonts';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
-import useStill from '../hooks/useStill';
 import { useSound } from '../hooks/useSound';
 
 const FLAT = [HOME_PAGE, HOME_PAGE, HOME_PAGE];
@@ -204,17 +195,16 @@ export default function MaisonEtirementSeance() {
 
         <View style={styles.area} onLayout={(e) => setArea(Math.floor(e.nativeEvent.layout.height))}>
           {/* Deuxième côté : le même personnage, en miroir. */}
-          <View style={step.side === 1 && !item.moving ? styles.mirror : null}>
-            <Breath still={item.moving || paused}>
-              <ExerciseFigure
-                key={step.id}
-                id={step.id}
-                width={screenW}
-                height={area}
-                playing={item.moving ? !paused : undefined}
-                label={item.name}
-              />
-            </Breath>
+          <View style={step.side === 1 ? styles.mirror : null}>
+            <ExerciseFigure
+              key={step.id}
+              id={step.id}
+              width={screenW}
+              height={area}
+              playing={!paused}
+              restartKey={index}
+              label={item.name}
+            />
           </View>
         </View>
 
@@ -239,23 +229,6 @@ export default function MaisonEtirementSeance() {
       </SafeAreaView>
     </GradientBackground>
   );
-}
-
-// Le personnage tient la position : il respire à peine (rien en mouvement réduit).
-function Breath({ still, children }) {
-  const calm = useStill();
-  const scale = useSharedValue(1);
-  const off = still || calm;
-  useEffect(() => {
-    if (off) {
-      scale.value = 1;
-      return undefined;
-    }
-    scale.value = withRepeat(withTiming(1.018, { duration: 3200, easing: Easing.inOut(Easing.sin) }), -1, true);
-    return () => cancelAnimation(scale);
-  }, [off]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({

@@ -15,6 +15,7 @@ import ProfileTabs from '../components/screens/ProfileTabs';
 import WipeReveal from '../components/common/WipeReveal';
 import { SkeletonBlock, SkeletonGroup, SkeletonLayer } from '../components/common/Skeleton';
 import useTabSwap from '../hooks/useTabSwap';
+import useScreenActive from '../hooks/useScreenActive';
 import {
   PROPOSED_STRETCHES,
   STRETCHES,
@@ -46,8 +47,10 @@ const PIC_H = 112;
 // « Étirements » (maquette du 30/12/2026) : on coche ce qu'on veut, 30 secondes par position.
 export default function MaisonEtirements() {
   const router = useRouter();
+  const focused = useScreenActive();
   const { width: screenW } = useWindowDimensions();
   const [picked, setPicked] = useState(null); // null = la sélection gardée n'est pas encore lue
+  const [live, setLive] = useState(null); // le dernier étirement choisi : lui seul montre son mouvement
   const [family, setFamily] = useState('proposes');
   const { shown, swapping, wipe, show, armed, fade } = useTabSwap(family);
 
@@ -67,6 +70,7 @@ export default function MaisonEtirements() {
   const toggle = (id) => {
     const next = toggleStretch(chosen, id);
     setPicked(next);
+    setLive(next.includes(id) ? id : null);
     saveHomeSelection(KEY, next.join() === PROPOSED_STRETCHES.join() ? null : next);
   };
 
@@ -120,7 +124,7 @@ export default function MaisonEtirements() {
                     accessibilityLabel={`${item.name}, ${stretchDose(id)}`}
                     style={[styles.card, { width: columnW, borderColor: on ? item.color : 'rgba(255,255,255,0.1)' }]}
                   >
-                    <ExerciseFigure id={id} width={picW} height={PIC_H} label="" />
+                    <ExerciseFigure id={id} width={picW} height={PIC_H} label="" playing={focused && live === id ? true : undefined} />
                     <Text style={styles.cardName} numberOfLines={2}>
                       {item.name}
                     </Text>
