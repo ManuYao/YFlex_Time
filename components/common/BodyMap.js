@@ -27,7 +27,8 @@ export const BODY_RATIO = VB_H / VB_W;
 
 const DRAWINGS = {
   homme: { viewBox: BODY_VIEWBOX, parts: BODY_PARTS, outline: BODY_OUTLINE, hit: HIT_GRID },
-  femme: { viewBox: BODY_VIEWBOX_FEMALE, parts: BODY_PARTS_FEMALE, outline: BODY_OUTLINE_FEMALE, hit: HIT_GRID_FEMALE },
+  // `tintedHair` : son chignon afro (zones « hair… ») prend la teinte du contour, pour se lire en petit.
+  femme: { viewBox: BODY_VIEWBOX_FEMALE, parts: BODY_PARTS_FEMALE, outline: BODY_OUTLINE_FEMALE, hit: HIT_GRID_FEMALE, tintedHair: true },
 };
 
 /**
@@ -79,7 +80,7 @@ function BodyMap({
     <View pointerEvents="none">
       <Svg width={width} height={height} viewBox={body.viewBox[side]}>
         {body.parts[side].map((part) => {
-          const fill = colorOf(groupOfSlug(part.slug));
+          const fill = body.tintedHair && part.slug.startsWith('hair') ? edge : colorOf(groupOfSlug(part.slug));
           return (
             <G key={part.slug}>
               {part.d.map((d, i) => (
