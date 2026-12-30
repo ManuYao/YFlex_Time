@@ -257,6 +257,8 @@ export default function Settings() {
       // vérifications manuelles/heure (sinon ce n'est plus une limite).
       await AsyncStorage.multiRemove([
         'flexTimer_settings',
+        // Place de la bulle « retour à l'accueil » et son explication (lib/homeBubble.js).
+        'flexTimer_homeBubble',
         // Caches et repères techniques (sans contenu personnel) : une remise à zéro
         // repart d'un état neuf (lot 5 du nettoyage, 07/12/2026).
         'flexTimer_batteryCrit',
@@ -656,6 +658,11 @@ export default function Settings() {
           )}
 
           <Section title="Apparence" index={5}>
+            <Row
+              label="Bulle « accueil »"
+              sub="Dans les sous-menus : touche pour rentrer, maintiens pour déplacer"
+              control={<Toggle value={settings.homeBubble !== false} onChange={(v) => update('homeBubble', v)} />}
+            />
             {/* Le SEUL bouton animé au repos de toute l'app (voulu) : sa
                 couronne de graduations tourne très doucement. Ne le copier
                 nulle part ailleurs. Le rond est décoratif : tout le tap va à

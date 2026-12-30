@@ -32,6 +32,8 @@ const DEFAULTS = {
   // l'année, par défaut), 'seasons' (les quatre saisons seulement) ou 'none'
   // (l'app comme avant). Réglée dans Paramètres › « Ambiance de saison ».
   ambianceMode: 'auto',
+  // Bulle « retour à l'accueil » dans les sous-menus (components/common/HomeBubble.js).
+  homeBubble: true,
   autoStart: false,
   keepScreenOn: true,
   notifications: true,

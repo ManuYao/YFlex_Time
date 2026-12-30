@@ -231,13 +231,6 @@ function HistoryPage({
           accessibilityLabel="Retour"
         />
 
-        <IconButton
-          icon="gear"
-          halo="right"
-          haptic={haptic.light}
-          onPress={() => router.push('/settings')}
-          accessibilityLabel="Réglages"
-        />
       </View>
 
       {/* En-tête qui se replie, v2 (16/12/2026, comme la planche) : le titre reste en haut à gauche et rétrécit au
