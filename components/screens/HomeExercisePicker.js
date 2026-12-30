@@ -52,9 +52,9 @@ const FREE_SPOT = 'Place libre : touche un autre exercice.';
  *  - zones / level  : le choix de la séance ;
  *  - slots          : les cases ({ id, t } ou null = place libre) ; `base` = la proposition ;
  *  - order          : les ids dans l'ordre de la séance (pour le numéro de chaque carte) ;
- *  - onChange(slots), onClose(), onDeny() (porte Premium fermée).
+ *  - onChange(slots), onClose(), onDeny() (porte Premium fermée), onStretch() (la page des étirements).
  */
-export default function HomeExercisePicker({ zones, level, slots, base, order, premium, onChange, onClose, onDeny }) {
+export default function HomeExercisePicker({ zones, level, slots, base, order, premium, onChange, onClose, onDeny, onStretch }) {
   const { width: screenW } = useWindowDimensions();
   const [line, setLine] = useState('');
   const [undo, setUndo] = useState(null);
@@ -316,20 +316,40 @@ export default function HomeExercisePicker({ zones, level, slots, base, order, p
       <SoftScrollView
         fadingEdgeLength={SOFT_EDGE}
         style={styles.scroll}
-        contentContainerStyle={[styles.list, twoZones && styles.columns]}
+        contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
         overScrollMode="never"
       >
-        {twoZones
-          ? zones.map((z) => (
+        {twoZones ? (
+          <View style={styles.columns}>
+            {zones.map((z) => (
               <View key={z} style={[styles.column, { width: columnW }]}>
                 <Text style={[styles.columnTitle, { color: getZone(z).text }]}>
                   {getZone(z).short} <Text style={styles.columnCount}>{CATALOG[z].length}</Text>
                 </Text>
                 {sections(z)}
               </View>
-            ))
-          : sections(zones[0])}
+            ))}
+          </View>
+        ) : (
+          sections(zones[0])
+        )}
+        {onStretch ? (
+          <PressTap
+            onPress={onStretch}
+            onHapticIn={haptic.light}
+            tapScale={0.97}
+            accessibilityRole="button"
+            style={styles.stretchRow}
+          >
+            <AppIcon name="stretch" size={30} color="#7CE3AA" />
+            <View style={styles.stretchText}>
+              <Text style={styles.stretchName}>Étirements</Text>
+              <Text style={styles.stretchLine}>Cou, bras, dos, jambes</Text>
+            </View>
+            <Text style={styles.stretchChevron}>›</Text>
+          </PressTap>
+        ) : null}
       </SoftScrollView>
 
       <View style={styles.actions}>
@@ -381,6 +401,22 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   list: { gap: SPACE.lg, paddingHorizontal: EDGE, paddingTop: SPACE.md, paddingBottom: SPACE.xl },
   columns: { flexDirection: 'row', alignItems: 'flex-start', gap: COLUMN_GAP },
+  stretchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    minHeight: 64,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    borderColor: 'rgba(79,208,138,0.55)',
+    backgroundColor: 'rgba(79,208,138,0.12)',
+  },
+  stretchText: { flex: 1 },
+  stretchName: { fontFamily: fonts.sansExtraBold, fontSize: 16, lineHeight: 21, color: '#FFFFFF' },
+  stretchLine: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 18, color: '#B4B4BE' },
+  stretchChevron: { fontFamily: fonts.sansBold, fontSize: 20, color: '#9C9CA6' },
   column: { gap: SPACE.lg },
   columnTitle: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 20 },
   columnCount: { color: '#9C9CA6' },

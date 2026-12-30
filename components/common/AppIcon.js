@@ -130,7 +130,7 @@ export const ICON_NAMES = [
   'infinity', 'no-ads', 'palette',
   'reset', 'play', 'pause', 'finish', 'skip',
   'trash', 'back', 'plus', 'gear', 'more', 'arrow', 'list', 'share', 'note',
-  'user', 'bar', 'swim', 'run',
+  'user', 'bar', 'swim', 'run', 'stretch',
   'star', 'star-fill', 'globe', 'flag', 'heart', 'heart-fill',
   'hub', 'expand', 'history', 'calendar', 'chat',
   'edit', 'move', 'bulb', 'season', 'up', 'down',
@@ -701,6 +701,15 @@ export default function AppIcon({ name, size = 20, color = '#FFFFFF', opacity = 
           <Path {...line} d="M2.5 9c1.8 1.8 3.6 1.8 5.4 0s3.6-1.8 5.4 0 3.6 1.8 5.4 0" />
           <Path {...line} d="M2.5 15c1.8 1.8 3.6 1.8 5.4 0s3.6-1.8 5.4 0 3.6 1.8 5.4 0" />
           <Circle {...solid} cx={17.5} cy={5.3} r={1.7} />
+        </>
+      );
+      break;
+    // Étirements : un corps qui s'étire, un bras vers le haut.
+    case 'stretch':
+      body = (
+        <>
+          <Circle {...solid} cx={8.6} cy={5} r={1.9} />
+          <Path {...line} d="M8.8 9.2c.4 3 .6 4.4.2 7M8.8 9.2c3-.6 5.6-2.4 7.6-5.6M9 16.2l-2.6 4.6M9 16.2l4.6 4.6" />
         </>
       );
       break;
