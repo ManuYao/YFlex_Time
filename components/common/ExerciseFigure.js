@@ -51,7 +51,7 @@ const FRAMES = {
   walking: [0.26, 0.74, 0.06, 0.94],
   'sitting-idle': [0.24, 0.76, 0.06, 0.94],
   'squats-pulse': [0.22, 0.78, 0.06, 0.94],
-  'burpees-sans-saut': [0.1, 0.9, 0.06, 0.94],
+  'burpees-sans-saut': [0.08, 0.92, 0.06, 0.94],
   burpee: [0.18, 0.83, 0.06, 0.94],
   'plank-genoux': [0.06, 0.94, 0.24, 0.76],
   'releve-genoux-plies': [0.06, 0.94, 0.23, 0.77],
