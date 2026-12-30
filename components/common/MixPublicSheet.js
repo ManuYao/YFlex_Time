@@ -205,6 +205,7 @@ function FeedCard({
           onHapticIn={haptic.light}
           onPress={onOpenComments}
           containerStyle={styles.commentsRow}
+          style={styles.inlineRow}
           accessibilityLabel="Voir les commentaires"
         >
           <AppIcon name="chat" size={13} color="rgba(255,255,255,0.65)" />
@@ -269,6 +270,7 @@ function FeedCard({
               onHapticIn={haptic.light}
               onPress={onAskRemove}
               containerStyle={styles.reportRow}
+              style={styles.inlineRow}
               accessibilityLabel="Retirer ce mix du fil public"
             >
               <AppIcon name="close" size={12} color="rgba(255,255,255,0.45)" />
@@ -340,6 +342,7 @@ function FeedCard({
                 onHapticIn={haptic.light}
                 onPress={onOpenBlock}
                 containerStyle={styles.reportRow}
+                style={styles.inlineRow}
                 accessibilityLabel="Bloquer cet auteur"
               >
                 <AppIcon name="close" size={12} color="rgba(255,255,255,0.45)" />
@@ -357,6 +360,7 @@ function FeedCard({
                   onHapticIn={haptic.light}
                   onPress={onOpenReport}
                   containerStyle={styles.reportRow}
+                  style={styles.inlineRow}
                   accessibilityLabel="Signaler ce mix"
                 >
                   <AppIcon name="flag" size={12} color="rgba(255,255,255,0.45)" />
@@ -1317,6 +1321,12 @@ const styles = StyleSheet.create({
   reportCancel: {
     alignSelf: 'flex-end',
     marginTop: SPACE.lg,
+  },
+  // L'icône et le texte sur UNE ligne : `containerStyle` ne range que la zone d'appui, pas son contenu.
+  inlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   commentsRow: {
     flexDirection: 'row',
