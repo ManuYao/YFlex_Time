@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
 
 import { fonts } from '../../lib/fonts';
@@ -35,69 +35,11 @@ export default function NumberKeypad({
   const maxDigits = String(max).length;
   const [text, setText] = useState(String(value));
   const [valid, setValid] = useState(true);
-  // Secondes : deux cases « min » et « s » (1 min 10 s se tape 1 et 10), jamais « 70 s ».
-  const [minText, setMinText] = useState(String(Math.floor(value / 60)));
-  const [secText, setSecText] = useState(String(value % 60));
-  const [total, setTotal] = useState(value);
-  const secRef = useRef(null);
+  // Une durée se tape en secondes, dans une seule case ; la conversion s'écrit dessous.
+  const isTime = unit === 's';
+  const seconds = parseInt(text || '0', 10) || 0;
 
-  if (unit === 's') {
-    const report = (m, s) => {
-      const t = (parseInt(m || '0', 10) || 0) * 60 + (parseInt(s || '0', 10) || 0);
-      const ok = t >= min && t <= max;
-      setTotal(t);
-      setValid(ok);
-      onChange?.(t, ok);
-    };
-    const digits = (t) => t.replace(/\D/g, '').slice(0, 2);
-    return (
-      <View style={styles.wrap}>
-        <View style={[styles.row, compact && styles.rowCompact]}>
-          <TextInput
-            value={minText}
-            onChangeText={(t) => {
-              const v = digits(t);
-              setMinText(v);
-              report(v, secText);
-            }}
-            keyboardType="number-pad"
-            maxLength={2}
-            autoFocus={autoFocus && value >= 60}
-            selectTextOnFocus
-            selectionColor={color}
-            style={[styles.input, compact && styles.inputCompact, !valid && styles.inputInvalid]}
-            accessibilityLabel="Minutes"
-            returnKeyType="next"
-            onSubmitEditing={() => secRef.current?.focus()}
-          />
-          <Text style={[styles.unit, compact && styles.unitCompact]}>min</Text>
-          <TextInput
-            ref={secRef}
-            value={secText}
-            onChangeText={(t) => {
-              const v = digits(t);
-              setSecText(v);
-              report(minText, v);
-            }}
-            keyboardType="number-pad"
-            maxLength={2}
-            autoFocus={autoFocus && value < 60}
-            selectTextOnFocus
-            selectionColor={color}
-            style={[styles.input, compact && styles.inputCompact, !valid && styles.inputInvalid]}
-            accessibilityLabel="Secondes"
-            returnKeyType="done"
-          />
-          <Text style={[styles.unit, compact && styles.unitCompact]}>s</Text>
-        </View>
-        <Text style={[styles.limit, compact && styles.limitCompact, !valid && styles.limitInvalid]}>
-          {`${fmtSeconds(total)} · de ${fmtSeconds(min)} à ${fmtSeconds(max)}`}
-        </Text>
-      </View>
-    );
-  }
-
-  const limitText = `Entre ${min} et ${max}`;
+  const limitText = isTime ? `de ${fmtSeconds(min)} à ${fmtSeconds(max)}` : `Entre ${min} et ${max}`;
 
   return (
     <View style={styles.wrap}>
@@ -118,10 +60,16 @@ export default function NumberKeypad({
           selectTextOnFocus
           selectionColor={color}
           style={[styles.input, compact && styles.inputCompact, !valid && styles.inputInvalid]}
-          accessibilityLabel="Nombre"
+          accessibilityLabel={isTime ? 'Secondes' : 'Nombre'}
           returnKeyType="done"
         />
+        {isTime && <Text style={[styles.unit, compact && styles.unitCompact]}>s</Text>}
       </View>
+      {isTime && (
+        <Text style={[styles.equals, compact && styles.equalsCompact]}>
+          {`${seconds} s = ${fmtSeconds(seconds)}`/* durée-ok : on montre exprès les secondes tapées */}
+        </Text>
+      )}
       <Text style={[styles.limit, compact && styles.limitCompact, !valid && styles.limitInvalid]}>
         {limitText}
       </Text>
@@ -148,15 +96,20 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     includeFontPadding: false,
   },
-  // Trois colonnes côte à côte dans le constructeur MIX (≈ 120 dp chacune) : « min » + « s » doivent tenir en entier
-  // dans la colonne, sans déborder (retour du 10/12 : la case des minutes était rognée à gauche).
+  // Trois colonnes côte à côte dans le constructeur MIX (≈ 120 dp chacune) : la case doit tenir dans la colonne.
   inputCompact: { minWidth: 40, fontSize: 28, paddingHorizontal: 4, borderRadius: 12 },
-  rowCompact: { gap: 3 },
   inputInvalid: { borderColor: '#FF5454' },
+  equals: {
+    marginTop: 12,
+    fontFamily: fonts.sansBold,
+    fontSize: 15,
+    color: 'rgba(255,255,255,0.80)',
+  },
+  equalsCompact: { marginTop: 8, fontSize: 11, textAlign: 'center' },
   unit: { fontFamily: fonts.sansBold, fontSize: 15, color: 'rgba(255,255,255,0.60)', marginRight: 4 },
   unitCompact: { fontSize: 12, marginRight: 0 },
   limit: {
-    marginTop: 12,
+    marginTop: 8,
     fontFamily: fonts.sansMedium,
     fontSize: 12,
     color: 'rgba(255,255,255,0.45)',
