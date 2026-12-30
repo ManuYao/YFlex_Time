@@ -101,7 +101,7 @@ const FRAMES = {
   'etir-cou-cercle': [0.21, 0.8, 0.06, 0.86],
   'etir-epaule': [0.19, 0.81, 0.06, 0.94],
   'etir-triceps': [0.18, 0.83, 0.06, 0.94],
-  'etir-lateral': [0.26, 0.74, 0.06, 0.94],
+  'etir-lateral': [0.25, 0.75, 0.06, 0.94],
   'etir-quadriceps': [0.28, 0.72, 0.06, 0.94],
   'etir-ischios': [0.28, 0.72, 0.06, 0.94],
   'etir-enfant': [0.06, 0.94, 0.27, 0.73],
