@@ -11,7 +11,7 @@ const SECTIONS = [
   {
     heading: 'Sans compte : tout reste chez toi',
     paragraphs: [
-      "Tes réglages, ton historique de séances, tes timers personnalisés, ton planning et tes MIX sont enregistrés sur ton appareil (stockage local). Tant que tu n'es pas connecté, ces données ne sont envoyées à aucun serveur.",
+      "Tes réglages, ton historique de séances, tes timers personnalisés, ton planning et tes MIX sont enregistrés sur ton appareil (stockage local). L'application y compte aussi les pages que tu ouvres le plus, pour choisir ce qu'elle te met en avant : ce compte ne quitte jamais ton téléphone. Tant que tu n'es pas connecté, ces données ne sont envoyées à aucun serveur.",
     ],
   },
   {
@@ -81,7 +81,7 @@ export default function Privacy() {
   return (
     <LegalScreen
       title="Politique de confidentialité"
-      updatedAt="29 décembre 2026 · version bêta"
+      updatedAt="30 décembre 2026 · version bêta"
       sections={SECTIONS}
     />
   );

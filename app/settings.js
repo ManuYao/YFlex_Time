@@ -59,6 +59,7 @@ import { goBackSafe, goHomeClean } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { DANGER, ROUND_SIZE } from '../lib/buttonTokens';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { resetUsage } from '../lib/usage';
 import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 const CONTACT_EMAIL = 'yaomanuit@gmail.com';
@@ -255,8 +256,10 @@ export default function Settings() {
       // pas devenir un moyen de contourner la limite quotidienne TABATA/MIX,
       // de perdre le statut Pro, ou de remettre à zéro le quota de 5
       // vérifications manuelles/heure (sinon ce n'est plus une limite).
+      resetUsage();
       await AsyncStorage.multiRemove([
         'flexTimer_settings',
+        'flexTimer_usage',
         // Caches et repères techniques (sans contenu personnel) : une remise à zéro
         // repart d'un état neuf (lot 5 du nettoyage, 07/12/2026).
         'flexTimer_batteryCrit',
