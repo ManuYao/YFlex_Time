@@ -26,6 +26,7 @@ import { fonts } from '../lib/fonts';
 import { formatSpan } from '../lib/formatters';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
+import { useBlockHomeBubble } from '../lib/homeBubble';
 import { playGameGo, preloadGameSounds } from '../lib/gameSounds';
 import { createFixedNumberCaller } from '../lib/gameVoice';
 import { holdGameFocus, releaseGameFocus, speakGame, stopVoiceCoach } from '../lib/voiceCoach';
@@ -126,6 +127,8 @@ function GamePyramid() {
   const isDemo = useLocalSearchParams().demo === '1';
 
   const [phase, setPhase] = useState('ready'); // ready | countdown | set | rest | confirm | done
+  // Partie en cours : pas de bulle « accueil » sous le doigt.
+  useBlockHomeBubble(phase !== 'ready' && phase !== 'done');
   const [formatId, setFormatId] = useState(DEFAULT_FORMAT);
   const [peak, setPeak] = useState(DEFAULT_PEAK);
   const [sets, setSets] = useState(() => buildSets(DEFAULT_FORMAT, DEFAULT_PEAK));

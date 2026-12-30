@@ -33,6 +33,7 @@ import { GAME_GATES } from '../lib/premiumFeatures';
 import { useKeyboardHeight, scrollToFocusedInput } from '../hooks/useKeyboardHeight';
 import { fonts } from '../lib/fonts';
 import { goBackSafe } from '../lib/navigation';
+import { useBlockHomeBubble } from '../lib/homeBubble';
 import { buildGameCard } from '../lib/analysisBig';
 import { summarizeOneGame } from '../lib/gameStats';
 import { DEFAULT_TEMPO, TEMPOS } from '../lib/gameCount';
@@ -121,6 +122,8 @@ function GameCombo() {
   }, [comboLocked, router, deny]);
 
   const [phase, setPhase] = useState('ready'); // ready | countdown | playing | done
+  // Partie en cours : pas de bulle « accueil » sous le doigt.
+  useBlockHomeBubble(phase !== 'ready' && phase !== 'done');
   const [tempoId, setTempoId] = useState(DEFAULT_TEMPO);
   const [setup, setSetup] = useState(DEFAULT_SETUP);
   const [countdown, setCountdown] = useState(3);

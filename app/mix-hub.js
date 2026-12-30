@@ -160,12 +160,8 @@ export default function MixHub() {
             accessibilityLabel="Retour"
           />
           <Text style={styles.topTitle}>Mix et Partage</Text>
-          <IconButton
-            icon="gear"
-            haptic={haptic.light}
-            onPress={() => router.push('/settings')}
-            accessibilityLabel="Réglages"
-          />
+          {/* Même largeur que le bouton Retour : le titre reste au centre. */}
+          <View style={{ width: 44, height: 44 }} />
         </View>
 
         <AnimatedSoftScrollView

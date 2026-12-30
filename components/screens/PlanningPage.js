@@ -562,13 +562,8 @@ function PlanningContent({
 
         <Text style={styles.topTitle}>Mon planning</Text>
 
-        <IconButton
-          icon="gear"
-          halo="right"
-          haptic={haptic.light}
-          onPress={() => router.push('/settings')}
-          accessibilityLabel="Réglages"
-        />
+        {/* Même largeur que le bouton Retour : le titre reste au centre. */}
+        <View style={{ width: 44, height: 44 }} />
       </View>
 
       <Animated.View style={rowZoomStyle}>
