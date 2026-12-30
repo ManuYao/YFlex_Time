@@ -44,6 +44,9 @@ const emptyCategoryDraft = () => ({
   label: '',
   color: CATEGORY_PALETTE[0].color,
   text: CATEGORY_PALETTE[0].text,
+  // Obligatoires à la création : le muscle travaillé et un premier exercice.
+  muscle: null,
+  first: '',
 });
 
 // Titre de la liste, écrit comme une phrase. Un groupe créé garde son nom.
@@ -55,6 +58,9 @@ const GROUP_TITLES = {
   abdos: 'Abdos, gainage',
   cardio: 'Cardio',
 };
+
+// Les muscles proposés pour un groupe créé : ceux des groupes d’origine.
+const MUSCLE_CHOICES = Object.keys(GROUP_TITLES);
 
 // Clé de tri : minuscules, sans accents (« Écarté » = « ecarte »).
 const alphaKey = (label) =>
@@ -188,9 +194,12 @@ export default function ExerciseLibrarySheet({
   ].sort((a, b) => alphaKey(a.label).localeCompare(alphaKey(b.label)));
   const trimmed = customName.trim();
   const draftLabel = draft.label.trim();
+  const draftFirst = draft.first.trim();
+  const draftReady = !!draftLabel && !!draft.muscle && (!!draft.id || !!draftFirst);
 
-  // Le corps n'allume que le groupe affiché.
-  const lit = useMemo(() => [categoryId], [categoryId]);
+  // Le corps n'allume que le muscle du groupe affiché.
+  const litId = category.muscle ?? categoryId;
+  const lit = useMemo(() => [litId], [litId]);
   const openGroup = useCallback(
     (id) => {
       manualPick.current = true;
@@ -237,19 +246,37 @@ export default function ExerciseLibrarySheet({
     haptic.light();
     Keyboard.dismiss();
     manualPick.current = true;
-    setDraft(cat ? { id: cat.id, label: cat.label, color: cat.color, text: cat.text } : emptyCategoryDraft());
+    setDraft(
+      cat
+        ? { ...emptyCategoryDraft(), id: cat.id, label: cat.label, color: cat.color, text: cat.text, muscle: cat.muscle ?? null }
+        : emptyCategoryDraft()
+    );
     setView('category');
   };
 
   const submitCategory = async () => {
-    if (!draftLabel) return;
+    if (!draftReady) return;
     haptic.medium();
     if (draft.id) {
-      await updateCustomCategory(draft.id, { label: draftLabel, color: draft.color, text: draft.text });
+      await updateCustomCategory(draft.id, {
+        label: draftLabel,
+        color: draft.color,
+        text: draft.text,
+        muscle: draft.muscle,
+      });
       setCategories(getAllCategories());
     } else {
-      const created = await addCustomCategory({ label: draftLabel, color: draft.color, text: draft.text });
+      const created = await addCustomCategory({
+        label: draftLabel,
+        color: draft.color,
+        text: draft.text,
+        muscle: draft.muscle,
+      });
+      // Son premier exercice naît avec lui, déjà coché.
+      setCustoms(await addCustomExercise({ label: draftFirst, category: created.id }));
+      setPicked((list) => [...list, { label: draftFirst, category: created.id }]);
       setCategories(getAllCategories());
+      manualPick.current = true;
       setCategoryId(created.id);
     }
     backToList();
@@ -327,6 +354,43 @@ export default function ExerciseLibrarySheet({
                 onSubmitEditing={submitCategory}
               />
 
+              <Text style={styles.swatchLabel}>GROUPE MUSCULAIRE</Text>
+              <View style={styles.muscleRow}>
+                {MUSCLE_CHOICES.map((id) => {
+                  const isActive = draft.muscle === id;
+                  return (
+                    <PressTap
+                      key={id}
+                      onPress={() => setDraft((d) => ({ ...d, muscle: id }))}
+                      selected={isActive}
+                      tapScale={0.94}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: isActive }}
+                      style={[styles.chip, isActive && { backgroundColor: getCategory(id).color }]}
+                    >
+                      <Text style={[styles.chipText, isActive && { color: '#0A0A0A' }]}>{GROUP_TITLES[id]}</Text>
+                    </PressTap>
+                  );
+                })}
+              </View>
+
+              {!draft.id && (
+                <>
+                  <Text style={styles.swatchLabel}>PREMIER EXERCICE</Text>
+                  <TextInput
+                    value={draft.first}
+                    onChangeText={(first) => setDraft((d) => ({ ...d, first }))}
+                    placeholder="Nom de l'exercice"
+                    placeholderTextColor="rgba(255,255,255,0.30)"
+                    selectionColor={draft.color}
+                    maxLength={32}
+                    style={styles.input}
+                    returnKeyType="done"
+                    onSubmitEditing={submitCategory}
+                  />
+                </>
+              )}
+
               <Text style={styles.swatchLabel}>COULEUR</Text>
               <View style={styles.swatchRow}>
                 {CATEGORY_PALETTE.map((p) => {
@@ -344,6 +408,14 @@ export default function ExerciseLibrarySheet({
                 })}
               </View>
 
+              {!draftReady && (
+                <Text style={styles.hint}>
+                  {draft.id
+                    ? 'Il faut un nom et un groupe musculaire.'
+                    : 'Il faut un nom, un groupe musculaire et un premier exercice.'}
+                </Text>
+              )}
+
               {/* « Annuler » en verre à la largeur de son texte, l'action prend
                   le reste. Vibrations déjà dans les handlers : pas de `haptic`. */}
               <View style={styles.createActions}>
@@ -358,7 +430,7 @@ export default function ExerciseLibrarySheet({
                 <Button
                   variant="solid"
                   label={draft.id ? 'Enregistrer' : 'Créer'}
-                  disabled={!draftLabel}
+                  disabled={!draftReady}
                   onPress={submitCategory}
                   style={styles.ctaMain}
                 />
@@ -806,6 +878,11 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.50)',
     marginTop: SPACE.xl,
     marginBottom: SPACE.md,
+  },
+  muscleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACE.sm,
   },
   swatchRow: {
     flexDirection: 'row',
