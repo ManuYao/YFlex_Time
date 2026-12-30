@@ -83,7 +83,7 @@ import { loadHistory, countSessionsByTimer } from '../lib/history';
 import { ensureSessionRecovered, takeRecoveredNotice } from '../lib/sessionDraft';
 import { whenCalmAsync } from '../lib/calmAsync';
 import MiniToast from '../components/common/MiniToast';
-import { formatDuration } from '../lib/formatters';
+import { formatClock } from '../lib/formatters';
 import { getTimerHero, getTimerDescription, getTimerBar } from '../lib/timers-config';
 import PhaseBar from '../components/common/PhaseBar';
 import { loadArchives } from '../lib/planning';
@@ -1747,7 +1747,7 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
         <View pointerEvents="box-none" style={styles.recoveredToastWrap}>
           <MiniToast
             icon="check"
-            text={`Chrono ${recoveredSession.name} récupéré (${formatDuration(recoveredSession.durationSeconds)})`}
+            text={`Chrono ${recoveredSession.name} récupéré (${formatClock(recoveredSession.durationSeconds)})`}
           />
         </View>
       )}
