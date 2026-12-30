@@ -539,7 +539,7 @@ export default function ExerciseLibrarySheet({
                               <Text style={[styles.letter, { color: category.text }]}>{letter}</Text>
                               {/* Le trait s'efface vers la droite : jamais de bord net. */}
                               <LinearGradient
-                                colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
+                                colors={[`${category.color}33`, `${category.color}00`]}
                                 start={{ x: 0, y: 0 }}
                                 end={{ x: 1, y: 0 }}
                                 style={styles.letterLine}
@@ -745,10 +745,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: 'rgba(255,255,255,0.55)',
   },
+  // Un simple repère : il ne doit jamais prendre le pas sur les noms d'exercices.
   letter: {
     minWidth: 14,
-    fontFamily: fonts.sansExtraBold,
-    fontSize: 13,
+    fontFamily: fonts.sansSemibold,
+    fontSize: 11,
+    opacity: 0.55,
   },
   letterLine: {
     flex: 1,
