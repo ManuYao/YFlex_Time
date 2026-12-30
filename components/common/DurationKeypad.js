@@ -23,6 +23,8 @@ export default function DurationKeypad({
   minTotalSeconds = 60,
   color = '#FFFFFF',
   onChange,
+  // Facultatif : la touche « OK » du clavier enregistre directement.
+  onSubmit,
   autoFocus = true,
 }) {
   const [minText, setMinText] = useState(String(Math.floor(seconds / 60)));
@@ -63,7 +65,10 @@ export default function DurationKeypad({
           style={[styles.input, !valid && styles.inputInvalid]}
           accessibilityLabel="Minutes"
           returnKeyType={withSeconds ? 'next' : 'done'}
-          onSubmitEditing={() => secRef.current?.focus()}
+          onSubmitEditing={() => {
+            if (withSeconds) secRef.current?.focus();
+            else if (valid) onSubmit?.();
+          }}
         />
         <Text style={styles.unit}>min</Text>
         {withSeconds ? (

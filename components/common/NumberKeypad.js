@@ -30,6 +30,8 @@ export default function NumberKeypad({
   color = '#FFFFFF',
   compact = false,
   onChange,
+  // Facultatif : la touche « OK » du clavier enregistre directement.
+  onSubmit,
   autoFocus = true,
 }) {
   const maxDigits = String(max).length;
@@ -62,6 +64,9 @@ export default function NumberKeypad({
           style={[styles.input, compact && styles.inputCompact, !valid && styles.inputInvalid]}
           accessibilityLabel={isTime ? 'Secondes' : 'Nombre'}
           returnKeyType="done"
+          onSubmitEditing={() => {
+            if (valid) onSubmit?.();
+          }}
         />
         {isTime && <Text style={[styles.unit, compact && styles.unitCompact]}>s</Text>}
       </View>
