@@ -19,20 +19,18 @@ import { useTimers } from '../contexts/TimersContext';
 import useAmbiance from '../hooks/useAmbiance';
 import { haptic } from '../hooks/useHaptic';
 import { SoftFill } from '../components/common/SoftSurface';
-import { GAP_SIDE, GAP_STACK, SPACE } from '../lib/spacing';
+import { GAP_STACK, SPACE } from '../lib/spacing';
 import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
+import { loadPlanning, todayKey, DAYS } from '../lib/planning';
 import {
   loadHistory,
   computeTotals,
-  computeScopedTotals,
   computeStreak,
-  streakRemainingDays,
   historyReadStamp,
   isHistoryStampFresh,
 } from '../lib/history';
-import { loadPlanning, todayKey } from '../lib/planning';
 import { getBlockType, getBlockDuration, getMixTotalDuration, hasEstimatedDuration } from '../lib/mix-blocks';
 import { formatMixClock } from '../lib/formatters';
 import { SOFT_EDGE } from '../lib/softEdge';
@@ -50,11 +48,11 @@ const LIST_BOTTOM_PAD = 32;
  * (v16.2.0). Il remplace l'accès direct à l'historique : trois portes, chacune
  * ouvre sa propre page avec un bouton Retour.
  *
+ *   Mon planning    — en haut, sur toute la largeur, avec la semaine à venir.
  *   Mix et Partage  — la grande carte. Le MIX est le point névralgique de l'app
  *                      (≠ le chrono de base) : c'est ce qui porte le freemium,
  *                      le partage entre utilisateurs et coachs.
  *   Mon historique  — les séances faites.
- *   Mon planning    — la semaine à venir.
  */
 export default function Hub() {
   const router = useRouter();
@@ -64,13 +62,14 @@ export default function Hub() {
   // seulement le verre doux des tuiles (`SoftFill`), sans bord dur.
   const { ambiance } = useAmbiance();
   const tileTint = ambiance ? ambiance.accent : undefined;
-  // `null` tant que rien n'est lu : les tuiles montrent un petit squelette au lieu
-  // d'afficher « Aucune séance » / « Rien de prévu » une fraction de seconde.
-  const [sessions, setSessions] = useState(null);
+  // `null` tant que rien n'est lu : la carte Planning montre un petit squelette au lieu
+  // d'afficher « Rien de prévu » une fraction de seconde.
   const [planning, setPlanning] = useState(null);
 
-  // L'historique n'est relu au retour sur le Menu que s'il a pu changer (lot 11, fluidité, 25/12/2026 ; lib/history.js).
+  const [sessions, setSessions] = useState(null);
+  // L'historique n'est relu au retour sur le Menu que s'il a pu changer (lib/history.js).
   const historyStampRef = useRef(null);
+
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -177,27 +176,25 @@ export default function Hub() {
   const mixTimer = timers.find((t) => t.id === 'mix');
   const mixBg = mixTimer?.bgColors ?? FALLBACK_MIX_BG;
 
-  const historySummary = useMemo(() => {
-    if (sessions === null) return null;
-    if (sessions.length === 0) return 'Aucun chrono pour l\'instant';
-    // Du jour quand une séance a été faite aujourd'hui, sinon le cumul de toujours.
-    const today = computeScopedTotals(sessions, 'day');
-    const { count, timeLabel } = today.count > 0 ? today : computeTotals(sessions);
-    const streak = computeStreak(sessions);
-    const base = `${count} chrono${count > 1 ? 's' : ''}${today.count > 0 ? " aujourd'hui" : ''} · ${timeLabel}`;
-    if (streak < 2) return base;
-    const left = streakRemainingDays(sessions);
-    // Une idée par ligne : les phrases ne se coupent plus au milieu d'une expression.
-    return `${base}\n${streak} jours de suite\nil te reste ${left} j`;
-  }, [sessions]);
-
   // Le planning est libre pour tous (seul le lancement depuis lui est Premium).
-  const planningSummary = useMemo(() => {
-    if (planning === null) return null;
-    const blocks = planning?.[todayKey()]?.blocks ?? [];
-    if (blocks.length === 0) return 'Rien de prévu aujourd\'hui';
-    return `Aujourd'hui · ${blocks.length} bloc${blocks.length > 1 ? 's' : ''}`;
-  }, [planning]);
+  const today = todayKey();
+  const todayCount = planning?.[today]?.blocks?.length ?? 0;
+  const planningSummary =
+    planning === null
+      ? null
+      : todayCount === 0
+        ? 'Rien aujourd\'hui'
+        : `${todayCount} bloc${todayCount > 1 ? 's' : ''} aujourd'hui`;
+
+  // La petite ligne sous « Historique » : la série en cours, sinon le nombre de chronos.
+  const historyNote = useMemo(() => {
+    if (sessions === null) return ' ';
+    if (sessions.length === 0) return 'Aucun chrono';
+    const streak = computeStreak(sessions);
+    if (streak >= 2) return `${streak} jours de suite`;
+    const { count } = computeTotals(sessions);
+    return `${count} chrono${count > 1 ? 's' : ''}`;
+  }, [sessions]);
 
   const blocks = currentMix?.blocks ?? [];
   const hasMix = blocks.length > 0;
@@ -250,8 +247,21 @@ export default function Hub() {
             scrollYRef.current = e.nativeEvent.contentOffset.y;
           }}
         >
-          {/* ── Mix et Partage : la grande carte ── */}
+          {/* ── Planning : toute la largeur, avec la semaine ── */}
           <Reveal index={0}>
+            <View ref={targets.planning} collapsable={false}>
+              <HubPlanning
+                summary={planningSummary}
+                planning={planning}
+                today={today}
+                tint={tileTint}
+                onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
+              />
+            </View>
+          </Reveal>
+
+          {/* ── Mix et Partage : la grande carte ── */}
+          <Reveal index={1}>
             <View ref={targets.mix} collapsable={false}>
             <PressTap
               onPress={() => go('/mix-hub')}
@@ -331,42 +341,23 @@ export default function Hub() {
             </View>
           </Reveal>
 
-          {/* ── Historique et Planning : deux tuiles ── */}
-          <View style={styles.tiles}>
-            <Reveal index={1} style={styles.tileWrap}>
-              <View ref={targets.history} collapsable={false} style={styles.tileMeasure}>
-                <HubTile
-                  icon="history"
-                  title="Mon historique"
-                  summary={historySummary}
-                  tint={tileTint}
-                  onPress={() => go('/history')}
-                />
-              </View>
-            </Reveal>
-            <Reveal index={2} style={styles.tileWrap}>
-              <View ref={targets.planning} collapsable={false} style={styles.tileMeasure}>
-                <HubTile
-                  icon="calendar"
-                  title="Mon planning"
-                  summary={planningSummary}
-                  tint={tileTint}
-                  onPress={() => go({ pathname: '/history', params: { page: 'planning' } })}
-                />
-              </View>
-            </Reveal>
-            <Reveal index={3} style={styles.tileWrapFull}>
-              <View ref={targets.games} collapsable={false} style={styles.tileMeasure}>
-                <HubTile
-                  icon="puzzle"
-                  title="Jeux"
-                  summary="Fais du sport en t’amusant"
-                  tint={tileTint}
-                  compact
-                  onPress={() => go('/games')}
-                />
-              </View>
-            </Reveal>
+          {/* ── Historique, Jeux, Maison : trois ronds, centrés dans la place qui reste ── */}
+          <View style={styles.roundsArea}>
+            <View style={styles.rounds}>
+              <Reveal index={2} style={styles.roundWrap}>
+                <View ref={targets.history} collapsable={false}>
+                  <HubRound icon="history" title="Historique" note={historyNote} tint={tileTint} onPress={() => go('/history')} />
+                </View>
+              </Reveal>
+              <Reveal index={3} style={styles.roundWrap}>
+                <View ref={targets.games} collapsable={false}>
+                  <HubRound icon="puzzle" title="Jeux" note="3 jeux" tint={tileTint} onPress={() => go('/games')} />
+                </View>
+              </Reveal>
+              <Reveal index={4} style={styles.roundWrap}>
+                <HubRound icon="home" title="Maison" note="Sans matériel" tint={tileTint} onPress={() => go('/maison')} />
+              </Reveal>
+            </View>
           </View>
         </SoftScrollView>
       </SafeAreaView>
@@ -377,50 +368,78 @@ export default function Hub() {
   );
 }
 
-// Tuile du menu en verre doux : un dégradé translucide (teinté par l'ambiance de saison quand il y en
-// a une) et un reflet d'un pixel, jamais de liseré dur. La flèche est en haut à droite, sur la ligne de
-// l'icône : elle ne peut plus recouvrir le résumé.
-function HubTile({ icon, title, summary, onPress, tint, compact = false }) {
+// Verre doux : un dégradé translucide (teinté par l'ambiance de saison quand il y en a une) et un
+// reflet d'un pixel, jamais de liseré dur. La semaine reprend les codes du Planning : aujourd'hui en
+// blanc avec un point rouge, un point blanc sur les jours qui ont un bloc.
+function HubPlanning({ summary, planning, today, onPress, tint }) {
   return (
     <PressTap
       onPress={onPress}
       onHapticIn={haptic.light}
       quietRepeat
-      tapScale={0.97}
-      accessibilityLabel={title}
-      containerStyle={styles.tileContainer}
-      style={[styles.tile, compact ? styles.tileCompact : null]}
+      tapScale={0.98}
+      accessibilityLabel="Mon planning"
+      style={styles.plan}
     >
       <SoftFill color={tint} level={2} />
-      <View style={styles.tileHead}>
-        <View style={styles.tileIcon}>
-          <AppIcon name={icon} size={26} color="#FFFFFF" />
-        </View>
-        <Text style={styles.tileChevron}>›</Text>
+      <View style={styles.planHead}>
+        <Text style={styles.planTitle} numberOfLines={1}>
+          MON PLANNING
+        </Text>
+        {summary == null ? (
+          <SkeletonGroup style={styles.planSkeleton}>
+            <SkeletonBlock width="100%" height={11} radius={6} />
+          </SkeletonGroup>
+        ) : (
+          <Text style={styles.planSummary} numberOfLines={1}>
+            {summary} ›
+          </Text>
+        )}
       </View>
-      <Text style={styles.tileTitle} numberOfLines={2}>
+      <View style={styles.week}>
+        {DAYS.map((d) => {
+          const isToday = d.key === today;
+          const full = (planning?.[d.key]?.blocks?.length ?? 0) > 0;
+          return (
+            <View key={d.key} style={[styles.day, isToday ? styles.dayToday : null]}>
+              <Text style={[styles.dayLetter, isToday ? styles.dayLetterToday : null]}>
+                {d.short.charAt(0)}
+              </Text>
+              <View style={[styles.dayDot, full ? styles.dayDotFull : null, isToday ? styles.dayDotToday : null]} />
+            </View>
+          );
+        })}
+      </View>
+    </PressTap>
+  );
+}
+
+function HubRound({ icon, title, note, onPress, tint }) {
+  return (
+    <PressTap
+      onPress={onPress}
+      onHapticIn={haptic.light}
+      quietRepeat
+      tapScale={0.95}
+      accessibilityLabel={title}
+      style={styles.roundItem}
+    >
+      <View style={styles.round}>
+        <SoftFill color={tint} level={2} />
+        <AppIcon name={icon} size={28} color="#FFFFFF" />
+      </View>
+      <Text style={styles.roundTitle} numberOfLines={1}>
         {title}
       </Text>
-      {summary == null ? (
-        <SkeletonGroup style={styles.tileSkeleton}>
-          <SkeletonBlock width="92%" height={11} radius={6} />
-          <SkeletonBlock width="64%" height={11} radius={6} />
-        </SkeletonGroup>
-      ) : (
-        <Text style={styles.tileSummary} numberOfLines={4}>
-          {summary}
-        </Text>
-      )}
+      <Text style={styles.roundNote} numberOfLines={1}>
+        {note}
+      </Text>
     </PressTap>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  tileSkeleton: {
-    gap: SPACE.sm,
-    paddingTop: SPACE.xs,
-  },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -441,6 +460,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.xl,
     paddingBottom: LIST_BOTTOM_PAD,
     gap: GAP_STACK,
+    flexGrow: 1,
   },
 
   // Carte MIX — overflow hidden pour que le filigrane de l'anneau soit découpé aux coins arrondis.
@@ -538,76 +558,108 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  // Tuiles : deux colonnes (écart de côté 12), qui passent l'une sous l'autre si la fenêtre est
-  // étroite (minWidth) plutôt que de s'écraser ; écart vertical entre rangées = blocs empilés (24).
-  tiles: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: GAP_SIDE,
-    rowGap: GAP_STACK,
-  },
-  tileWrap: {
-    flexGrow: 1,
-    flexBasis: '45%',
-    minWidth: 150,
-  },
-  // Tuile pleine largeur (Jeux), sous la rangée Historique / Planning.
-  tileWrapFull: {
-    flexBasis: '100%',
-  },
-  tileCompact: {
-    minHeight: 0,
-  },
-  // Repère de mesure des bulles d'explication : une vue simple autour de la
-  // tuile, qui garde la hauteur de la rangée (flexGrow, jamais flex: 1).
-  tileMeasure: {
-    flexGrow: 1,
-  },
-  // Les deux tuiles d'une rangée ont la même hauteur, même si l'une des deux
-  // résume sur plus de lignes que l'autre.
-  tileContainer: {
-    flex: 1,
-  },
-  // Verre doux : pas de fond plein ni de contour, `SoftFill` est posé en premier enfant.
-  tile: {
-    flex: 1,
-    minHeight: 170,
-    padding: SPACE.lg,
-    borderRadius: 24,
+  // Bloc Planning : même écriture de titre que la carte Mix, la semaine dessous.
+  plan: {
+    borderRadius: 28,
     overflow: 'hidden',
+    padding: SPACE.xl,
+    gap: SPACE.lg,
     boxShadow: SURFACE_HIGHLIGHT,
   },
-  tileHead: {
+  planHead: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: SPACE.lg,
+    gap: SPACE.md,
   },
-  tileIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+  // Police des titres : lineHeight à ×1,18 de la taille au moins (piège n°15).
+  planTitle: {
+    fontFamily: fonts.display,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: 0.5,
+    color: '#FFFFFF',
+    includeFontPadding: false,
+  },
+  planSummary: {
+    flexShrink: 1,
+    fontFamily: fonts.sansBold,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.66)',
+  },
+  planSkeleton: {
+    width: 96,
+  },
+  week: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  day: {
+    width: 34,
+    alignItems: 'center',
+    gap: SPACE.sm,
+    paddingVertical: SPACE.sm,
+    borderRadius: 17,
+  },
+  dayToday: {
+    backgroundColor: '#FFFFFF',
+  },
+  dayLetter: {
+    fontFamily: fonts.sansBold,
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.55)',
+  },
+  dayLetterToday: {
+    color: '#0A0A0A',
+  },
+  dayDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  dayDotFull: {
+    backgroundColor: '#FFFFFF',
+  },
+  dayDotToday: {
+    backgroundColor: '#FF5454',
+  },
+
+  // Les trois ronds : trois parts égales, chacun centré dans la sienne.
+  roundsArea: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingTop: SPACE.sm,
+  },
+  rounds: {
+    flexDirection: 'row',
+  },
+  roundWrap: {
+    flexGrow: 1,
+    flexBasis: 0,
+  },
+  roundItem: {
+    alignItems: 'center',
+  },
+  round: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow: SURFACE_HIGHLIGHT,
   },
-  tileTitle: {
+  roundTitle: {
     fontFamily: fonts.sansExtraBold,
-    fontSize: 17,
-    letterSpacing: -0.3,
+    fontSize: 14,
     color: '#FFFFFF',
-  },
-  tileSummary: {
-    fontFamily: fonts.sansMedium,
-    fontSize: 13,
-    lineHeight: 18,
-    color: 'rgba(255,255,255,0.68)',
     marginTop: SPACE.sm,
   },
-  tileChevron: {
-    fontFamily: fonts.sansBold,
-    fontSize: 22,
-    color: 'rgba(255,255,255,0.45)',
+  roundNote: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.55)',
+    marginTop: SPACE.xs,
   },
 });

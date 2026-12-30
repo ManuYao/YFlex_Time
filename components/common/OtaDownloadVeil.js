@@ -9,7 +9,7 @@ import { otaProgress, useOtaState } from '../../lib/otaState';
 import FillText from './FillText';
 
 // Pas de voile par-dessus un chrono, un décompte, un jeu, l'onboarding ou le tutoriel (mêmes routes que UpdateGate).
-const HIDDEN_ROUTES = new Set(['/', '/index', '/onboarding', '/tutorial', '/season-recap', '/countdown', '/running', '/game-count', '/game-pyramid', '/game-combo']);
+const HIDDEN_ROUTES = new Set(['/', '/index', '/onboarding', '/tutorial', '/season-recap', '/countdown', '/running', '/game-count', '/game-pyramid', '/game-combo', '/maison-seance', '/maison-etirement-seance']);
 
 const SHOW_AFTER_MS = 350; // un téléchargement de rien du tout ne fait pas clignoter le voile
 const BLOCK_FOR_MS = 9000; // ensuite il se réduit en pastille qui ne bloque plus rien

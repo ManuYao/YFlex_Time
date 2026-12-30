@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, View, StyleSheet } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';
+import { noteVisit } from '../lib/usage';
+import { areaOfPath } from '../lib/usageShape';
 import { setHapticRoute } from '../lib/hapticRepeat';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
@@ -39,6 +41,7 @@ import LibraryLimitGate from '../components/common/LibraryLimitGate';
 import MixPauseGate from '../components/common/MixPauseGate';
 import PremiumPromptGate from '../components/common/PremiumPromptGate';
 import CarriedBlockPill from '../components/common/CarriedBlockPill';
+import HomeBubble from '../components/common/HomeBubble';
 import MemoryBadge from '../components/common/MemoryBadge';
 import BatteryEcoGate from '../components/common/BatteryEcoGate';
 import PageCurtainHost from '../components/common/PageCurtainHost';
@@ -93,6 +96,9 @@ function HapticRouteWatcher() {
   const pathname = usePathname();
   useEffect(() => {
     setHapticRoute(pathname);
+    // Compte les pages ouvertes, sur le téléphone seulement (lib/usage.js). Historique et Planning
+    // sont comptés par leur pager (app/history.js).
+    if (pathname !== '/history') noteVisit(areaOfPath(pathname));
   }, [pathname]);
   return null;
 }
@@ -233,7 +239,6 @@ export default function RootLayout() {
                   <Stack.Screen name="trophy-category" options={{ animation: 'fade' }} />
                   <Stack.Screen name="login" options={{ animation: 'fade' }} />
                   <Stack.Screen name="settings" options={{ animation: 'fade' }} />
-                  <Stack.Screen name="components-preview" options={{ animation: 'fade' }} />
                   <Stack.Screen name="terms" options={{ animation: 'fade' }} />
                   <Stack.Screen name="privacy" options={{ animation: 'fade' }} />
                   <Stack.Screen name="update-history" options={{ animation: 'fade' }} />
@@ -276,6 +281,8 @@ export default function RootLayout() {
                 <PremiumPromptGate />
                 {/* Bloc du Planning emporté : petite pastille en bas à droite, partout sauf Profil (lib/carriedBlock.js). */}
                 <CarriedBlockPill />
+                {/* Retour rapide à l'accueil dans les sous-menus : bulle qu'on déplace (lib/homeBubbleShape.js). */}
+                <HomeBubble />
                 {/* Compteur de mémoire (Paramètres › Mémoire) : rien tant que le réglage est coupé. */}
                 <MemoryBadge />
                 {/* Économie de batterie : coupe les décors animés à 20 % (lib/batteryEco.js). */}

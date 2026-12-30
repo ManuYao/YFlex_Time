@@ -15,6 +15,7 @@ import { arrivalGroup, whenRevealed } from '../../lib/calmFrames';
 
 const VALUE_SPACE = 18;
 const LABEL_SPACE = 18;
+const LABEL_SPACE_DATE = 29;
 
 // Barre sélectionnée (la dernière par défaut) pleine, les autres atténuées.
 // `colorFor(value, index)` : une couleur par barre (ex. échelle de chaleur),
@@ -40,7 +41,9 @@ export default function BarChart({
   const max = Math.max(1, ...data);
   const hasLabels = Array.isArray(labels) && labels.length === n;
   const valueSpace = showValue ? VALUE_SPACE : 0;
-  const labelSpace = hasLabels ? LABEL_SPACE : 0;
+  // Des dates (« 12 oct ») : le jour au-dessus du mois, sinon elles sont coupées.
+  const twoLines = hasLabels && labels.some((l) => String(l).includes(' '));
+  const labelSpace = hasLabels ? (twoLines ? LABEL_SPACE_DATE : LABEL_SPACE) : 0;
   const plotH = Math.max(0, height - valueSpace - labelSpace);
   const colW = width > 0 ? width / n : 0;
   const barW = Math.min(maxBarWidth, colW * 0.58);
@@ -81,8 +84,8 @@ export default function BarChart({
                   />
                 </View>
                 {hasLabels ? (
-                  <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
-                    {labels[i]}
+                  <Text style={[styles.label, twoLines && styles.labelDate, active && styles.labelActive]} numberOfLines={twoLines ? 2 : 1}>
+                    {twoLines ? String(labels[i]).replace(' ', '\n') : labels[i]}
                   </Text>
                 ) : null}
               </View>
@@ -161,6 +164,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.42)',
     includeFontPadding: false,
   },
+  labelDate: { height: LABEL_SPACE_DATE, lineHeight: 12, letterSpacing: 0 },
   labelActive: {
     fontFamily: fonts.monoBold,
     color: '#FFFFFF',

@@ -34,6 +34,8 @@ import ConfirmSheet from '../components/common/ConfirmSheet';
 import LegalGate from '../components/common/LegalGate';
 import CoachSheet, { COACH_STYLES } from '../components/common/CoachSheet';
 import AmbianceSheet, { ambianceSummary } from '../components/common/AmbianceSheet';
+import BodyGenderSetting from '../components/common/BodyGenderSetting';
+import { BODY_GENDER_KEY, forgetBodyGender } from '../lib/bodyGender';
 import BlockedUsersSheet from '../components/common/BlockedUsersSheet';
 import { useBlockedUsers } from '../hooks/useBlockedUsers';
 import useAmbiance from '../hooks/useAmbiance';
@@ -59,6 +61,7 @@ import { goBackSafe, goHomeClean } from '../lib/navigation';
 import { fonts } from '../lib/fonts';
 import { DANGER, ROUND_SIZE } from '../lib/buttonTokens';
 import { SOFT_EDGE } from '../lib/softEdge';
+import { resetUsage } from '../lib/usage';
 import { AnimatedSoftScrollView } from '../components/common/SoftScroll';
 
 const CONTACT_EMAIL = 'yaomanuit@gmail.com';
@@ -255,8 +258,14 @@ export default function Settings() {
       // pas devenir un moyen de contourner la limite quotidienne TABATA/MIX,
       // de perdre le statut Pro, ou de remettre à zéro le quota de 5
       // vérifications manuelles/heure (sinon ce n'est plus une limite).
+      resetUsage();
       await AsyncStorage.multiRemove([
         'flexTimer_settings',
+        'flexTimer_usage',
+        // Place de la bulle « retour à l'accueil » et son explication (lib/homeBubble.js).
+        'flexTimer_homeBubble',
+        // Place de l'épingle quand on l'a déplacée (lib/pillPlace.js).
+        'flexTimer_pillPlace',
         // Caches et repères techniques (sans contenu personnel) : une remise à zéro
         // repart d'un état neuf (lot 5 du nettoyage, 07/12/2026).
         'flexTimer_batteryCrit',
@@ -331,7 +340,7 @@ export default function Settings() {
         'flexTimer_hubTips',
         // Ancien réglage de test du verrou d'orientation (retiré le 25/11/2026) : purge d'une valeur restée.
         'flexTimer_orientationTest',
-        // Galerie des composants (app/components-preview.js, outil de test) : validations et remarques.
+        // Ancienne galerie des composants (retirée le 30/12/2026) : purge d'une valeur restée.
         'flexTimer_componentGallery',
         // Tutoriel du MIX (lib/mixTutorial.js) : redevient à montrer.
         'flexTimer_mixTutorialSeen',
@@ -346,8 +355,15 @@ export default function Settings() {
         // Pesées du suivi de poids (lib/bodyWeight.js) : données personnelles
         // locales, effacées avec le reste.
         'flexTimer_bodyWeight',
+        // Exercices choisis pour la séance Maison (lib/homeSelection.js) : locaux.
+        'flexTimer_homeSelection',
+        'flexTimer_homeShared',
+        // Liste des exercices venus du catalogue en ligne (lib/homeCatalog.js) : se retélécharge.
+        'flexTimer_homeCatalog',
         // Charge maximale (lib/maxLoad.js) : locale, effacée avec le reste.
         'flexTimer_maxLoad',
+        // Femme ou homme (lib/bodyGender.js) : local, la question reviendra.
+        BODY_GENDER_KEY,
         // Journal des charges (lib/loadJournal.js) : local, effacé avec le reste.
         'flexTimer_loadJournal',
         // Historique long des charges (lib/loadHistory.js) : local, effacé avec le reste.
@@ -374,6 +390,8 @@ export default function Settings() {
         'flexTimer_gameTagTip2',
       ]);
     } catch {}
+    // Le choix « femme ou homme » est aussi gardé en mémoire : on le vide avec le stockage.
+    forgetBodyGender();
     // L'historique vient d'être effacé : l'accueil et l'Historique, s'ils restent montés, le relisent (lib/history.js).
     markHistoryWritten();
     // Le cache mémoire des catégories perso survivrait à la purge du
@@ -598,11 +616,9 @@ export default function Settings() {
               <LinkRow
                 label="Chrono en arrière-plan"
                 sub={
-                  batteryOptimized === null
-                    ? 'Vérification…'
-                    : batteryOptimized
-                    ? "Optimisation batterie active — touche pour l'exclure"
-                    : 'Exclu de l’optimisation batterie ✓'
+                  batteryOptimized === false
+                    ? 'Protégé ✓'
+                    : 'S’il se coupe écran éteint, touche pour vérifier la batterie'
                 }
                 onPress={() => {
                   openBatteryOptimizationSettings();
@@ -656,6 +672,11 @@ export default function Settings() {
           )}
 
           <Section title="Apparence" index={5}>
+            <Row
+              label="Bulle « accueil »"
+              sub="Dans les sous-menus : touche pour rentrer, maintiens pour déplacer"
+              control={<Toggle value={settings.homeBubble !== false} onChange={(v) => update('homeBubble', v)} />}
+            />
             {/* Le SEUL bouton animé au repos de toute l'app (voulu) : sa
                 couronne de graduations tourne très doucement. Ne le copier
                 nulle part ailleurs. Le rond est décoratif : tout le tap va à
@@ -681,8 +702,13 @@ export default function Settings() {
               onPress={() => {
                 setAmbianceSheet(true);
               }}
-              isLast
             />
+            {/* Femme ou homme : le même réglage que dans Profil › Stats. */}
+            <View style={styles.bodyGender}>
+              <Text style={styles.rowLabel}>Femme ou homme</Text>
+              <Text style={[styles.rowSub, styles.bodyGenderSub]}>Le corps que tu vois partout dans l’application</Text>
+              <BodyGenderSetting maxHeight={284} stroke="#151518" />
+            </View>
           </Section>
 
           <Section title="À propos" index={6}>
@@ -763,13 +789,6 @@ export default function Settings() {
               sub="Ce que l'app peut te demander, et pourquoi"
               onPress={() => {
                 router.push('/permissions');
-              }}
-            />
-            <LinkRow
-              label="Composants (test)"
-              sub="Touche chaque composant du nouveau look et valide-le"
-              onPress={() => {
-                router.push('/components-preview');
               }}
             />
             <LinkRow
@@ -1197,6 +1216,13 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  // Bloc « Femme ou homme » : mêmes marges que les lignes, le corps sous son titre.
+  bodyGender: {
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.xl - 4,
+    paddingBottom: SPACE.xl,
+  },
+  bodyGenderSub: { marginBottom: SPACE.xl },
   // Icône de ligne : un peu d'air à droite, la couronne d'ambiance déborde de 13 dp.
   rowLeading: {
     marginRight: SPACE.xs,

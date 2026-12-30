@@ -1,6 +1,6 @@
 {
   "name": "flex-timer",
-  "version": "22.0.0",
+  "version": "23.0.0",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
@@ -34,6 +34,7 @@
     "expo-splash-screen": "~57.0.10",
     "expo-status-bar": "~57.0.1",
     "expo-updates": "~57.0.26",
+    "expo-video": "~57.0.5",
     "expo-web-browser": "~57.0.3",
     "react": "19.2.3",
     "react-dom": "19.2.3",

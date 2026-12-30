@@ -11,6 +11,7 @@ import Animated, {
 import GradientBackground from '../components/common/GradientBackground';
 import HistoryPage from '../components/screens/HistoryPage';
 import PlanningPage from '../components/screens/PlanningPage';
+import { noteVisit } from '../lib/usage';
 import { haptic } from '../hooks/useHaptic';
 import { AMBIANCE_WIND_MAX, ambianceWind } from '../lib/ambianceMotion';
 
@@ -33,6 +34,10 @@ export default function History() {
   const [rootH, setRootH] = useState(0);
   const [page, setPage] = useState(initialPage);
   const [sheetOpen, setSheetOpen] = useState(false);
+
+  useEffect(() => {
+    noteVisit(page === 1 ? 'planning' : 'history');
+  }, [page]);
 
   // Vent de l'ambiance de saison (lib/ambianceMotion.js), comme sur le carrousel de
   // l'accueil : le glissé entre Historique et Planning pousse les motifs du fond et

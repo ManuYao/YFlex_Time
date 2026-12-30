@@ -23,6 +23,7 @@ import { useGameExerciseTag } from '../hooks/useGameExerciseTag';
 import { fonts } from '../lib/fonts';
 import { SURFACE_HIGHLIGHT, SURFACE_RADIUS } from '../lib/softSurface';
 import { goBackSafe } from '../lib/navigation';
+import { useBlockHomeBubble } from '../lib/homeBubble';
 import { playGameGo, preloadGameSounds } from '../lib/gameSounds';
 import { createFixedNumberCaller } from '../lib/gameVoice';
 import { holdGameFocus, releaseGameFocus } from '../lib/voiceCoach';
@@ -75,6 +76,8 @@ function GameCount() {
   const { settings } = useSettings();
 
   const [phase, setPhase] = useState('ready'); // ready | countdown | playing | done
+  // Partie en cours : pas de bulle « accueil » sous le doigt.
+  useBlockHomeBubble(phase !== 'ready' && phase !== 'done');
   const [tempoId, setTempoId] = useState(DEFAULT_TEMPO);
   const [count, setCount] = useState(0);
   const [silent, setSilent] = useState(false);

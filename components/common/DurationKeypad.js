@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
 
 import { fonts } from '../../lib/fonts';
+import { formatSpan } from '../../lib/formatters';
 import { SOFT_FIELD } from '../../lib/softSurface';
 
 /**
@@ -22,6 +23,8 @@ export default function DurationKeypad({
   minTotalSeconds = 60,
   color = '#FFFFFF',
   onChange,
+  // Facultatif : la touche « OK » du clavier enregistre directement.
+  onSubmit,
   autoFocus = true,
 }) {
   const [minText, setMinText] = useState(String(Math.floor(seconds / 60)));
@@ -41,8 +44,8 @@ export default function DurationKeypad({
   const digits = (t) => t.replace(/\D/g, '');
 
   const limitText = withSeconds
-    ? `De ${minTotalSeconds} secondes à ${maxMinutes} minutes`
-    : `Entre ${Math.max(1, Math.round(minTotalSeconds / 60))} et ${maxMinutes} minutes`;
+    ? `De ${minTotalSeconds < 60 ? `${minTotalSeconds} secondes` : formatSpan(minTotalSeconds)} à ${maxMinutes} minutes` // durée-ok
+    : `Entre ${Math.max(1, Math.round(minTotalSeconds / 60))} et ${maxMinutes} minutes`; // durée-ok
 
   return (
     <View style={styles.wrap}>
@@ -62,7 +65,10 @@ export default function DurationKeypad({
           style={[styles.input, !valid && styles.inputInvalid]}
           accessibilityLabel="Minutes"
           returnKeyType={withSeconds ? 'next' : 'done'}
-          onSubmitEditing={() => secRef.current?.focus()}
+          onSubmitEditing={() => {
+            if (withSeconds) secRef.current?.focus();
+            else if (valid) onSubmit?.();
+          }}
         />
         <Text style={styles.unit}>min</Text>
         {withSeconds ? (

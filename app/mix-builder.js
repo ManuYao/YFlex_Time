@@ -77,7 +77,7 @@ import { sanitizeImportedPayload } from '../lib/mixShare';
 import { privateCopyName, restoreFromPublication } from '../lib/publishedFork';
 import PublishedSaveSheet from '../components/common/PublishedSaveSheet';
 import { DISCIPLINES } from '../lib/disciplines';
-import { formatHoursMinutes } from '../lib/formatters';
+import { formatSpan } from '../lib/formatters';
 import { DAYS, loadPlanning, formatBlockAsText } from '../lib/planning';
 import { BLOCK_ROLES, getBlockRole, resolveBlockRole } from '../lib/blockRoles';
 import { goBackSafe } from '../lib/navigation';
@@ -293,6 +293,10 @@ function MixBuilder() {
     markMixTutorialSeen();
   }, []);
 
+  // Bords doux de la liste des blocs : ils suivent le défilement (components/common/SoftScroll.js).
+  // Un hook : il doit rester AVANT le `return` du squelette (sinon plantage à l'ouverture).
+  const softList = useSoftEdges(SOFT_EDGE);
+
   if (!draft) {
     return (
       <GradientBackground colors={[ACCENT, '#0A0A0A', '#000000']} ambient textMode="light">
@@ -313,8 +317,6 @@ function MixBuilder() {
   // déplacement d'un bloc — PAS quand on règle un bloc. Passé en `extraData` à la
   // liste, il met à jour les numéros de lignes sans refaire les lignes inchangées.
   const blocksOrderSig = draft.blocks.map((b) => b.id).join('|');
-  // Bords doux de la liste des blocs : ils suivent le défilement (components/common/SoftScroll.js).
-  const softList = useSoftEdges(SOFT_EDGE);
 
   const totalSec = getMixTotalDuration(draft.blocks);
   const totalIsEstimate = hasEstimatedDuration(draft.blocks);
@@ -2411,13 +2413,7 @@ function PlanningImportPicker({ accentColor, onPick }) {
 
 const dayHasImportable = (day) => (day?.blocks || []).some((b) => (b.tags?.length || 0) > 0);
 
-const formatTotalShort = (s) => {
-  if (s < 60) return `${s}s`;
-  if (s >= 3600) return formatHoursMinutes(s);
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return sec === 0 ? `${m}min` : `${m}min ${sec}s`;
-};
+const formatTotalShort = (s) => formatSpan(s);
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },

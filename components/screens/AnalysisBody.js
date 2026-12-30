@@ -8,7 +8,7 @@ import AnalysisTop from './AnalysisTop';
 import { BodyChapter, FormatsChapter, GamesChapter, RhythmChapter, TimeChapter } from './AnalysisChapters';
 import ProfileTabs from './ProfileTabs';
 import useTabSwap from '../../hooks/useTabSwap';
-import { GAP_STACK } from '../../lib/spacing';
+import { GAP_STACK, SPACE } from '../../lib/spacing';
 import { CARD } from '../../lib/analysisLook';
 import { needsRest } from '../../lib/restSignal';
 
@@ -46,12 +46,13 @@ const CHAPTER_VIEW = { time: TimeChapter, formats: FormatsChapter, rhythm: Rhyth
  * (hooks/useTabSwap.js). Le haut ne se renouvelle que pour aller aux jeux (et en revenir).
  * Monté seulement quand la page est prête et qu'il y a des séances ou des parties.
  */
-export default function AnalysisBody({ stats, gameStats, sessions, timers }) {
+export default function AnalysisBody({ stats, gameStats, sessions, timers, initialChapter }) {
   const tabs = useMemo(
     () => [...(stats.hasData ? ANALYSIS_CHAPTERS : []), ...(gameStats.hasData ? [GAMES_TAB] : [])],
     [stats.hasData, gameStats.hasData]
   );
-  const [picked, setPicked] = useState(null);
+  // `initialChapter` : arrivée directe sur un chapitre (« Voir mes stats » d'une séance Maison → Corps).
+  const [picked, setPicked] = useState(initialChapter ?? null);
   const chapter = tabs.some((t) => t.id === picked) ? picked : tabs[0].id;
   const group = chapter === 'games' ? 'games' : 'sessions';
 
@@ -108,7 +109,8 @@ export default function AnalysisBody({ stats, gameStats, sessions, timers }) {
 }
 
 const styles = StyleSheet.create({
-  tabs: { marginTop: GAP_STACK },
+  // La grande rangée de puces n'a pas de marge sous elle : sans celle-ci, le squelette d'un changement s'y collait.
+  tabs: { marginTop: GAP_STACK, marginBottom: SPACE.lg },
   noTabs: { height: GAP_STACK },
   skeletonGap: { marginTop: CARD.gap },
   // Le squelette d'un changement se pose par-dessus la zone, sans la déplacer.

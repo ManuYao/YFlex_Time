@@ -66,6 +66,9 @@ import { loadSeasonNudgeSeen, markSeasonNudgeSeen, shouldShowSeasonNudge } from 
 import GamesNudgeSheet from '../components/common/GamesNudgeSheet';
 import FeastNudgeSheet from '../components/common/FeastNudgeSheet';
 import { loadFeastNudgeState, markFeastNudgeShown, shouldShowFeastNudge } from '../lib/feastNudge';
+import BodyGenderSheet from '../components/common/BodyGenderSheet';
+import { loadBodyGender, markBodyGenderAsked } from '../lib/bodyGender';
+import { shouldAskBodyGender } from '../lib/bodyGenderShape';
 import { ambianceIdFor, isFeast, normalizeAmbianceMode } from '../lib/ambiance';
 import { markGamesNudgeSeen, noteGamesNudgeLaunch } from '../lib/gamesNudge';
 import { shouldShowGamesNudge } from '../lib/gamesNudgeShape';
@@ -83,7 +86,7 @@ import { loadHistory, countSessionsByTimer } from '../lib/history';
 import { ensureSessionRecovered, takeRecoveredNotice } from '../lib/sessionDraft';
 import { whenCalmAsync } from '../lib/calmAsync';
 import MiniToast from '../components/common/MiniToast';
-import { formatDuration } from '../lib/formatters';
+import { formatClock } from '../lib/formatters';
 import { getTimerHero, getTimerDescription, getTimerBar } from '../lib/timers-config';
 import PhaseBar from '../components/common/PhaseBar';
 import { loadArchives } from '../lib/planning';
@@ -109,6 +112,9 @@ import SpotlightTips from '../components/screens/SpotlightTips';
 import { onSplashCleared } from '../lib/splash';
 import { markAppReady } from '../lib/appReady';
 import useIntroReveal from '../hooks/useIntroReveal';
+import useStill from '../hooks/useStill';
+import { easeCalm } from '../lib/animations';
+import { MOTION } from '../lib/motionRules';
 import { pendingSeasonKey } from '../lib/seasonRecap';
 import { loadSeenSeasons } from '../lib/seasonRecapState';
 import { waitForUpdateGateSettled } from '../lib/updateGateSignal';
@@ -407,6 +413,40 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   const ctaReveal = useChromeReveal(scrollX, pageW, appear, 0.32, 1, 16, 0.06, 1);
   const hintReveal = useChromeReveal(scrollX, pageW, appear, 0.55, 1, 0, 0, 1);
   const emberReveal = useChromeReveal(scrollX, pageW, appear, 0.3, 1, 0, 0, 0);
+  // Retour sur l'accueil (depuis le Menu, le Profil…) : le timer et les commandes arrivent en douceur au lieu de
+  // surgir. L'accueil reste monté dessous : on le remet à zéro une fois caché, et il rejoue au retour.
+  const still = useStill();
+  const arrive = useSharedValue(1);
+  const leftHome = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (leftHome.current) {
+        leftHome.current = false;
+        const c = MOTION.enter;
+        arrive.value = 0;
+        arrive.value = withDelay(c.base, withTiming(1, { duration: c.duration, easing: easeCalm }));
+        appear.value = 0;
+        appear.value = withDelay(c.base, withTiming(1, { duration: REVEAL_MS, easing: Easing.linear }));
+        appearing.value = 1;
+      }
+      return () => {
+        if (still) return;
+        leftHome.current = true;
+        // Après le fondu de l'écran qui s'ouvre par-dessus : rien ne disparaît sous les yeux.
+        const hide = () => withDelay(400, withTiming(0, { duration: 0 }));
+        arrive.value = hide();
+        appear.value = hide();
+        appearing.value = 1;
+      };
+    }, [still])
+  );
+  const arriveStyle = useAnimatedStyle(() => {
+    const c = MOTION.enter;
+    return {
+      opacity: arrive.value,
+      transform: [{ translateY: (1 - arrive.value) * c.rise }, { scale: c.scaleFrom + (1 - c.scaleFrom) * arrive.value }],
+    };
+  });
   // Accueil épuré au fil du temps (lib/homeHintsShape.js) : les textes d'aide (étiquette du haut,
   // phrase du mode, « Glisse ou tape ») puis les points s'effacent chez un habitué. Fondu doux,
   // la place reste réservée : l'anneau et le bouton ne bougent jamais.
@@ -496,6 +536,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   // Proposition annuelle « les fêtes, chacun à sa façon » (lib/feastNudgeShape.js) : l'id de la
   // fête du moment (Halloween, Noël, Saint-Valentin) quand elle est ouverte, sinon null.
   const [feastNudge, setFeastNudge] = useState(null);
+  // Question « Femme ou homme ? » (lib/bodyGenderShape.js) : tant que rien n'est choisi, une fois par mois.
+  const [showGenderNudge, setShowGenderNudge] = useState(false);
   // Proposition « Essaie les jeux » (lib/gamesNudge.js) : dernière de la file de démarrage.
   const [showGamesNudge, setShowGamesNudge] = useState(false);
   // Lu par handleScrollBeginDrag (callback stable, sans dépendance) pour
@@ -615,8 +657,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   const overlayBusyRef = useRef(false);
   overlayBusyRef.current =
     isLaunching || statsOpen || !!picker || badgeQueue.length > 0 || !!primerLaunch ||
-    showCoachNudge || showSeasonNudge || !!feastNudge || showGamesNudge || showTutorialInvite || modePickerOpen ||
-    tourPhase !== 'off';
+    showCoachNudge || showSeasonNudge || !!feastNudge || showGenderNudge || showGamesNudge || showTutorialInvite ||
+    modePickerOpen || tourPhase !== 'off';
 
   // Compte cette ouverture de l'app pour la proposition des jeux (une fois par démarrage).
   useEffect(() => {
@@ -724,6 +766,15 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
         if (cancelled || overlayBusyRef.current) return;
         if (shouldShowFeastNudge({ lastAt: feastState.lastAt, ambianceMode: feastMode, ambianceId: feastId })) {
           setFeastNudge(feastId);
+          return;
+        }
+
+        // Femme ou homme : une première fois pour les personnes déjà installées, puis une fois par
+        // mois tant que rien n'est choisi. Une nouvelle personne l'a vue dans l'onboarding.
+        const bodyGender = await loadBodyGender();
+        if (cancelled || overlayBusyRef.current) return;
+        if (shouldAskBodyGender({ state: bodyGender })) {
+          setShowGenderNudge(true);
           return;
         }
 
@@ -1053,6 +1104,13 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   const handleFeastNudgeSeasonsOnly = useCallback(() => {
     updateSetting('ambianceMode', 'seasons');
   }, [updateSetting]);
+
+  // Femme ou homme : la date est notée à la fermeture, quel que soit le chemin (un choix fait dans la
+  // feuille est déjà enregistré, et on ne redemandera plus).
+  const handleGenderNudgeClose = useCallback(() => {
+    setShowGenderNudge(false);
+    markBodyGenderAsked();
+  }, []);
 
   // Proposition des jeux : marquée vue à la fermeture (quel que soit le chemin) ; « Voir les jeux »
   // ouvre en plus le menu des jeux.
@@ -1547,7 +1605,7 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
             // doit alors tout redessiner (anneau, 105 traits, textes…) pendant le geste.
             // Seulement 5 cartes, déjà montées : on les laisse en place.
             removeClippedSubviews={false}
-            style={styles.list}
+            style={[styles.list, arriveStyle]}
             scrollEnabled={!hideChrome}
           />
 
@@ -1698,6 +1756,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
         />
       )}
 
+      {showGenderNudge && <BodyGenderSheet screenH={rootH} onClose={handleGenderNudgeClose} />}
+
       {showGamesNudge && (
         <GamesNudgeSheet
           screenH={rootH}
@@ -1710,7 +1770,7 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
         <View pointerEvents="box-none" style={styles.recoveredToastWrap}>
           <MiniToast
             icon="check"
-            text={`Chrono ${recoveredSession.name} récupéré (${formatDuration(recoveredSession.durationSeconds)})`}
+            text={`Chrono ${recoveredSession.name} récupéré (${formatClock(recoveredSession.durationSeconds)})`}
           />
         </View>
       )}
@@ -3053,6 +3113,14 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
   // remonte avec le clavier (même mécanique que BottomSheet keyboardAware).
   const canType = stat.type === 'minutes' || stat.type === 'seconds' || stat.type === 'rounds';
   const [typing, setTyping] = useState(false);
+  // Saisie hors limites : « Enregistrer » attend (sinon on gardait l'ancien nombre sans le dire).
+  const [invalid, setInvalid] = useState(false);
+  const haptic = useHaptic();
+  const openKeyboard = () => {
+    haptic.light();
+    setInvalid(false);
+    setTyping(true);
+  };
   const keyboardHeight = useKeyboardHeight();
   const lift = useDerivedValue(() => Math.max(0, keyboardHeight.value - insets.bottom - 12));
 
@@ -3176,8 +3244,10 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
               // Une saisie en cours (« 1 » avant « 12 ») ne remplace le réglage
               // que si elle est dans les bornes.
               onChange={(total, valid) => {
+                setInvalid(!valid);
                 if (valid) setDraft(Math.round(total / 60));
               }}
+              onSubmit={handleValidate}
             />
           ) : typing ? (
             // Secondes (travail, repos, intervalle) et tours : un seul nombre.
@@ -3188,8 +3258,10 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
               unit={stat.type === 'seconds' ? 's' : ''}
               color={accentColor || '#FFFFFF'}
               onChange={(n, valid) => {
+                setInvalid(!valid);
                 if (valid) setDraft(n);
               }}
+              onSubmit={handleValidate}
             />
           ) : (
             <WheelPicker
@@ -3199,19 +3271,21 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
               accentColor={accentColor || '#FFFFFF'}
               onChange={setDraft}
               visibleItems={wheelItems}
+              onPressSelected={canType ? openKeyboard : undefined}
             />
           )}
-          {canType && (
+          {typing && (
             <Button
               variant="ghost"
               size="sm"
               // La feuille est toujours sombre : texte clair même sur TABATA (textMode 'dark').
               tone="light"
-              icon={typing ? 'back' : 'plus'}
-              label={typing ? 'Revenir à la roue' : 'Saisir au clavier'}
+              icon="back"
+              label="Revenir à la roue"
               onPress={() => {
-                if (typing) Keyboard.dismiss();
-                setTyping((v) => !v);
+                Keyboard.dismiss();
+                setInvalid(false);
+                setTyping(false);
               }}
               style={styles.pickerKeypadBtn}
             />
@@ -3225,20 +3299,21 @@ function PickerSheet({ stat, accentColor, textMode, onClose, onValidate, screenH
             tone={textMode}
             size={isReduced ? 'md' : 'lg'}
             icon="check"
-            label="Valider"
+            label="Enregistrer"
             fullWidth
+            disabled={invalid}
             onPress={handleValidate}
           />
         </Animated.View>
 
         {/* Le rappel disparaît en mini : la roue est alors le seul élément
             au-dessus du bouton, le geste est évident. */}
-        {!isMini && (
+        {!isMini && !typing && (
           <Animated.Text
             entering={FadeIn.delay(500).duration(D.base)}
             style={[styles.sheetFooter, isReduced && styles.sheetFooterReduced]}
           >
-            Fais défiler pour choisir
+            {canType ? 'Touche le chiffre pour l’écrire' : 'Fais défiler pour choisir'}
           </Animated.Text>
         )}
       </Animated.View>
@@ -3749,7 +3824,8 @@ const styles = StyleSheet.create({
   },
   // Plus de liseré dur en haut : le reflet d'un pixel du verre doux le remplace.
   sheet: {
-    backgroundColor: 'rgba(10,10,10,0.92)',
+    // Opaque : l'écran derrière se lisait à travers (le total et des bandes sombres).
+    backgroundColor: '#0A0A0A',
     borderTopLeftRadius: 28,
     borderTopRightRadius: 28,
     paddingTop: SPACE.md,

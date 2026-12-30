@@ -18,6 +18,7 @@ import { formatValue } from '../../lib/formatters';
 import { haptic } from '../../hooks/useHaptic';
 import { getHowToItems } from '../../lib/timers-config';
 import { ROUND_SIZE } from '../../lib/buttonTokens';
+import { useBlockHomeBubble } from '../../lib/homeBubble';
 import { D, easeImpact, springSheet, slideInY } from '../../lib/animations';
 
 /**
@@ -28,6 +29,7 @@ import { D, easeImpact, springSheet, slideInY } from '../../lib/animations';
  * (voir le commentaire dans ModeStatsSheet.js), donc simple voile sombre ici.
  */
 export default function HowToSheet({ timer, screenH, onClose }) {
+  useBlockHomeBubble(true);
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const translateY = useSharedValue(screenH);

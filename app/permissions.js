@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Platform, Linking, AppState } from 'react-native';
+import { View, Text, StyleSheet, Platform, AppState } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import Svg, { Path, Rect, Line } from 'react-native-svg';
@@ -58,32 +58,6 @@ function BatteryIcon({ size = 22, color = ACCENT }) {
       <Path
         d="M12.5 9.5 9.5 13h3l-1 3.5 3-4h-3l1-3Z"
         fill={color}
-      />
-    </Svg>
-  );
-}
-
-function InstallIcon({ size = 22, color = ACCENT }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M12 4v10.5"
-        stroke={color}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-      />
-      <Path
-        d="M8 11.5 12 15.5 16 11.5"
-        stroke={color}
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M5 17.5v1.2c0 .7.6 1.3 1.3 1.3h11.4c.7 0 1.3-.6 1.3-1.3v-1.2"
-        stroke={color}
-        strokeWidth={1.6}
-        strokeLinecap="round"
       />
     </Svg>
   );
@@ -173,29 +147,16 @@ export default function Permissions() {
           {IS_ANDROID && (
             <PermissionCard
               Icon={BatteryIcon}
-              title="Optimisation batterie"
-              body="Certains téléphones (Xiaomi, Huawei, Samsung en mode économie…) coupent les applications en arrière-plan pour économiser la batterie — y compris ton chrono en cours. Exclure Flex Timer de cette optimisation garde la séance fiable, même en arrière-plan."
-              status={
-                batteryOptimized === null ? null : batteryOptimized ? 'Optimisation active' : 'Activé'
-              }
+              title="Batterie et arrière-plan"
+              body="Certains téléphones coupent les applications en arrière-plan pour économiser la batterie, y compris ton chrono. Si ça t'arrive, touche « Vérifier » et choisis « Sans restriction » pour Flex Timer (parfois en touchant d'abord le texte « Autoriser l'utilisation en arrière-plan »)."
+              // Android ne dit à l'app qu'une chose : « sans restriction » ou non. Le réglage
+              // « arrière-plan autorisé » reste illisible : on confirme, on n'accuse jamais.
+              status={batteryOptimized === false ? 'Chrono protégé' : null}
               statusOk={batteryOptimized === false}
               granted={batteryOptimized === false}
-              actionLabel="Activer"
+              actionLabel="Vérifier"
               onPress={() => {
                 openBatteryOptimizationSettings();
-              }}
-            />
-          )}
-
-          {IS_ANDROID && (
-            <PermissionCard
-              Icon={InstallIcon}
-              title="Installer des applications"
-              body="Quand une mise à jour importante n'est pas livrable directement (changement technique majeur), Flex Timer peut te proposer d'installer le nouvel APK sans passer par le navigateur. Ton téléphone demandera une confirmation la première fois."
-              status={null}
-              actionLabel="Ouvrir les réglages de l'app"
-              onPress={() => {
-                Linking.openSettings();
               }}
             />
           )}
@@ -205,7 +166,7 @@ export default function Permissions() {
             title="Microphone"
             body="Flex Timer ne l'utilise pas et ne le demande jamais — ton téléphone ne t'affichera aucun dialogue à ce sujet."
             status="Jamais demandé"
-            statusOk
+            statusOk={false}
             muted
           />
 

@@ -16,6 +16,8 @@ import { withAlpha } from '../../lib/phase-colors';
 import { haptic } from '../../hooks/useHaptic';
 import ProfileActivity from './ProfileActivity';
 import { activityBlockKey } from '../../lib/activityShareShape';
+import { TEASERS, pickTeasers } from '../../lib/analysisTeaserShape';
+import { peekUsage } from '../../lib/usage';
 
 // Fondu de l'aperçu verrouillé : net en haut, couleur du fond de la page en bas (#0A0A0A, pas un noir
 // pur : il faisait une bande plus sombre que le fond), avec des paliers intermédiaires pour éviter
@@ -31,8 +33,8 @@ const FADE_LOCATIONS = [0.55, 0.68, 0.8, 0.92, 1];
 
 // `weightSlot` : la section « POIDS » (gratuite), posée entre l'activité et
 // l'analyse avancée. `onOpenAnalysis` : ouvre la page dédiée (app/analysis.js).
-// `onLockedPress` : toucher l'aperçu verrouillé (pop-up Premium commun) ; le bouton « Voir toute
-// l'analyse avancée », lui, mène à la page Premium (`onGoPremium`).
+// `onLockedPress` : toucher l'aperçu verrouillé (pop-up Premium commun) ; le bouton « Voir tout
+// Premium », lui, mène à la page Premium (`onGoPremium`).
 const TILE_SHARE = { flexGrow: 1, flexBasis: 0, minWidth: 0 };
 
 export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLockedPress, onOpenAnalysis, weightSlot = null, shareWrap = null, shareEdit = false, shareCount = 0, shareIds = null }) {
@@ -93,6 +95,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
             </PressTap>
             <LockedList
               sessionCount={stats.sessionCount}
+              habits={stats.habits}
               tensionTotal={stats.tension.totalSeconds > 0 ? `${stats.tension.totalLabel} au total` : null}
             />
             <View style={styles.teaserCta}>
@@ -100,7 +103,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
                 variant="glass"
                 size="sm"
                 icon="crown"
-                label="Voir toute l'analyse avancée"
+                label="Voir tout Premium"
                 onPress={onGoPremium}
                 haptic={haptic.medium}
               />
@@ -116,25 +119,21 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
   );
 }
 
-// Ce que la personne débloquerait avec SES séances : une phrase qui parle de
-// ses données (jamais de chiffres inventés) puis les trois analyses cachées.
-const LOCKED_ITEMS = [
-  { icon: 'clock', title: 'Temps sous tension', caption: 'Ton effort réel, repos exclus' },
-  { icon: 'sessions', title: 'Répartition des formats', caption: 'Ce que tu fais vraiment le plus' },
-  { icon: 'calendar', title: 'Comparatif mensuel', caption: 'Tu progresses ? Mois contre mois' },
-  { icon: 'play', title: 'Analyse de tes jeux', caption: 'Parties, records et progression' },
-];
+// Ce que la personne débloquerait : une phrase qui parle de ses données (jamais de chiffres inventés),
+// son temps sous tension, puis des cases choisies d’après ses habitudes (lib/analysisTeaserShape.js).
+const TENSION_ITEM = { icon: 'clock', title: 'Temps sous tension', caption: 'Ton effort réel, repos exclus' };
 
-function LockedList({ sessionCount, tensionTotal = null }) {
+function LockedList({ sessionCount, tensionTotal = null, habits }) {
   const n = sessionCount || 0;
   const lead =
     n > 0
-      ? `Tes ${n} chrono${n > 1 ? 's' : ''} contiennent déjà de quoi les calculer.`
-      : 'Dès ton premier chrono, ces analyses se remplissent toutes seules.';
+      ? `Choisi pour toi d’après tes ${n} chrono${n > 1 ? 's' : ''}.`
+      : 'Dès ton premier chrono, tout se remplit tout seul.';
+  const items = [TENSION_ITEM, ...pickTeasers(habits, peekUsage()).map((id) => TEASERS[id])];
   return (
     <View style={styles.lockedWrap}>
       <Text style={styles.lockedLead}>{lead}</Text>
-      {LOCKED_ITEMS.map((item) => {
+      {items.map((item) => {
         // Avant-goût gratuit : le total global du temps sous tension (le détail
         // par mois, semaine et format reste sous verrou).
         const teaser = item.icon === 'clock' && tensionTotal ? tensionTotal : null;
@@ -145,7 +144,7 @@ function LockedList({ sessionCount, tensionTotal = null }) {
             <AppIcon name={item.icon} size={14} color={GOLD} />
           </View>
           <View style={styles.lockedText}>
-            <Text style={styles.lockedTitle} numberOfLines={1}>
+            <Text style={styles.lockedTitle} numberOfLines={2}>
               {item.title}
             </Text>
             <Text style={styles.lockedCaption} numberOfLines={1}>

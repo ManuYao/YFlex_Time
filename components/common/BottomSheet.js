@@ -26,6 +26,7 @@ import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 import SoftScrollView from './SoftScroll';
 import useScreenActive from '../../hooks/useScreenActive';
 import { SHEET_BACKDROP, addSheetTopDim } from '../../lib/sheetDim';
+import { useBlockHomeBubble } from '../../lib/homeBubble';
 
 // Espace gardé entre le bas du contenu et le haut du clavier.
 const KEYBOARD_GAP = 12;
@@ -92,6 +93,7 @@ export default function BottomSheet({ screenH, onClose, onBack, children, zIndex
   // est prolongé depuis la racine (lib/sheetDim.js). Retiré dès qu'on quitte l'écran.
   const [topGap, setTopGap] = useState(0);
   const screenActive = useScreenActive();
+  useBlockHomeBubble(screenActive);
   useEffect(() => {
     if (!screenActive || topGap <= 0) return undefined;
     return addSheetTopDim({ height: topGap, opacity: backdropOpacity });

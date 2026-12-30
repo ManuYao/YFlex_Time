@@ -118,7 +118,7 @@ export default function LongPressButton({
       </Animated.View>
       {!!label && (
         <Text style={[styles.label, { color: labelColor }]}>
-          {isPressing && progress < 1 ? `${remainingSec}s...` : label}
+          {isPressing && progress < 1 ? `${remainingSec}s...` : label /* durée-ok : appui long, quelques secondes */}
         </Text>
       )}
     </View>

@@ -13,6 +13,8 @@ import { SPACE } from '../../lib/spacing';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
 import { previewVoice, STYLE_SAMPLES } from '../../lib/voiceCoach';
+import { VOICE_EVERY_CHOICES } from '../../lib/voiceCues';
+import { useSettings } from '../../contexts/SettingsContext';
 
 // Fenêtre « Ton coach » (Paramètres > Audio et haptique > Personnaliser le
 // coach). Regroupe TOUS les réglages de la voix du coach, pour que les
@@ -77,13 +79,16 @@ export default function CoachSheet({
 }) {
   // Aperçu en cours (la voix met un moment à démarrer) : { 'style:essential' }
   const [loadingKey, setLoadingKey] = useState(null);
+  const { settings, update } = useSettings();
+  const every = settings.voiceEvery ?? 2;
   const play = (key, params) => {
     setLoadingKey(key);
     previewVoice(params).finally(() => setLoadingKey((k) => (k === key ? null : k)));
   };
 
   return (
-    <BottomSheet screenH={screenH} onClose={onClose} zIndex={95}>
+    // keyboardAware : la feuille ne dépasse jamais le haut de l'écran, son contenu défile.
+    <BottomSheet screenH={screenH} onClose={onClose} zIndex={95} keyboardAware>
       {({ close }) => (
         <View>
           <Text style={styles.title}>Ton coach</Text>
@@ -157,6 +162,20 @@ export default function CoachSheet({
                 </PressTap>
               );
             })}
+          </View>
+
+          <Text style={[styles.sectionLabel, styles.sectionLabelNext]}>REPÈRES DE TEMPS</Text>
+          <Text style={styles.everyDesc}>Sur les longs efforts (AMRAP), la voix redit le temps qu'il reste.</Text>
+          <View style={styles.genderRow}>
+            {VOICE_EVERY_CHOICES.map((minutes) => (
+              <Chip
+                key={minutes}
+                label={`${minutes} MIN`}
+                selected={minutes === every}
+                onPress={() => update('voiceEvery', minutes)}
+                style={styles.genderChip}
+              />
+            ))}
           </View>
 
           {/* Proposé seulement si le téléphone a une vraie voix d'homme en
@@ -309,6 +328,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 16,
     color: 'rgba(255,255,255,0.75)',
+  },
+  everyDesc: {
+    fontFamily: fonts.sansMedium,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.60)',
+    marginTop: -SPACE.sm,
+    marginBottom: SPACE.lg,
   },
   genderRow: {
     flexDirection: 'row',

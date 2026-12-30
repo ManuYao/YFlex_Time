@@ -130,10 +130,10 @@ export const ICON_NAMES = [
   'infinity', 'no-ads', 'palette',
   'reset', 'play', 'pause', 'finish', 'skip',
   'trash', 'back', 'plus', 'gear', 'more', 'arrow', 'list', 'share', 'note',
-  'user', 'bar', 'swim', 'run',
+  'user', 'bar', 'swim', 'run', 'stretch',
   'star', 'star-fill', 'globe', 'flag', 'heart', 'heart-fill',
   'hub', 'expand', 'history', 'calendar', 'chat',
-  'edit', 'move', 'bulb', 'season', 'up', 'down',
+  'edit', 'move', 'bulb', 'season', 'up', 'down', 'keyboard',
   // Trophées (18.16.0)
   'question', 'five', 'weekfull', 'tag', 'tri', 'record', 'trend', 'scale', 'hourglass',
   'chart', 'sunrise', 'moon', 'weekend', 'target', 'quarters',
@@ -498,6 +498,11 @@ export default function AppIcon({ name, size = 20, color = '#FFFFFF', opacity = 
       body = <Path {...line} d="M4 8h4.2a2.3 2.3 0 1 1 3.6 0H17v4.2a2.3 2.3 0 1 1 0 3.6V20H4z" />;
       break;
 
+    // Séance « Maison » (version 23).
+    case 'home':
+      body = <Path {...line} d="M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6" />;
+      break;
+
     case 'voice':
       body = (
         <>
@@ -652,6 +657,15 @@ export default function AppIcon({ name, size = 20, color = '#FFFFFF', opacity = 
     case 'down':
       body = <Path {...line} strokeWidth={strokeWidth ?? 2.4} d="M5.5 9.5 12 16l6.5-6.5" />;
       break;
+    // Clavier (écrire un temps au lieu de tourner la roue).
+    case 'keyboard':
+      body = (
+        <Path
+          {...line}
+          d="M5 6h14a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 19 18H5a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 5 6M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M8.5 14.5h7"
+        />
+      );
+      break;
     // Liste (bibliothèque des mix enregistrés).
     case 'list':
       body = <Path {...line} d="M5 7h14M5 12h14M5 17h9" />;
@@ -696,6 +710,15 @@ export default function AppIcon({ name, size = 20, color = '#FFFFFF', opacity = 
           <Path {...line} d="M2.5 9c1.8 1.8 3.6 1.8 5.4 0s3.6-1.8 5.4 0 3.6 1.8 5.4 0" />
           <Path {...line} d="M2.5 15c1.8 1.8 3.6 1.8 5.4 0s3.6-1.8 5.4 0 3.6 1.8 5.4 0" />
           <Circle {...solid} cx={17.5} cy={5.3} r={1.7} />
+        </>
+      );
+      break;
+    // Étirements : un corps qui s'étire, un bras vers le haut.
+    case 'stretch':
+      body = (
+        <>
+          <Circle {...solid} cx={8.6} cy={5} r={1.9} />
+          <Path {...line} d="M8.8 9.2c.4 3 .6 4.4.2 7M8.8 9.2c3-.6 5.6-2.4 7.6-5.6M9 16.2l-2.6 4.6M9 16.2l4.6 4.6" />
         </>
       );
       break;

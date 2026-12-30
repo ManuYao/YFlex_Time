@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { setHapticEnabled, setHapticStrength } from '../hooks/useHaptic';
 import { configureSounds } from '../lib/sounds';
 import { configureVoiceCoach } from '../lib/voiceCoach';
+import { setVoiceEvery } from '../lib/voiceCues';
 
 const STORAGE_KEY = 'flexTimer_settings';
 
@@ -26,12 +27,16 @@ const DEFAULTS = {
   // 'discreet' (par défaut : parle peu, pour qui écoute de la musique) ou
   // 'detailed' (annonce chaque tour). Fenêtre « Ton coach ».
   voiceDetail: 'discreet',
+  // Repère de temps sur les longs efforts (AMRAP) : toutes les 1, 2 ou 3 min.
+  voiceEvery: 2,
   // Mode pluie (lib/rainMode.js) : 'normal' (un appui) par défaut.
   rainMode: 'normal',
   // Ambiance de saison (lib/ambiance.js) : 'auto' (saisons + quelques moments de
   // l'année, par défaut), 'seasons' (les quatre saisons seulement) ou 'none'
   // (l'app comme avant). Réglée dans Paramètres › « Ambiance de saison ».
   ambianceMode: 'auto',
+  // Bulle « retour à l'accueil » dans les sous-menus (components/common/HomeBubble.js).
+  homeBubble: true,
   autoStart: false,
   keepScreenOn: true,
   notifications: true,
@@ -75,6 +80,10 @@ export function SettingsProvider({ children }) {
       detail: settings.voiceDetail,
     });
   }, [settings.voiceCoach, settings.voiceGender, settings.voiceStyle, settings.voiceDetail]);
+
+  useEffect(() => {
+    setVoiceEvery(settings.voiceEvery);
+  }, [settings.voiceEvery]);
 
   const persist = useCallback(async (next) => {
     try {

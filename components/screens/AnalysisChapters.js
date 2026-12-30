@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import RevealBox from '../common/RevealBox';
+import BodyMap from '../common/BodyMap';
 import { ScrollRevealGroup } from '../common/ScrollReveal';
 import { BarsChart, CumulBig, DonutBig, Key, LinesBig, Measured, RadarBig, ScatterBig } from '../common/BigCharts';
 import {
@@ -28,6 +29,7 @@ import GameBigCard from './GameBigCard';
 import { CARD, GOLD, INK, TONES } from '../../lib/analysisLook';
 import {
   buildBody,
+  buildWorkedBody,
   buildCumulativeView,
   buildFormats,
   buildGamesView,
@@ -39,7 +41,7 @@ import {
   scatterGeometry,
   scatterNote,
 } from '../../lib/analysisBig';
-import { buildCumulative, buildEffortScatter, buildFormatWeeks, buildMuscleRadar } from '../../lib/analysisCurves';
+import { buildCumulative, buildEffortScatter, buildFormatWeeks, buildMuscleRadar, buildWorkedGroups } from '../../lib/analysisCurves';
 import { getAllCategories } from '../../lib/exercises';
 import { fonts } from '../../lib/fonts';
 
@@ -343,13 +345,64 @@ function RadarRow({ row, hasPrev }) {
   );
 }
 
+// Le corps coloré et les barres « MIX + Maison » (maquette M16, 29/12/2026).
+function WorkedBody({ worked, days }) {
+  const first = worked.rows[0];
+  return (
+    <BigCard>
+      <CardHead
+        title="Corps travaillé"
+        subtitle={`Temps de travail · ${days} jours`}
+        right={<SourceTag label="MIX + MAISON" hint="MIX et séances Maison réunis" />}
+      />
+      <View style={styles.workedBodies}>
+        <BodyMap side="front" height={200} fills={worked.fills} idle="#3A3A48" stroke="#141416" />
+        <BodyMap side="back" height={200} fills={worked.fills} idle="#3A3A48" stroke="#141416" />
+      </View>
+      <View style={styles.workedKeys}>
+        <View style={styles.workedKey}>
+          <View style={[styles.workedChip, { backgroundColor: first.color }]} />
+          <Text style={styles.workedKeyText}>MIX</Text>
+        </View>
+        <View style={styles.workedKey}>
+          <View style={[styles.workedChip, { backgroundColor: first.light }]} />
+          <Text style={styles.workedKeyText}>Maison, en clair</Text>
+        </View>
+      </View>
+      <View style={styles.workedRows}>
+        {worked.rows.map((row) => (
+          <View key={row.id}>
+            <View style={styles.workedHead}>
+              <Text style={styles.fmtName} numberOfLines={1}>
+                {row.name}
+              </Text>
+              <Text style={styles.workedValue}>{row.value}</Text>
+            </View>
+            <View style={styles.workedBar}>
+              {row.mixSec > 0 ? <View style={[styles.workedSeg, { flex: row.mixSec, backgroundColor: row.color }]} /> : null}
+              {row.homeSec > 0 ? <View style={[styles.workedSeg, { flex: row.homeSec, backgroundColor: row.light }]} /> : null}
+              {row.restSec > 0 ? <View style={{ flex: row.restSec }} /> : null}
+            </View>
+          </View>
+        ))}
+      </View>
+    </BigCard>
+  );
+}
+
 export const BodyChapter = memo(function BodyChapter({ sessions }) {
   const now = useNow();
-  const radar = useMemo(() => {
-    const groups = getAllCategories().map((c) => ({ id: c.id, label: c.label, color: c.color }));
-    return buildMuscleRadar(sessions, groups, { now: now.getTime() });
-  }, [sessions, now]);
+  const groups = useMemo(
+    () => getAllCategories().map((c) => ({ id: c.id, label: c.label, color: c.color })),
+    [sessions]
+  );
+  const radar = useMemo(() => buildMuscleRadar(sessions, groups, { now: now.getTime() }), [sessions, groups, now]);
   const b = useMemo(() => buildBody(radar, sessions, { now: now.getTime() }), [radar, sessions, now]);
+  // Seulement quand des séances Maison ont compté : sinon le chapitre reste celui des MIX.
+  const maison = useMemo(
+    () => buildWorkedBody(buildWorkedGroups(sessions, groups, { now: now.getTime() })),
+    [sessions, groups, now]
+  );
 
   if (!b.enough) {
     return (
@@ -362,10 +415,11 @@ export const BodyChapter = memo(function BodyChapter({ sessions }) {
   }
   const before = radar.series[1];
   const worked = b.rows.filter((row) => row.now > 0).length;
+  const intro = maison ? { ...b.intro, lead: `${b.intro.lead} Tes MIX et tes séances Maison, comptés ensemble.` } : b.intro;
   return (
     <View style={styles.chapter}>
       <RevealBox index={0}>
-        <ChapterIntro {...b.intro} />
+        <ChapterIntro {...intro} />
       </RevealBox>
 
       {/* Deux tuiles : le gros chiffre du chapitre, le nombre de groupes */}
@@ -381,13 +435,25 @@ export const BodyChapter = memo(function BodyChapter({ sessions }) {
         </TilePair>
       </RevealBox>
 
-      <RevealBox index={2}>
+      {maison ? (
+        <RevealBox index={2}>
+          <WorkedBody worked={maison} days={radar.days} />
+        </RevealBox>
+      ) : null}
+
+      <RevealBox index={maison ? 3 : 2}>
         <BigCard>
-          {/* Ces données ne viennent que des séances MIX lancées : un petit repère sombre le dit, ici seulement. */}
+          {/* Ces données ne viennent que des MIX lancés et des séances Maison : un petit repère sombre le dit. */}
           <CardHead
             title="Équilibre musculaire"
             subtitle={`Part de ton temps de travail · ${radar.days} jours`}
-            right={<SourceTag label="MIX" hint="Données issues de tes séances MIX" />}
+            right={
+              maison ? (
+                <SourceTag label="MIX + MAISON" hint="Données issues de tes MIX et de tes séances Maison" />
+              ) : (
+                <SourceTag label="MIX" hint="Données issues de tes séances MIX" />
+              )
+            }
           />
           <View style={styles.legendTop}>
             <Key kind="line" color={GOLD} label={radar.series[0].label} />
@@ -412,7 +478,7 @@ export const BodyChapter = memo(function BodyChapter({ sessions }) {
 
       {/* Citation */}
       {b.note ? (
-        <RevealBox index={3}>
+        <RevealBox index={maison ? 4 : 3}>
           <QuoteCard note={b.note}>
             <Text style={styles.disclaimer}>{DISCLAIMER}</Text>
           </QuoteCard>
@@ -503,6 +569,16 @@ const styles = StyleSheet.create({
   fmtName: { flex: 1, minWidth: 0, fontFamily: fonts.sansSemibold, fontSize: 15, lineHeight: 20, color: '#FFFFFF' },
   fmtPct: { fontFamily: fonts.monoBold, fontSize: 14, color: '#FFFFFF', minWidth: 52, textAlign: 'right' },
   // Corps
+  workedBodies: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 20 },
+  workedKeys: { flexDirection: 'row', flexWrap: 'wrap', gap: 18, marginTop: 16 },
+  workedKey: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  workedChip: { width: 18, height: 8, borderRadius: 4 },
+  workedKeyText: { fontFamily: fonts.sansSemibold, fontSize: 13, color: 'rgba(255,255,255,0.8)' },
+  workedRows: { marginTop: 16, gap: 12 },
+  workedHead: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  workedValue: { fontFamily: fonts.sansSemibold, fontSize: 14, lineHeight: 20, color: 'rgba(255,255,255,0.8)' },
+  workedBar: { flexDirection: 'row', gap: 2, marginTop: 4, height: 8 },
+  workedSeg: { height: 8, borderRadius: 4 },
   bodyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   rowChip: { height: 22, borderRadius: 11, paddingHorizontal: 8, justifyContent: 'center' },
   rowChipText: { fontFamily: fonts.monoBold, fontSize: 11, lineHeight: 15 },

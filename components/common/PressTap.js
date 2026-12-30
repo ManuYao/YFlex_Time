@@ -34,7 +34,7 @@ import { shouldVibrate } from '../../lib/hapticRepeat';
  *   la perte du geste), pour qu'un parent suive l'appui sans le recréer — par
  *   ex. la carte du Planning qui se remplit pendant qu'on maintient le doigt
  *   sur une de ses étiquettes. `onPressStart` reçoit l'événement du toucher
- *   (position du doigt : `e.nativeEvent.locationX / locationY`, voir WaveGrid)
+ *   (position du doigt : `e.nativeEvent.locationX / locationY`)
  * - pressRetentionOffset : marge (dp) dont le doigt peut dériver hors de la
  *   zone sans que l'appui soit annulé (défaut RN : 20)
  * - delayLongPress : délai (ms) avant `onLongPress` (défaut RN : 500) ; le glissement des blocs du
@@ -65,6 +65,8 @@ export default function PressTap({
   onPressEnd,
   pressRetentionOffset,
   delayLongPress,
+  // Délai avant l'appui (ms) : dans une rangée qu'on fait glisser, un glissement ne vibre pas.
+  pressDelay,
 }) {
   const scale = useSharedValue(1);
   const token = useRef({}).current; // identité de CET élément (règle « une seule vibration de suite »)
@@ -94,6 +96,7 @@ export default function PressTap({
       onPress={onPress}
       onLongPress={onLongPress}
       delayLongPress={delayLongPress}
+      unstable_pressDelay={pressDelay}
       disabled={disabled}
       hitSlop={hitSlop}
       pressRetentionOffset={pressRetentionOffset}

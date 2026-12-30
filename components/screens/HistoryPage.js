@@ -38,6 +38,8 @@ import {
   gameTagLabel,
   isGameSession,
 } from '../../lib/gameHistoryShape';
+import { HOME_HISTORY_COLOR, HOME_HISTORY_NAME, isHomeSession } from '../../lib/homeWorkoutShape';
+import AppIcon from '../common/AppIcon';
 import {
   loadHistory,
   removeSession,
@@ -176,8 +178,11 @@ function HistoryPage({
     );
   };
 
+  // La puce « MAISON » n'apparaît qu'à partir de la première séance Maison.
+  const filters = sessions.some(isHomeSession) ? [...FILTERS, HOME_HISTORY_NAME] : FILTERS;
+  const activeFilter = filters.includes(filter) ? filter : 'TOUS';
   const filtered =
-    filter === 'TOUS' ? sessions : sessions.filter((s) => s.name === filter);
+    activeFilter === 'TOUS' ? sessions : sessions.filter((s) => s.name === activeFilter);
 
   const grouped = groupByDay(filtered);
   const shown = grouped.slice(0, visibleDays);
@@ -231,13 +236,6 @@ function HistoryPage({
           accessibilityLabel="Retour"
         />
 
-        <IconButton
-          icon="gear"
-          halo="right"
-          haptic={haptic.light}
-          onPress={() => router.push('/settings')}
-          accessibilityLabel="Réglages"
-        />
       </View>
 
       {/* En-tête qui se replie, v2 (16/12/2026, comme la planche) : le titre reste en haut à gauche et rétrécit au
@@ -342,15 +340,15 @@ function HistoryPage({
       <ChipRow
         style={styles.filtersRow}
         contentContainerStyle={styles.filtersContent}
-        activeIndex={FILTERS.indexOf(filter)}
+        activeIndex={filters.indexOf(activeFilter)}
       >
-        {FILTERS.map((f) => {
+        {filters.map((f) => {
           // Vraie puce de l'app (verre doux, sans contour) : teintée de la couleur du mode quand elle est choisie.
           return (
             <Chip
               key={f}
               label={f}
-              selected={f === filter}
+              selected={f === activeFilter}
               color={f === 'TOUS' ? undefined : findColor(f)}
               onPress={() => handleFilter(f)}
             />
@@ -604,9 +602,11 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
   const hasComposition = !!formatMixBreakdown(session);
   const roundsLabel = isGameSession(session)
     ? `${session.reps || 0} rép.`
-    : session.totalRounds && session.completedRounds != null
-      ? `${session.completedRounds} tours`
-      : '∞';
+    : isHomeSession(session)
+      ? `${session.completedRounds} ${session.sets ? 'série' : 'exercice'}${session.completedRounds > 1 ? 's' : ''}`
+      : session.totalRounds && session.completedRounds != null
+        ? `${session.completedRounds} tours`
+        : '∞';
   const swipeRef = useRef(null);
 
   useEffect(() => {
@@ -687,7 +687,11 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
         {/* Verre doux teinté de la couleur du mode (plus de rond coloré à bord net dans le coin, plus de contour). */}
         <SoftFill color={color} level={1} />
         <View style={[styles.rowBadge, { backgroundColor: tint(color, 0.2) }]}>
-          <Text style={[styles.rowBadgeText, { color }]}>{session.name.slice(0, 4)}</Text>
+          {isHomeSession(session) ? (
+            <AppIcon name="home" size={20} color={color} />
+          ) : (
+            <Text style={[styles.rowBadgeText, { color }]}>{session.name.slice(0, 4)}</Text>
+          )}
         </View>
 
         <View style={styles.rowInfo}>
@@ -711,7 +715,8 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
           <Text style={styles.rowDurationValue}>
             {formatClock(session.durationSeconds || 0)}
           </Text>
-          <Text style={styles.rowDurationLabel}>min</Text>
+          {/* Au-delà d'une heure le chiffre porte déjà son « h » : jamais « 1h07 min ». */}
+          <Text style={styles.rowDurationLabel}>{Math.round(session.durationSeconds || 0) >= 3600 ? 'durée' : 'min'}</Text>
         </View>
 
         <Svg width={8} height={12} viewBox="0 0 8 12" fill="none">
@@ -735,6 +740,7 @@ function Dot() {
 
 const findColor = (name) => {
   if (name === GAME_HISTORY_NAME) return GAME_HISTORY_COLOR;
+  if (name === HOME_HISTORY_NAME) return HOME_HISTORY_COLOR;
   const t = TIMERS.find((x) => x.name === name);
   return t ? t.color : '#FFFFFF';
 };

@@ -14,6 +14,7 @@ import { SURFACE_HIGHLIGHT } from '../lib/softSurface';
 import { SPACE } from '../lib/spacing';
 import { loadHistory, formatMixBreakdown } from '../lib/history';
 import { GAME_ROUTES, gameTagLabel, isGameSession } from '../lib/gameHistoryShape';
+import { entryZones, getLevel, getZone, isHomeSession } from '../lib/homeWorkoutShape';
 import { sessionWorkSeconds } from '../lib/profileStats';
 import { formatClock } from '../lib/formatters';
 import { goBackSafe } from '../lib/navigation';
@@ -43,6 +44,12 @@ function SessionDetail() {
     if (isGameSession(session)) {
       haptic.medium();
       router.replace(GAME_ROUTES[session.game] || '/games');
+      return;
+    }
+    // Une séance Maison se rouvre sur son aperçu (gratuite, ce n'est pas un chrono).
+    if (isHomeSession(session)) {
+      haptic.medium();
+      router.replace({ pathname: '/maison-apercu', params: { zones: entryZones(session).join(','), level: session.homeLevel } });
       return;
     }
     const isPremium = await loadIsPremium();
@@ -88,6 +95,16 @@ function SessionDetail() {
   // Même règle que le temps sous tension du Profil (lib/profileStats.js).
   const workValue = formatClock(sessionWorkSeconds(session));
   const isGame = isGameSession(session);
+  const isHome = isHomeSession(session);
+  // Maison : les zones en tête, le niveau au centre de l'anneau (les deux ensemble n'y tiennent pas).
+  const badgeName = isHome
+    ? entryZones(session).map((z) => getZone(z).short.toUpperCase()).join(' + ')
+    : session.name;
+  const ringTag = isGame
+    ? gameTagLabel(session)
+    : isHome
+      ? getLevel(session.homeLevel).name
+      : session.intensity || '—';
   const roundsLabel = isGame
     ? String(session.reps || 0)
     : session.totalRounds && session.completedRounds != null
@@ -115,7 +132,7 @@ function SessionDetail() {
         <View style={styles.body}>
           <Reveal index={0} style={styles.badge}>
             <View style={[styles.badgeDot, { backgroundColor: session.color }]} />
-            <Text style={[styles.badgeName, { color: session.color }]}>{session.name}</Text>
+            <Text style={[styles.badgeName, { color: session.color }]}>{badgeName}</Text>
             <Text style={styles.badgeDate}>· {dateLabel}</Text>
           </Reveal>
 
@@ -149,7 +166,7 @@ function SessionDetail() {
               <View style={styles.intensityRow}>
                 <View style={[styles.intensityBar, { backgroundColor: session.color }]} />
                 <Text style={[styles.intensityText, { color: session.color }]} numberOfLines={1}>
-                  {isGame ? gameTagLabel(session) : session.intensity || '—'}
+                  {ringTag}
                 </Text>
                 <View style={[styles.intensityBar, { backgroundColor: session.color }]} />
               </View>
@@ -157,7 +174,12 @@ function SessionDetail() {
           </View>
 
           <Reveal index={1} style={styles.statsGrid}>
-            <StatCell label={isGame ? 'RÉPÉTITIONS' : 'TOURS'} value={roundsLabel} color="#FFFFFF" />
+            {/* Maison compte en séries ; les toutes premières séances comptaient en exercices. */}
+            <StatCell
+              label={isGame ? 'RÉPÉTITIONS' : isHome ? (session.sets ? 'SÉRIES' : 'EXERCICES') : 'TOURS'}
+              value={roundsLabel}
+              color="#FFFFFF"
+            />
             <StatCell label="TRAVAIL" value={workValue} color="#1FC777" />
             <StatCell label="REPOS" value={restValue} color="#4A90FF" />
           </Reveal>
