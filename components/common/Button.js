@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
   useAnimatedStyle,
@@ -23,6 +23,7 @@ import {
   BUTTON_HEIGHT,
   BUTTON_ICON,
   BUTTON_PAD_X,
+  NARROW_SCREEN,
   TAP_SCALE,
   buttonRecipe,
 } from '../../lib/buttonTokens';
@@ -91,6 +92,9 @@ function PlainButton({
   // garde son apparence pleine — c'est une attente, pas un refus.
   const inactive = disabled || loading;
   const height = BUTTON_HEIGHT[size];
+  // Écran étroit : la marge intérieure cède avant le texte (sinon le libellé finit en points de suspension).
+  const { width: screenW } = useWindowDimensions();
+  const padX = Math.round(BUTTON_PAD_X[size] * (screenW < NARROW_SCREEN ? 0.67 : 1));
   const radius = height / 2;
   const press = useSharedValue(0);
   const [box, setBox] = useState({ w: 0, h: height });
@@ -158,7 +162,7 @@ function PlainButton({
           {
             minHeight: height,
             borderRadius: radius,
-            paddingHorizontal: BUTTON_PAD_X[size],
+            paddingHorizontal: padX,
             backgroundColor: r.backgroundColor,
             borderColor: rimColor ?? r.borderColor,
             // Le liseré de l'ambiance de saison reste visible même sur un bouton à plat.

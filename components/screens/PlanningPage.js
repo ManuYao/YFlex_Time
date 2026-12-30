@@ -1159,7 +1159,7 @@ function BlockCard({
             const detail = tagDetailText(tag);
             return (
               <View key={tag.id} style={styles.tagRow}>
-                <Text style={styles.tagRowLabel} numberOfLines={1}>
+                <Text style={styles.tagRowLabel} numberOfLines={2}>
                   {tag.label}
                 </Text>
                 {detail ? (

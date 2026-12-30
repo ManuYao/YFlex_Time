@@ -1,3 +1,5 @@
+// En premier : plafonne l'écriture agrandie du téléphone, avant que le moindre texte existe.
+import '../lib/textScale';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, View, StyleSheet } from 'react-native';
 import { Stack, router, usePathname } from 'expo-router';

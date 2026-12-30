@@ -69,15 +69,23 @@ import { useLightLevel } from '../lib/lightMode';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { formatSpan } from '../lib/formatters';
 import { SPACE } from '../lib/spacing';
+import { textScale } from '../lib/phoneFit';
 import { BOTTOM_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
 import { fonts } from '../lib/fonts';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
+import useFitLevel from '../hooks/useFitLevel';
 
 const FLAT = [HOME_PAGE, HOME_PAGE, HOME_PAGE];
 const FORMAT_TABS = FORMATS.map((f) => ({ id: f.id, label: f.name }));
 const ROW_H = 74;
+const ROW_H_TIGHT = 67;
+const PILL_H = 30;
+// « Changer les exercices » se voit sans faire défiler : hauteur utile demandée (0 = la maquette ;
+// 1 = resserrée ; 2 = la rangée est fixée en bas).
+const FIT_NEEDS = [790, 640, 0];
 const LOOP_W = 46;
+const TIGHT_NAME_SCALE = 1.05; // page resserrée : le nom de l’exercice grandit à peine
 // Les cases à côté du personnage : combien on en voit, leur écart, et le bout de la suivante.
 const PILL_SHOWN = 3;
 const PILL_GAP = 6;
@@ -99,7 +107,7 @@ export default function MaisonApercu() {
   const isReceived = !!(s || savedKey);
   const { isPremium, loaded: premiumLoaded, deny } = usePremiumGate();
   const { user } = useAuth();
-  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { width: screenW, height: screenH, fontScale } = useWindowDimensions();
   // Le format et l'ordre proposés dépendent des dernières séances (après des tournées, des séries).
   const [suggested, setSuggested] = useState(null);
   const [chosen, setChosen] = useState(null);
@@ -226,7 +234,10 @@ export default function MaisonApercu() {
   const minutes = Math.max(1, Math.round(estimateHomeSeconds(session) / 60));
   const tours = session.format === 'tours';
   const word = tours ? 'TOURS' : 'SÉRIES';
-  const titleSize = screenW < 380 ? 50 : 60;
+  const { level: fitLevel, ...fit } = useFitLevel(FIT_NEEDS);
+  const tight = fitLevel > 0;
+  const titleSize = tight ? 42 : screenW < 380 ? 50 : 60;
+  const bodyH = tight ? 100 : 124;
   const turnsLabel = `${session.turns} ${tours ? 'tours' : 'séries'}, toucher pour en ajouter`;
   const addTurn = () => {
     if (readOnly) return refuse();
@@ -295,10 +306,41 @@ export default function MaisonApercu() {
   const gaps = tours ? PILL_SHOWN * PILL_GAP + PILL_PEEK : (session.turns - 1) * pillGap;
   const pillW = Math.max(24, Math.min(42, Math.floor((textW - gaps) / shown)));
   // Au-delà de 4 exercices, les lignes se serrent.
-  const rowH = session.items.length > 4 ? 56 : ROW_H;
+  // Écriture agrandie : la ligne grandit avec les deux lignes du nom, elles ne touchent jamais la suivante.
+  const nameH = 2 * (tight ? 17 : 19) * (tight ? Math.min(TIGHT_NAME_SCALE, textScale(fontScale)) : textScale(fontScale));
+  const rowH = session.items.length > 4 ? 56 : Math.max(tight ? ROW_H_TIGHT : ROW_H, Math.ceil(nameH) + 2 + PILL_H);
   const listH = session.items.length * rowH;
   // Un exercice retiré laisse sa place : on la rend sans Premium, jusqu'au nombre proposé.
   const freeSpots = readOnly ? 0 : Math.max(0, base.length - session.items.length);
+
+  // Écran trop court : la rangée se fixe au-dessus de « C'est parti » au lieu de se cacher dessous.
+  const pinned = fitLevel > 1;
+  const changeRow = (
+    <Reveal index={3} style={[styles.change, pinned && styles.changePinned]}>
+      {isReceived && from !== 'own' ? (
+        <Button
+          variant="glass"
+          size="md"
+          icon={alreadySaved ? 'check' : 'plus'}
+          label={alreadySaved ? 'Enregistrée' : 'Enregistrer'}
+          disabled={alreadySaved}
+          haptic={haptic.medium}
+          onPress={save}
+        />
+      ) : null}
+      {readOnly ? null : (
+        <Button
+          variant="glass"
+          size="md"
+          icon={isReceived && from !== 'own' ? undefined : 'repeat'}
+          label={isReceived && from !== 'own' ? 'Modifier' : 'Changer les exercices'}
+          haptic={haptic.light}
+          onPress={() => setEditing(true)}
+        />
+      )}
+      {isReceived ? null : <ShareButton active={canShare} onPress={tapShare} />}
+    </Reveal>
+  );
 
   return (
     <GradientBackground colors={FLAT} inherit={false}>
@@ -328,9 +370,10 @@ export default function MaisonApercu() {
             <SoftScrollView
               fadingEdgeLength={SOFT_EDGE}
               style={styles.scroll}
-              contentContainerStyle={styles.content}
+              contentContainerStyle={[styles.content, tight && styles.contentTight]}
               showsVerticalScrollIndicator={false}
               overScrollMode="never"
+              {...fit}
             >
               {isReceived && received === null ? (
                 <View style={styles.unreadable}>
@@ -381,8 +424,8 @@ export default function MaisonApercu() {
                       </Text>
                     </View>
                     <View style={styles.bodies}>
-                      <BodyMap side="front" height={124} fills={fills} idle={HOME_BODY_IDLE} stroke={HOME_PAGE} />
-                      <BodyMap side="back" height={124} fills={fills} idle={HOME_BODY_IDLE} stroke={HOME_PAGE} />
+                      <BodyMap side="front" height={bodyH} fills={fills} idle={HOME_BODY_IDLE} stroke={HOME_PAGE} />
+                      <BodyMap side="back" height={bodyH} fills={fills} idle={HOME_BODY_IDLE} stroke={HOME_PAGE} />
                     </View>
                   </Reveal>
 
@@ -398,8 +441,8 @@ export default function MaisonApercu() {
                           <View key={item.id} style={[styles.row, { height: rowH }, looped && styles.rowLoop]}>
                             <Text style={[styles.rank, { color: zone.color }]}>{i + 1}</Text>
                             <ExerciseFigure id={item.id} width={72} height={rowH - 14} label="" />
-                            <View style={styles.rowText}>
-                              <Text style={styles.name} numberOfLines={rowH < ROW_H ? 1 : 2}>
+                            <View style={[styles.rowText, tight && styles.rowTextTight]}>
+                              <Text maxFontSizeMultiplier={tight ? TIGHT_NAME_SCALE : undefined} style={[styles.name, tight && styles.nameTight]} numberOfLines={rowH < ROW_H_TIGHT ? 1 : 2}>
                                 {item.name}
                               </Text>
                               <SetPills
@@ -487,7 +530,7 @@ export default function MaisonApercu() {
                         </View>
                       </PressTap>
                     ) : null}
-                    <Text style={styles.restLine}>{REST_LINE[session.format]}</Text>
+                    <Text style={[styles.restLine, tight && styles.restLineTight]}>{REST_LINE[session.format]}</Text>
                     {shared?.missing > 0 ? (
                       <Text style={styles.missing}>
                         {shared.missing} exercice{shared.missing > 1 ? 's' : ''} de cette séance n'
@@ -496,30 +539,7 @@ export default function MaisonApercu() {
                     ) : null}
                   </Reveal>
 
-                  <Reveal index={3} style={styles.change}>
-                    {isReceived && from !== 'own' ? (
-                      <Button
-                        variant="glass"
-                        size="md"
-                        icon={alreadySaved ? 'check' : 'plus'}
-                        label={alreadySaved ? 'Enregistrée' : 'Enregistrer'}
-                        disabled={alreadySaved}
-                        haptic={haptic.medium}
-                        onPress={save}
-                      />
-                    ) : null}
-                    {readOnly ? null : (
-                      <Button
-                        variant="glass"
-                        size="md"
-                        icon={isReceived && from !== 'own' ? undefined : 'repeat'}
-                        label={isReceived && from !== 'own' ? 'Modifier' : 'Changer les exercices'}
-                        haptic={haptic.light}
-                        onPress={() => setEditing(true)}
-                      />
-                    )}
-                    {isReceived ? null : <ShareButton active={canShare} onPress={tapShare} />}
-                  </Reveal>
+                  {pinned ? null : changeRow}
                 </>
               ) : null}
             </SoftScrollView>
@@ -534,6 +554,7 @@ export default function MaisonApercu() {
             </View>
 
             <View style={styles.actions}>
+              {pinned && ready ? changeRow : null}
               <Button
                 variant="solid"
                 label="C'est parti"
@@ -699,6 +720,7 @@ const styles = StyleSheet.create({
   ghost: { width: ROUND_SIZE.nav, height: ROUND_SIZE.nav },
   scroll: { flex: 1 },
   content: { flexGrow: 1, paddingBottom: SPACE.md, gap: SPACE.lg },
+  contentTight: { gap: SPACE.sm, paddingBottom: SPACE.xs },
   change: {
     flexGrow: 1,
     minHeight: 56,
@@ -709,6 +731,7 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
     paddingHorizontal: SPACE.xl,
   },
+  changePinned: { flexGrow: 0, flexWrap: 'nowrap', minHeight: 48, paddingHorizontal: 0, marginBottom: SPACE.sm },
   share: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   shareOff: { borderColor: 'rgba(255,255,255,0.05)', backgroundColor: '#151517' },
   shareOn: { borderColor: 'rgba(255,255,255,0.14)' },
@@ -743,6 +766,9 @@ const styles = StyleSheet.create({
   rank: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, width: 14, includeFontPadding: false },
   rowText: { flex: 1, minWidth: 0, gap: 4 },
   name: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 19, color: '#FFFFFF' },
+  nameTight: { fontSize: 14, lineHeight: 17 },
+  rowTextTight: { gap: 2 },
+  restLineTight: { marginTop: SPACE.xs, fontSize: 12, lineHeight: 17 },
   // La marge haute et basse garde une zone de toucher plus grande que la case, sans rien décaler.
   pillsBox: { marginVertical: -8 },
   pills: { flexDirection: 'row', paddingVertical: 8 },
