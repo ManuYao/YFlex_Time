@@ -93,6 +93,7 @@ export default function ProfileAnalytics({ stats, isPremium, onGoPremium, onLock
             </PressTap>
             <LockedList
               sessionCount={stats.sessionCount}
+              focus={stats.analysisFocus}
               tensionTotal={stats.tension.totalSeconds > 0 ? `${stats.tension.totalLabel} au total` : null}
             />
             <View style={styles.teaserCta}>
@@ -122,10 +123,16 @@ const LOCKED_ITEMS = [
   { icon: 'clock', title: 'Temps sous tension', caption: 'Ton effort réel, repos exclus' },
   { icon: 'sessions', title: 'Répartition des formats', caption: 'Ce que tu fais vraiment le plus' },
   { icon: 'calendar', title: 'Comparatif mensuel', caption: 'Tu progresses ? Mois contre mois' },
-  { icon: 'play', title: 'Analyse de tes jeux', caption: 'Parties, records et progression' },
 ];
 
-function LockedList({ sessionCount, tensionTotal = null }) {
+// La dernière ligne suit ce que la personne fait le plus (lib/analysisTeaserShape.js).
+const FOCUS_ITEMS = {
+  home: { icon: 'home', title: 'Analyse de tes exercices maison', caption: 'Les zones du corps que tu travailles' },
+  game: { icon: 'play', title: 'Analyse de tes jeux', caption: 'Parties, records et progression' },
+  mix: { icon: 'mix', title: 'Analyse de tes MIX', caption: 'Les muscles que tu travailles' },
+};
+
+function LockedList({ sessionCount, tensionTotal = null, focus = 'home' }) {
   const n = sessionCount || 0;
   const lead =
     n > 0
@@ -134,7 +141,7 @@ function LockedList({ sessionCount, tensionTotal = null }) {
   return (
     <View style={styles.lockedWrap}>
       <Text style={styles.lockedLead}>{lead}</Text>
-      {LOCKED_ITEMS.map((item) => {
+      {[...LOCKED_ITEMS, FOCUS_ITEMS[focus] || FOCUS_ITEMS.home].map((item) => {
         // Avant-goût gratuit : le total global du temps sous tension (le détail
         // par mois, semaine et format reste sous verrou).
         const teaser = item.icon === 'clock' && tensionTotal ? tensionTotal : null;
@@ -145,7 +152,7 @@ function LockedList({ sessionCount, tensionTotal = null }) {
             <AppIcon name={item.icon} size={14} color={GOLD} />
           </View>
           <View style={styles.lockedText}>
-            <Text style={styles.lockedTitle} numberOfLines={1}>
+            <Text style={styles.lockedTitle} numberOfLines={2}>
               {item.title}
             </Text>
             <Text style={styles.lockedCaption} numberOfLines={1}>
