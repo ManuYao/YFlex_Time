@@ -16,6 +16,7 @@ import { PILL_DOT_SIZE, isPillHiddenRoute } from '../../lib/carriedBlockShape';
 import { loadHomeBubble, saveHomeBubble, useHomeBubbleBlocked } from '../../lib/homeBubble';
 import {
   BUBBLE_DEFAULT,
+  BUBBLE_INTRO,
   BUBBLE_SIZE,
   DIM_MS,
   DRAG_SLOP,
@@ -85,7 +86,9 @@ export default function HomeBubble() {
     !launching &&
     !isBubbleHiddenRoute(pathname);
 
-  const place = saved?.place ?? BUBBLE_DEFAULT;
+  // Pendant sa présentation elle est en haut ; ensuite à la place gardée.
+  const isNew = saved?.seen === false;
+  const place = isNew || card === 'intro' ? BUBBLE_INTRO : saved?.place ?? BUBBLE_DEFAULT;
   const bounds = useMemo(
     () =>
       box
@@ -135,7 +138,6 @@ export default function HomeBubble() {
   }, [visible, pathname, appear]);
 
   // Première apparition : elle se présente, avec le choix de la couper tout de suite.
-  const isNew = saved?.seen === false;
   useEffect(() => {
     if (!visible || !isNew) return undefined;
     const t = setTimeout(() => {
@@ -190,7 +192,7 @@ export default function HomeBubble() {
       settleRef.current = true;
       haptic.light();
       setSaved((s) => {
-        const next = { ...s, place: target };
+        const next = { ...s, place: target, seen: true };
         saveHomeBubble(next);
         return next;
       });
@@ -297,7 +299,16 @@ export default function HomeBubble() {
                       label="Désactiver"
                       onPress={() => update('homeBubble', false)}
                     />
-                    <Button variant="solid" size="sm" tone="light" label="Garder" onPress={() => setCard(null)} />
+                    <Button
+                      variant="solid"
+                      size="sm"
+                      tone="light"
+                      label="Garder"
+                      onPress={() => {
+                        settleRef.current = true;
+                        setCard(null);
+                      }}
+                    />
                   </>
                 ) : (
                   <>
