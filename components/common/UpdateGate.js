@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { usePathname } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import UpdateSheet from './UpdateSheet';
 import { useOtaUpdate } from '../../hooks/useOtaUpdate';
@@ -34,14 +35,23 @@ const HIDDEN_ROUTES = new Set(['/', '/index', '/onboarding', '/tutorial', '/seas
  * réapparaît plus pour cette version. Purgé au reset complet des Paramètres.
  */
 export default function UpdateGate() {
-  const { pending, updateId, runningUpdateId, restart } = useOtaUpdate();
+  const { pending, updateId, runningUpdateId, embeddedVersion, restart } = useOtaUpdate();
   const pathname = usePathname();
   const { height } = useWindowDimensions();
   // { id, mode } de la feuille affichée, ou null.
   const [sheet, setSheet] = useState(null);
 
-  const candidate = resolveUpdateCandidate({ pending, updateId, runningUpdateId });
+  const candidate = resolveUpdateCandidate({ pending, updateId, runningUpdateId, embeddedVersion });
   const candidateId = candidate?.id;
+
+  // Premier lancement de quelqu'un qui découvre l'app : rien n'est « nouveau »
+  // pour lui. Lu au montage, avant que l'onboarding ne pose son repère.
+  useEffect(() => {
+    if (!embeddedVersion) return;
+    AsyncStorage.getItem('flexTimer_onboarded')
+      .then((onboarded) => (onboarded ? null : markUpdatePopupSeen(embeddedVersion, 'apk')))
+      .catch(() => {});
+  }, [embeddedVersion]);
 
   useEffect(() => {
     // Rien à montrer : le signal se lève tout de suite, `app/home.js` n'a
@@ -85,7 +95,7 @@ export default function UpdateGate() {
   return (
     <UpdateSheet
       screenH={height}
-      mode={sheet.mode}
+      mode={sheet.mode === 'pending' ? 'pending' : 'info'}
       onRestart={() => {
         markUpdatePopupSeen(sheet.id, sheet.mode);
         markUpdateGateSettled();
