@@ -13,7 +13,7 @@ import { useCarriedBlock } from '../../hooks/useCarriedBlock';
 import { refreshCarried } from '../../lib/carriedBlock';
 import { haptic } from '../../hooks/useHaptic';
 import { loadPillPlace, setPillPlace, setPillSpot, usePillPlace } from '../../lib/pillPlace';
-import { BUBBLE_SIZE, DRAG_SLOP, bubbleBounds, bubblePoint, snapBubble } from '../../lib/homeBubbleShape';
+import { BUBBLE_SIZE, DRAG_SLOP, bubbleBottomRoom, bubbleBounds, bubblePoint, freshPlace, snapBubble } from '../../lib/homeBubbleShape';
 import { getHomePillGap, pillBottomInGap, subscribeHomePillGap } from '../../lib/homePillAnchor';
 import {
   DOT_DIM_MS,
@@ -136,7 +136,10 @@ export default function CarriedBlockPill() {
 
   // ── Déplacement au doigt (partout sauf l'accueil et la séance) ──
   const movable = !isPillRaisedRoute(pathname);
-  const { place } = usePillPlace();
+  const { place: chosen } = usePillPlace();
+  const place = freshPlace(chosen, chosen?.at, Date.now());
+  // Dans Maison il n'y a pas de place sous la bulle : à gauche, au-dessus du gros bouton du bas.
+  const atHouse = String(pathname || '').startsWith('/maison');
   useEffect(loadPillPlace, []);
   const [box, setBox] = useState(null);
   const onLayout = (e) => {
@@ -149,10 +152,14 @@ export default function CarriedBlockPill() {
   );
   const point = useMemo(() => {
     if (!bounds) return null;
+    if (!place && atHouse) {
+      const low = bubbleBounds({ ...box, top: insets.top, bottom: insets.bottom, room: bubbleBottomRoom(pathname), size: PILL_DOT_SIZE });
+      return { x: SIDE, y: low.maxY };
+    }
     // Sous la bulle « accueil » (haut à droite), même centre qu'elle.
     if (!place) return { x: box.width - SIDE - PILL_DOT_SIZE, y: Math.min(bounds.maxY, bounds.minY + BUBBLE_SIZE + 12) };
     return bubblePoint(place, bounds);
-  }, [bounds, box, place]);
+  }, [bounds, box, place, atHouse, pathname, insets.top, insets.bottom]);
 
   const x = useSharedValue(0);
   const y = useSharedValue(0);
@@ -188,7 +195,7 @@ export default function CarriedBlockPill() {
       if (!b || !p) return;
       settleRef.current = true;
       haptic.light();
-      setPillPlace(snapBubble(p.x + g.dx, p.y + g.dy, b));
+      setPillPlace({ ...snapBubble(p.x + g.dx, p.y + g.dy, b), at: Date.now() });
     };
     return PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) =>

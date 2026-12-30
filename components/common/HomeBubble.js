@@ -26,6 +26,7 @@ import {
   bubbleBottomRoom,
   bubbleBounds,
   bubblePoint,
+  freshPlace,
   isBubbleHiddenRoute,
   snapBubble,
   snoozeLeft,
@@ -112,7 +113,7 @@ export default function HomeBubble() {
     !isBubbleHiddenRoute(pathname);
 
   const isNew = saved?.seen === false;
-  const place = saved?.place ?? BUBBLE_DEFAULT;
+  const place = freshPlace(saved?.place, saved?.at, Date.now()) ?? BUBBLE_DEFAULT;
   const bounds = useMemo(
     () =>
       box
@@ -210,7 +211,7 @@ export default function HomeBubble() {
       settleRef.current = true;
       haptic.light();
       setSaved((s) => {
-        const next = { ...s, place: target, seen: true };
+        const next = { ...s, place: target, at: Date.now(), seen: true };
         saveHomeBubble(next);
         return next;
       });
