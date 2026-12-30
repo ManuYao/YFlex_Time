@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
   skeletonLayer: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
   skeleton: { paddingHorizontal: 20 },
   skeletonTabs: { marginTop: 24 },
-  skeletonCards: { marginTop: 32 },
+  skeletonCards: { marginTop: 16 },
   skeletonGap: { marginTop: 32 },
   empty: {
     fontFamily: fonts.sansSemibold,

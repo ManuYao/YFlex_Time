@@ -8,7 +8,7 @@ import AnalysisTop from './AnalysisTop';
 import { BodyChapter, FormatsChapter, GamesChapter, RhythmChapter, TimeChapter } from './AnalysisChapters';
 import ProfileTabs from './ProfileTabs';
 import useTabSwap from '../../hooks/useTabSwap';
-import { GAP_STACK } from '../../lib/spacing';
+import { GAP_STACK, SPACE } from '../../lib/spacing';
 import { CARD } from '../../lib/analysisLook';
 import { needsRest } from '../../lib/restSignal';
 
@@ -109,7 +109,8 @@ export default function AnalysisBody({ stats, gameStats, sessions, timers, initi
 }
 
 const styles = StyleSheet.create({
-  tabs: { marginTop: GAP_STACK },
+  // La grande rangée de puces n'a pas de marge sous elle : sans celle-ci, le squelette d'un changement s'y collait.
+  tabs: { marginTop: GAP_STACK, marginBottom: SPACE.lg },
   noTabs: { height: GAP_STACK },
   skeletonGap: { marginTop: CARD.gap },
   // Le squelette d'un changement se pose par-dessus la zone, sans la déplacer.
