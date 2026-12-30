@@ -331,7 +331,7 @@ export default function Settings() {
         'flexTimer_hubTips',
         // Ancien réglage de test du verrou d'orientation (retiré le 25/11/2026) : purge d'une valeur restée.
         'flexTimer_orientationTest',
-        // Galerie des composants (app/components-preview.js, outil de test) : validations et remarques.
+        // Ancienne galerie des composants (retirée le 30/12/2026) : purge d'une valeur restée.
         'flexTimer_componentGallery',
         // Tutoriel du MIX (lib/mixTutorial.js) : redevient à montrer.
         'flexTimer_mixTutorialSeen',
@@ -768,13 +768,6 @@ export default function Settings() {
               sub="Ce que l'app peut te demander, et pourquoi"
               onPress={() => {
                 router.push('/permissions');
-              }}
-            />
-            <LinkRow
-              label="Composants (test)"
-              sub="Touche chaque composant du nouveau look et valide-le"
-              onPress={() => {
-                router.push('/components-preview');
               }}
             />
             <LinkRow

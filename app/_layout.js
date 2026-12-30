@@ -233,7 +233,6 @@ export default function RootLayout() {
                   <Stack.Screen name="trophy-category" options={{ animation: 'fade' }} />
                   <Stack.Screen name="login" options={{ animation: 'fade' }} />
                   <Stack.Screen name="settings" options={{ animation: 'fade' }} />
-                  <Stack.Screen name="components-preview" options={{ animation: 'fade' }} />
                   <Stack.Screen name="terms" options={{ animation: 'fade' }} />
                   <Stack.Screen name="privacy" options={{ animation: 'fade' }} />
                   <Stack.Screen name="update-history" options={{ animation: 'fade' }} />
