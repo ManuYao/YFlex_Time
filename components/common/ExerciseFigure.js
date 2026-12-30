@@ -93,15 +93,15 @@ const FRAMES = {
   'touche-talons': [0.06, 0.94, 0.23, 0.77],
   'v-tenu': [0.06, 0.94, 0.12, 0.88],
   'etir-chat': [0.06, 0.94, 0.22, 0.78],
-  'etir-cou': [0.39, 0.69, 0.1, 0.94],
-  'etir-epaule': [0.19, 0.6, 0.06, 0.94],
-  'etir-triceps': [0.35, 0.6, 0.08, 0.94],
-  'etir-lateral': [0.39, 0.73, 0.14, 0.94],
-  'etir-quadriceps': [0.29, 0.63, 0.06, 0.93],
-  'etir-ischios': [0.32, 0.72, 0.4, 0.94],
-  'etir-enfant': [0.13, 0.94, 0.4, 0.73],
+  'etir-cou': [0.3, 0.7, 0.06, 0.94],
+  'etir-epaule': [0.27, 0.73, 0.06, 0.94],
+  'etir-triceps': [0.18, 0.83, 0.06, 0.94],
+  'etir-lateral': [0.26, 0.74, 0.06, 0.94],
+  'etir-quadriceps': [0.28, 0.72, 0.06, 0.94],
+  'etir-ischios': [0.28, 0.72, 0.06, 0.94],
+  'etir-enfant': [0.06, 0.94, 0.27, 0.73],
   'etir-cobra': [0.06, 0.94, 0.2, 0.8],
-  'etir-fente': [0.13, 0.87, 0.11, 0.94],
+  'etir-fente': [0.13, 0.87, 0.06, 0.94],
 };
 const FULL_FRAME = [0, 1, 0, 1];
 // Souffle autour du personnage (fraction de l'image). Plus haut et bas : l'ombre au sol dépasse sous
@@ -276,6 +276,15 @@ const PEAKS = {
   'touche-talons': require('../../assets/maison/fort/touche-talons.webp'),
   'v-tenu': require('../../assets/maison/fort/v-tenu.webp'),
   'etir-chat': require('../../assets/maison/etirements/etir-chat-fort.webp'),
+  'etir-cou': require('../../assets/maison/etirements/etir-cou-fort.webp'),
+  'etir-epaule': require('../../assets/maison/etirements/etir-epaule-fort.webp'),
+  'etir-triceps': require('../../assets/maison/etirements/etir-triceps-fort.webp'),
+  'etir-lateral': require('../../assets/maison/etirements/etir-lateral-fort.webp'),
+  'etir-quadriceps': require('../../assets/maison/etirements/etir-quadriceps-fort.webp'),
+  'etir-ischios': require('../../assets/maison/etirements/etir-ischios-fort.webp'),
+  'etir-enfant': require('../../assets/maison/etirements/etir-enfant-fort.webp'),
+  'etir-cobra': require('../../assets/maison/etirements/etir-cobra-fort.webp'),
+  'etir-fente': require('../../assets/maison/etirements/etir-fente-fort.webp'),
 };
 
 const VIDEOS = {
@@ -347,6 +356,15 @@ const VIDEOS = {
   'touche-talons': require('../../assets/maison/video/touche-talons.mp4'),
   'v-tenu': require('../../assets/maison/video/v-tenu.mp4'),
   'etir-chat': require('../../assets/maison/etirements/etir-chat.mp4'),
+  'etir-cou': require('../../assets/maison/etirements/etir-cou.mp4'),
+  'etir-epaule': require('../../assets/maison/etirements/etir-epaule.mp4'),
+  'etir-triceps': require('../../assets/maison/etirements/etir-triceps.mp4'),
+  'etir-lateral': require('../../assets/maison/etirements/etir-lateral.mp4'),
+  'etir-quadriceps': require('../../assets/maison/etirements/etir-quadriceps.mp4'),
+  'etir-ischios': require('../../assets/maison/etirements/etir-ischios.mp4'),
+  'etir-enfant': require('../../assets/maison/etirements/etir-enfant.mp4'),
+  'etir-cobra': require('../../assets/maison/etirements/etir-cobra.mp4'),
+  'etir-fente': require('../../assets/maison/etirements/etir-fente.mp4'),
 };
 
 const downloaded = (id) => EXERCISES[id]?.media;
