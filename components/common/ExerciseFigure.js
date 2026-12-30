@@ -100,13 +100,13 @@ const FRAMES = {
   'etir-cou-bas': [0.22, 0.77, 0.06, 0.86],
   'etir-cou-cercle': [0.21, 0.8, 0.06, 0.86],
   'etir-epaule': [0.19, 0.81, 0.06, 0.94],
-  'etir-triceps': [0.18, 0.83, 0.06, 0.94],
+  'etir-triceps': [0.1, 0.9, 0.06, 0.94],
   'etir-lateral': [0.25, 0.75, 0.06, 0.94],
-  'etir-quadriceps': [0.28, 0.72, 0.06, 0.94],
+  'etir-quadriceps': [0.15, 0.85, 0.06, 0.94],
   'etir-ischios': [0.28, 0.72, 0.06, 0.94],
   'etir-enfant': [0.06, 0.94, 0.27, 0.73],
   'etir-cobra': [0.06, 0.94, 0.2, 0.8],
-  'etir-fente': [0.13, 0.87, 0.06, 0.94],
+  'etir-fente': [0.08, 0.92, 0.06, 0.94],
 };
 const FULL_FRAME = [0, 1, 0, 1];
 // Souffle autour du personnage (fraction de l'image). Plus haut et bas : l'ombre au sol dépasse sous
