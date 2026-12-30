@@ -406,90 +406,92 @@ export default function ExerciseLibrarySheet({
                   <BodyMap side="back" height={bodyH} selected={lit} onToggle={openGroup} />
                 </View>
 
-                <SoftScrollView
-                  // Un autre groupe repart du haut de sa liste.
-                  key={categoryId}
-                  fadingEdgeLength={SOFT_EDGE_SHEET}
-                  style={styles.list}
-                  contentContainerStyle={styles.listContent}
-                  showsVerticalScrollIndicator={false}
-                  // Liste verticale dans le ScrollView de la feuille (keyboardAware) :
-                  // sans ça, Android ne la fait plus défiler.
-                  nestedScrollEnabled
-                >
-                  <Text style={[styles.groupTitle, { color: category.text }]}>
+                <View style={styles.listColumn}>
+                  {/* Hors du défilement : le nom du groupe reste visible. */}
+                  <Text style={[styles.groupTitle, { color: category.text }]} numberOfLines={2}>
                     {GROUP_TITLES[category.id] ?? category.label}
                   </Text>
-
-                  {exercises.map((ex, i) => {
-                    const entry = { label: ex.label, category: categoryId };
-                    const on = picked.some((p) => samePick(p, entry));
-                    const letter = letterOf(ex.label);
-                    const newLetter = i === 0 || letter !== letterOf(exercises[i - 1].label);
-                    return (
-                      <Fragment key={ex.label}>
-                        {newLetter && (
-                          <View style={styles.letterRow} accessibilityRole="header">
-                            <Text style={[styles.letter, { color: category.text }]}>{letter}</Text>
-                            {/* Le trait s'efface vers la droite : jamais de bord net. */}
-                            <LinearGradient
-                              colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
-                              start={{ x: 0, y: 0 }}
-                              end={{ x: 1, y: 0 }}
-                              style={styles.letterLine}
-                            />
-                          </View>
-                        )}
-                        <PressTap
-                          onPress={() => togglePick(entry)}
-                          // Seuls les exercices créés se retirent ainsi.
-                          onLongPress={ex.custom ? () => confirmDeleteExercise(ex.label) : undefined}
-                          tapScale={0.97}
-                          accessibilityRole="checkbox"
-                          accessibilityState={{ checked: on }}
-                          style={styles.row}
-                        >
-                          <Text style={[styles.rowText, on && { color: category.text }]}>{ex.label}</Text>
-                          {on && (
-                            <View style={[styles.rowCheck, { backgroundColor: category.color }]}>
-                              <Check size={13} />
+                  <SoftScrollView
+                    // Un autre groupe repart du haut de sa liste.
+                    key={categoryId}
+                    fadingEdgeLength={SOFT_EDGE_SHEET}
+                    style={styles.list}
+                    contentContainerStyle={styles.listContent}
+                    showsVerticalScrollIndicator={false}
+                    // Liste verticale dans le ScrollView de la feuille (keyboardAware) :
+                    // sans ça, Android ne la fait plus défiler.
+                    nestedScrollEnabled
+                  >
+                    {exercises.map((ex, i) => {
+                      const entry = { label: ex.label, category: categoryId };
+                      const on = picked.some((p) => samePick(p, entry));
+                      const letter = letterOf(ex.label);
+                      const newLetter = i === 0 || letter !== letterOf(exercises[i - 1].label);
+                      return (
+                        <Fragment key={ex.label}>
+                          {newLetter && (
+                            <View style={styles.letterRow} accessibilityRole="header">
+                              <Text style={[styles.letter, { color: category.text }]}>{letter}</Text>
+                              {/* Le trait s'efface vers la droite : jamais de bord net. */}
+                              <LinearGradient
+                                colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                                style={styles.letterLine}
+                              />
                             </View>
                           )}
-                        </PressTap>
-                      </Fragment>
-                    );
-                  })}
+                          <PressTap
+                            onPress={() => togglePick(entry)}
+                            // Seuls les exercices créés se retirent ainsi.
+                            onLongPress={ex.custom ? () => confirmDeleteExercise(ex.label) : undefined}
+                            tapScale={0.97}
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: on }}
+                            style={styles.row}
+                          >
+                            <Text style={[styles.rowText, on && { color: category.text }]}>{ex.label}</Text>
+                            {on && (
+                              <View style={[styles.rowCheck, { backgroundColor: category.color }]}>
+                                <Check size={13} />
+                              </View>
+                            )}
+                          </PressTap>
+                        </Fragment>
+                      );
+                    })}
 
-                  <PressTap
-                    onPress={() => {
-                      setCustomName('');
-                      setView('exercise');
-                    }}
-                    tapScale={0.97}
-                    style={styles.createRow}
-                  >
-                    <AppIcon name="plus" size={16} color="#FFFFFF" />
-                    <Text style={styles.createRowText}>Créer un exercice</Text>
-                  </PressTap>
-
-                  {canFilter && hiddenCount > 0 && (
-                    <PressTap onPress={() => setShowAll((v) => !v)} tapScale={0.97} style={styles.moreRow}>
-                      <Text style={styles.moreText}>
-                        {showAll
-                          ? 'Revenir à mon profil'
-                          : `Voir ${hiddenCount} autre${hiddenCount > 1 ? 's' : ''} exercice${hiddenCount > 1 ? 's' : ''}`}
-                      </Text>
+                    <PressTap
+                      onPress={() => {
+                        setCustomName('');
+                        setView('exercise');
+                      }}
+                      tapScale={0.97}
+                      style={styles.createRow}
+                    >
+                      <AppIcon name="plus" size={16} color="#FFFFFF" />
+                      <Text style={styles.createRowText}>Créer un exercice</Text>
                     </PressTap>
-                  )}
 
-                  {(customInCategory.length > 0 || isCustomCategory(categoryId)) && (
-                    <Text style={styles.hint}>
-                      {isCustomCategory(categoryId)
-                        ? 'Appui long sur le groupe (en bas) pour le modifier.'
-                        : 'Appui long sur un exercice créé pour le retirer.'}
-                    </Text>
-                  )}
-                </SoftScrollView>
+                    {canFilter && hiddenCount > 0 && (
+                      <PressTap onPress={() => setShowAll((v) => !v)} tapScale={0.97} style={styles.moreRow}>
+                        <Text style={styles.moreText}>
+                          {showAll
+                            ? 'Revenir à mon profil'
+                            : `Voir ${hiddenCount} autre${hiddenCount > 1 ? 's' : ''} exercice${hiddenCount > 1 ? 's' : ''}`}
+                        </Text>
+                      </PressTap>
+                    )}
+
+                    {(customInCategory.length > 0 || isCustomCategory(categoryId)) && (
+                      <Text style={styles.hint}>
+                        {isCustomCategory(categoryId)
+                          ? 'Appui long sur le groupe (en bas) pour le modifier.'
+                          : 'Appui long sur un exercice créé pour le retirer.'}
+                      </Text>
+                    )}
+                  </SoftScrollView>
+                </View>
               </View>
 
               <ScrollView
@@ -602,6 +604,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACE.sm,
   },
+  listColumn: {
+    flex: 1,
+  },
   list: {
     flex: 1,
   },
@@ -611,7 +616,7 @@ const styles = StyleSheet.create({
   groupTitle: {
     fontFamily: fonts.sansExtraBold,
     fontSize: 20,
-    marginBottom: SPACE.sm,
+    paddingTop: SPACE.sm,
   },
   letterRow: {
     flexDirection: 'row',
