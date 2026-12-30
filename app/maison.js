@@ -200,9 +200,23 @@ export default function Maison() {
             <Text style={[styles.hint, alert && styles.hintAlert]}>{zonesMessage(zones, note)}</Text>
           </View>
 
-          <Reveal index={1} style={[styles.side, styles.levelBlock]}>
+          <Reveal index={1} style={styles.levelBlock}>
             <Text style={styles.levelTitle}>Ton niveau</Text>
-            <ProfileTabs big value={level} onChange={setLevel} tabs={LEVEL_TABS} rowStyle={styles.levelRow} />
+            {/* Les étirements ne sont pas une zone du corps : leur bouton est ici, avant les niveaux. */}
+            <View style={styles.levelLine}>
+              <PressTap
+                onPress={() => router.push('/maison-etirements')}
+                onHapticIn={haptic.light}
+                tapScale={0.96}
+                hitSlop={{ top: 4, bottom: 4 }}
+                accessibilityRole="button"
+                accessibilityLabel="Étirements"
+                style={styles.stretch}
+              >
+                <Text style={styles.stretchText}>Étirements</Text>
+              </PressTap>
+              <ProfileTabs big tight value={level} onChange={setLevel} tabs={LEVEL_TABS} rowStyle={styles.levelRow} />
+            </View>
           </Reveal>
         </SoftScrollView>
 
@@ -268,8 +282,19 @@ const styles = StyleSheet.create({
   plus: { color: '#9C9CA6' },
   hint: { fontFamily: fonts.sansSemibold, fontSize: 14, lineHeight: 20, color: '#B4B4BE', textAlign: 'center', marginTop: 2 },
   hintAlert: { color: '#FFB347' },
-  levelBlock: { marginTop: SPACE.md, gap: SPACE.md },
+  levelBlock: { marginTop: SPACE.md, gap: SPACE.md, paddingHorizontal: SPACE.lg },
   levelTitle: { fontFamily: fonts.sansExtraBold, fontSize: 15, color: '#FFFFFF' },
-  levelRow: { flexWrap: 'wrap', marginBottom: 0 },
+  levelLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  levelRow: { flexWrap: 'wrap', marginBottom: 0, gap: 6 },
+  stretch: {
+    height: 36,
+    borderRadius: 18,
+    paddingHorizontal: 10,
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: 'rgba(79,208,138,0.55)',
+    backgroundColor: 'rgba(79,208,138,0.12)',
+  },
+  stretchText: { fontFamily: fonts.sansExtraBold, fontSize: 13, color: '#7CE3AA' },
   actions: { paddingHorizontal: SIDE_GAP, paddingTop: SPACE.sm, paddingBottom: BOTTOM_GAP },
 });

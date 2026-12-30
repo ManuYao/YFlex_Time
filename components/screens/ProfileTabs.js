@@ -37,7 +37,7 @@ const BIG_LABEL_OFF = 'rgba(255,255,255,0.8)';
 const BIG_LABEL_ON = '#0A0A0A';
 
 // Libellé d'une rubrique : il s'éclaircit pendant que la pastille translucide arrive.
-function TabLabel({ label, active, still, compact = false, big = false }) {
+function TabLabel({ label, active, still, compact = false, big = false, tight = false }) {
   const on = useSharedValue(active ? 1 : 0);
   useEffect(() => {
     on.value = still ? (active ? 1 : 0) : withTiming(active ? 1 : 0, LABEL_FADE);
@@ -46,7 +46,7 @@ function TabLabel({ label, active, still, compact = false, big = false }) {
   const onColor = big ? BIG_LABEL_ON : LABEL_ON;
   const anim = useAnimatedStyle(() => ({ color: interpolateColor(on.value, [0, 1], [off, onColor]) }));
   return (
-    <Animated.Text style={[styles.label, compact && styles.labelCompact, big && styles.labelBig, anim]} numberOfLines={1}>
+    <Animated.Text style={[styles.label, compact && styles.labelCompact, big && styles.labelBig, tight && styles.labelTight, anim]} numberOfLines={1}>
       {label}
     </Animated.Text>
   );
@@ -55,7 +55,7 @@ function TabLabel({ label, active, still, compact = false, big = false }) {
 // Style « Ta couleur » (08/12/2026) : des pastilles séparées en verre léger ; une pastille
 // blanche GLISSE sous la rubrique ouverte (texte noir). Position et largeur mesurées sur les
 // vraies pastilles, animées sur le fil d'interface.
-export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE_TABS, compact = false, rowStyle, solid = false, big = false }) {
+export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE_TABS, compact = false, rowStyle, solid = false, big = false, tight = false }) {
   const still = useProfileStill();
   const layouts = useRef({});
   const x = useSharedValue(0);
@@ -108,9 +108,9 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
               accessibilityLabel={tab.label}
-              style={[styles.tab, compact && styles.tabCompact, big && styles.tabBig, solid && (active ? styles.tabSolidOn : styles.tabSolid)]}
+              style={[styles.tab, compact && styles.tabCompact, big && styles.tabBig, tight && styles.tabTight, solid && (active ? styles.tabSolidOn : styles.tabSolid)]}
             >
-              <TabLabel label={tab.label} active={active} still={still} compact={compact} big={big} />
+              <TabLabel label={tab.label} active={active} still={still} compact={compact} big={big} tight={tight} />
               {tab.id === 'community' && badge > 0 && <View style={styles.dot} />}
             </PressTap>
           </View>
@@ -172,5 +172,8 @@ const styles = StyleSheet.create({
   indicatorBig: { height: 36, borderRadius: 18, backgroundColor: '#FFFFFF', boxShadow: 'none' },
   tabBig: { height: 36, borderRadius: 18, paddingHorizontal: 17, backgroundColor: 'rgba(255,255,255,0.07)' },
   labelBig: { fontSize: 14 },
+  // Serrée : la rangée « Ton niveau » de Maison, qui porte aussi le bouton « Étirements ».
+  tabTight: { paddingHorizontal: 9 },
+  labelTight: { fontSize: 13 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF4F64' },
 });

@@ -33,6 +33,7 @@ import {
 const HIDDEN_ROUTES = new Set([
   '/', '/index', '/onboarding', '/tutorial', '/season-recap', '/countdown', '/running', '/trophies', '/trophy-category',
   '/maison-seance',
+  '/maison-etirement-seance',
 ]);
 const SHOW_DELAY_MS = 450;
 const AUTO_HIDE_MS = 7000;

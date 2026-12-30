@@ -312,6 +312,7 @@ export default function MaisonApercu() {
             onChange={pickSlots}
             onClose={closePicker}
             onDeny={() => deny('home.addExercise')}
+            onStretch={() => router.push('/maison-etirements')}
           />
         ) : (
           <>
