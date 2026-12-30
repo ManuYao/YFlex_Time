@@ -30,7 +30,7 @@ const STEP_MS = STRETCH_SECONDS * 1000;
 const RING_OFF = 'rgba(255,255,255,0.16)';
 
 /**
- * La séance d'étirements : 30 secondes par position (et par côté), l'une après l'autre.
+ * La séance d'étirements : 30 secondes par étirement, l'un après l'autre.
  * Rien n'est enregistré dans l'historique. L'horloge compte avec Date.now().
  */
 export default function MaisonEtirementSeance() {
@@ -87,9 +87,7 @@ export default function MaisonEtirementSeance() {
       playGo();
       haptic.medium();
     }
-    // Passer : tout l'étirement saute, les deux côtés compris. L'horloge, elle, fait l'autre côté.
-    let to = index + 1;
-    if (!auto) while (to < steps.length && steps[to].id === steps[index].id) to += 1;
+    const to = index + 1;
     if (to >= steps.length) {
       endSpoken.current = true;
       tell(steps.length);
@@ -174,8 +172,7 @@ export default function MaisonEtirementSeance() {
   const step = steps[index];
   const item = STRETCHES[step.id];
   const left = secondsLeft(STEP_MS, ms);
-  const sideWord = item.sides ? (step.side === 1 ? '2e côté' : '1er côté') : 'secondes';
-  const last = !steps.slice(index + 1).some((s) => s.id !== step.id);
+  const last = index === steps.length - 1;
 
   return (
     <GradientBackground colors={FLAT} inherit={false}>
@@ -194,25 +191,22 @@ export default function MaisonEtirementSeance() {
         </Text>
 
         <View style={styles.area} onLayout={(e) => setArea(Math.floor(e.nativeEvent.layout.height))}>
-          {/* Deuxième côté : le même personnage, en miroir. */}
-          <View style={step.side === 1 ? styles.mirror : null}>
-            <ExerciseFigure
-              key={step.id}
-              id={step.id}
-              width={screenW}
-              height={area}
-              playing={!paused}
-              restartKey={index}
-              label={item.name}
-            />
-          </View>
+          <ExerciseFigure
+            key={step.id}
+            id={step.id}
+            width={screenW}
+            height={area}
+            playing={!paused}
+            restartKey={index}
+            label={item.name}
+          />
         </View>
 
         <View style={[styles.ringWrap, { width: ring, height: ring }]}>
           <TickRing progress={Math.max(0, Math.min(1, left / STRETCH_SECONDS))} size={ring} colorActive={item.color} colorInactive={RING_OFF} />
           <View style={styles.ringCenter} pointerEvents="none">
             <Text style={[styles.ringBig, { fontSize: bigSize, lineHeight: Math.round(bigSize * 1.18) }]}>{left}</Text>
-            <Text style={styles.ringSub}>{paused ? 'en pause' : sideWord}</Text>
+            <Text style={styles.ringSub}>{paused ? 'en pause' : 'secondes'}</Text>
           </View>
         </View>
 
@@ -254,7 +248,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACE.xl,
   },
   area: { flex: 1, alignItems: 'center', justifyContent: 'center', marginVertical: SPACE.sm },
-  mirror: { transform: [{ scaleX: -1 }] },
   ringWrap: { alignSelf: 'center' },
   ringCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   ringBig: { fontFamily: fonts.display, color: '#FFFFFF', includeFontPadding: false },
