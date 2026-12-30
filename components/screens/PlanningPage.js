@@ -893,11 +893,15 @@ function PlanningContent({
           highlightCategories={findBlock(sheet.blockId)?.groups ?? []}
           onClose={closeLibrarySheet}
           onReturn={returnTo(sheet.back)}
-          onPick={(exercise) => {
+          onPick={(picks) => {
             const blockId = sheet.blockId;
+            // Un seul exercice : sa fiche s'ouvre. Plusieurs : on revient à ce qui était ouvert avant.
+            if (picks.length > 1 && sheet.back) returnRef.current = sheet.back;
             pendingDetailRef.current = (async () => {
-              const next = await addTag(planning, dayKey, blockId, exercise);
+              let next = planning;
+              for (const exercise of picks) next = await addTag(next, dayKey, blockId, exercise);
               setPlanning(next);
+              if (picks.length !== 1) return null;
               const block = (next[dayKey]?.blocks || []).find((b) => b.id === blockId);
               const created = block?.tags?.[block.tags.length - 1];
               return created ? { type: 'detail', blockId, tagId: created.id } : null;

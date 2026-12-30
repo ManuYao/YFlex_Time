@@ -618,8 +618,8 @@ export default function CarriedBlockSheet({ screenH, carried, onClose }) {
         preferredCategory={list[list.length - 1]?.category ?? null}
         highlightCategories={[]}
         onClose={() => setLibrary(false)}
-        onPick={async (exercise) => {
-          await addCarriedTag(exercise.label, exercise.category);
+        onPick={async (picks) => {
+          for (const exercise of picks) await addCarriedTag(exercise.label, exercise.category);
           await reloadTags();
         }}
       />
