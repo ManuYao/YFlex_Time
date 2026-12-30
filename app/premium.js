@@ -108,7 +108,7 @@ export default function Premium() {
               <RevealBox index={BENEFITS.length + 2} style={styles.fullBox}>
                 <View style={styles.priceBox}>
                   <Text style={styles.priceAmount}>3,99 €</Text>
-                  <Text style={styles.priceNote}>Tous les 3 mois · le prix d'un café sportif</Text>
+                  <Text style={styles.priceNote}>Tous les 3 mois · moins d'un café par mois</Text>
                 </View>
 
                 {/* Variante « premium » (or) du système de boutons : la lueur
