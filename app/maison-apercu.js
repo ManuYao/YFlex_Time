@@ -297,6 +297,8 @@ export default function MaisonApercu() {
   // Au-delà de 4 exercices, les lignes se serrent.
   const rowH = session.items.length > 4 ? 56 : ROW_H;
   const listH = session.items.length * rowH;
+  // Un exercice retiré laisse sa place : on la rend sans Premium, jusqu'au nombre proposé.
+  const freeSpots = readOnly ? 0 : Math.max(0, base.length - session.items.length);
 
   return (
     <GradientBackground colors={FLAT} inherit={false}>
@@ -437,8 +439,31 @@ export default function MaisonApercu() {
                         <LoopMark height={listH} rowH={rowH} turns={session.turns} word="fois" label={turnsLabel} onPress={addTurn} />
                       ) : null}
                     </View>
-                    {/* En gratuit : la place d'un exercice de plus, pour savoir que Premium l'ouvre. */}
-                    {premiumLoaded && !isPremium && !isReceived && session.items.length < HOME_MAX_EXERCISES ? (
+                    {/* Les places encore libres, une ligne chacune : elles ouvrent la page des exercices. */}
+                    {Array.from({ length: freeSpots }, (_, k) => (
+                      <PressTap
+                        key={`free-${k}`}
+                        onPress={() => setEditing(true)}
+                        onHapticIn={haptic.light}
+                        quietRepeat={false}
+                        tapScale={0.97}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Ajouter un exercice, place ${session.items.length + k + 1} sur ${base.length}`}
+                        style={styles.moreRow}
+                      >
+                        <Text style={styles.moreRank}>{session.items.length + k + 1}</Text>
+                        <View style={styles.moreSpot}>
+                          <View style={[styles.moreRing, styles.freeRing]}>
+                            <AppIcon name="plus" size={18} color="#FFFFFF" />
+                          </View>
+                        </View>
+                        <View style={styles.rowText}>
+                          <Text style={styles.freeName}>Ajouter un exercice</Text>
+                        </View>
+                      </PressTap>
+                    ))}
+                    {/* En gratuit, une fois toutes les places prises : Premium en ouvre une de plus. */}
+                    {premiumLoaded && !isPremium && !isReceived && !freeSpots && session.items.length < HOME_MAX_EXERCISES ? (
                       <PressTap
                         onPress={() => deny('home.addExercise')}
                         quietRepeat={false}
@@ -710,6 +735,8 @@ const styles = StyleSheet.create({
   moreRank: { fontFamily: fonts.display, fontSize: 24, lineHeight: 30, width: 14, includeFontPadding: false, color: '#6C6C74' },
   moreSpot: { width: 72, alignItems: 'center' },
   moreRing: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, borderStyle: 'dashed', borderColor: 'rgba(240,201,84,0.5)', alignItems: 'center', justifyContent: 'center' },
+  freeRing: { borderColor: 'rgba(255,255,255,0.4)' },
+  freeName: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 19, color: '#FFFFFF' },
   moreName: { fontFamily: fonts.sansExtraBold, fontSize: 15, lineHeight: 19, color: '#8A8A93' },
   moreTag: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   moreTagText: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 19, color: '#F0C954' },
