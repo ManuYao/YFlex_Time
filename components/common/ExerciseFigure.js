@@ -3,7 +3,9 @@ import { Image, View, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { VideoView, useVideoPlayer } from 'expo-video';
 
+import useBodyGender from '../../hooks/useBodyGender';
 import { EXERCISES, HOME_PAGE } from '../../lib/homeWorkoutShape';
+import FEMALE from './exerciseMediaFemale';
 
 /**
  * ExerciseFigure — le personnage d'un exercice (séance Maison, version 23).
@@ -20,6 +22,8 @@ import { EXERCISES, HOME_PAGE } from '../../lib/homeWorkoutShape';
  * Images et vidéos : E:\ftb\maison\scripts\videos-app.js (l'image est la première image de la vidéo).
  * Un exercice venu du catalogue en ligne (lib/homeCatalog.js) porte les siennes : `media` et `frame`.
  * Elles passent AVANT celles de l'application (une vidéo refaite arrive ainsi sans mise à jour).
+ * Homme ou femme : selon le réglage de la personne (useBodyGender). La femme a ses propres fichiers
+ * (exerciseMediaFemale.js) ; un mouvement qu'elle n'a pas encore est montré par l'homme.
  */
 
 // Boîte occupée par le personnage pendant toute sa boucle : [x0, x1, y0, y1], fractions de l'image
@@ -121,8 +125,8 @@ const FEATHER = '5%';
 const PAGE_CLEAR = `${HOME_PAGE}00`;
 
 // Taille et position de l'image carrée pour que le personnage remplisse au mieux la place.
-export const frameFigure = (id, width, height) => {
-  const [x0, x1, y0, y1] = EXERCISES[id]?.frame || FRAMES[id] || FULL_FRAME;
+const frameFigure = (frame, width, height) => {
+  const [x0, x1, y0, y1] = frame;
   const side = Math.min(width / (x1 - x0 + AIR_X), height / (y1 - y0 + AIR_Y));
   return {
     width: side,
@@ -395,24 +399,34 @@ const VIDEOS = {
   'etir-fente': require('../../assets/maison/etirements/etir-fente.mp4'),
 };
 
-const downloaded = (id) => EXERCISES[id]?.media;
-export const exerciseImage = (id) => downloaded(id)?.still || STILLS[id] || null;
+// Les fichiers à montrer pour cet exercice, et leur cadrage : toujours du même personnage.
+const mediaOf = (id, gender) => {
+  if (gender === 'femme' && FEMALE[id]) return FEMALE[id];
+  const online = EXERCISES[id]?.media;
+  const still = online?.still || STILLS[id] || null;
+  return {
+    frame: EXERCISES[id]?.frame || FRAMES[id] || FULL_FRAME,
+    still,
+    peak: online?.peak || PEAKS[id] || still,
+    video: online?.video || VIDEOS[id],
+  };
+};
 
 export default function ExerciseFigure({ id, width, height, label, playing, restartKey }) {
-  const still = exerciseImage(id);
+  const gender = useBodyGender();
+  const { frame, still, peak, video } = mediaOf(id, gender);
   const ready = still && width > 0 && height > 0;
-  const video = downloaded(id)?.video || VIDEOS[id];
   const animated = playing !== undefined && video;
 
   return (
     // Le lecteur vidéo natif avale les appuis : le personnage ne se touche jamais, la carte en dessous si.
     <View style={[styles.box, { width, height }]} pointerEvents="none">
       {ready ? (
-        <View style={[styles.frame, frameFigure(id, width, height)]} accessible accessibilityLabel={label}>
+        <View style={[styles.frame, frameFigure(frame, width, height)]} accessible accessibilityLabel={label}>
           {animated ? (
-            <Loop source={video} still={still} playing={playing} restartKey={restartKey} />
+            <Loop key={gender} source={video} still={still} playing={playing} restartKey={restartKey} />
           ) : (
-            <Image source={downloaded(id)?.peak || PEAKS[id] || still} style={styles.fill} resizeMode="contain" fadeDuration={0} />
+            <Image source={peak} style={styles.fill} resizeMode="contain" fadeDuration={0} />
           )}
         </View>
       ) : null}
