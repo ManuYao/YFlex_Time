@@ -16,7 +16,9 @@ import WipeReveal from '../components/common/WipeReveal';
 import { SkeletonBlock, SkeletonGroup, SkeletonLayer } from '../components/common/Skeleton';
 import useTabSwap from '../hooks/useTabSwap';
 import useScreenActive from '../hooks/useScreenActive';
+import { usePremiumGate } from '../hooks/usePremiumGate';
 import {
+  FREE_STRETCHES,
   PROPOSED_STRETCHES,
   STRETCHES,
   STRETCH_FAMILIES,
@@ -24,6 +26,7 @@ import {
   familyStretches,
   readStretches,
   STRETCH_DOSE,
+  allowedStretches,
   stretchSeconds,
   toggleStretch,
 } from '../lib/homeStretchShape';
@@ -49,6 +52,9 @@ export default function MaisonEtirements() {
   const router = useRouter();
   const focused = useScreenActive();
   const { width: screenW } = useWindowDimensions();
+  const { isPremium, loaded: premiumLoaded, deny } = usePremiumGate();
+  // Tant que le statut n'est pas lu, rien n'est refusé à personne.
+  const limited = premiumLoaded && !isPremium;
   const [picked, setPicked] = useState(null); // null = la sélection gardée n'est pas encore lue
   const [live, setLive] = useState(null); // le dernier étirement choisi : lui seul montre son mouvement
   const [family, setFamily] = useState('proposes');
@@ -66,12 +72,15 @@ export default function MaisonEtirements() {
     };
   }, []);
 
-  const chosen = picked || [];
+  const chosen = allowedStretches(picked || [], !limited);
+  const full = limited && chosen.length >= FREE_STRETCHES;
   const toggle = (id) => {
+    if (full && !chosen.includes(id)) return deny('home.moreStretches');
     const next = toggleStretch(chosen, id);
     setPicked(next);
     setLive(next.includes(id) ? id : null);
-    saveHomeSelection(KEY, next.join() === PROPOSED_STRETCHES.join() ? null : next);
+    const proposal = allowedStretches(PROPOSED_STRETCHES, !limited);
+    saveHomeSelection(KEY, next.join() === proposal.join() ? null : next);
   };
 
   // Un petit point sous chaque rubrique où un étirement est choisi.
@@ -98,6 +107,12 @@ export default function MaisonEtirements() {
               ? `${chosen.length} étirement${chosen.length > 1 ? 's' : ''} choisi${chosen.length > 1 ? 's' : ''}`
               : 'Touche un étirement'}
           </Text>
+          {limited ? (
+            <View style={styles.limit}>
+              <AppIcon name="crown" size={14} color="#F0C954" />
+              <Text style={styles.limitText}>Plus de {FREE_STRETCHES} avec Premium</Text>
+            </View>
+          ) : null}
         </Reveal>
 
         <Reveal index={1} style={styles.tabs}>
@@ -120,7 +135,8 @@ export default function MaisonEtirements() {
                   <PressTap
                     key={id}
                     onPress={() => toggle(id)}
-                    onHapticIn={haptic.selection}
+                    // Le refus Premium vibre lui-même : jamais deux vibrations.
+                    onHapticIn={full && !on ? undefined : haptic.selection}
                     quietRepeat={false}
                     tapScale={0.97}
                     accessibilityRole="checkbox"
@@ -183,6 +199,8 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: SPACE.sm, paddingHorizontal: EDGE },
   total: { fontFamily: fonts.display, fontSize: 52, lineHeight: 62, color: '#FFFFFF', includeFontPadding: false },
   count: { fontFamily: fonts.sansSemibold, fontSize: 14, lineHeight: 20, color: '#B4B4BE' },
+  limit: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 6 },
+  limitText: { fontFamily: fonts.sansSemibold, fontSize: 13, lineHeight: 19, color: '#F0C954' },
   tabs: { paddingHorizontal: EDGE, paddingTop: SPACE.sm },
   body: { flex: 1 },
   scroll: { flex: 1 },
