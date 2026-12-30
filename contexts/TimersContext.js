@@ -17,6 +17,7 @@ import {
   LIBRARY_MIGRATION_KEY,
 } from '../lib/mixes';
 import { getMixTotalDuration, hasEstimatedDuration, healMixIds } from '../lib/mix-blocks';
+import { formatMixClock } from '../lib/formatters';
 import { ensureUid } from '../lib/mixIdentity';
 import { recordTrophyFlag } from '../lib/trophyFacts';
 import { announceTrophies } from '../lib/badgeCelebration';
@@ -24,13 +25,6 @@ import { announceTrophies } from '../lib/badgeCelebration';
 const STORAGE_KEY = 'flexTimer_timerOverrides';
 
 const TimersContext = createContext(null);
-
-const formatComputedTotal = (totalSec) => {
-  const m = Math.floor(totalSec / 60);
-  const s = totalSec % 60;
-  if (s === 0) return `${String(m).padStart(2, '0')}:00`;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-};
 
 const applyMixToTimer = (timer, currentMix) => {
   if (timer.id !== 'mix') return timer;
@@ -42,7 +36,7 @@ const applyMixToTimer = (timer, currentMix) => {
     if (s.key === 'blocks') return { ...s, value: String(blocks.length) };
     if (s.key === 'duration') {
       const prefix = hasEstimatedDuration(blocks) ? '~' : '';
-      return { ...s, value: `${prefix}${formatComputedTotal(total)}` };
+      return { ...s, value: `${prefix}${formatMixClock(total)}` };
     }
     return s;
   });
@@ -67,7 +61,7 @@ const applyOverrides = (timers, overrides, currentMix) =>
       const interval = nextStats.find((s) => s.key === 'interval')?.value ?? 0;
       const rounds = nextStats.find((s) => s.key === 'rounds')?.value ?? 0;
       nextStats = nextStats.map((s) =>
-        s.key === 'total' ? { ...s, value: formatComputedTotal(interval * rounds) } : s
+        s.key === 'total' ? { ...s, value: formatMixClock(interval * rounds) } : s
       );
     }
 
