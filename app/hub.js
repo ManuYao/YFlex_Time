@@ -17,6 +17,7 @@ import SpotlightTips from '../components/screens/SpotlightTips';
 import { HUB_TIPS, loadHubTipsSeen, markHubTipsSeen, shouldShowHubTips } from '../lib/hubTips';
 import { useTimers } from '../contexts/TimersContext';
 import useAmbiance from '../hooks/useAmbiance';
+import useFitLevel from '../hooks/useFitLevel';
 import { haptic } from '../hooks/useHaptic';
 import { SoftFill } from '../components/common/SoftSurface';
 import { GAP_STACK, SPACE } from '../lib/spacing';
@@ -42,6 +43,9 @@ import SoftScrollView from '../components/common/SoftScroll';
 const FALLBACK_MIX_BG = ['#9575FF', '#4B2FC9', '#1A0D52'];
 // Marge sous la dernière tuile (voir `listContent`).
 const LIST_BOTTOM_PAD = 32;
+// Le Menu tient ENTIER sur l'écran, noms des ronds compris : hauteur utile demandée par chaque palier
+// (0 = la maquette ; 1 = marges et titres resserrés ; 2 = titre du mix sur une ligne ; 3 = l'essentiel).
+const FIT_NEEDS = [800, 700, 650, 0];
 
 /**
  * Hub — le menu global, ouvert par le bouton en haut à gauche de l'accueil
@@ -98,7 +102,11 @@ export default function Hub() {
   // Hauteur visible et hauteur du contenu : si seule la marge du bas dépasse, rien à faire défiler.
   const [viewportH, setViewportH] = useState(0);
   const [contentH, setContentH] = useState(0);
-  const menuFits = viewportH > 0 && contentH > 0 && contentH - LIST_BOTTOM_PAD <= viewportH + 1;
+  const { level, ...fit } = useFitLevel(FIT_NEEDS, { spare: LIST_BOTTOM_PAD - SPACE.sm });
+  const tight = level > 0;
+  const oneLine = level > 1;
+  const bare = level > 2;
+  const menuFits = viewportH > 0 && contentH > 0 && contentH - (tight ? 0 : LIST_BOTTOM_PAD) <= viewportH + 1;
   const targets = useRef({
     mix: React.createRef(),
     history: React.createRef(),
@@ -233,15 +241,21 @@ export default function Hub() {
           fadingEdgeLength={SOFT_EDGE}
           ref={scrollRef}
           style={styles.list}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, tight && styles.listContentTight, bare && styles.listContentBare]}
           showsVerticalScrollIndicator={false}
           // Le menu tient sur un écran : il reste RIGIDE (plus de défilement par accident). Il ne
           // défile que sur un très petit écran où il ne tient vraiment pas.
           scrollEnabled={!tipsOn && !menuFits}
           bounces={false}
           overScrollMode="never"
-          onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
-          onContentSizeChange={(_w, h) => setContentH(h)}
+          onLayout={(e) => {
+            setViewportH(e.nativeEvent.layout.height);
+            fit.onLayout(e);
+          }}
+          onContentSizeChange={(w, h) => {
+            setContentH(h);
+            fit.onContentSizeChange(w, h);
+          }}
           scrollEventThrottle={32}
           onScroll={(e) => {
             scrollYRef.current = e.nativeEvent.contentOffset.y;
@@ -252,6 +266,8 @@ export default function Hub() {
             <View ref={targets.planning} collapsable={false}>
               <HubPlanning
                 summary={planningSummary}
+                tight={tight}
+                bare={bare}
                 planning={planning}
                 today={today}
                 tint={tileTint}
@@ -269,7 +285,7 @@ export default function Hub() {
               quietRepeat
               tapScale={0.98}
               accessibilityLabel="Ouvrir Mix et Partage"
-              style={styles.mixCard}
+              style={[styles.mixCard, tight && styles.mixCardTight, bare && styles.mixCardBare]}
             >
               <LinearGradient
                 colors={mixBg}
@@ -279,7 +295,7 @@ export default function Hub() {
                 style={StyleSheet.absoluteFill}
               />
               {/* L'anneau à graduations, signature de l'app, en filigrane. */}
-              <View style={styles.mixRing} pointerEvents="none">
+              <View style={[styles.mixRing, tight && styles.mixRingTight, bare && styles.mixRingBare]} pointerEvents="none">
                 <TickRing
                   progress={0.75}
                   size={240}
@@ -288,20 +304,27 @@ export default function Hub() {
                 />
               </View>
 
-              <View style={styles.mixTop}>
+              <View style={[styles.mixTop, tight && styles.mixTopTight]}>
                 <View style={styles.mixBadge}>
                   <AppIcon name="mix" size={22} color="#FFFFFF" />
                 </View>
                 <Text style={styles.mixTag}>LE CŒUR DE L'APP</Text>
               </View>
 
-              <Text style={styles.mixTitle}>MIX ET{'\n'}PARTAGE</Text>
-              <Text style={styles.mixText}>
-                Compose tes séances, partage-les avec tes amis, retrouve celles de ton coach.
+              <Text
+                style={[styles.mixTitle, tight && styles.mixTitleTight, bare && styles.mixTitleBare]}
+                numberOfLines={oneLine ? 1 : 2}
+              >
+                MIX ET{oneLine ? ' ' : '\n'}PARTAGE
               </Text>
+              {bare ? null : (
+                <Text style={[styles.mixText, tight && styles.mixTextTight]}>
+                  Compose tes séances, partage-les avec tes amis, retrouve celles de ton coach.
+                </Text>
+              )}
 
               {hasMix ? (
-                <View style={styles.mixCurrent}>
+                <View style={[styles.mixCurrent, tight && styles.mixCurrentTight]}>
                   <View style={styles.timeline}>
                     {blocks.map((b) => {
                       const type = getBlockType(b.type);
@@ -329,7 +352,7 @@ export default function Hub() {
                 <Text style={styles.mixCurrentText}>Aucun mix pour l'instant — crée le premier.</Text>
               )}
 
-              <View style={styles.mixFoot}>
+              <View style={[styles.mixFoot, tight && styles.mixFootTight]}>
                 <Text style={styles.mixFootText}>
                   {library.length} enregistré{library.length > 1 ? 's' : ''}
                 </Text>
@@ -346,16 +369,16 @@ export default function Hub() {
             <View style={styles.rounds}>
               <Reveal index={2} style={styles.roundWrap}>
                 <View ref={targets.history} collapsable={false}>
-                  <HubRound icon="history" title="Historique" note={historyNote} tint={tileTint} onPress={() => go('/history')} />
+                  <HubRound small={bare} icon="history" title="Historique" note={historyNote} tint={tileTint} onPress={() => go('/history')} />
                 </View>
               </Reveal>
               <Reveal index={3} style={styles.roundWrap}>
                 <View ref={targets.games} collapsable={false}>
-                  <HubRound icon="puzzle" title="Jeux" note="3 jeux" tint={tileTint} onPress={() => go('/games')} />
+                  <HubRound small={bare} icon="puzzle" title="Jeux" note="3 jeux" tint={tileTint} onPress={() => go('/games')} />
                 </View>
               </Reveal>
               <Reveal index={4} style={styles.roundWrap}>
-                <HubRound icon="home" title="Maison" note="Sans matériel" tint={tileTint} onPress={() => go('/maison')} />
+                <HubRound small={bare} icon="home" title="Maison" note="Sans matériel" tint={tileTint} onPress={() => go('/maison')} />
               </Reveal>
             </View>
           </View>
@@ -371,7 +394,7 @@ export default function Hub() {
 // Verre doux : un dégradé translucide (teinté par l'ambiance de saison quand il y en a une) et un
 // reflet d'un pixel, jamais de liseré dur. La semaine reprend les codes du Planning : aujourd'hui en
 // blanc avec un point rouge, un point blanc sur les jours qui ont un bloc.
-function HubPlanning({ summary, planning, today, onPress, tint }) {
+function HubPlanning({ summary, planning, today, onPress, tint, tight, bare }) {
   return (
     <PressTap
       onPress={onPress}
@@ -379,11 +402,11 @@ function HubPlanning({ summary, planning, today, onPress, tint }) {
       quietRepeat
       tapScale={0.98}
       accessibilityLabel="Mon planning"
-      style={styles.plan}
+      style={[styles.plan, tight && styles.planTight, bare && styles.planBare]}
     >
       <SoftFill color={tint} level={2} />
       <View style={styles.planHead}>
-        <Text style={styles.planTitle} numberOfLines={1}>
+        <Text style={[styles.planTitle, tight && styles.planTitleTight]} numberOfLines={1}>
           MON PLANNING
         </Text>
         {summary == null ? (
@@ -391,7 +414,7 @@ function HubPlanning({ summary, planning, today, onPress, tint }) {
             <SkeletonBlock width="100%" height={11} radius={6} />
           </SkeletonGroup>
         ) : (
-          <Text style={styles.planSummary} numberOfLines={1}>
+          <Text style={styles.planSummary} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
             {summary} ›
           </Text>
         )}
@@ -401,7 +424,7 @@ function HubPlanning({ summary, planning, today, onPress, tint }) {
           const isToday = d.key === today;
           const full = (planning?.[d.key]?.blocks?.length ?? 0) > 0;
           return (
-            <View key={d.key} style={[styles.day, isToday ? styles.dayToday : null]}>
+            <View key={d.key} style={[styles.day, bare && styles.dayBare, isToday ? styles.dayToday : null]}>
               <Text style={[styles.dayLetter, isToday ? styles.dayLetterToday : null]}>
                 {d.short.charAt(0)}
               </Text>
@@ -414,7 +437,7 @@ function HubPlanning({ summary, planning, today, onPress, tint }) {
   );
 }
 
-function HubRound({ icon, title, note, onPress, tint }) {
+function HubRound({ icon, title, note, onPress, tint, small }) {
   return (
     <PressTap
       onPress={onPress}
@@ -424,7 +447,7 @@ function HubRound({ icon, title, note, onPress, tint }) {
       accessibilityLabel={title}
       style={styles.roundItem}
     >
-      <View style={styles.round}>
+      <View style={[styles.round, small && styles.roundSmall]}>
         <SoftFill color={tint} level={2} />
         <AppIcon name={icon} size={28} color="#FFFFFF" />
       </View>
@@ -463,6 +486,9 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
 
+  listContentTight: { gap: SPACE.lg, paddingBottom: SPACE.md },
+  listContentBare: { gap: SPACE.md, paddingBottom: SPACE.sm },
+
   // Carte MIX — overflow hidden pour que le filigrane de l'anneau soit découpé aux coins arrondis.
   // Plus de liseré : la forme est tenue par le dégradé du mode et le reflet d'un pixel en haut.
   mixCard: {
@@ -471,18 +497,24 @@ const styles = StyleSheet.create({
     padding: SPACE.xl,
     boxShadow: SURFACE_HIGHLIGHT,
   },
+  mixCardTight: { padding: SPACE.xl - 4 },
+  mixCardBare: { padding: SPACE.lg },
   mixRing: {
     position: 'absolute',
     top: -60,
     right: -70,
     opacity: 0.9,
   },
+  // Carte plus basse : l'anneau remonte, il ne passe jamais sur le texte.
+  mixRingTight: { top: -88 },
+  mixRingBare: { top: -120, right: -120 },
   mixTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
     marginBottom: SPACE.lg,
   },
+  mixTopTight: { marginBottom: SPACE.sm },
   mixBadge: {
     width: 38,
     height: 38,
@@ -507,6 +539,8 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     includeFontPadding: false,
   },
+  mixTitleTight: { fontSize: 38, lineHeight: 45 },
+  mixTitleBare: { fontSize: 32, lineHeight: 38 },
   mixText: {
     fontFamily: fonts.sansMedium,
     fontSize: 13,
@@ -515,6 +549,8 @@ const styles = StyleSheet.create({
     marginTop: SPACE.md,
     maxWidth: 270,
   },
+  mixTextTight: { marginTop: SPACE.xs },
+  mixCurrentTight: { marginTop: SPACE.md },
   mixCurrent: {
     marginTop: SPACE.lg,
   },
@@ -543,6 +579,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: SPACE.lg,
   },
+  mixFootTight: { marginTop: SPACE.sm },
   mixFootText: {
     fontFamily: fonts.sansSemibold,
     fontSize: 11,
@@ -566,6 +603,8 @@ const styles = StyleSheet.create({
     gap: SPACE.lg,
     boxShadow: SURFACE_HIGHLIGHT,
   },
+  planTight: { padding: SPACE.xl - 4, gap: SPACE.md },
+  planBare: { padding: SPACE.lg, gap: SPACE.sm },
   planHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -573,7 +612,9 @@ const styles = StyleSheet.create({
     gap: SPACE.md,
   },
   // Police des titres : lineHeight à ×1,18 de la taille au moins (piège n°15).
+  planTitleTight: { fontSize: 26, lineHeight: 31 },
   planTitle: {
+    flexShrink: 0,
     fontFamily: fonts.display,
     fontSize: 28,
     lineHeight: 34,
@@ -601,6 +642,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACE.sm,
     borderRadius: 17,
   },
+  dayBare: { width: 30, gap: SPACE.xs, paddingVertical: 6 },
   dayToday: {
     backgroundColor: '#FFFFFF',
   },
@@ -650,6 +692,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     boxShadow: SURFACE_HIGHLIGHT,
   },
+  roundSmall: { width: 64, height: 64, borderRadius: 32 },
   roundTitle: {
     fontFamily: fonts.sansExtraBold,
     fontSize: 14,

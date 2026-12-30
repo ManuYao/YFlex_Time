@@ -912,7 +912,7 @@ function Row({ label, sub, control, isLast, highlight }) {
         <Text style={styles.rowLabel}>{label}</Text>
         {!!sub && <Text style={styles.rowSub}>{sub}</Text>}
       </View>
-      <View>{control}</View>
+      <View style={styles.rowControl}>{control}</View>
       {!isLast && <RowSeparator />}
     </>
   );
@@ -1196,8 +1196,11 @@ const styles = StyleSheet.create({
   },
 
   // Une ligne = 24 de marge de chaque côté, 20 en haut et en bas (au moins 68 de haut), 16 entre le texte et son bouton.
+  // `flexWrap` + la largeur de base du texte : sur un écran étroit, les boutons passent SOUS le texte au
+  // lieu de le réduire à une colonne de quelques lettres.
   row: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     paddingHorizontal: SPACE.xl,
     paddingVertical: SPACE.xl - 4,
@@ -1213,9 +1216,12 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.05)',
   },
   rowText: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 90,
     minWidth: 0,
   },
+  rowControl: { maxWidth: '100%' },
   // Bloc « Femme ou homme » : mêmes marges que les lignes, le corps sous son titre.
   bodyGender: {
     paddingHorizontal: SPACE.xl,
@@ -1312,6 +1318,7 @@ const styles = StyleSheet.create({
 
   choiceWrap: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: SPACE.sm,
   },
   // Choix : puces de verre sans contour (plus de trait gris autour de chaque option) ; la choisie prend la couleur du réglage.

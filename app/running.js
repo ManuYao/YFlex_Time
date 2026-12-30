@@ -1457,6 +1457,9 @@ const RunCenter = memo(function RunCenter({
                 styles.phaseLabel,
                 { color: t.tertiary },
                 phaseLabel.length > 16 && { fontSize: 9, letterSpacing: 2.5 },
+                // Petit anneau : le nom reste entre les graduations.
+                ring < 300 && { maxWidth: Math.round(ring * 0.76) },
+                ring < 300 && phaseLabel.length > 16 && { letterSpacing: 1 },
                 phaseLabelStyle,
               ]}
               numberOfLines={1}

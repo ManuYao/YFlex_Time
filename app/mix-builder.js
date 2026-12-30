@@ -88,6 +88,7 @@ import {
   BOTTOM_GAP,
   BUTTON_FONT,
   BUTTON_HEIGHT,
+  NARROW_SCREEN,
   ROUND_SIZE,
   TAP_SCALE,
   buttonRecipe,
@@ -1516,6 +1517,7 @@ function MixBuilder() {
 const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, onDelete, readOnly = false }) {
   const type = getBlockType(block.type);
   const swipeRef = useRef(null);
+  const narrow = useWindowDimensions().width < NARROW_SCREEN;
   if (!type) return null;
 
   // Une pastille ronde rouge (bouton rond de l'app, variante « accent »), sans le mot « Supprimer » : plus de
@@ -1554,7 +1556,7 @@ const BlockRow = memo(function BlockRow({ block, index, drag, isActive, onEdit, 
           onPress={readOnly ? undefined : () => onEdit?.(block.id)}
           tapScale={0.985}
           accessibilityLabel={`${blockDisplayName(block)}, bloc ${index + 1}`}
-          style={[styles.row, isActive && styles.rowActive]}
+          style={[styles.row, narrow && styles.rowNarrow, isActive && styles.rowActive]}
         >
           {/* Verre doux (piste D, 08/12) : un dégradé teinté par le type du bloc, plus de cercle dans le coin. */}
           <LinearGradient
@@ -1799,7 +1801,7 @@ function SaveButton({ disabled, onTap, onLongComplete, oneTap = false, inLibrary
             {status === 'added' ? 'Ajouté' : status === 'saved' ? 'Enregistré' : refused ? 'Nom déjà pris' : 'Enregistrer'}
           </Text>
           {!!hintText && !oneTap && (
-            <Text style={[styles.btnPrimaryHint, refused && { color: '#FF5454' }]} numberOfLines={1}>
+            <Text style={[styles.btnPrimaryHint, refused && { color: '#FF5454' }]} numberOfLines={1} adjustsFontSizeToFit>
               {hintText}
             </Text>
           )}
@@ -2641,6 +2643,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     minHeight: 84,
   },
+  rowNarrow: { gap: SPACE.md, padding: SPACE.md },
   // Bloc qu'on est en train de déplacer : un fond violet plus marqué et une lueur douce (plus de trait violet dur).
   rowActive: {
     backgroundColor: 'rgba(149,117,255,0.18)',
@@ -2831,8 +2834,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: 'rgba(255,255,255,0.22)',
   },
+  // Bornée par la capsule arrondie : la phrase rétrécit au lieu d'être coupée par son bord.
   btnPrimaryHint: {
     position: 'absolute',
+    left: 12,
+    right: 12,
+    textAlign: 'center',
     bottom: 4,
     color: 'rgba(255,255,255,0.65)',
     fontFamily: fonts.sansMedium,

@@ -30,10 +30,11 @@ import { loadSavedHome } from '../lib/homeShared';
 import HomeSavedSheet from '../components/common/HomeSavedSheet';
 import { SOFT_EDGE } from '../lib/softEdge';
 import { SPACE } from '../lib/spacing';
-import { BOTTOM_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens';
+import { BOTTOM_GAP, ROUND_SIZE, SIDE_GAP, NARROW_SCREEN } from '../lib/buttonTokens';
 import { fonts } from '../lib/fonts';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
+import useFitLevel from '../hooks/useFitLevel';
 
 const FLAT = [HOME_PAGE, HOME_PAGE, HOME_PAGE];
 const LEVEL_TABS = LEVELS.map((l) => ({ id: l.id, label: l.name }));
@@ -41,6 +42,8 @@ const LEVEL_TABS = LEVELS.map((l) => ({ id: l.id, label: l.name }));
 const BODY_MAX = 336;
 const BODY_GAP = 10;
 const CARDIO = getZone('cardio');
+// Tout tient sur un écran, « Ton niveau » compris : hauteur utile demandée (0 = la maquette, 1 = resserrée).
+const FIT_NEEDS = [690, 0];
 
 // Séance Maison, 1er écran : on touche les muscles (le cardio est un bouton à part), 2 zones au plus,
 // puis le niveau (maquette M16 du 29/12/2026).
@@ -70,7 +73,10 @@ export default function Maison() {
   );
 
   // Les séances reçues et gardées : l'entrée n'apparaît que s'il y en a.
-  const { height: screenH } = useWindowDimensions();
+  const { width: screenW, height: screenH } = useWindowDimensions();
+  const { level: fitLevel, ...fit } = useFitLevel(FIT_NEEDS);
+  const tight = fitLevel > 0;
+  const narrow = screenW < NARROW_SCREEN; // « Étirements » et les trois niveaux restent sur une ligne
   const [saved, setSaved] = useState([]);
   const [showSaved, setShowSaved] = useState(false);
   useFocusEffect(
@@ -125,9 +131,10 @@ export default function Maison() {
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
           overScrollMode="never"
+          {...fit}
         >
           <Reveal index={0} style={styles.side}>
-            <Text style={styles.question}>QU'EST-CE QU'ON{'\n'}TRAVAILLE ?</Text>
+            <Text style={[styles.question, tight && styles.questionTight]}>QU'EST-CE QU'ON{'\n'}TRAVAILLE ?</Text>
             {saved.length > 0 ? (
               <PressTap
                 onPress={() => setShowSaved(true)}
@@ -145,7 +152,7 @@ export default function Maison() {
           </Reveal>
 
           <View
-            style={styles.area}
+            style={[styles.area, tight && styles.areaTight]}
             onLayout={(e) => {
               const { width: w, height: h } = e.nativeEvent.layout;
               setArea((a) => (a.w === Math.floor(w) && a.h === Math.floor(h) ? a : { w: Math.floor(w), h: Math.floor(h) }));
@@ -185,7 +192,7 @@ export default function Maison() {
           </View>
 
           <View style={styles.message} accessibilityLiveRegion="polite">
-            <Text style={styles.picked}>
+            <Text style={[styles.picked, narrow && styles.pickedNarrow]}>
               {picked.length ? (
                 picked.map((z, i) => (
                   <Text key={z.id} style={{ color: z.text }}>
@@ -200,10 +207,10 @@ export default function Maison() {
             <Text style={[styles.hint, alert && styles.hintAlert]}>{zonesMessage(zones, note)}</Text>
           </View>
 
-          <Reveal index={1} style={styles.levelBlock}>
+          <Reveal index={1} style={[styles.levelBlock, tight && styles.levelBlockTight, narrow && styles.levelBlockNarrow]}>
             <Text style={styles.levelTitle}>Ton niveau</Text>
             {/* Les étirements ne sont pas une zone du corps : leur bouton est ici, avant les niveaux. */}
-            <View style={styles.levelLine}>
+            <View style={[styles.levelLine, narrow && styles.levelLineNarrow]}>
               <PressTap
                 onPress={() => router.push('/maison-etirements')}
                 onHapticIn={haptic.light}
@@ -215,7 +222,7 @@ export default function Maison() {
               >
                 <Text style={styles.stretchText}>Étirements</Text>
               </PressTap>
-              <ProfileTabs big tight value={level} onChange={setLevel} tabs={LEVEL_TABS} rowStyle={styles.levelRow} />
+              <ProfileTabs big tight value={level} onChange={setLevel} tabs={LEVEL_TABS} rowStyle={[styles.levelRow, narrow && styles.levelLineNarrow]} />
             </View>
           </Reveal>
         </SoftScrollView>
@@ -267,11 +274,14 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     includeFontPadding: false,
   },
+  questionTight: { fontSize: 32, lineHeight: 38 },
   savedSpot: { alignSelf: 'flex-start' },
   saved: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, paddingVertical: SPACE.xs },
   savedText: { fontFamily: fonts.sansExtraBold, fontSize: 14, lineHeight: 20, color: '#D6D6DE' },
   savedChevron: { fontFamily: fonts.sansBold, fontSize: 16, lineHeight: 20, color: '#9C9CA6' },
-  area: { flex: 1, minHeight: 250, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.md },
+  // Base explicite, pas `flex: 1` : la hauteur du contenu reste la vraie, useFitLevel peut la mesurer.
+  area: { flexGrow: 1, flexShrink: 0, flexBasis: 250, alignItems: 'center', justifyContent: 'center', marginTop: SPACE.md },
+  areaTight: { flexBasis: 160, marginTop: SPACE.sm },
   bodies: { flexDirection: 'row', gap: BODY_GAP },
   cardioSpot: { position: 'absolute', width: 84 },
   cardio: { alignItems: 'center', gap: 4 },
@@ -279,10 +289,14 @@ const styles = StyleSheet.create({
   cardioText: { fontFamily: fonts.sansExtraBold, fontSize: 13, lineHeight: 18 },
   message: { minHeight: 52, paddingHorizontal: SPACE.xl, paddingTop: SPACE.md, alignItems: 'center' },
   picked: { fontFamily: fonts.sansExtraBold, fontSize: 19, lineHeight: 25, letterSpacing: -0.3, color: '#FFFFFF', textAlign: 'center' },
+  pickedNarrow: { fontSize: 17, lineHeight: 23 },
   plus: { color: '#9C9CA6' },
   hint: { fontFamily: fonts.sansSemibold, fontSize: 14, lineHeight: 20, color: '#B4B4BE', textAlign: 'center', marginTop: 2 },
   hintAlert: { color: '#FFB347' },
   levelBlock: { marginTop: SPACE.md, gap: SPACE.md, paddingHorizontal: SPACE.lg },
+  levelBlockTight: { marginTop: SPACE.sm, gap: SPACE.sm },
+  levelBlockNarrow: { paddingHorizontal: SPACE.md },
+  levelLineNarrow: { gap: 4 },
   levelTitle: { fontFamily: fonts.sansExtraBold, fontSize: 15, color: '#FFFFFF' },
   levelLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   levelRow: { flexWrap: 'wrap', marginBottom: 0, gap: 6 },

@@ -19,7 +19,7 @@ import OnboardingGender from '../components/screens/OnboardingGender';
 import OnboardingMaxLoad from '../components/screens/OnboardingMaxLoad';
 import OnboardingSetup from '../components/screens/OnboardingSetup';
 import { fonts } from '../lib/fonts';
-import { useUiScale, scaled } from '../lib/responsive';
+import { useUiScale, useUsableHeight, scaled } from '../lib/responsive';
 import { useHaptic } from '../hooks/useHaptic';
 import PermissionPrimer from '../components/common/PermissionPrimer';
 import { shouldShowPermissionPrimer } from '../lib/permissionPrimer';
@@ -108,7 +108,11 @@ export default function Onboarding() {
   // le carrousel (mauvaise page detectee, slides mal calees).
   const { width: screenW, height: screenH } = useWindowDimensions();
   const ui = useUiScale();
-  const ring = scaled(280, ui);
+  // L'anneau cède de la hauteur sur un écran court : tout le texte de la page reste visible.
+  const usable = useUsableHeight();
+  const ringFull = scaled(280, ui);
+  const ring = Math.round(Math.min(ringFull, Math.max(180, usable * 0.4)));
+  const inRing = ring / ringFull;
 
   const slide = SLIDES[index];
   const isLast = index === SLIDES.length - 1;
@@ -267,8 +271,8 @@ export default function Onboarding() {
                         styles.title,
                         {
                           color: slideText,
-                          fontSize: scaled(item.title.length > 4 ? 72 : 92, ui),
-                          lineHeight: scaled(item.title.length > 4 ? 72 : 92, ui),
+                          fontSize: scaled(item.title.length > 4 ? 72 : 92, ui) * inRing,
+                          lineHeight: scaled(item.title.length > 4 ? 72 : 92, ui) * inRing,
                         },
                       ]}
                     >
