@@ -20,6 +20,7 @@ import {
   PROPOSED_STRETCHES,
   STRETCHES,
   STRETCH_FAMILIES,
+  familiesInUse,
   familyStretches,
   readStretches,
   stretchDose,
@@ -37,7 +38,6 @@ import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
 
 const FLAT = [HOME_PAGE, HOME_PAGE, HOME_PAGE];
-const TABS = STRETCH_FAMILIES.map((f) => ({ id: f.id, label: f.name }));
 const KEY = 'etirements';
 const EDGE = SPACE.xl;
 const GAP = 12;
@@ -74,6 +74,10 @@ export default function MaisonEtirements() {
     saveHomeSelection(KEY, next.join() === PROPOSED_STRETCHES.join() ? null : next);
   };
 
+  // Un petit point sous chaque rubrique où un étirement est choisi.
+  const inUse = familiesInUse(chosen);
+  const tabs = STRETCH_FAMILIES.map((f) => ({ id: f.id, label: f.name, mark: inUse.includes(f.id) }));
+
   const columnW = Math.floor((screenW - EDGE * 2 - GAP) / 2);
   const picW = columnW - (CARD_PAD + 2) * 2;
   const seconds = stretchSeconds(chosen);
@@ -97,7 +101,7 @@ export default function MaisonEtirements() {
         </Reveal>
 
         <Reveal index={1} style={styles.tabs}>
-          <ProfileTabs compact value={family} onChange={setFamily} tabs={TABS} />
+          <ProfileTabs compact value={family} onChange={setFamily} tabs={tabs} />
         </Reveal>
 
         <View style={styles.body}>

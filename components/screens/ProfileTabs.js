@@ -52,6 +52,17 @@ function TabLabel({ label, active, still, compact = false, big = false, tight = 
   );
 }
 
+// Petit point sous le libellé (`mark: true` sur une rubrique) : quelque chose y est choisi. Posé à part,
+// pour que la pastille garde sa largeur.
+function TabMark({ on, still, dark }) {
+  const seen = useSharedValue(on ? 1 : 0);
+  useEffect(() => {
+    seen.value = still ? (on ? 1 : 0) : withTiming(on ? 1 : 0, LABEL_FADE);
+  }, [on, still]);
+  const anim = useAnimatedStyle(() => ({ opacity: seen.value, transform: [{ scale: 0.2 + 0.8 * seen.value }] }));
+  return <Animated.View style={[styles.mark, dark && styles.markDark, anim]} pointerEvents="none" />;
+}
+
 // Style « Ta couleur » (08/12/2026) : des pastilles séparées en verre léger ; une pastille
 // blanche GLISSE sous la rubrique ouverte (texte noir). Position et largeur mesurées sur les
 // vraies pastilles, animées sur le fil d'interface.
@@ -107,10 +118,11 @@ export default function ProfileTabs({ value, onChange, badge = 0, tabs = PROFILE
               selected={active}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              accessibilityLabel={tab.label}
+              accessibilityLabel={tab.mark ? `${tab.label}, sélection en cours` : tab.label}
               style={[styles.tab, compact && styles.tabCompact, big && styles.tabBig, tight && styles.tabTight, solid && (active ? styles.tabSolidOn : styles.tabSolid)]}
             >
               <TabLabel label={tab.label} active={active} still={still} compact={compact} big={big} tight={tight} />
+              {tab.mark !== undefined && <TabMark on={tab.mark} still={still} dark={big && active} />}
               {tab.id === 'community' && badge > 0 && <View style={styles.dot} />}
             </PressTap>
           </View>
@@ -175,5 +187,7 @@ const styles = StyleSheet.create({
   // Serrée : la rangée « Ton niveau » de Maison, qui porte aussi le bouton « Étirements ».
   tabTight: { paddingHorizontal: 9 },
   labelTight: { fontSize: 13 },
+  mark: { position: 'absolute', left: '50%', bottom: 5, width: 5, height: 5, marginLeft: -2.5, borderRadius: 2.5, backgroundColor: '#FFFFFF' },
+  markDark: { backgroundColor: '#0A0A0A' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#FF4F64' },
 });
