@@ -69,6 +69,9 @@ const letterOf = (label) => {
   return /[A-Z]/.test(c) ? c : '#';
 };
 
+// Au-delà de ce déplacement du doigt, ce n'est plus un toucher.
+const TAP_SLOP = 8;
+
 const samePick = (a, b) => a.category === b.category && a.label === b.label;
 
 /**
@@ -121,6 +124,18 @@ export default function ExerciseLibrarySheet({
   const [draft, setDraft] = useState(emptyCategoryDraft);
   // Les exercices cochés, pas encore ajoutés au bloc.
   const [picked, setPicked] = useState([]);
+  // Les lettres refermées (`groupe:lettre`), le temps que la feuille est ouverte.
+  const [closed, setClosed] = useState([]);
+  // Un VRAI toucher seulement : un doigt qui a glissé (pour faire défiler) ne ferme ni ne coche rien.
+  const touch = useRef(null);
+  const startTouch = (e) => {
+    touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
+  };
+  const realTap = (fn) => (e) => {
+    const from = touch.current;
+    if (from && Math.hypot(e.nativeEvent.pageX - from.x, e.nativeEvent.pageY - from.y) > TAP_SLOP) return;
+    fn();
+  };
 
   // La pastille d'un groupe présélectionné peut être hors champ dans la rangée
   // du bas : on l'y ramène dès qu'elle est mesurée.
@@ -427,10 +442,28 @@ export default function ExerciseLibrarySheet({
                       const on = picked.some((p) => samePick(p, entry));
                       const letter = letterOf(ex.label);
                       const newLetter = i === 0 || letter !== letterOf(exercises[i - 1].label);
+                      const foldKey = `${categoryId}:${letter}`;
+                      const folded = closed.includes(foldKey);
+                      // Fermée : on dit combien elle cache, et combien de cochés.
+                      const inLetter = newLetter && folded ? exercises.filter((x) => letterOf(x.label) === letter) : [];
+                      const hiddenPicks = inLetter.filter((x) =>
+                        picked.some((p) => samePick(p, { label: x.label, category: categoryId }))
+                      ).length;
                       return (
                         <Fragment key={ex.label}>
                           {newLetter && (
-                            <View style={styles.letterRow} accessibilityRole="header">
+                            <PressTap
+                              onPressStart={startTouch}
+                              onPress={realTap(() =>
+                                setClosed((list) =>
+                                  list.includes(foldKey) ? list.filter((k) => k !== foldKey) : [...list, foldKey]
+                                )
+                              )}
+                              tapScale={0.98}
+                              accessibilityRole="button"
+                              accessibilityState={{ expanded: !folded }}
+                              style={styles.letterRow}
+                            >
                               <Text style={[styles.letter, { color: category.text }]}>{letter}</Text>
                               {/* Le trait s'efface vers la droite : jamais de bord net. */}
                               <LinearGradient
@@ -439,24 +472,35 @@ export default function ExerciseLibrarySheet({
                                 end={{ x: 1, y: 0 }}
                                 style={styles.letterLine}
                               />
-                            </View>
+                              {folded && (
+                                <Text style={[styles.letterCount, hiddenPicks > 0 && { color: category.text }]}>
+                                  {hiddenPicks > 0
+                                    ? `${hiddenPicks} coché${hiddenPicks > 1 ? 's' : ''}`
+                                    : inLetter.length}
+                                </Text>
+                              )}
+                              <Fold open={!folded} />
+                            </PressTap>
                           )}
-                          <PressTap
-                            onPress={() => togglePick(entry)}
-                            // Seuls les exercices créés se retirent ainsi.
-                            onLongPress={ex.custom ? () => confirmDeleteExercise(ex.label) : undefined}
-                            tapScale={0.97}
-                            accessibilityRole="checkbox"
-                            accessibilityState={{ checked: on }}
-                            style={styles.row}
-                          >
-                            <Text style={[styles.rowText, on && { color: category.text }]}>{ex.label}</Text>
-                            {on && (
-                              <View style={[styles.rowCheck, { backgroundColor: category.color }]}>
-                                <Check size={13} />
-                              </View>
-                            )}
-                          </PressTap>
+                          {!folded && (
+                            <PressTap
+                              onPressStart={startTouch}
+                              onPress={realTap(() => togglePick(entry))}
+                              // Seuls les exercices créés se retirent ainsi.
+                              onLongPress={ex.custom ? () => confirmDeleteExercise(ex.label) : undefined}
+                              tapScale={0.97}
+                              accessibilityRole="checkbox"
+                              accessibilityState={{ checked: on }}
+                              style={styles.row}
+                            >
+                              <Text style={[styles.rowText, on && { color: category.text }]}>{ex.label}</Text>
+                              {on && (
+                                <View style={[styles.rowCheck, { backgroundColor: category.color }]}>
+                                  <Check size={13} />
+                                </View>
+                              )}
+                            </PressTap>
+                          )}
                         </Fragment>
                       );
                     })}
@@ -580,6 +624,21 @@ export default function ExerciseLibrarySheet({
   );
 }
 
+// Chevron d'une lettre : vers le bas quand elle est ouverte, vers la droite quand elle est fermée.
+function Fold({ open }) {
+  return (
+    <Svg width={14} height={14} viewBox="0 0 12 12" fill="none">
+      <Path
+        d={open ? 'M2.5 4.5L6 8l3.5-3.5' : 'M4.5 2.5L8 6l-3.5 3.5'}
+        stroke="#8A8A90"
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 function Check({ size }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 12 12" fill="none">
@@ -622,7 +681,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACE.md,
-    marginTop: SPACE.md,
+    minHeight: 40,
+    marginTop: SPACE.xs,
+  },
+  letterCount: {
+    fontFamily: fonts.sansBold,
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.55)',
   },
   letter: {
     minWidth: 14,
