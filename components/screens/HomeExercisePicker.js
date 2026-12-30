@@ -31,6 +31,7 @@ import { SPACE } from '../../lib/spacing';
 import { BOTTOM_GAP, ROUND_SIZE, SIDE_GAP } from '../../lib/buttonTokens';
 import { fonts } from '../../lib/fonts';
 import { haptic } from '../../hooks/useHaptic';
+import { useBlockHomeBubble } from '../../lib/homeBubble';
 
 const EDGE = SPACE.xl;
 const SLOT_GAP = 8;
@@ -61,6 +62,8 @@ export default function HomeExercisePicker({ zones, level, slots, base, order, p
   // La case choisie (son rang), ou rien.
   const [sel, setSel] = useState(null);
   const navigation = useNavigation();
+  // Page posée par-dessus : la bulle « accueil » et l'épingle passent dessous (elles se retirent).
+  useBlockHomeBubble(true);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {

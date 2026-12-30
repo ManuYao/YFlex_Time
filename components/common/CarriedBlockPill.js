@@ -10,6 +10,7 @@ import CarriedBlockSheet from './CarriedBlockSheet';
 import { fonts } from '../../lib/fonts';
 import { easeImpact } from '../../lib/animations';
 import { useCarriedBlock } from '../../hooks/useCarriedBlock';
+import { useHomeBubbleBlocked } from '../../lib/homeBubble';
 import { refreshCarried } from '../../lib/carriedBlock';
 import { haptic } from '../../hooks/useHaptic';
 import { loadPillPlace, setPillPlace, setPillSpot, usePillPlace } from '../../lib/pillPlace';
@@ -65,7 +66,9 @@ export default function CarriedBlockPill() {
   const [afterClose, setAfterClose] = useState(false);
 
   // Aucune condition Premium : emporter un bloc est gratuit (11/12/2026), la pastille se voit pour tous.
-  const visible = !!carried && !planningInView && !launching && !isPillHiddenRoute(pathname);
+  // Dans Maison elle s'efface aussi sous une feuille ou la page « Changer les exercices ».
+  const covered = useHomeBubbleBlocked() && String(pathname || '').startsWith('/maison');
+  const visible = !!carried && !planningInView && !launching && !covered && !isPillHiddenRoute(pathname);
   const blockId = carried?.blockId;
 
   // Elle repart de l'épingle à chaque réapparition (autre écran, autre bloc).
