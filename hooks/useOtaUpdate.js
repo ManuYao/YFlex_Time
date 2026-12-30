@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import * as Updates from 'expo-updates';
+import Constants from 'expo-constants';
 
 import { forceSplashNextLaunch } from '../lib/splash';
 import { noteMemory } from '../lib/memoryTrail';
@@ -130,6 +131,9 @@ export function useOtaUpdate() {
     // dans l'APK) : sert à UpdateGate pour montrer "Quoi de neuf" une fois
     // même si la mise à jour s'est appliquée toute seule au lancement.
     runningUpdateId: isEnabled && !Updates.isEmbeddedLaunch ? Updates.updateId ?? null : null,
+    // Version de l'APK quand c'est son propre code qui tourne : « Quoi de
+    // neuf » après une installation (lib/updatePopup.js).
+    embeddedVersion: isEnabled && Updates.isEmbeddedLaunch ? Constants.expoConfig?.version ?? null : null,
     restart,
     checkNow: runCheck,
     status,
