@@ -397,7 +397,8 @@ export default function ExerciseFigure({ id, width, height, label, playing, rest
   const animated = playing !== undefined && video;
 
   return (
-    <View style={[styles.box, { width, height }]}>
+    // Le lecteur vidéo natif avale les appuis : le personnage ne se touche jamais, la carte en dessous si.
+    <View style={[styles.box, { width, height }]} pointerEvents="none">
       {ready ? (
         <View style={[styles.frame, frameFigure(id, width, height)]} accessible accessibilityLabel={label}>
           {animated ? (
