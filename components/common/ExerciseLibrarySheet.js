@@ -36,8 +36,7 @@ import { haptic } from '../../hooks/useHaptic';
 import { loadProfile } from '../../lib/profile';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
 import { AnimatedSoftScrollView } from './SoftScroll';
-import RevealBox from './RevealBox';
-import { ScrollRevealScope, useScrollReveal } from './ScrollReveal';
+import { ScrollEdgeRow, useScrollEdges } from './ScrollEdge';
 
 // Vues de la feuille : 'list' = le corps et les exercices, 'exercise' = création
 // d'un exercice, 'category' = création / modification d'un groupe musculaire.
@@ -134,11 +133,11 @@ export default function ExerciseLibrarySheet({
   const [picked, setPicked] = useState([]);
   // Les lettres refermées (`groupe:lettre`), le temps que la feuille est ouverte.
   const [closed, setClosed] = useState([]);
-  // Les lignes apparaissent au fil du doigt, comme sur les autres pages.
-  const reveal = useScrollReveal();
+  // Les lignes grandissent et s'effacent aux bords pendant le défilement (rien à l'ouverture).
+  const edges = useScrollEdges();
   // Une liste qui renaît (autre groupe, retour d'un formulaire) repart du haut.
   useEffect(() => {
-    reveal.scrollY.value = 0;
+    edges.scrollY.value = 0;
   }, [categoryId, view]);
   // Un VRAI toucher seulement : un doigt qui a glissé (pour faire défiler) ne ferme ni ne coche rien.
   const touch = useRef(null);
@@ -516,9 +515,8 @@ export default function ExerciseLibrarySheet({
                     // Liste verticale dans le ScrollView de la feuille (keyboardAware) :
                     // sans ça, Android ne la fait plus défiler.
                     nestedScrollEnabled
-                    {...reveal.scrollProps}
+                    {...edges.scrollProps}
                   >
-                    <ScrollRevealScope scroll={reveal}>
                     {exercises.map((ex, i) => {
                       const entry = { label: ex.label, category: categoryId };
                       const on = picked.some((p) => samePick(p, entry));
@@ -532,7 +530,7 @@ export default function ExerciseLibrarySheet({
                         picked.some((p) => samePick(p, { label: x.label, category: categoryId }))
                       ).length;
                       return (
-                        <RevealBox key={ex.label} index={i}>
+                        <ScrollEdgeRow key={ex.label} edges={edges}>
                           {newLetter && (
                             <PressTap
                               onPressStart={startTouch}
@@ -582,10 +580,9 @@ export default function ExerciseLibrarySheet({
                               )}
                             </PressTap>
                           )}
-                        </RevealBox>
+                        </ScrollEdgeRow>
                       );
                     })}
-                    </ScrollRevealScope>
 
                     <PressTap
                       onPress={() => {
