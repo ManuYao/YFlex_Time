@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, ScrollView, StyleSheet, Keyboard } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -35,7 +35,9 @@ import { BODY_GROUP_IDS } from '../../lib/bodyMap';
 import { haptic } from '../../hooks/useHaptic';
 import { loadProfile } from '../../lib/profile';
 import { SOFT_EDGE_SHEET } from '../../lib/softEdge';
-import SoftScrollView from './SoftScroll';
+import { AnimatedSoftScrollView } from './SoftScroll';
+import RevealBox from './RevealBox';
+import { ScrollRevealScope, useScrollReveal } from './ScrollReveal';
 
 // Vues de la feuille : 'list' = le corps et les exercices, 'exercise' = création
 // d'un exercice, 'category' = création / modification d'un groupe musculaire.
@@ -132,6 +134,12 @@ export default function ExerciseLibrarySheet({
   const [picked, setPicked] = useState([]);
   // Les lettres refermées (`groupe:lettre`), le temps que la feuille est ouverte.
   const [closed, setClosed] = useState([]);
+  // Les lignes apparaissent au fil du doigt, comme sur les autres pages.
+  const reveal = useScrollReveal();
+  // Une liste qui renaît (autre groupe, retour d'un formulaire) repart du haut.
+  useEffect(() => {
+    reveal.scrollY.value = 0;
+  }, [categoryId, view]);
   // Un VRAI toucher seulement : un doigt qui a glissé (pour faire défiler) ne ferme ni ne coche rien.
   const touch = useRef(null);
   const startTouch = (e) => {
@@ -498,7 +506,7 @@ export default function ExerciseLibrarySheet({
                   <Text style={[styles.groupTitle, { color: category.text }]} numberOfLines={2}>
                     {GROUP_TITLES[category.id] ?? category.label}
                   </Text>
-                  <SoftScrollView
+                  <AnimatedSoftScrollView
                     // Un autre groupe repart du haut de sa liste.
                     key={categoryId}
                     fadingEdgeLength={SOFT_EDGE_SHEET}
@@ -508,7 +516,9 @@ export default function ExerciseLibrarySheet({
                     // Liste verticale dans le ScrollView de la feuille (keyboardAware) :
                     // sans ça, Android ne la fait plus défiler.
                     nestedScrollEnabled
+                    {...reveal.scrollProps}
                   >
+                    <ScrollRevealScope scroll={reveal}>
                     {exercises.map((ex, i) => {
                       const entry = { label: ex.label, category: categoryId };
                       const on = picked.some((p) => samePick(p, entry));
@@ -522,7 +532,7 @@ export default function ExerciseLibrarySheet({
                         picked.some((p) => samePick(p, { label: x.label, category: categoryId }))
                       ).length;
                       return (
-                        <Fragment key={ex.label}>
+                        <RevealBox key={ex.label} index={i}>
                           {newLetter && (
                             <PressTap
                               onPressStart={startTouch}
@@ -572,9 +582,10 @@ export default function ExerciseLibrarySheet({
                               )}
                             </PressTap>
                           )}
-                        </Fragment>
+                        </RevealBox>
                       );
                     })}
+                    </ScrollRevealScope>
 
                     <PressTap
                       onPress={() => {
@@ -605,7 +616,7 @@ export default function ExerciseLibrarySheet({
                           : 'Appui long sur un exercice créé pour le retirer.'}
                       </Text>
                     )}
-                  </SoftScrollView>
+                  </AnimatedSoftScrollView>
                 </View>
               </View>
 
