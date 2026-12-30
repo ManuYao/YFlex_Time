@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, TextInput, ScrollView, StyleSheet, Keyboard } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import BottomSheet from './BottomSheet';
 import ConfirmSheet from './ConfirmSheet';
@@ -61,6 +62,12 @@ const alphaKey = (label) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
+
+// Lettre de l'intercalaire (« É » se range avec les E ; un chiffre ou un signe sous « # »).
+const letterOf = (label) => {
+  const c = alphaKey(label).trim().charAt(0).toUpperCase();
+  return /[A-Z]/.test(c) ? c : '#';
+};
 
 const samePick = (a, b) => a.category === b.category && a.label === b.label;
 
@@ -414,27 +421,42 @@ export default function ExerciseLibrarySheet({
                     {GROUP_TITLES[category.id] ?? category.label}
                   </Text>
 
-                  {exercises.map((ex) => {
+                  {exercises.map((ex, i) => {
                     const entry = { label: ex.label, category: categoryId };
                     const on = picked.some((p) => samePick(p, entry));
+                    const letter = letterOf(ex.label);
+                    const newLetter = i === 0 || letter !== letterOf(exercises[i - 1].label);
                     return (
-                      <PressTap
-                        key={ex.label}
-                        onPress={() => togglePick(entry)}
-                        // Seuls les exercices créés se retirent ainsi.
-                        onLongPress={ex.custom ? () => confirmDeleteExercise(ex.label) : undefined}
-                        tapScale={0.97}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: on }}
-                        style={styles.row}
-                      >
-                        <Text style={[styles.rowText, on && { color: category.text }]}>{ex.label}</Text>
-                        {on && (
-                          <View style={[styles.rowCheck, { backgroundColor: category.color }]}>
-                            <Check size={13} />
+                      <Fragment key={ex.label}>
+                        {newLetter && (
+                          <View style={styles.letterRow} accessibilityRole="header">
+                            <Text style={[styles.letter, { color: category.text }]}>{letter}</Text>
+                            {/* Le trait s'efface vers la droite : jamais de bord net. */}
+                            <LinearGradient
+                              colors={['rgba(255,255,255,0.22)', 'rgba(255,255,255,0)']}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 0 }}
+                              style={styles.letterLine}
+                            />
                           </View>
                         )}
-                      </PressTap>
+                        <PressTap
+                          onPress={() => togglePick(entry)}
+                          // Seuls les exercices créés se retirent ainsi.
+                          onLongPress={ex.custom ? () => confirmDeleteExercise(ex.label) : undefined}
+                          tapScale={0.97}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: on }}
+                          style={styles.row}
+                        >
+                          <Text style={[styles.rowText, on && { color: category.text }]}>{ex.label}</Text>
+                          {on && (
+                            <View style={[styles.rowCheck, { backgroundColor: category.color }]}>
+                              <Check size={13} />
+                            </View>
+                          )}
+                        </PressTap>
+                      </Fragment>
                     );
                   })}
 
@@ -590,6 +612,21 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansExtraBold,
     fontSize: 20,
     marginBottom: SPACE.sm,
+  },
+  letterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACE.md,
+    marginTop: SPACE.md,
+  },
+  letter: {
+    minWidth: 14,
+    fontFamily: fonts.sansExtraBold,
+    fontSize: 13,
+  },
+  letterLine: {
+    flex: 1,
+    height: 1,
   },
   // Une ligne par exercice, en grand, sans pastille ni contour.
   row: {
