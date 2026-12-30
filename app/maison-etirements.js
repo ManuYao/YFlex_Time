@@ -23,7 +23,7 @@ import {
   familiesInUse,
   familyStretches,
   readStretches,
-  stretchDose,
+  STRETCH_DOSE,
   stretchSeconds,
   toggleStretch,
 } from '../lib/homeStretchShape';
@@ -125,14 +125,14 @@ export default function MaisonEtirements() {
                     tapScale={0.97}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: on }}
-                    accessibilityLabel={`${item.name}, ${stretchDose(id)}`}
+                    accessibilityLabel={`${item.name}, ${STRETCH_DOSE}`}
                     style={[styles.card, { width: columnW, borderColor: on ? item.color : 'rgba(255,255,255,0.1)' }]}
                   >
                     <ExerciseFigure id={id} width={picW} height={PIC_H} label="" playing={focused && live === id ? true : undefined} />
                     <Text style={styles.cardName} numberOfLines={2}>
                       {item.name}
                     </Text>
-                    <Text style={styles.cardDose}>{stretchDose(id)}</Text>
+                    <Text style={styles.cardDose}>{STRETCH_DOSE}</Text>
                     {on ? (
                       <View style={[styles.check, { backgroundColor: item.color }]}>
                         <AppIcon name="check" size={16} color="#0A0A0A" />
