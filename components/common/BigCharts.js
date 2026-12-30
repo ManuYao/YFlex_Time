@@ -107,8 +107,13 @@ export function BarsChart({ bars, max, height = 156, avg = null, radius = 14, ba
       </View>
       <View style={styles.labelRow}>
         {bars.map((b) => (
-          <Text key={b.key} style={[styles.barLabel, b.kind === 'hot' && styles.barLabelHot]} numberOfLines={1}>
-            {b.label}
+          // Une date (« 12 oct ») passe sur deux lignes : le jour au-dessus du mois, jamais coupée.
+          <Text
+            key={b.key}
+            style={[styles.barLabel, b.label.includes(' ') && styles.barLabelDate, b.kind === 'hot' && styles.barLabelHot]}
+            numberOfLines={2}
+          >
+            {b.label.replace(' ', '\n')}
           </Text>
         ))}
       </View>
@@ -321,6 +326,7 @@ const styles = StyleSheet.create({
   avg: { position: 'absolute', left: 0, right: 0 },
   labelRow: { flexDirection: 'row', gap: 12, marginTop: 10 },
   barLabel: { flex: 1, minWidth: 0, textAlign: 'center', fontFamily: fonts.monoRegular, fontSize: 10, letterSpacing: 1, color: 'rgba(255,255,255,0.45)' },
+  barLabelDate: { letterSpacing: 0, lineHeight: 13 },
   barLabelHot: { color: 'rgba(255,255,255,0.85)', fontFamily: fonts.monoBold },
   // Barres horizontales
   hRows: { gap: 18 },
