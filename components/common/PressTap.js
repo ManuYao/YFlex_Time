@@ -34,7 +34,7 @@ import { shouldVibrate } from '../../lib/hapticRepeat';
  *   la perte du geste), pour qu'un parent suive l'appui sans le recréer — par
  *   ex. la carte du Planning qui se remplit pendant qu'on maintient le doigt
  *   sur une de ses étiquettes. `onPressStart` reçoit l'événement du toucher
- *   (position du doigt : `e.nativeEvent.locationX / locationY`, voir WaveGrid)
+ *   (position du doigt : `e.nativeEvent.locationX / locationY`)
  * - pressRetentionOffset : marge (dp) dont le doigt peut dériver hors de la
  *   zone sans que l'appui soit annulé (défaut RN : 20)
  * - delayLongPress : délai (ms) avant `onLongPress` (défaut RN : 500) ; le glissement des blocs du
