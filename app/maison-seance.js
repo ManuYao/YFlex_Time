@@ -35,7 +35,7 @@ import {
   zoneFills,
 } from '../lib/homeWorkoutShape';
 import { homeLine, homeTickCue } from '../lib/homeVoiceTexts';
-import { cutVoice, releaseVoiceSoon, speakPhone, stopVoiceCoach } from '../lib/voiceCoach';
+import { cutVoice, forgetPhoneLine, releaseVoiceSoon, resumePhoneLine, speakPhone, stopVoiceCoach } from '../lib/voiceCoach';
 import { useSettings } from '../contexts/SettingsContext';
 import { getCachedPremium } from '../lib/premium';
 import { recordHomeSession } from '../lib/homeHistory';
@@ -94,6 +94,7 @@ export default function MaisonSeance() {
 
   // Temps de la phase en cours : `acc` + ce qui court depuis `since` (null en pause).
   const clock = useRef({ acc: 0, since: Date.now() });
+  const lastSeen = useRef(Date.now()); // dernier instant où l'horloge a tourné (voir pauseAt)
   const done = useRef([]); // séries entamées, pour l'historique et l'écran de fin
   const rested = useRef(0); // repos réellement pris (ms)
   const beeped = useRef(0);
@@ -112,6 +113,7 @@ export default function MaisonSeance() {
 
   const resetClock = () => {
     clock.current = { acc: 0, since: Date.now() };
+    lastSeen.current = Date.now();
     beeped.current = 0;
     heard.current = 0;
     setMs(0);
@@ -119,17 +121,27 @@ export default function MaisonSeance() {
     setPaused(false);
   };
 
-  const pause = () => {
+  // `at` : l'instant où la pause a vraiment commencé. Quand on quitte l'appli, le téléphone peut
+  // livrer l'événement avec du retard : on ne compte alors rien de plus que le dernier tour d'horloge
+  // vu (le temps passé hors de l'appli ne compte jamais).
+  const pauseAt = (at) => {
     if (clock.current.since == null) return;
-    clock.current = { acc: elapsed(), since: null };
+    const now = Date.now();
+    const stop = Math.max(clock.current.since, Math.min(now, at ?? now));
+    clock.current = { acc: clock.current.acc + (stop - clock.current.since), since: null };
     setMs(clock.current.acc);
     setPaused(true);
     cutVoice();
   };
+  const pause = () => pauseAt(Date.now());
+  // Reprendre ne rate jamais : même si l'horloge tournait déjà, l'écran sort de la pause.
   const resume = () => {
-    if (clock.current.since != null) return;
-    clock.current = { acc: clock.current.acc, since: Date.now() };
+    if (clock.current.since == null) {
+      clock.current = { acc: clock.current.acc, since: Date.now() };
+      lastSeen.current = Date.now();
+    }
     setPaused(false);
+    resumePhoneLine();
   };
 
   const count = session.steps.length;
@@ -200,7 +212,10 @@ export default function MaisonSeance() {
 
   useEffect(() => {
     if (phase === 'done' || paused) return undefined;
-    const id = setInterval(() => setMs(elapsed()), TICK_MS);
+    const id = setInterval(() => {
+      lastSeen.current = Date.now();
+      setMs(elapsed());
+    }, TICK_MS);
     return () => clearInterval(id);
   }, [phase, paused]);
 
@@ -230,6 +245,7 @@ export default function MaisonSeance() {
     tell('prepare', 0);
     return () => {
       if (!endSpoken.current) stopVoiceCoach();
+      forgetPhoneLine();
       releaseVoiceSoon();
     };
   }, []);
@@ -237,7 +253,8 @@ export default function MaisonSeance() {
   useEffect(() => {
     activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
     const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') pause();
+      // Rien ne compte hors de l'appli : la pause part du dernier tour d'horloge vu (+ un souffle).
+      if (state !== 'active') pauseAt(lastSeen.current + 2 * TICK_MS);
     });
     return () => {
       sub.remove();
@@ -448,14 +465,21 @@ export default function MaisonSeance() {
           <>
             <Text style={styles.hint}>{paused ? 'En pause' : 'Regarde le mouvement et mets-toi en position'}</Text>
             <View style={styles.pair}>
+              {/* En pause, « Reprendre » est LE bouton (plein) ; « Passer » passe au second plan. */}
               <Button
-                variant="glass"
+                variant={paused ? 'solid' : 'glass'}
                 label={paused ? 'Reprendre' : `+ ${formatSpan(HOME_REST_BONUS_SECONDS)}`}
-                haptic={haptic.light}
+                haptic={paused ? haptic.medium : haptic.light}
                 onPress={paused ? resume : () => setBonusMs((b) => b + HOME_REST_BONUS_SECONDS * 1000)}
                 style={styles.flex}
               />
-              <Button variant="solid" label="Passer" haptic={haptic.medium} onPress={() => startWork(false)} style={styles.flex} />
+              <Button
+                variant={paused ? 'glass' : 'solid'}
+                label="Passer"
+                haptic={paused ? haptic.light : haptic.medium}
+                onPress={() => startWork(false)}
+                style={styles.flex}
+              />
             </View>
           </>
         )}

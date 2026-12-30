@@ -3,14 +3,6 @@ import { AppState, StyleSheet, Text, View, useWindowDimensions } from 'react-nat
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import Animated, {
-  Easing,
-  cancelAnimation,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from 'react-native-reanimated';
 
 import GradientBackground from '../components/common/GradientBackground';
 import IconButton from '../components/common/IconButton';
@@ -21,7 +13,7 @@ import ExerciseFigure from '../components/common/ExerciseFigure';
 import { STRETCHES, STRETCH_SECONDS, readStretches, stretchSeconds, stretchSteps } from '../lib/homeStretchShape';
 import { HOME_PAGE, secondsLeft } from '../lib/homeWorkoutShape';
 import { stretchLine } from '../lib/homeVoiceTexts';
-import { cutVoice, releaseVoiceSoon, speakPhone, stopVoiceCoach } from '../lib/voiceCoach';
+import { cutVoice, forgetPhoneLine, releaseVoiceSoon, resumePhoneLine, speakPhone, stopVoiceCoach } from '../lib/voiceCoach';
 import { useSettings } from '../contexts/SettingsContext';
 import { formatSpan } from '../lib/formatters';
 import { SPACE } from '../lib/spacing';
@@ -29,7 +21,6 @@ import { BOTTOM_GAP, PAIR_GAP, ROUND_SIZE, SIDE_GAP } from '../lib/buttonTokens'
 import { fonts } from '../lib/fonts';
 import { goBackSafe } from '../lib/navigation';
 import { haptic } from '../hooks/useHaptic';
-import useStill from '../hooks/useStill';
 import { useSound } from '../hooks/useSound';
 
 const FLAT = [HOME_PAGE, HOME_PAGE, HOME_PAGE];
@@ -57,6 +48,7 @@ export default function MaisonEtirementSeance() {
   const [ms, setMs] = useState(0);
   const [area, setArea] = useState(0);
   const clock = useRef({ acc: 0, since: Date.now() });
+  const lastSeen = useRef(Date.now()); // dernier instant où l'horloge a tourné (voir pauseAt)
   const beeped = useRef(0);
   const endSpoken = useRef(false);
 
@@ -68,17 +60,25 @@ export default function MaisonEtirementSeance() {
     speakPhone(stretchLine(step, step ? STRETCHES[step.id].name : '', { style: settings.voiceStyle }));
   };
 
-  const pause = () => {
+  // `at` : l'instant où la pause a vraiment commencé (le temps passé hors de l'appli ne compte jamais).
+  const pauseAt = (at) => {
     if (clock.current.since == null) return;
-    clock.current = { acc: elapsed(), since: null };
+    const now = Date.now();
+    const stop = Math.max(clock.current.since, Math.min(now, at ?? now));
+    clock.current = { acc: clock.current.acc + (stop - clock.current.since), since: null };
     setMs(clock.current.acc);
     setPaused(true);
     cutVoice();
   };
+  const pause = () => pauseAt(Date.now());
+  // Reprendre ne rate jamais, et redit la phrase que la pause a coupée.
   const resume = () => {
-    if (clock.current.since != null) return;
-    clock.current = { acc: clock.current.acc, since: Date.now() };
+    if (clock.current.since == null) {
+      clock.current = { acc: clock.current.acc, since: Date.now() };
+      lastSeen.current = Date.now();
+    }
     setPaused(false);
+    resumePhoneLine();
   };
 
   // `auto` : la fin est venue de l'horloge. Sinon un bouton l'a demandée, et il a déjà vibré.
@@ -97,6 +97,7 @@ export default function MaisonEtirementSeance() {
       return;
     }
     clock.current = { acc: 0, since: Date.now() };
+    lastSeen.current = Date.now();
     beeped.current = 0;
     setMs(0);
     setPaused(false);
@@ -106,7 +107,10 @@ export default function MaisonEtirementSeance() {
 
   useEffect(() => {
     if (done || paused) return undefined;
-    const id = setInterval(() => setMs(elapsed()), TICK_MS);
+    const id = setInterval(() => {
+      lastSeen.current = Date.now();
+      setMs(elapsed());
+    }, TICK_MS);
     return () => clearInterval(id);
   }, [done, paused]);
 
@@ -127,11 +131,12 @@ export default function MaisonEtirementSeance() {
     if (!done) tell(0);
     activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
     const sub = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') pause();
+      if (state !== 'active') pauseAt(lastSeen.current + 2 * TICK_MS);
     });
     return () => {
       sub.remove();
       if (!endSpoken.current) stopVoiceCoach();
+      forgetPhoneLine();
       releaseVoiceSoon();
       try {
         deactivateKeepAwake(KEEP_AWAKE_TAG);
@@ -190,17 +195,16 @@ export default function MaisonEtirementSeance() {
 
         <View style={styles.area} onLayout={(e) => setArea(Math.floor(e.nativeEvent.layout.height))}>
           {/* Deuxième côté : le même personnage, en miroir. */}
-          <View style={step.side === 1 && !item.moving ? styles.mirror : null}>
-            <Breath still={item.moving || paused}>
-              <ExerciseFigure
-                key={step.id}
-                id={step.id}
-                width={screenW}
-                height={area}
-                playing={item.moving ? !paused : undefined}
-                label={item.name}
-              />
-            </Breath>
+          <View style={step.side === 1 ? styles.mirror : null}>
+            <ExerciseFigure
+              key={step.id}
+              id={step.id}
+              width={screenW}
+              height={area}
+              playing={!paused}
+              restartKey={index}
+              label={item.name}
+            />
           </View>
         </View>
 
@@ -225,23 +229,6 @@ export default function MaisonEtirementSeance() {
       </SafeAreaView>
     </GradientBackground>
   );
-}
-
-// Le personnage tient la position : il respire à peine (rien en mouvement réduit).
-function Breath({ still, children }) {
-  const calm = useStill();
-  const scale = useSharedValue(1);
-  const off = still || calm;
-  useEffect(() => {
-    if (off) {
-      scale.value = 1;
-      return undefined;
-    }
-    scale.value = withRepeat(withTiming(1.018, { duration: 3200, easing: Easing.inOut(Easing.sin) }), -1, true);
-    return () => cancelAnimation(scale);
-  }, [off]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
-  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({
