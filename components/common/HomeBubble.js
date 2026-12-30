@@ -17,7 +17,6 @@ import { PILL_DOT_SIZE, isPillHiddenRoute } from '../../lib/carriedBlockShape';
 import { loadHomeBubble, saveHomeBubble, useHomeBubbleBlocked } from '../../lib/homeBubble';
 import {
   BUBBLE_DEFAULT,
-  BUBBLE_INTRO,
   BUBBLE_SIZE,
   DIM_MS,
   DRAG_SLOP,
@@ -112,9 +111,8 @@ export default function HomeBubble() {
     !launching &&
     !isBubbleHiddenRoute(pathname);
 
-  // Pendant sa présentation elle est en haut ; ensuite à la place gardée.
   const isNew = saved?.seen === false;
-  const place = isNew || card === 'intro' ? BUBBLE_INTRO : saved?.place ?? BUBBLE_DEFAULT;
+  const place = saved?.place ?? BUBBLE_DEFAULT;
   const bounds = useMemo(
     () =>
       box
@@ -297,8 +295,9 @@ export default function HomeBubble() {
         : { width: w, left, top: point.y + BUBBLE_SIZE + 12 };
   }
 
+  // Avec son explication ouverte elle passe devant l'épingle, qui est juste dessous.
   return (
-    <View pointerEvents="box-none" style={styles.layer} onLayout={onLayout}>
+    <View pointerEvents="box-none" style={[styles.layer, !!card && styles.layerFront]} onLayout={onLayout}>
       {visible && !!point && (
         <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, layerStyle]}>
           {!!cardPlace && (
@@ -324,10 +323,7 @@ export default function HomeBubble() {
                       size="sm"
                       tone="light"
                       label="Garder"
-                      onPress={() => {
-                        settleRef.current = true;
-                        setCard(null);
-                      }}
+                      onPress={() => setCard(null)}
                     />
                   </>
                 ) : (
@@ -369,6 +365,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     zIndex: 79,
   },
+  layerFront: { zIndex: 81 },
   bubble: {
     position: 'absolute',
     left: 0,

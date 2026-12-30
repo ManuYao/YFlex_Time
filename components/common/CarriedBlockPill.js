@@ -13,7 +13,7 @@ import { useCarriedBlock } from '../../hooks/useCarriedBlock';
 import { refreshCarried } from '../../lib/carriedBlock';
 import { haptic } from '../../hooks/useHaptic';
 import { loadPillPlace, setPillPlace, setPillSpot, usePillPlace } from '../../lib/pillPlace';
-import { DRAG_SLOP, bubbleBounds, bubblePoint, snapBubble } from '../../lib/homeBubbleShape';
+import { BUBBLE_SIZE, DRAG_SLOP, bubbleBounds, bubblePoint, snapBubble } from '../../lib/homeBubbleShape';
 import { getHomePillGap, pillBottomInGap, subscribeHomePillGap } from '../../lib/homePillAnchor';
 import {
   DOT_DIM_MS,
@@ -40,7 +40,7 @@ const DIM_OPACITY = 0.5;
  *  3. un toucher sur le nom : la fiche s'ouvre (CarriedBlockSheet) ; en la fermant on retrouve l'étape 2.
  *
  * On la déplace au doigt (30/12/2026) sur le contour de l'écran, sauf sur l'accueil et la séance où elle est
- * au centre et ne bouge pas. Tant qu'on n'y touche pas : en bas à droite.
+ * au centre et ne bouge pas. Tant qu'on n'y touche pas : en haut à droite, juste sous la bulle « accueil ».
  *
  * Gratuite pour tout le monde (décision du 11/12/2026). Cachée sur le Profil, les
  * Paramètres, dans le Planning lui-même (la fiche du bloc y est déjà), à la fin de séance et sur les
@@ -149,9 +149,10 @@ export default function CarriedBlockPill() {
   );
   const point = useMemo(() => {
     if (!bounds) return null;
-    if (!place) return { x: box.width - SIDE - PILL_DOT_SIZE, y: box.height - insets.bottom - 28 - PILL_DOT_SIZE };
+    // Sous la bulle « accueil » (haut à droite), même centre qu'elle.
+    if (!place) return { x: box.width - SIDE - PILL_DOT_SIZE, y: Math.min(bounds.maxY, bounds.minY + BUBBLE_SIZE + 12) };
     return bubblePoint(place, bounds);
-  }, [bounds, box, insets.bottom, place]);
+  }, [bounds, box, place]);
 
   const x = useSharedValue(0);
   const y = useSharedValue(0);
