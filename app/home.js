@@ -66,6 +66,9 @@ import { loadSeasonNudgeSeen, markSeasonNudgeSeen, shouldShowSeasonNudge } from 
 import GamesNudgeSheet from '../components/common/GamesNudgeSheet';
 import FeastNudgeSheet from '../components/common/FeastNudgeSheet';
 import { loadFeastNudgeState, markFeastNudgeShown, shouldShowFeastNudge } from '../lib/feastNudge';
+import BodyGenderSheet from '../components/common/BodyGenderSheet';
+import { loadBodyGender, markBodyGenderAsked } from '../lib/bodyGender';
+import { shouldAskBodyGender } from '../lib/bodyGenderShape';
 import { ambianceIdFor, isFeast, normalizeAmbianceMode } from '../lib/ambiance';
 import { markGamesNudgeSeen, noteGamesNudgeLaunch } from '../lib/gamesNudge';
 import { shouldShowGamesNudge } from '../lib/gamesNudgeShape';
@@ -533,6 +536,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   // Proposition annuelle « les fêtes, chacun à sa façon » (lib/feastNudgeShape.js) : l'id de la
   // fête du moment (Halloween, Noël, Saint-Valentin) quand elle est ouverte, sinon null.
   const [feastNudge, setFeastNudge] = useState(null);
+  // Question « Femme ou homme ? » (lib/bodyGenderShape.js) : tant que rien n'est choisi, une fois par mois.
+  const [showGenderNudge, setShowGenderNudge] = useState(false);
   // Proposition « Essaie les jeux » (lib/gamesNudge.js) : dernière de la file de démarrage.
   const [showGamesNudge, setShowGamesNudge] = useState(false);
   // Lu par handleScrollBeginDrag (callback stable, sans dépendance) pour
@@ -652,8 +657,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   const overlayBusyRef = useRef(false);
   overlayBusyRef.current =
     isLaunching || statsOpen || !!picker || badgeQueue.length > 0 || !!primerLaunch ||
-    showCoachNudge || showSeasonNudge || !!feastNudge || showGamesNudge || showTutorialInvite || modePickerOpen ||
-    tourPhase !== 'off';
+    showCoachNudge || showSeasonNudge || !!feastNudge || showGenderNudge || showGamesNudge || showTutorialInvite ||
+    modePickerOpen || tourPhase !== 'off';
 
   // Compte cette ouverture de l'app pour la proposition des jeux (une fois par démarrage).
   useEffect(() => {
@@ -761,6 +766,15 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
         if (cancelled || overlayBusyRef.current) return;
         if (shouldShowFeastNudge({ lastAt: feastState.lastAt, ambianceMode: feastMode, ambianceId: feastId })) {
           setFeastNudge(feastId);
+          return;
+        }
+
+        // Femme ou homme : une première fois pour les personnes déjà installées, puis une fois par
+        // mois tant que rien n'est choisi. Une nouvelle personne l'a vue dans l'onboarding.
+        const bodyGender = await loadBodyGender();
+        if (cancelled || overlayBusyRef.current) return;
+        if (shouldAskBodyGender({ state: bodyGender })) {
+          setShowGenderNudge(true);
           return;
         }
 
@@ -1090,6 +1104,13 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
   const handleFeastNudgeSeasonsOnly = useCallback(() => {
     updateSetting('ambianceMode', 'seasons');
   }, [updateSetting]);
+
+  // Femme ou homme : la date est notée à la fermeture, quel que soit le chemin (un choix fait dans la
+  // feuille est déjà enregistré, et on ne redemandera plus).
+  const handleGenderNudgeClose = useCallback(() => {
+    setShowGenderNudge(false);
+    markBodyGenderAsked();
+  }, []);
 
   // Proposition des jeux : marquée vue à la fermeture (quel que soit le chemin) ; « Voir les jeux »
   // ouvre en plus le menu des jeux.
@@ -1734,6 +1755,8 @@ function HomeScreen({ initialIndex, heatMap, statsMap, skeletonGone }) {
           onClose={handleFeastNudgeClose}
         />
       )}
+
+      {showGenderNudge && <BodyGenderSheet screenH={rootH} onClose={handleGenderNudgeClose} />}
 
       {showGamesNudge && (
         <GamesNudgeSheet
