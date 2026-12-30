@@ -34,6 +34,8 @@ import ConfirmSheet from '../components/common/ConfirmSheet';
 import LegalGate from '../components/common/LegalGate';
 import CoachSheet, { COACH_STYLES } from '../components/common/CoachSheet';
 import AmbianceSheet, { ambianceSummary } from '../components/common/AmbianceSheet';
+import BodyGenderSetting from '../components/common/BodyGenderSetting';
+import { BODY_GENDER_KEY, forgetBodyGender } from '../lib/bodyGender';
 import BlockedUsersSheet from '../components/common/BlockedUsersSheet';
 import { useBlockedUsers } from '../hooks/useBlockedUsers';
 import useAmbiance from '../hooks/useAmbiance';
@@ -356,6 +358,8 @@ export default function Settings() {
         'flexTimer_homeCatalog',
         // Charge maximale (lib/maxLoad.js) : locale, effacée avec le reste.
         'flexTimer_maxLoad',
+        // Femme ou homme (lib/bodyGender.js) : local, la question reviendra.
+        BODY_GENDER_KEY,
         // Journal des charges (lib/loadJournal.js) : local, effacé avec le reste.
         'flexTimer_loadJournal',
         // Historique long des charges (lib/loadHistory.js) : local, effacé avec le reste.
@@ -382,6 +386,8 @@ export default function Settings() {
         'flexTimer_gameTagTip2',
       ]);
     } catch {}
+    // Le choix « femme ou homme » est aussi gardé en mémoire : on le vide avec le stockage.
+    forgetBodyGender();
     // L'historique vient d'être effacé : l'accueil et l'Historique, s'ils restent montés, le relisent (lib/history.js).
     markHistoryWritten();
     // Le cache mémoire des catégories perso survivrait à la purge du
@@ -687,8 +693,13 @@ export default function Settings() {
               onPress={() => {
                 setAmbianceSheet(true);
               }}
-              isLast
             />
+            {/* Femme ou homme : le même réglage que dans Profil › Stats. */}
+            <View style={styles.bodyGender}>
+              <Text style={styles.rowLabel}>Femme ou homme</Text>
+              <Text style={[styles.rowSub, styles.bodyGenderSub]}>Le corps que tu vois partout dans l’application</Text>
+              <BodyGenderSetting maxHeight={284} stroke="#151518" />
+            </View>
           </Section>
 
           <Section title="À propos" index={6}>
@@ -1196,6 +1207,13 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  // Bloc « Femme ou homme » : mêmes marges que les lignes, le corps sous son titre.
+  bodyGender: {
+    paddingHorizontal: SPACE.xl,
+    paddingTop: SPACE.xl - 4,
+    paddingBottom: SPACE.xl,
+  },
+  bodyGenderSub: { marginBottom: SPACE.xl },
   // Icône de ligne : un peu d'air à droite, la couronne d'ambiance déborde de 13 dp.
   rowLeading: {
     marginRight: SPACE.xs,

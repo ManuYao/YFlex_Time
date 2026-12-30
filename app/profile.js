@@ -27,6 +27,7 @@ import ProfileHeader from '../components/screens/ProfileHeader';
 import ProfileAccount from '../components/screens/ProfileAccount';
 import ProfileAnalytics from '../components/screens/ProfileAnalytics';
 import ProfileMaxLoad from '../components/screens/ProfileMaxLoad';
+import ProfileBody from '../components/screens/ProfileBody';
 import ProfileWeight from '../components/screens/ProfileWeight';
 import ProfileStrength from '../components/screens/ProfileStrength';
 import ProfileMixShare from '../components/screens/ProfileMixShare';
@@ -607,6 +608,10 @@ function ProfileContent() {
                         </RevealBox>
                         <RevealBox index={3}>
                           <ProfileMaxLoad entry={maxLoad} onEdit={() => setMaxLoadSheet(true)} />
+                        </RevealBox>
+                        {/* Femme ou homme : local, jamais partagé. */}
+                        <RevealBox index={3}>
+                          <ProfileBody />
                         </RevealBox>
                         <RevealBox index={3}>{weightBlock}</RevealBox>
                       </>

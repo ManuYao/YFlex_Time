@@ -15,6 +15,7 @@ import GradientBackground from '../components/common/GradientBackground';
 import TickRing from '../components/common/TickRing';
 import Button from '../components/common/Button';
 import MaxLoadSheet from '../components/common/MaxLoadSheet';
+import OnboardingGender from '../components/screens/OnboardingGender';
 import OnboardingMaxLoad from '../components/screens/OnboardingMaxLoad';
 import OnboardingSetup from '../components/screens/OnboardingSetup';
 import { fonts } from '../lib/fonts';
@@ -26,6 +27,8 @@ import { markAppReady } from '../lib/appReady';
 import { markGamesNudgeNewUser } from '../lib/gamesNudge';
 import { loadMaxLoad, saveMaxLoad } from '../lib/maxLoad';
 import { stepMaxLoad } from '../lib/maxLoadShape';
+import { useBodyGenderChoice } from '../hooks/useBodyGender';
+import { chooseBodyGender, getBodyGenderState, markBodyGenderAsked } from '../lib/bodyGender';
 
 const SLIDES = [
   {
@@ -53,6 +56,13 @@ const SLIDES = [
     subtitle: 'TEMPO',
     description: 'Paramètre chaque timer à la seconde près. Crée ton MIX pour enchaîner plusieurs phases.',
     bgColors: ['#1FC777', '#047442', '#022A18'],
+    textMode: 'light',
+  },
+  // Femme ou homme (components/screens/OnboardingGender.js) : le corps montré dans toute l'app.
+  // Sans réponse : homme, et la question revient une fois par mois (lib/bodyGenderShape.js).
+  {
+    id: 'gender',
+    bgColors: ['#2A2A35', '#14141A', '#000000'],
     textMode: 'light',
   },
   // Étape de réglages guidés (components/screens/OnboardingSetup.js) : ambiance
@@ -102,6 +112,9 @@ export default function Onboarding() {
 
   const slide = SLIDES[index];
   const isLast = index === SLIDES.length - 1;
+  const bodyChoice = useBodyGenderChoice();
+  // Sur la page « Femme ou homme », le bouton dit « Plus tard » tant que rien n'est choisi.
+  const isLater = slide.id === 'gender' && !bodyChoice;
   const isDark = slide.textMode === 'dark';
   const textColor = isDark ? '#0A0A0A' : '#FFFFFF';
   const mutedColor = isDark ? 'rgba(10,10,10,0.55)' : 'rgba(255,255,255,0.65)';
@@ -162,6 +175,8 @@ export default function Onboarding() {
       await saveMaxLoad(maxRef.current);
       storedMaxRef.current = maxRef.current;
     }
+    // Femme ou homme sans réponse : la question reviendra dans un mois, pas dès l'accueil.
+    if (!getBodyGenderState().choice) await markBodyGenderAsked();
     // Nouvelle personne : la proposition des jeux viendra à sa 5ᵉ ouverture (lib/gamesNudge.js).
     await markGamesNudgeNewUser();
     // Page "chrono fiable" (lib/permissionPrimer.js) au lieu de la fenêtre
@@ -215,6 +230,9 @@ export default function Onboarding() {
             index: i,
           })}
           renderItem={({ item, index: i }) => {
+            if (item.id === 'gender') {
+              return <OnboardingGender width={screenW} value={bodyChoice} onPick={chooseBodyGender} />;
+            }
             if (item.id === 'setup') {
               return <OnboardingSetup width={screenW} onSkip={skip} />;
             }
@@ -311,11 +329,11 @@ export default function Onboarding() {
               indique le sens), le triangle de lancement à gauche comme sur
               le bouton Lancer de l'accueil. */}
           <Button
-            variant="solid"
+            variant={isLater ? 'glass' : 'solid'}
             tone={slide.textMode}
             fullWidth
-            label={isLast ? 'Lancer mon premier chrono' : 'Suivant'}
-            icon={isLast ? 'play' : 'arrow'}
+            label={isLast ? 'Lancer mon premier chrono' : isLater ? 'Plus tard' : 'Suivant'}
+            icon={isLast ? 'play' : isLater ? undefined : 'arrow'}
             iconPosition={isLast ? 'left' : 'right'}
             onPress={goNext}
           />
