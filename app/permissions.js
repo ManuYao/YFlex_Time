@@ -148,13 +148,13 @@ export default function Permissions() {
             <PermissionCard
               Icon={BatteryIcon}
               title="Batterie et arrière-plan"
-              body="Certains téléphones (Xiaomi, Huawei, Samsung en mode économie…) coupent les applications en arrière-plan pour économiser la batterie — y compris ton chrono en cours. Autoriser Flex Timer à continuer en arrière-plan garde la séance fiable."
-              status={
-                batteryOptimized === null ? null : batteryOptimized ? 'Chrono pas protégé' : 'Chrono protégé'
-              }
+              body="Certains téléphones coupent les applications en arrière-plan pour économiser la batterie, y compris ton chrono. Si ça t'arrive, touche « Vérifier » et choisis « Sans restriction » pour Flex Timer (parfois en touchant d'abord le texte « Autoriser l'utilisation en arrière-plan »)."
+              // Android ne dit à l'app qu'une chose : « sans restriction » ou non. Le réglage
+              // « arrière-plan autorisé » reste illisible : on confirme, on n'accuse jamais.
+              status={batteryOptimized === false ? 'Chrono protégé' : null}
               statusOk={batteryOptimized === false}
               granted={batteryOptimized === false}
-              actionLabel="Protéger"
+              actionLabel="Vérifier"
               onPress={() => {
                 openBatteryOptimizationSettings();
               }}

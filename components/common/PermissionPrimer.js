@@ -492,7 +492,7 @@ export default function PermissionPrimer({
                 onPress={activateBattery}
                 accent={accent}
                 delay={550}
-                hint={batteryTapped ? 'Dans la liste, choisis Flex Timer puis « Ne pas optimiser ».' : null}
+                hint={batteryTapped ? 'Choisis « Sans restriction » pour Flex Timer.' : null}
               />
             </View>
 
