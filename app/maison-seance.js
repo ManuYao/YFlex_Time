@@ -342,6 +342,8 @@ export default function MaisonSeance() {
   const clockRing = (timed || !working) && left >= 60;
   const big = working && !timed ? reps : formatBigSeconds(left);
   const bigFont = clockRing ? Math.round(bigSize * 0.78) : bigSize;
+  // Petit anneau : le mot (DÉPART, REPOS) rétrécit et descend, il ne touche jamais les graduations.
+  const smallRing = ring < 200 ? { fontSize: Math.round(ring * 0.058), letterSpacing: 1.5, marginBottom: -Math.round(bigFont * 0.12) } : null;
   const progress = working ? (timed ? ms / total : reps / item.target) : 1 - ms / total;
   const sessionMs = done.current.reduce((sum, d) => sum + d.ms, 0) + rested.current + (preparing ? 0 : ms);
   const head = preparing ? 'PRÉPARE-TOI' : working ? stepLabel(session, step) : restLabel(session, step);
@@ -379,7 +381,7 @@ export default function MaisonSeance() {
             colorInactive={RING_OFF}
           />
           <View style={styles.ringCenter} pointerEvents="none">
-            {!working ? <Text style={styles.ringLabel}>{preparing ? 'DÉPART' : 'REPOS'}</Text> : null}
+            {!working ? <Text style={[styles.ringLabel, smallRing]}>{preparing ? 'DÉPART' : 'REPOS'}</Text> : null}
             <Text style={[styles.ringBig, { fontSize: bigFont, lineHeight: Math.round(bigFont * 1.18) }]} numberOfLines={1}>
               {big}
             </Text>

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import { Swipeable } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
@@ -22,7 +22,7 @@ import Chip from '../common/Chip';
 import PressTap from '../common/PressTap';
 import { SoftFill } from '../common/SoftSurface';
 import { SPACE } from '../../lib/spacing';
-import { ROUND_SIZE } from '../../lib/buttonTokens';
+import { NARROW_SCREEN, ROUND_SIZE } from '../../lib/buttonTokens';
 import MixPill from '../common/MixPill';
 import CollapsingTitle, { CollapsingSubtitle } from '../common/CollapsingHeader';
 import RollingNumber from '../common/RollingNumber';
@@ -283,6 +283,7 @@ function HistoryPage({
                 count={loaded ? streak : null}
                 unit={loaded ? 'j' : undefined}
                 caption={loaded && streak > 0 ? `IL TE RESTE ${streakLeft} J` : "D'AFFILÉE"}
+                short={loaded && streak > 0 ? `RESTE ${streakLeft} J` : null}
                 color="#FFC933"
                 shimmerKey={shimmerTick}
                 pulseKey={scope}
@@ -428,7 +429,8 @@ function ShimmerClock({ visible, children }) {
 const HERO_VALUE_MAX = 36;
 const HERO_UNIT_ROOM = 12;
 
-function HeroStat({ label, value, count = null, unit, color, caption, shimmerKey, pulseKey, onLongPress }) {
+// `short` : la même phrase en plus court, quand la carte est trop étroite.
+function HeroStat({ short = null, label, value, count = null, unit, color, caption, shimmerKey, pulseKey, onLongPress }) {
   const [cardW, setCardW] = useState(0);
   const { isPressing, progress, start, cancel } = useLongPress(onLongPress, SCOPE_HOLD_MS);
 
@@ -540,7 +542,7 @@ function HeroStat({ label, value, count = null, unit, color, caption, shimmerKey
       </View>
       {!!caption && (
         <Text style={styles.heroCaption} numberOfLines={1} adjustsFontSizeToFit>
-          {caption}
+          {short && cardW > 0 && cardW < 106 ? short : caption}
         </Text>
       )}
 
@@ -592,6 +594,7 @@ function BreakdownSegment({ count, color }) {
 const PENDING_OPEN_DELAY_MS = 450;
 
 function SessionRow({ session, onPress, onDelete, onKeep }) {
+  const narrow = useWindowDimensions().width < NARROW_SCREEN;
   // Séance arrêtée avant 6 s (lib/history.js) : la carte arrive déjà glissée
   // du côté opposé à la suppression, sur « Annuler la suppression ». Pour la
   // supprimer tout de suite, on la glisse dans l'autre sens comme une autre.
@@ -683,10 +686,10 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
       containerStyle={styles.swipeContainer}
     >
       <Animated.View>
-      <PressTap onPress={onPress} style={[styles.row, pending && styles.rowPending]}>
+      <PressTap onPress={onPress} style={[styles.row, narrow && styles.rowNarrow, pending && styles.rowPending]}>
         {/* Verre doux teinté de la couleur du mode (plus de rond coloré à bord net dans le coin, plus de contour). */}
         <SoftFill color={color} level={1} />
-        <View style={[styles.rowBadge, { backgroundColor: tint(color, 0.2) }]}>
+        <View style={[styles.rowBadge, narrow && styles.rowBadgeNarrow, { backgroundColor: tint(color, 0.2) }]}>
           {isHomeSession(session) ? (
             <AppIcon name="home" size={20} color={color} />
           ) : (
@@ -696,13 +699,13 @@ function SessionRow({ session, onPress, onDelete, onKeep }) {
 
         <View style={styles.rowInfo}>
           <Text style={styles.rowName}>{session.name}</Text>
-          <View style={styles.rowMeta}>
-            <Text style={styles.rowMetaText}>{formatSessionTime(session.date)}</Text>
+          <View style={[styles.rowMeta, narrow && styles.rowMetaNarrow]}>
+            <Text style={[styles.rowMetaText, styles.rowMetaFix]} numberOfLines={1}>{formatSessionTime(session.date)}</Text>
             <Dot />
             {hasComposition ? (
               <MixCompositionBar session={session} width={44} height={5} />
             ) : (
-              <Text style={styles.rowMetaText}>{roundsLabel}</Text>
+              <Text style={[styles.rowMetaText, styles.rowMetaFix]} numberOfLines={1}>{roundsLabel}</Text>
             )}
             <Dot />
             <Text style={[styles.rowMetaText, styles.rowMetaTag]} numberOfLines={1}>
@@ -990,6 +993,10 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     paddingLeft: SPACE.sm,
   },
+  // Téléphone étroit : la ligne se serre avant de couper son texte.
+  rowNarrow: { gap: SPACE.sm, padding: SPACE.md },
+  rowBadgeNarrow: { width: 46, height: 46 },
+  rowMetaNarrow: { gap: SPACE.xs },
   // Carte en sursis : estompée tant qu'on ne l'a pas gardée.
   rowPending: {
     opacity: 0.55,
@@ -1029,6 +1036,8 @@ const styles = StyleSheet.create({
   },
   // Le dernier mot de la ligne (mode, ou exercices d'une partie) rétrécit au lieu de déborder.
   rowMetaTag: { flexShrink: 1 },
+  // L'heure et les tours ne se coupent jamais en deux lignes.
+  rowMetaFix: { flexShrink: 0 },
   metaDot: {
     width: 2,
     height: 2,

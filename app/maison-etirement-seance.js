@@ -206,7 +206,7 @@ export default function MaisonEtirementSeance() {
           <TickRing progress={Math.max(0, Math.min(1, left / STRETCH_SECONDS))} size={ring} colorActive={item.color} colorInactive={RING_OFF} />
           <View style={styles.ringCenter} pointerEvents="none">
             <Text style={[styles.ringBig, { fontSize: bigSize, lineHeight: Math.round(bigSize * 1.18) }]}>{left}</Text>
-            <Text style={styles.ringSub}>{paused ? 'en pause' : 'secondes'}</Text>
+            <Text style={[styles.ringSub, ring < 180 && styles.ringSubSmall]}>{paused ? 'en pause' : 'secondes'}</Text>
           </View>
         </View>
 
@@ -251,6 +251,7 @@ const styles = StyleSheet.create({
   ringWrap: { alignSelf: 'center' },
   ringCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   ringBig: { fontFamily: fonts.display, color: '#FFFFFF', includeFontPadding: false },
+  ringSubSmall: { fontSize: 11, marginTop: -8 },
   ringSub: { fontFamily: fonts.sansExtraBold, fontSize: 13, lineHeight: 18, color: '#B4B4BE' },
   actions: { flexDirection: 'row', gap: PAIR_GAP, paddingHorizontal: SIDE_GAP, paddingTop: SPACE.lg, paddingBottom: BOTTOM_GAP },
   flex: { flex: 1 },
